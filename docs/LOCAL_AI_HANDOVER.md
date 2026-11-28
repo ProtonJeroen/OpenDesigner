@@ -170,8 +170,8 @@ Recount from `CMakeLists.txt` and `ctest --test-dir build -N` before quoting any
   modules, F2.9G.5A stacked-cylinder seam unification, provisional pipeline, test-harness
   repairs. Follow-ups merged by 2026-11-28: PR #81 (`064194e`, `rotation-pivot` CTest budget),
   PR #82 (`020a6e4`, legacy `.odc` compatibility for F2.9G.5A) and PR #83 (`14f524b`, one
-  shared import-side schema predicate). The source-independence regression matrix is an
-  open PR against `develop`.
+  shared import-side schema predicate). The source-independence regression matrix is open as
+  PR #84 against `develop`.
 
 Read milestone-specific documents before converting this timeline into detailed release claims. Old milestone labels in `docs/ROADMAP.md` are historical, not semantic versioning guarantees.
 
@@ -198,12 +198,19 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 `origin/develop` HEAD is `14f524b` — PR #82 (legacy `.odc` compatibility for F2.9G.5A, `020a6e4`)
 and PR #83 (shared import-side schema predicate) are both merged into `develop` by the maintainer.
 The source-independence regression matrix is on `feature/v0.5.7-source-independent-regression-matrix`
-as an open PR against `develop`; merging PRs is not authorized by the standing rules.
+as an open PR against `develop`; merging PRs is not authorized by the standing rules. PR #84
+has run CI once on OCCT 7.6.3: **158/160**, the two failures being `source-independence-primitives`
+and its `-hidpi` variant on one cell. That cell is now gated on `OCC_VERSION_HEX >= 0x070900`:
+on the split-retaining path a Move Face cap commit leaves a seam-split half-wall that
+`recognizePullPrimitive` rejects, so Pull on that wall refuses on 7.6.3 and commits on 7.9.3.
+The CI re-run after that gate is the outstanding evidence, and the 7.6.3 capability gap itself
+is an open item.
 Open items in priority order: (1) the **functional expansion of Move / Rotate / Delete Face**
 listed in `docs/ROADMAP.md`, which the matrix now pins as concrete refusal boundaries
 (cylindrical walls carrying circular Fillets, elliptical caps, toroidal blend transitions
 without a certified recipe, the tangent-Fuse Boolean at 3.688e-05 source tolerance, reversed-orientation
-solids, silent hidden-Part refusals) and which must stay in the v0.5.7 sequence **before** release;
+solids, silent hidden-Part refusals, Pull on an OCCT 7.6.3 seam-split wall) and which must stay
+in the v0.5.7 sequence **before** release;
 (2) the remaining v0.5.7 acceptance gates: P3B review/sign-off, spline profiles with one and
 two circular through-holes, and the physical Fedora KDE/Wayland and HiDPI manual rounds; (3) the
 v0.5.8 Advanced Hole Editing track (circular cylindrical hole recognition, then Resize, Move and

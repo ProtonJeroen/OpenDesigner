@@ -1168,7 +1168,10 @@ concrete expansion work it identified: Move/Pull on cylindrical walls that carry
 circular Fillets, Move/Pull on elliptical caps, Move/Delete on toroidal blend
 transitions without a certified recipe, Move Face on a tangent-Fuse Boolean
 whose own tolerance is 3.688e-05, normalising a reversed-orientation solid, and
-a status message for a hidden-Part refusal.
+a status message for a hidden-Part refusal. The matrix also pinned an OCCT-version
+gap that belongs in the same sequence: Pull on a cylindrical wall that the OCCT
+7.6.3 reconstruction path leaves seam-split after a Move Face commit refuses there,
+while the same Pull commits on OCCT >= 7.9.0.
 
 - [ ] **Move Face**: offset supported planar end faces of arbitrary certified
   extrusions with ellipse/spline outer boundaries and holes, reconstructing

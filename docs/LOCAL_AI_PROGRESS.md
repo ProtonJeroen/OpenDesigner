@@ -1300,6 +1300,10 @@ cd build && DISPLAY=:0 ctest -j2                                  # 156/162 PASS
 xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -C Release \
   -R '^(delete-part-sessions|profile-extrusion-sessions|profile-extrusion-sessions-hidpi|sketch-ellipse-drawing|sketch-ellipse-drawing-hidpi|command-panel-sessions)$'  # 6/6 PASS, 19.31 s
 xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -C Release -j2  # 162/162 PASS, 867.26 s
+gh pr checks 84                            # linux: fail, 32m41s → 158/160
+gh run view --job 141062596273 --log       # 2 failures: source-independence-primitives(-hidpi), one cell
+cmake --build . --target OpenDesignerSelectionContextTests -j4   # exit 0, 6.85 s after the version gate
+xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -R 'source-independence' -j2  # 16/16 PASS, 33.65 s
 ```
 
 Counts, reported separately: **registered** 162 names (163 possible, `move-face-box-shadow-observation`
@@ -1308,6 +1312,10 @@ gated off by `OPENDESIGNER_ENABLE_BOX_SHADOW=OFF`); **executed** 162; **passed**
 **excluded** 1 name never registered, plus the two further names CI gates out
 (`command-panel-cross-screen`, `experimental-whole-section-lines`) → CI runs 160.
 Matrix totals from the `LEG;` lines: 1244 checks, 0 failures, 91 rows.
+CI counts for PR #84, first run: **registered** 160, **executed** 160, **passed** 158, **failed**
+2, **excluded** 3 names (`command-panel-cross-screen`, `experimental-whole-section-lines`,
+`move-face-box-shadow-observation`). The CI re-run after the version gate is the outstanding
+evidence — see 16.11.
 
 ### 16.6 Regression matrix (91 cells, per-leg verdicts)
 
@@ -1359,6 +1367,13 @@ No production code was changed to make a cell pass. Each of these is asserted as
    normal to the face, which then trips the plane check — hence the tube cap cells use world
    **X**, not world Y (the tube axis is Y). Combo index 0 is a mouse pick and is not drivable
    headlessly.
+7. **Pull on a cylindrical wall left split by the OCCT 7.6.3 reconstruction path.** After a
+   Move Face cap commit on a cylinder primitive, OCCT 7.6.3 keeps the seam split, so the wall
+   face is a half-cylinder: `recognizePullPrimitive` rejects it and `startPrimitivePull` refuses
+   through the boss probe ("Removing the current boss did not recover a certified support solid"),
+   while OCCT 7.9.3 merges the seam and the same Pull commits. The cell is gated on
+   `OCC_VERSION_HEX >= 0x070900` and asserts both sides; the capability gap on the CI OCCT
+   version stays open.
 7. **Delete Face on a hole or bore wall fills it.** Volume grows by the bore volume
    (obround R10×20: 6283.185; tube R40×20: 100530.965) on every route tested, and the result
    certifies within 1e-6 even where the Boolean source does not. This is asserted as current
@@ -1387,8 +1402,24 @@ the **split-retaining** path. The matrix does not touch seam merging directly, b
 cylinder and tube cells run through `BRepReconstruction` on both sides, so CI is the only
 evidence for the split-retaining side of these legs. `command-panel-cross-screen` is registered
 locally (Qt >= 6.11) and gated out on CI; `experimental-whole-section-lines` and
-`move-face-box-shadow-observation` are also not in the CI image. CI has **not** been run for
-this branch yet — see 16.11.
+`move-face-box-shadow-observation` are also not in the CI image.
+
+CI ran for this branch (PR #84, run 46172102895, job 141062596273, 32m41s): **158/160 passed**.
+The two failures were `source-independence-primitives` and its `-hidpi` variant, both on the
+single cell `cylinder Pull radius +5`. Root cause, read from the CI log: the preceding
+`cylinder Move Face cap +10` commit reconstructs the cylinder, and on OCCT 7.6.3 the
+reconstruction keeps the seam split, so the wall face picked afterwards is a half-cylinder
+that `recognizePullPrimitive` does not accept; `startPrimitivePull` then falls through to
+the boss probe in `CylindricalMoveGeometry::resizeRadius` and refuses with
+"Removing the current boss did not recover a certified support solid." On OCCT 7.9.3 the
+same cell commits with delta 120165.919. The cell is now gated on
+`OCC_VERSION_HEX >= 0x070900` and asserts each side strictly: accept with the exact volume
+delta, or refuse with that exact message and a byte-identical source. On the 7.6.3 side the
+primitives leg reports 9 accept / 7 refuse and 220 checks instead of 10 / 6 / 230.
+
+This is a capability gap on the CI OCCT version, not a test artefact: **Pull on a cylindrical
+wall that was produced by a Move Face commit works on OCCT >= 7.9.0 and is refused on OCCT
+7.6.3.** No production code was changed to close it.
 
 ### 16.10 Remaining manual acceptance
 
@@ -1399,10 +1430,13 @@ reproduction. The `-hidpi` legs only re-run the same headless scenario at `QT_SC
 
 ### 16.11 Exact next recommended development step
 
-Open the PR for this branch and let CI run the 160 CI-visible tests on OCCT 7.6.3; the split-retaining
-side of the 16 legs is the missing evidence. Then take the functional expansion of Move /
-Rotate / Delete Face in the order the refusal list above suggests: (1) the silent hidden-Part
-refusal message, (2) Delete Face on a hole wall so it does not fill unrelated material,
-(3) cylindrical walls carrying circular Fillets, (4) elliptical caps, (5) the tangent-Fuse
-tolerance route. P3B sign-off, spline-hole stages and v0.5.8 Advanced Hole Editing stay behind
-those gates. Merging PRs remains the maintainer's action only.
+PR #84 is open and CI has run on it once: 158/160, with the single OCCT 7.6.3 divergence in
+`cylinder Pull radius +5` now version-gated (see 16.9). The outstanding evidence is the CI
+re-run of PR #84 after that gate, which is the only execution of the split-retaining side of
+the 16 legs. Then take the functional expansion of Move / Rotate / Delete Face in the order
+the refusal list above suggests: (1) the silent hidden-Part refusal message, (2) Delete Face
+on a hole wall so it does not fill unrelated material, (3) cylindrical walls carrying circular
+Fillets, (4) elliptical caps, (5) the tangent-Fuse tolerance route, (6) Pull on a cylindrical
+wall left split by the OCCT 7.6.3 reconstruction path. P3B sign-off, spline-hole stages and
+v0.5.8 Advanced Hole Editing stay behind those gates. Merging PRs remains the maintainer's
+action only.
