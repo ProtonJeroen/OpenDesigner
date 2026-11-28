@@ -35,6 +35,7 @@ private:
     friend struct DeletePartSessionTest;
     friend struct ActivePartSessionTest;
     friend struct WorkplaneReferenceSessionTest;
+    friend struct SourceIndependenceTest;
     bool maybeSave();
     bool saveDocument();
     bool saveDocumentAs();

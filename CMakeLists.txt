@@ -530,6 +530,36 @@ if(OPENDESIGNER_BUILD_TESTS)
     set_tests_properties(edge-blend-feature-sessions PROPERTIES TIMEOUT 120)
 endif()
 
+# v0.5.7 source-independence regression matrix. Each scenario leg is registered
+# separately so a single creation route failing is reportable on its own. The
+# -hidpi legs repeat the same scenario at QT_SCALE_FACTOR=2. TIMEOUT budgets come
+# from measured wall-clock on this worktree (OCCT 7.9.x, DISPLAY=:0): the slowest
+# leg is extrusions at 12.6 s standard and 15.4 s HiDPI, persistence 3.5 s and
+# refusals 1.9 s; budgets are 60 s / 30 s, i.e. 4x the measured worst case,
+# matching the budgets used by the neighbouring geometry legs.
+if(OPENDESIGNER_BUILD_TESTS)
+    target_sources(OpenDesignerSelectionContextTests PRIVATE tests/SourceIndependenceTest.cpp)
+    add_test(NAME source-independence-primitives COMMAND OpenDesignerSelectionContextTests --si-primitives)
+    add_test(NAME source-independence-primitives-hidpi COMMAND OpenDesignerSelectionContextTests --si-primitives)
+    add_test(NAME source-independence-extrusions COMMAND OpenDesignerSelectionContextTests --si-extrusions)
+    add_test(NAME source-independence-extrusions-hidpi COMMAND OpenDesignerSelectionContextTests --si-extrusions)
+    add_test(NAME source-independence-blends COMMAND OpenDesignerSelectionContextTests --si-blends)
+    add_test(NAME source-independence-blends-hidpi COMMAND OpenDesignerSelectionContextTests --si-blends)
+    add_test(NAME source-independence-revolutions COMMAND OpenDesignerSelectionContextTests --si-revolutions)
+    add_test(NAME source-independence-revolutions-hidpi COMMAND OpenDesignerSelectionContextTests --si-revolutions)
+    add_test(NAME source-independence-booleans COMMAND OpenDesignerSelectionContextTests --si-booleans)
+    add_test(NAME source-independence-booleans-hidpi COMMAND OpenDesignerSelectionContextTests --si-booleans)
+    add_test(NAME source-independence-persistence COMMAND OpenDesignerSelectionContextTests --si-persistence)
+    add_test(NAME source-independence-persistence-hidpi COMMAND OpenDesignerSelectionContextTests --si-persistence)
+    add_test(NAME source-independence-transforms COMMAND OpenDesignerSelectionContextTests --si-transforms)
+    add_test(NAME source-independence-transforms-hidpi COMMAND OpenDesignerSelectionContextTests --si-transforms)
+    add_test(NAME source-independence-refusals COMMAND OpenDesignerSelectionContextTests --si-refusals)
+    add_test(NAME source-independence-refusals-hidpi COMMAND OpenDesignerSelectionContextTests --si-refusals)
+    set_tests_properties(source-independence-primitives source-independence-primitives-hidpi source-independence-extrusions source-independence-extrusions-hidpi source-independence-blends source-independence-blends-hidpi source-independence-revolutions source-independence-revolutions-hidpi source-independence-booleans source-independence-booleans-hidpi source-independence-transforms source-independence-transforms-hidpi PROPERTIES TIMEOUT 60)
+    set_tests_properties(source-independence-persistence source-independence-persistence-hidpi source-independence-refusals source-independence-refusals-hidpi PROPERTIES TIMEOUT 30)
+    set_tests_properties(source-independence-primitives-hidpi source-independence-extrusions-hidpi source-independence-blends-hidpi source-independence-revolutions-hidpi source-independence-booleans-hidpi source-independence-persistence-hidpi source-independence-transforms-hidpi source-independence-refusals-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2")
+endif()
+
 # Isolated F2.9G.2 sweep-clearance experiment; no production routing or eligibility.
 if(OPENDESIGNER_BUILD_TESTS)
     add_executable(OpenDesignerSweepClearanceExperiment tests/experimental/PlanarSweepClearanceExperiment.cpp)
