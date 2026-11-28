@@ -103,6 +103,25 @@ therefore not evidence for the CI toolchain, and vice versa.
 
 **Qt/KDE:** native command-panel coordinates can differ from QWidget logical coordinates, especially under Wayland/XWayland and multi-monitor HiDPI. Distinguish test-fixture placement fixes from production cross-screen correctness. `docs/V049_INTEGRATION_REVIEW.md` explicitly leaves real cross-screen acceptance pending.
 
+**Source-independent equivalence (2026-11-28, `tests/SourceIndependenceTest.cpp`):** compare
+certified outcomes across creation routes — `BRepCertification::singleSolid`/`withinTolerance` at
+1e-6, `BRepReconstruction::equivalent`, analytic volume, a 343-point occupancy grid and
+`preservedFace` — never internal OCCT topology. Byte-exact `BRepTools::Write` stamps are only
+valid for Undo and refusal atomicity. Load-bearing production semantics observed in code:
+`duplicateSelectedParts` (src/CadViewport.cpp:979) keeps the source B-Rep and applies a 25 mm
+world-X placement offset to `orientation`, never baking it into the shape; `importShape` replaces
+the whole scene, so Part indices reset; `FaceTransformGeometry::draft` (src/FaceTransformGeometry.cpp:89)
+refuses unless the axis location lies in the face plane and its direction is perpendicular to
+the face normal, and `CadViewport::chooseFaceRotationAxis` leaves the default X axis when the
+requested world axis is normal to the face; Delete Face on a hole or bore wall **fills** it,
+increasing volume by the bore volume.
+
+**Test environment:** GUI integration tests run against the live KDE desktop (`DISPLAY=:0`) fail
+on window placement and keyboard focus (`test keyboard focus unavailable`, command-panel anchor
+timeouts) rather than on geometry. Use `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX"`
+for full-suite claims, and never report those six failures as regressions without re-running them
+under Xvfb.
+
 **Private fixtures:** locally supplied `.odc` crash/geometry cases may be untracked and confidential. Never commit, delete, alter or publish them. Use generated fixtures or explicit opt-in paths for regression replay.
 
 ## 7. Build and verification
@@ -120,14 +139,17 @@ initial full suite with failures, corrected targeted reruns, and 86 cases with p
 `60d4bccc16efef762f01f099a1a850151e8cb020`); its 88/88 figure belongs to that PR's own run.
 Never combine these figures as if they were the same run.
 
-Current baseline evidence for PR #79, read from GitHub Actions (not re-executed locally in the
-documentation session that recorded it): PR head `63ff9a6` run `45071533024` was green with
-`100% tests passed, 0 tests failed out of 142`; `develop` `fb370e5` run `45172009344` failed
-with `141/142` because `rotation-pivot` hit its 60 s `TIMEOUT` at 60.03 s. The two trees are
-byte-identical (`git diff --name-only fb370e5 63ff9a6` is empty), so the failure is a timing
-flake, not a merge regression. `CMakeLists.txt` registers 144 tests; CI runs 142 because
-`command-panel-cross-screen` (Qt >= 6.11) and `experimental-whole-section-lines`
-(Boost.Multiprecision) are gated out.
+PR #79's CI evidence (run `45071533024` green at `0 tests failed out of 142`, and `develop`
+`fb370e5` run `45172009344` failing only because `rotation-pivot` hit its 60 s `TIMEOUT` at
+60.03 s) is **historical**: the registered-test count has moved since. As of 2026-11-28
+`CMakeLists.txt` has 162 `add_test(` calls and 163 test names (the Fillet/Chamfer `foreach`
+turns one call into two names), 162 names register locally because
+`move-face-box-shadow-observation` is gated off by default, and CI runs 160 because
+`command-panel-cross-screen` (Qt >= 6.11), `experimental-whole-section-lines`
+(Boost.Multiprecision headers) and `move-face-box-shadow-observation`
+(`OPENDESIGNER_ENABLE_BOX_SHADOW`, default `OFF`) are gated out of the CI image.
+Recount from `CMakeLists.txt` and `ctest --test-dir build -N` before quoting any count: the
+142/144 figures above belong to the 2026-11-23 tree.
 
 ## 8. Historical development timeline (high level)
 - v0.1: Qt/OCCT viewer, browser, box and Linux CI.
@@ -146,10 +168,10 @@ flake, not a merge regression. `CMakeLists.txt` registers 144 tests; CI runs 142
   released version** (`project(OpenDesigner VERSION 0.5.6)`).
 - v0.5.7 (PR #79, merged 2026-11-23 as `fb370e5`, unreleased): shared B-Rep reconstruction
   modules, F2.9G.5A stacked-cylinder seam unification, provisional pipeline, test-harness
-  repairs.
-- v0.5.7 (PR #79, merged 2026-11-23 as `fb370e5`, unreleased): shared B-Rep reconstruction
-  modules, F2.9G.5A stacked-cylinder seam unification, provisional pipeline, test-harness
-  repairs.
+  repairs. Follow-ups merged by 2026-11-28: PR #81 (`064194e`, `rotation-pivot` CTest budget),
+  PR #82 (`020a6e4`, legacy `.odc` compatibility for F2.9G.5A) and PR #83 (`14f524b`, one
+  shared import-side schema predicate). The source-independence regression matrix is an
+  open PR against `develop`.
 
 Read milestone-specific documents before converting this timeline into detailed release claims. Old milestone labels in `docs/ROADMAP.md` are historical, not semantic versioning guarantees.
 
@@ -173,16 +195,20 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 
 ## 12. Immediate next investigation
 `docs/LOCAL_AI_PROGRESS.md` is the current snapshot; read its last section first. As of 2026-11-28
-`origin/develop` HEAD is `020a6e4` (PR #82, legacy `.odc` compatibility for F2.9G.5A); the
-shared-schema-predicate refactor is merged there. The import-side follow-up is on `refactor/native-document-import-schema-gate` (`6bd589f` + `8daebc5` +
-`3227bac`) as **PR #83**, CI green at 144/144 on OCCT 7.6.3, mergeable but not merged — merging PRs is
-not authorized by the standing rules.
-Open items in priority order: (1) the v0.5.7 acceptance and release gates still open in
-`docs/ROADMAP.md`, including the Fedora KDE manual rounds for the shared pipeline; (2) the v0.5.8
-Advanced Hole Editing track (circular cylindrical hole recognition, then Resize, Move and Delete
-from the current B-Rep only); (3) the registered tests that declare no `TIMEOUT` — recount from
-`CMakeLists.txt`, do not trust a cached count; (4) the stale `v0.5.6` product string in the CI
-artifact README text. The `rotation-pivot` 60 s CI timeout is resolved: `CMakeLists.txt:298`
+`origin/develop` HEAD is `14f524b` — PR #82 (legacy `.odc` compatibility for F2.9G.5A, `020a6e4`)
+and PR #83 (shared import-side schema predicate) are both merged into `develop` by the maintainer.
+The source-independence regression matrix is on `feature/v0.5.7-source-independent-regression-matrix`
+as an open PR against `develop`; merging PRs is not authorized by the standing rules.
+Open items in priority order: (1) the **functional expansion of Move / Rotate / Delete Face**
+listed in `docs/ROADMAP.md`, which the matrix now pins as concrete refusal boundaries
+(cylindrical walls carrying circular Fillets, elliptical caps, toroidal blend transitions
+without a certified recipe, the tangent-Fuse Boolean at 3.688e-05 source tolerance, reversed-orientation
+solids, silent hidden-Part refusals) and which must stay in the v0.5.7 sequence **before** release;
+(2) the remaining v0.5.7 acceptance gates: P3B review/sign-off, spline profiles with one and
+two circular through-holes, and the physical Fedora KDE/Wayland and HiDPI manual rounds; (3) the
+v0.5.8 Advanced Hole Editing track (circular cylindrical hole recognition, then Resize, Move and
+Delete from the current B-Rep only); (4) the stale `v0.5.6` product string in the CI artifact
+README text. The `rotation-pivot` 60 s CI timeout is resolved: `CMakeLists.txt:298`
 sets `TIMEOUT 120` with the measured 58.35 s / 60.03 s evidence in the comment above it.
 No implementation work is authorized merely by reading this handover.
 
