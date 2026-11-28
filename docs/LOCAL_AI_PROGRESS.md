@@ -1304,6 +1304,8 @@ gh pr checks 84                            # linux: fail, 32m41s → 158/160
 gh run view --job 141062596273 --log       # 2 failures: source-independence-primitives(-hidpi), one cell
 cmake --build . --target OpenDesignerSelectionContextTests -j4   # exit 0, 6.85 s after the version gate
 xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -R 'source-independence' -j2  # 16/16 PASS, 33.65 s
+gh pr checks 84                            # run 2: linux pass, 24m10s
+gh run view --job 141076649255 --log      # 100% tests passed, 0 failed out of 160; 934.90 s
 ```
 
 Counts, reported separately: **registered** 162 names (163 possible, `move-face-box-shadow-observation`
@@ -1312,10 +1314,11 @@ gated off by `OPENDESIGNER_ENABLE_BOX_SHADOW=OFF`); **executed** 162; **passed**
 **excluded** 1 name never registered, plus the two further names CI gates out
 (`command-panel-cross-screen`, `experimental-whole-section-lines`) → CI runs 160.
 Matrix totals from the `LEG;` lines: 1244 checks, 0 failures, 91 rows.
-CI counts for PR #84, first run: **registered** 160, **executed** 160, **passed** 158, **failed**
-2, **excluded** 3 names (`command-panel-cross-screen`, `experimental-whole-section-lines`,
-`move-face-box-shadow-observation`). The CI re-run after the version gate is the outstanding
-evidence — see 16.11.
+CI counts for PR #84, run 1 (job 141062596273, 1316.31 s ctest): **registered** 160, **executed**
+160, **passed** 158, **failed** 2, **excluded** 3 names (`command-panel-cross-screen`,
+`experimental-whole-section-lines`, `move-face-box-shadow-observation`). Run 2 after the version
+gate (job 141076649255, 24m10s wall, 934.90 s ctest): **160/160 passed, 0 failed**, with all 16
+source-independence legs green on OCCT 7.6.3 and the worst leg at 16.48 s against TIMEOUT 60.
 
 ### 16.6 Regression matrix (91 cells, per-leg verdicts)
 
@@ -1415,7 +1418,9 @@ the boss probe in `CylindricalMoveGeometry::resizeRadius` and refuses with
 same cell commits with delta 120165.919. The cell is now gated on
 `OCC_VERSION_HEX >= 0x070900` and asserts each side strictly: accept with the exact volume
 delta, or refuse with that exact message and a byte-identical source. On the 7.6.3 side the
-primitives leg reports 9 accept / 7 refuse and 220 checks instead of 10 / 6 / 230.
+cell takes the refusal branch, so that leg has one fewer accepted operation and one more
+pinned refusal than locally; the exact 7.6.3 check count is not printed because ctest hides
+the output of passing tests.
 
 This is a capability gap on the CI OCCT version, not a test artefact: **Pull on a cylindrical
 wall that was produced by a Move Face commit works on OCCT >= 7.9.0 and is refused on OCCT
@@ -1430,13 +1435,14 @@ reproduction. The `-hidpi` legs only re-run the same headless scenario at `QT_SC
 
 ### 16.11 Exact next recommended development step
 
-PR #84 is open and CI has run on it once: 158/160, with the single OCCT 7.6.3 divergence in
-`cylinder Pull radius +5` now version-gated (see 16.9). The outstanding evidence is the CI
-re-run of PR #84 after that gate, which is the only execution of the split-retaining side of
-the 16 legs. Then take the functional expansion of Move / Rotate / Delete Face in the order
-the refusal list above suggests: (1) the silent hidden-Part refusal message, (2) Delete Face
-on a hole wall so it does not fill unrelated material, (3) cylindrical walls carrying circular
-Fillets, (4) elliptical caps, (5) the tangent-Fuse tolerance route, (6) Pull on a cylindrical
-wall left split by the OCCT 7.6.3 reconstruction path. P3B sign-off, spline-hole stages and
-v0.5.8 Advanced Hole Editing stay behind those gates. Merging PRs remains the maintainer's
-action only.
+PR #84 is open and CI is green on it: run 2 after the version gate is **160/160** on OCCT 7.6.3
+(job 141076649255), so both sides of the seam gate now have executed evidence for the 16 legs.
+What is still missing is manual, not automated: the physical Fedora KDE/Wayland and HiDPI rounds,
+real mouse-driven Rotate Face axis picking, and the user's rounded-extrusion-with-hole
+reproduction. The next development step is therefore the functional expansion of Move /
+Rotate / Delete Face in the order the refusal list above suggests: (1) the silent hidden-Part
+refusal message, (2) Delete Face on a hole wall so it does not fill unrelated material,
+(3) cylindrical walls carrying circular Fillets, (4) elliptical caps, (5) the tangent-Fuse
+tolerance route, (6) Pull on a cylindrical wall left split by the OCCT 7.6.3 reconstruction
+path. P3B sign-off, spline-hole stages and v0.5.8 Advanced Hole Editing stay behind those
+gates. Merging PRs remains the maintainer's action only.

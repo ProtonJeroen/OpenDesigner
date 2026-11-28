@@ -203,8 +203,9 @@ has run CI once on OCCT 7.6.3: **158/160**, the two failures being `source-indep
 and its `-hidpi` variant on one cell. That cell is now gated on `OCC_VERSION_HEX >= 0x070900`:
 on the split-retaining path a Move Face cap commit leaves a seam-split half-wall that
 `recognizePullPrimitive` rejects, so Pull on that wall refuses on 7.6.3 and commits on 7.9.3.
-The CI re-run after that gate is the outstanding evidence, and the 7.6.3 capability gap itself
-is an open item.
+PR #84 CI is now green: run 2 after that gate is **160/160** on OCCT 7.6.3 (job 141076649255),
+so both sides of the seam gate have executed evidence; the 7.6.3 capability gap itself is an
+open item.
 Open items in priority order: (1) the **functional expansion of Move / Rotate / Delete Face**
 listed in `docs/ROADMAP.md`, which the matrix now pins as concrete refusal boundaries
 (cylindrical walls carrying circular Fillets, elliptical caps, toroidal blend transitions
