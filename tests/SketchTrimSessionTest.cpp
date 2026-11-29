@@ -16,6 +16,7 @@
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <TopExp_Explorer.hxx>
+#include <StdSelect_BRepOwner.hxx>
 #include <TColStd_ListOfInteger.hxx>
 #include <algorithm>
 #include <BRepAdaptor_Curve.hxx>
@@ -26,6 +27,7 @@
 
 namespace {
 void check(bool ok,const char* why) {if(!ok) throw std::runtime_error(why);}
+void check(bool ok,const std::string& why) {if(!ok) throw std::runtime_error(why);}
 void key(QWidget* widget,int code) {QKeyEvent event(QEvent::KeyPress,code,Qt::NoModifier);QApplication::sendEvent(widget,&event);}
 }
 struct SketchTrimSessionTest {
@@ -188,6 +190,42 @@ struct SketchTrimSessionTest {
             QMouseEvent press(QEvent::MouseButtonPress,at,QPointF(v.mapToGlobal(rounded)),Qt::LeftButton,Qt::LeftButton,modifiers);QApplication::sendEvent(&v,&press);
             QMouseEvent release(QEvent::MouseButtonRelease,at,QPointF(v.mapToGlobal(rounded)),Qt::LeftButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&release);
         };
+        // Which pick won, and in which pixel space, is the only way to tell a
+        // HiDPI coordinate defect from a genuine selection-mode regression.
+        const auto shapeName=[](const TopoDS_Shape& shape){
+            if(shape.IsNull()) return QStringLiteral("null");
+            switch(shape.ShapeType()){
+            case TopAbs_FACE: return QStringLiteral("face");
+            case TopAbs_EDGE: return QStringLiteral("edge");
+            case TopAbs_VERTEX: return QStringLiteral("vertex");
+            default: return QStringLiteral("other");
+            }
+        };
+        const auto describe=[&](const char* label,const gp_Pnt& point){
+            double x=0,y=0;v.projectLogical(point,x,y);
+            Standard_Integer px=0,py=0;v.view_->Convert(point.X(),point.Y(),point.Z(),px,py);
+            const auto aim=CadViewport::toDevicePixelAtF(QPointF(x,y),v.devicePixelRatioF());
+            QString selected;
+            for(v.context_->InitSelected();v.context_->MoreSelected();v.context_->NextSelected()){
+                const auto owner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->SelectedOwner());
+                selected+=owner.IsNull()?QStringLiteral("raw "):shapeName(owner->Shape())+QStringLiteral(" ");
+            }
+            const auto detected=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
+            const auto kind=v.selectionContext().kind;
+            const char* kindName[]={"None","Parts","Faces","Edges","Constructions","Sketches"};
+            return QString(label)
+                +" at ("+QString::number(point.X())+","+QString::number(point.Y())+","+QString::number(point.Z())+")"
+                +" kind="+QString(kindName[(int)kind])
+                +" selected=["+selected+"] nb="+QString::number(v.context_->NbSelected())
+                +" detected="+(detected.IsNull()?QStringLiteral("null"):shapeName(detected->Shape()))
+                +" aimLogical="+QString("%1,%2").arg(x,0,'f',2).arg(y,0,'f',2)
+                +" aimDevice="+QString("%1,%2").arg(aim.x()).arg(aim.y())
+                +" projected="+QString("%1,%2").arg(px).arg(py)
+                +" widget="+QString("%1x%2").arg(v.width()).arg(v.height())
+                +" ratio="+QString::number(v.devicePixelRatioF(),'f',2)
+                +" window="+QString("%1x%2").arg(v.deviceWindowPixelSize(v.size(),v.devicePixelRatioF()).width()).arg(v.deviceWindowPixelSize(v.size(),v.devicePixelRatioF()).height())
+                +" pixelTolerance="+QString::number(v.context_->PixelTolerance());
+        };
         for(const auto* command:{"sketch.trim","sketch.extend","sketch.overdraw"}) {
             auto snapshot=fixture();snapshot.constructions[0].frame=gp_Ax3(gp_Pnt(0,0,80),gp_Dir(0,0,1),gp_Dir(1,0,0));snapshot.sketchEntities[0].role=Sketch::Role::Construction;
             NativePartState box;box.id="box";box.name="Picker target";box.shape=BRepPrimAPI_MakeBox(100,80,60).Shape();snapshot.parts={box};import(w,snapshot);
@@ -200,9 +238,9 @@ struct SketchTrimSessionTest {
             else {click(v,{-20,0});click(v,{0,0});}
             check(v.commandSession_->valid,"picker-restoration fixture has no active preview");
             v.endSketchEditing();clean(v);available(w,false);v.view_->SetProj(V3d_Zpos);v.fitAll();QApplication::processEvents();
-            v.selectParts({});pointer({50,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Faces,"Face picking not restored after Sketch command");
-            v.selectParts({});pointer({100,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Edges,"Edge picking not restored after Sketch command");
-            pointer({50,40,60},Qt::AltModifier);check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Parts,"Alt Part picking not restored after Sketch command");
+            v.selectParts({});pointer({50,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Faces,"Face picking not restored after Sketch command; "+describe("face probe",{50,40,60}).toStdString());
+            v.selectParts({});pointer({100,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Edges,"Edge picking not restored after Sketch command; "+describe("edge probe",{100,40,60}).toStdString());
+            pointer({50,40,60},Qt::AltModifier);check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Parts,"Alt Part picking not restored after Sketch command; "+describe("alt part probe",{50,40,60}).toStdString());
         }
         v.selectParts({});
     }
