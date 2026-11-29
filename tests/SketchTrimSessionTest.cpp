@@ -16,6 +16,8 @@
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <TopExp_Explorer.hxx>
+#include <Bnd_Box.hxx>
+#include <BRepBndLib.hxx>
 #include <StdSelect_BRepOwner.hxx>
 #include <TColStd_ListOfInteger.hxx>
 #include <algorithm>
@@ -23,6 +25,7 @@
 #include <Image_AlienPixMap.hxx>
 #include <TopoDS.hxx>
 #include <cmath>
+#include <cstdio>
 #include <stdexcept>
 
 namespace {
@@ -226,6 +229,30 @@ struct SketchTrimSessionTest {
                 +" window="+QString("%1x%2").arg(v.deviceWindowPixelSize(v.size(),v.devicePixelRatioF()).width()).arg(v.deviceWindowPixelSize(v.size(),v.devicePixelRatioF()).height())
                 +" pixelTolerance="+QString::number(v.context_->PixelTolerance());
         };
+        // Sensitivity band around the silhouette edge: which candidate wins a
+        // fraction of a device pixel either side of the projected edge line.
+        const auto probeDiagnostics=[&](int toleranceBefore){
+            const auto kindAt=[&](const gp_Pnt& point){
+                v.selectParts({});pointer(point);
+                const auto kind=v.selectionContext().kind;
+                const char* kindName[]={"None","Parts","Faces","Edges","Constructions","Sketches"};
+                const auto owner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
+                QString extent=QStringLiteral("n/a");
+                if(!owner.IsNull()) {
+                    Bnd_Box bounds;BRepBndLib::Add(owner->Shape(),bounds);
+                    if(!bounds.IsVoid()) extent=QString::number(bounds.CornerMin().Z(), 'f', 1)+","+QString::number(bounds.CornerMax().Z(), 'f', 1);
+                }
+                return QString(kindName[(int)kind])+" z=["+extent+"]";
+            };
+            const int toleranceAfter=v.context_->PixelTolerance();
+            const int computedAperture=qMax(1,qRound(4.0*v.devicePixelRatioF()));
+            QString sweep;
+            for(double offset=-0.6;offset<=0.61;offset+=0.2) sweep+=" x+"+QString::number(offset,'f',1)+"="+kindAt(gp_Pnt(100+offset,40,60))+";";
+            return QStringLiteral(" computedAperture=")+QString::number(computedAperture)
+                +" tolBefore="+QString::number(toleranceBefore)
+                +" tolAfter="+QString::number(toleranceAfter)
+                +sweep;
+        };
         for(const auto* command:{"sketch.trim","sketch.extend","sketch.overdraw"}) {
             auto snapshot=fixture();snapshot.constructions[0].frame=gp_Ax3(gp_Pnt(0,0,80),gp_Dir(0,0,1),gp_Dir(1,0,0));snapshot.sketchEntities[0].role=Sketch::Role::Construction;
             NativePartState box;box.id="box";box.name="Picker target";box.shape=BRepPrimAPI_MakeBox(100,80,60).Shape();snapshot.parts={box};import(w,snapshot);
@@ -239,7 +266,13 @@ struct SketchTrimSessionTest {
             check(v.commandSession_->valid,"picker-restoration fixture has no active preview");
             v.endSketchEditing();clean(v);available(w,false);v.view_->SetProj(V3d_Zpos);v.fitAll();QApplication::processEvents();
             v.selectParts({});pointer({50,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Faces,"Face picking not restored after Sketch command; "+describe("face probe",{50,40,60}).toStdString());
-            v.selectParts({});pointer({100,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Edges,"Edge picking not restored after Sketch command; "+describe("edge probe",{100,40,60}).toStdString());
+            v.selectParts({});const auto toleranceBefore=v.context_->PixelTolerance();pointer({100,40,60});
+            const auto restoredKind=v.selectionContext().kind;
+            const auto edgeDescribe=describe("edge probe",{100,40,60});
+            const auto edgeDiagnostics=probeDiagnostics(toleranceBefore);
+            const auto edgeReport=edgeDescribe+edgeDiagnostics;
+            std::fprintf(stderr,"edge probe diagnostics: %s\n",edgeReport.toStdString().c_str());
+            check(restoredKind==CadViewport::SelectionContext::Kind::Edges,"Edge picking not restored after Sketch command; "+edgeReport.toStdString());
             pointer({50,40,60},Qt::AltModifier);check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Parts,"Alt Part picking not restored after Sketch command; "+describe("alt part probe",{50,40,60}).toStdString());
         }
         v.selectParts({});
