@@ -248,6 +248,7 @@ private:
     friend struct DeletePartSessionTest;
     friend struct EdgeBlendSessionTest;
     friend struct WorkplaneReferenceSessionTest;
+    friend struct SourceIndependenceTest;
     struct SelectedEdge { size_t partIndex; TopoDS_Edge edge; };
     void activateAutomaticSelection(bool parts=false);
     void configureSelectionHighlights();

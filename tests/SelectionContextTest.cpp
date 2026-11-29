@@ -501,6 +501,14 @@ void runSelectionContours();
 void runWorkplaneReferenceSessions();
 void runWorkplaneVisibilitySessions();
 void runMoveFaceByPointsSessions();
+void runSourceIndependencePrimitives();
+void runSourceIndependenceExtrusions();
+void runSourceIndependenceBlends();
+void runSourceIndependenceRevolutions();
+void runSourceIndependenceBooleans();
+void runSourceIndependencePersistence();
+void runSourceIndependenceTransforms();
+void runSourceIndependenceRefusals();
 int main(int argc,char** argv) {
 #if defined(Q_OS_LINUX)
     if(qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && !qEnvironmentVariableIsEmpty("DISPLAY"))qputenv("QT_QPA_PLATFORM","xcb");
@@ -512,6 +520,14 @@ int main(int argc,char** argv) {
         else if(app.arguments().contains("--workplane-references")) runWorkplaneReferenceSessions();
         else if(app.arguments().contains("--workplane-visibility")) runWorkplaneVisibilitySessions();
         else if(app.arguments().contains("--move-by-points")) runMoveFaceByPointsSessions();
+        else if(app.arguments().contains("--si-primitives")) runSourceIndependencePrimitives();
+        else if(app.arguments().contains("--si-extrusions")) runSourceIndependenceExtrusions();
+        else if(app.arguments().contains("--si-blends")) runSourceIndependenceBlends();
+        else if(app.arguments().contains("--si-revolutions")) runSourceIndependenceRevolutions();
+        else if(app.arguments().contains("--si-booleans")) runSourceIndependenceBooleans();
+        else if(app.arguments().contains("--si-persistence")) runSourceIndependencePersistence();
+        else if(app.arguments().contains("--si-transforms")) runSourceIndependenceTransforms();
+        else if(app.arguments().contains("--si-refusals")) runSourceIndependenceRefusals();
         else if(app.arguments().contains("--automatic-selection")) SelectionContextTest::automatic();
         else if(app.arguments().contains("--edge-blend-features")) runEdgeBlendFeatureSessions();
         else if(app.arguments().contains("--direct-modeling-recovery")) runDirectModelingRecovery();

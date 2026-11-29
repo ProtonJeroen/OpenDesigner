@@ -1098,24 +1098,59 @@ Details: [shared B-Rep architecture](SHARED_BREP_RECONSTRUCTION.md),
   `ModelingOperation`. Identify transferable algorithms and duplicated
   recognition, adjacency, certification and topology-mapping logic; migrate
   incrementally with compatibility tests instead of wholesale rewrites.
-- [ ] Independently test each supported operation on equivalent current B-Reps
+- [x] Independently test each supported operation on equivalent current B-Reps
   from different creation routes (Sketch Extrude/Remove Material, Booleans,
   imported B-Reps when available), without reliance on feature-history tags.
+  Delivered as the `source-independence-*` matrix: 8 scenario legs plus 8 HiDPI
+  legs, 91 pinned cells, 1184 assertions, each cell comparing certified
+  geometric outcomes rather than internal OCCT topology.
 - [ ] Include five synthetic scenario families: (1) six-face box;
   (2) cylinder with/without a hole; (3) elliptical extrusion;
   (4) rounded extrusion with an inner cylindrical hole on oblique Workplanes
   matching the user-reported case; (5) spline-profile extrusion with multiple
   inner wires. Exercise Move Face, Rotate Face, Pull/Resize and Delete Face,
   and distinguish independently certified results from precise safe refusals.
-- [ ] Guard transforms, duplication, reversed edges, different Workplanes,
+  Families 1-4 and a no-hole spline extrusion are covered by the matrix;
+  spline profiles with one or more inner wires stay open in the stages above,
+  so this item remains open until those families are covered.
+- [x] Guard transforms, duplication, reversed edges, different Workplanes,
   HiDPI selection, Save/Open, Undo/Redo, stale references and failure atomicity.
   Track coverage *by operation and geometry family*, not a single feature-wide
   PASS label; avoid promising unsupported general spline-surface reconstruction.
+  Reported per cell with its verdict and refusal reason by the matrix legs
+  `primitives`, `extrusions`, `blends`, `revolutions`, `booleans`,
+  `persistence`, `transforms` and `refusals`. The physical HiDPI and desktop
+  acceptance below is a separate, still-pending gate.
 - [ ] Retain all previously certified special-case behavior while extracting
   reusable infrastructure. Any dropped case is a regression and must be fixed
   before declaring the migration done.
 - [ ] Manual Fedora KDE/Wayland acceptance at 100% and 200%, especially on the
   user's rounded extrusion/hole and rotated Workplane reproduction.
+
+**Source-independence regression matrix (2026-11-28, branch
+`feature/v0.5.7-source-independent-regression-matrix`).** `tests/SourceIndependenceTest.cpp` drives
+the real command sessions on equivalent current B-Reps built by different routes (primitives,
+profile extrusions on a rotated Workplane, in-app extrusion versus imported B-Rep, obround
+prism/assembled/Boolean, revolved tube versus Boolean tube, `BRepAlgoAPI_Cut`/`Fuse` versus
+direct OCCT, native `.odc` Save/Open, placed/rotated/duplicated Parts, reversed orientation,
+stale references, hidden Parts). 16 registered CTest legs (`source-independence-<leg>` and
+`…-hidpi`), 91 cells, 1184 assertions, 0 failures locally at `QT_SCALE_FACTOR=1` and `2`.
+Equivalence is asserted through `BRepCertification`/`BRepReconstruction` (validity, 1e-6
+tolerance ceiling, analytic volume, 343-point material occupancy, preserved unaffected face)
+plus byte-exact stamps only for Undo/refusal atomicity. The matrix is evidence for the
+automated gates above; it does **not** close the manual Fedora KDE/Wayland or physical-HiDPI
+items, and it does not certify the operations listed as refusals below.
+
+Refusal boundaries the matrix pinned as current behaviour (documented, not fixed):
+tangent-Fuse Boolean obround source tolerance 3.688e-05 exceeds the 1e-6 ceiling, so Move
+Face on that route refuses; a reversed-orientation solid refuses instead of being
+normalised; a hidden Part refuses **silently**, with no status message; cylindrical walls
+carrying circular Fillets refuse until the Fillet is removed; elliptical caps refuse Pull
+("adjacent support changes cross section"); a toroidal transition without a certified
+Fillet recipe refuses Move Face and Pull; Rotate Face needs an axis in the face plane,
+and only straight-edge picking (mouse-driven) or a world axis is offered headlessly.
+Delete Face on a hole or bore wall **fills** it (volume grows by the bore volume) on the
+obround and tube fixtures; that is the current certified semantics, asserted as such.
 
 ### Functional expansion of Move / Rotate / Delete Face
 
@@ -1125,6 +1160,18 @@ elliptical/spline profiles, especially flat caps adjacent to noncircular
 extruded side surfaces and inner hole walls. No primitive or Sketch-history
 dependence; the same eligible topology should work after Boolean or STEP
 import. Expand existing certified operations, not parallel command engines.
+
+**Status after the source-independence matrix (2026-11-28):** every item below
+stays open and remains in the v0.5.7 sequence **before** release; the matrix
+records which of these cases currently refuse, it certifies none of them. The
+concrete expansion work it identified: Move/Pull on cylindrical walls that carry
+circular Fillets, Move/Pull on elliptical caps, Move/Delete on toroidal blend
+transitions without a certified recipe, Move Face on a tangent-Fuse Boolean
+whose own tolerance is 3.688e-05, normalising a reversed-orientation solid, and
+a status message for a hidden-Part refusal. The matrix also pinned an OCCT-version
+gap that belongs in the same sequence: Pull on a cylindrical wall that the OCCT
+7.6.3 reconstruction path leaves seam-split after a Move Face commit refuses there,
+while the same Pull commits on OCCT >= 7.9.0.
 
 - [ ] **Move Face**: offset supported planar end faces of arbitrary certified
   extrusions with ellipse/spline outer boundaries and holes, reconstructing
