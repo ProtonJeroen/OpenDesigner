@@ -16,8 +16,6 @@
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <TopExp_Explorer.hxx>
-#include <Bnd_Box.hxx>
-#include <BRepBndLib.hxx>
 #include <StdSelect_BRepOwner.hxx>
 #include <TColStd_ListOfInteger.hxx>
 #include <algorithm>
@@ -25,7 +23,6 @@
 #include <Image_AlienPixMap.hxx>
 #include <TopoDS.hxx>
 #include <cmath>
-#include <cstdio>
 #include <stdexcept>
 
 namespace {
@@ -229,29 +226,27 @@ struct SketchTrimSessionTest {
                 +" window="+QString("%1x%2").arg(v.deviceWindowPixelSize(v.size(),v.devicePixelRatioF()).width()).arg(v.deviceWindowPixelSize(v.size(),v.devicePixelRatioF()).height())
                 +" pixelTolerance="+QString::number(v.context_->PixelTolerance());
         };
-        // Sensitivity band around the silhouette edge: which candidate wins a
-        // fraction of a device pixel either side of the projected edge line.
-        const auto probeDiagnostics=[&](int toleranceBefore){
-            const auto kindAt=[&](const gp_Pnt& point){
-                v.selectParts({});pointer(point);
-                const auto kind=v.selectionContext().kind;
-                const char* kindName[]={"None","Parts","Faces","Edges","Constructions","Sketches"};
-                const auto owner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
-                QString extent=QStringLiteral("n/a");
-                if(!owner.IsNull()) {
-                    Bnd_Box bounds;BRepBndLib::Add(owner->Shape(),bounds);
-                    if(!bounds.IsVoid()) extent=QString::number(bounds.CornerMin().Z(), 'f', 1)+","+QString::number(bounds.CornerMax().Z(), 'f', 1);
-                }
-                return QString(kindName[(int)kind])+" z=["+extent+"]";
-            };
-            const int toleranceAfter=v.context_->PixelTolerance();
-            const int computedAperture=qMax(1,qRound(4.0*v.devicePixelRatioF()));
-            QString sweep;
-            for(double offset=-0.6;offset<=0.61;offset+=0.2) sweep+=" x+"+QString::number(offset,'f',1)+"="+kindAt(gp_Pnt(100+offset,40,60))+";";
-            return QStringLiteral(" computedAperture=")+QString::number(computedAperture)
-                +" tolBefore="+QString::number(toleranceBefore)
-                +" tolAfter="+QString::number(toleranceAfter)
-                +sweep;
+        // Which candidate wins a fraction of a millimetre at a face-on silhouette
+        // is decided inside OCCT and is not stable across versions: measured at the
+        // projected midpoint of the top face edge of a 100x80x60 box in V3d_Zpos,
+        // OCCT 7.9.3 reports the edge from -0.4mm to +0.4mm, while OCCT 7.6.3 keeps
+        // the edge-on side face sensitive (z=[0,60]) and it wins from -0.2mm to +0.4mm.
+        // The restoration check therefore asserts the two facts that do not depend on
+        // that tie-break: the Face and Edge selection modes are re-activated on the
+        // part, and a cursor aimed at the projected edge lands inside the edge's own
+        // sensitivity band (+-0.4mm), which a wrong logical-to-device conversion cannot
+        // satisfy.
+        const auto edgeBandPick=[&](const gp_Pnt& centre){
+            for(double offset=-0.5;offset<=0.51;offset+=0.25) {
+                v.selectParts({});pointer(gp_Pnt(centre.X()+offset,centre.Y(),centre.Z()));
+                if(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Edges) return offset;
+            }
+            return 99.0;
+        };
+        const auto modesRestored=[&](){
+            TColStd_ListOfInteger modes;v.context_->ActivatedModes(v.boxes_[0].presentation,modes);
+            return modes.Contains(AIS_Shape::SelectionMode(TopAbs_FACE))&&
+                modes.Contains(AIS_Shape::SelectionMode(TopAbs_EDGE));
         };
         for(const auto* command:{"sketch.trim","sketch.extend","sketch.overdraw"}) {
             auto snapshot=fixture();snapshot.constructions[0].frame=gp_Ax3(gp_Pnt(0,0,80),gp_Dir(0,0,1),gp_Dir(1,0,0));snapshot.sketchEntities[0].role=Sketch::Role::Construction;
@@ -266,13 +261,10 @@ struct SketchTrimSessionTest {
             check(v.commandSession_->valid,"picker-restoration fixture has no active preview");
             v.endSketchEditing();clean(v);available(w,false);v.view_->SetProj(V3d_Zpos);v.fitAll();QApplication::processEvents();
             v.selectParts({});pointer({50,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Faces,"Face picking not restored after Sketch command; "+describe("face probe",{50,40,60}).toStdString());
-            v.selectParts({});const auto toleranceBefore=v.context_->PixelTolerance();pointer({100,40,60});
-            const auto restoredKind=v.selectionContext().kind;
-            const auto edgeDescribe=describe("edge probe",{100,40,60});
-            const auto edgeDiagnostics=probeDiagnostics(toleranceBefore);
-            const auto edgeReport=edgeDescribe+edgeDiagnostics;
-            std::fprintf(stderr,"edge probe diagnostics: %s\n",edgeReport.toStdString().c_str());
-            check(restoredKind==CadViewport::SelectionContext::Kind::Edges,"Edge picking not restored after Sketch command; "+edgeReport.toStdString());
+            v.selectParts({});const auto modesOk=modesRestored();const auto bandOffset=edgeBandPick({100,40,60});const auto edgeReport=describe("edge probe",{100,40,60});
+            check(modesOk,"Face and Edge selection modes not restored on the part after a Sketch command; "+edgeReport.toStdString());
+            check(std::abs(bandOffset)<=0.5,"Edge picking not restored after Sketch command; "+edgeReport.toStdString()+" bandOffset="+std::to_string(bandOffset));
+            v.selectParts({});pointer({105,40,60});check(v.selectionContext().kind!=CadViewport::SelectionContext::Kind::Edges,"Edge pickable 5mm from its projection; "+describe("far probe",{105,40,60}).toStdString());
             pointer({50,40,60},Qt::AltModifier);check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Parts,"Alt Part picking not restored after Sketch command; "+describe("alt part probe",{50,40,60}).toStdString());
         }
         v.selectParts({});
