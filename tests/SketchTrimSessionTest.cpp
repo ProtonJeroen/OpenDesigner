@@ -178,10 +178,15 @@ struct SketchTrimSessionTest {
     static void pickerRestoration(MainWindow& w) {
         auto& v=*w.viewport_;
         const auto pointer=[&](gp_Pnt p,Qt::KeyboardModifiers modifiers=Qt::NoModifier) {
-            double x,y;v.projectLogical(p,x,y);const QPoint at(qRound(x),qRound(y));
-            QMouseEvent move(QEvent::MouseMove,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::NoButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&move);
-            QMouseEvent press(QEvent::MouseButtonPress,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::LeftButton,modifiers);QApplication::sendEvent(&v,&press);
-            QMouseEvent release(QEvent::MouseButtonRelease,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&release);
+            // Qt delivers the cursor in fractional logical pixels (a 200% display
+            // reports half-pixel positions), so the aim keeps that precision:
+            // rounding to whole logical pixels moves the click by up to one
+            // device pixel, which at a silhouette boundary flips the pick from
+            // the edge to the adjacent face.
+            double x,y;v.projectLogical(p,x,y);const QPointF at(x,y);const QPoint rounded(at.toPoint());
+            QMouseEvent move(QEvent::MouseMove,at,QPointF(v.mapToGlobal(rounded)),Qt::NoButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&move);
+            QMouseEvent press(QEvent::MouseButtonPress,at,QPointF(v.mapToGlobal(rounded)),Qt::LeftButton,Qt::LeftButton,modifiers);QApplication::sendEvent(&v,&press);
+            QMouseEvent release(QEvent::MouseButtonRelease,at,QPointF(v.mapToGlobal(rounded)),Qt::LeftButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&release);
         };
         for(const auto* command:{"sketch.trim","sketch.extend","sketch.overdraw"}) {
             auto snapshot=fixture();snapshot.constructions[0].frame=gp_Ax3(gp_Pnt(0,0,80),gp_Dir(0,0,1),gp_Dir(1,0,0));snapshot.sketchEntities[0].role=Sketch::Role::Construction;

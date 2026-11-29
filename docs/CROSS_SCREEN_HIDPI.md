@@ -200,6 +200,12 @@ changing the model's apparent size. Highlight widths already multiplied by
 `devicePixelRatioF()` and are kept as device-pixel values, not scaled twice.
 The Windows `WNT_Window` branch is untouched and remains unverified.
 
+Aim must stay fractional: `pickAtF(QPointF, bool)` and the ratio-explicit
+`toDevicePixelAtF(QPointF, qreal)` are the pick path, and `pickAt(QPoint, bool)` is only
+the integer convenience wrapper around it. Qt 6 delivers `QMouseEvent::position()` as a
+fractional logical position, and `qRound(x * ratio)` is not invertible for odd device
+pixels, so an integer aim moves the click up to one device pixel.
+
 ### Why the existing automated HiDPI legs could not see it
 
 - The `-hidpi` legs set `QT_SCALE_FACTOR=2`, which does create the 2x physical drawable
@@ -239,6 +245,43 @@ never expose a declared-window versus drawable mismatch. The physical leg
 (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`) and self-skipping with the reason
 printed. It asserts that no quadrant of the real drawable is black, which is the direct
 signature of the lower-left-quarter defect.
+
+### The second-order defect the fix exposed on CI
+
+The first CI round of PR #85 (run `46298597680`, OCCT 7.6.3 / Qt 6.4.2) failed two legs
+that pass on the local OCCT 7.9.3 / Qt 6.11.2 toolchain. Both were consequences of the
+fix, not of the original defect, and both were measured rather than assumed.
+
+**`sketch-curve-workflows-hidpi` — aim quantization.** The session leg failed at
+`tests/SketchTrimSessionTest.cpp:199` ("Edge picking not restored after Sketch command")
+while its DPR 1 twin passed. A temporary probe in the test showed the aim point for
+edge `(100, 40, 60)` of the 100x60x40 box projects to raw device pixel `2087, 439` at
+ratio 2.0. The test fed that through `projectLogical` (logical `1043.5`), rounded to
+`1044`, and the pick re-derived device pixel `2088` — one device pixel away from the
+true projection. Locally the pick still returned the edge; on CI the offset lands on the
+adjacent face at a boundary point. Before the fix this could not happen because OCCT's
+pixel space equalled Qt's logical space, so the round trip was exact. The production
+fix is to preserve Qt's fractional cursor position through the pick (`pickAtF`), used
+at the five mouse-driven pick sites in `src/CadViewport.cpp`; the test now dispatches
+the fractional `QPointF` from `projectLogical` directly instead of rounding it.
+`src/SelectionContext.cpp` keeps the integer wrapper because `QContextMenuEvent` has
+no `position()`.
+
+Deterministic local detector for this class: the `conversions` leg walks the whole
+device-pixel grid for each ratio and requires `toDevicePixelAtF(QPointF(d / ratio, d /
+ratio))` to reproduce `(d, d)`, counting the device pixels an integer aim cannot reach
+and asserting at ratio 2.0 that this count equals `(width + 1) / 2` — half the grid.
+The `picking` leg additionally aims at the raw `view_->Convert` device pixel of the
+longest projected box edge and requires a `TopAbs_EDGE` shape, which is the pick-parity
+assertion that does not depend on the test's own conversion.
+
+**`source-independence-extrusions-hidpi` — timeout.** The leg exceeded its 60 s bound
+(measured 46.85 s on the PR head against 27.65 s on the base develop run). The fix makes
+the HiDPI legs paint the whole device-pixel framebuffer instead of the pre-fix quarter,
+so the bound that was calibrated against the defective render no longer holds under
+`-j2`. The response was to rebalance `set_tests_properties` timeouts only (heavy
+`-hidpi` legs 120 s, lighter legs 60 s, standard legs 30 s); no assertion, tolerance or
+scenario was changed.
 
 ### Manual acceptance procedure (still pending)
 

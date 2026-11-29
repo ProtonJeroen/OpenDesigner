@@ -129,6 +129,22 @@ struct ViewportPixelScalingTest {
                     "selection aperture grows beyond its logical budget");
             require(CadViewport::deviceToleranceAt(4,ratio)>=4,
                     "selection aperture shrinks below its logical size");
+            // A picking aim has to be able to address every device pixel. Qt 6
+            // reports the cursor in fractional logical pixels, so walking the
+            // device grid back through the fractional logical position must
+            // reproduce each coordinate exactly. An aim snapped to whole logical
+            // pixels sits on a 1/ratio grid: at 200% it cannot address odd device
+            // pixels at all, which put a silhouette pick one device pixel off
+            // the cursor and flipped it to the adjacent face on the CI toolchain.
+            int unaddressableByIntegerAim = 0;
+            for(int d=0;d<=device.width();++d) {
+                const qreal logical = d / ratio;
+                require(CadViewport::toDevicePixelAtF(QPointF(logical,logical),ratio)==QPoint(d,d),
+                        "fractional aim does not reproduce the device pixel it was aimed at");
+                if(CadViewport::toDevicePixelAt(QPoint(qRound(logical),qRound(logical)),ratio).x()!=d) ++unaddressableByIntegerAim;
+            }
+            if(ratio==2.0) require(unaddressableByIntegerAim==(device.width()+1)/2,
+                    "integer logical aim no longer misses half the device grid at 200%");
         }
     }
 
@@ -292,6 +308,34 @@ struct ViewportPixelScalingTest {
                 "four logical pixel aperture not honoured at this ratio");
         require(!detectsAt(QPoint(qRound(mx+normalX*12.0),qRound(my+normalY*12.0))),
                 "aperture grew past its logical budget");
+        // A click aimed at the projection of a silhouette edge has to select the
+        // edge itself at every ratio. Qt reports the cursor in fractional
+        // logical pixels, so an aim rounded to whole logical pixels sits on a
+        // two-device-pixel grid at 200%: it can land one device pixel inside
+        // the outline, where the adjacent face wins the pick. The aim must
+        // therefore keep the fraction and reproduce the device pixel that
+        // OCCT projected the point onto.
+        {
+            Standard_Integer px = 0, py = 0;
+            v.view_->Convert(edgeMidpoint.X(),edgeMidpoint.Y(),edgeMidpoint.Z(),px,py);
+            const auto aim = CadViewport::toDevicePixelAtF(QPointF(mx,my),v.devicePixelRatioF());
+            require(aim.x()==px&&aim.y()==py,
+                    "fractional aim does not reproduce the projected device pixel: aim "
+                    +std::to_string(aim.x())+","+std::to_string(aim.y())
+                    +" projected "+std::to_string(px)+","+std::to_string(py));
+            v.pickAtF(QPointF(mx,my),true);
+            const auto edgeOwner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
+            require(!edgeOwner.IsNull()&&!edgeOwner->Shape().IsNull(),"aim at the projected edge detected nothing");
+            require(edgeOwner->Shape().ShapeType()==TopAbs_EDGE,
+                    edgeOwner->Shape().ShapeType()==TopAbs_FACE
+                        ? "aim at the projected edge selected the adjacent face instead of the edge"
+                        : "aim at the projected edge selected a shape that is not an edge");
+            bool edgeOwned = false;
+            for(TopExp_Explorer it(v.boxes_[0].shape,TopAbs_EDGE);it.More();it.Next())
+                if(it.Current().IsSame(edgeOwner->Shape())) edgeOwned = true;
+            require(edgeOwned,"aim at the projected edge selected an edge outside the model");
+            v.context_->ClearDetected(Standard_False);
+        }
     }
 
     // Resize and a screen (ratio) change must both re-declare the window; the

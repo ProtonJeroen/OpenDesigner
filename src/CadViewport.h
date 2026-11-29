@@ -265,6 +265,12 @@ private:
     // device pixel ratio setter). The member forms below are the only call-site
     // spelling and simply pass the widget's current ratio.
     static QPoint toDevicePixelAt(const QPoint& logical, qreal ratio);
+    // Qt 6 reports the cursor in fractional logical pixels (QMouseEvent::position
+    // on a 200% display carries half-pixel positions). A picking aim has to keep
+    // that fraction: rounding to whole logical pixels moves the click by up to
+    // one device pixel, and at a silhouette boundary that flips the pick from
+    // the edge to the adjacent face.
+    static QPoint toDevicePixelAtF(const QPointF& logical, qreal ratio);
     static QPointF fromDevicePixelAt(const QPoint& device, qreal ratio);
     static int deviceToleranceAt(double logicalPixels, qreal ratio);
     QPoint toDevicePixel(const QPoint& logical) const { return toDevicePixelAt(logical, devicePixelRatioF()); }
@@ -277,6 +283,7 @@ private:
     double worldLengthForPixels(double logicalPixels) const;
     int devicePixelTolerance(double logicalPixels) const { return deviceToleranceAt(logicalPixels, devicePixelRatioF()); }
     void pickAt(const QPoint& logical, bool extend);  // hover/extend picking
+    void pickAtF(const QPointF& logical, bool extend);  // hover pick at Qt's fractional position
     void clearHoverPick();  // MoveTo(-1,-1) sentinel, never scaled
     void panViewBy(const QPoint& logicalDelta);
     void startViewRotationAt(const QPoint& logical);

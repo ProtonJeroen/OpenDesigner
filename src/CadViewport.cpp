@@ -742,6 +742,9 @@ QPoint CadViewport::toDevicePixelAt(const QPoint& point, qreal ratio) {
 QPointF CadViewport::fromDevicePixelAt(const QPoint& device, qreal ratio) {
     return QPointF(device.x() / ratio, device.y() / ratio);
 }
+QPoint CadViewport::toDevicePixelAtF(const QPointF& point, qreal ratio) {
+    return QPoint(qRound(point.x() * ratio), qRound(point.y() * ratio));
+}
 void CadViewport::projectLogical(const gp_Pnt& point, double& x, double& y) const {
     if (view_.IsNull()) { x = 0.0; y = 0.0; return; }
     Standard_Integer px = 0, py = 0;
@@ -769,8 +772,14 @@ int CadViewport::deviceToleranceAt(double logicalPixels, qreal ratio) {
     return qMax(1, qRound(logicalPixels * ratio));
 }
 void CadViewport::pickAt(const QPoint& point, bool extend) {
+    pickAtF(QPointF(point), extend);
+}
+void CadViewport::pickAtF(const QPointF& point, bool extend) {
     if (context_.IsNull() || view_.IsNull()) return;
-    const auto device = toDevicePixel(point);
+    // The fractional logical position is kept so the aim lands on the exact
+    // device pixel the cursor occupies; at 200% an integer logical aim is a
+    // two-device-pixel grid and misses silhouette boundaries.
+    const auto device = toDevicePixelAtF(point, devicePixelRatioF());
     context_->MoveTo(device.x(), device.y(), view_, extend ? Standard_True : Standard_False);
 }
 void CadViewport::clearHoverPick() {
@@ -2774,7 +2783,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
         if(pickMoveDirection(e->pos())) return;
         if(commandSession_ && commandSession_->sweep) {
             if(commandSession_->kind==CommandSession::Kind::Revolve && commandSession_->sweep->axisPicking) {
-                pickAt(e->pos(),true);
+                pickAtF(e->position(),true);
                 chooseRevolutionAxis(context_->HasDetected()?context_->DetectedOwner():Handle(SelectMgr_EntityOwner)());
             }
             return;
@@ -2797,7 +2806,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
         if(constructionMousePress(e->pos(),e->modifiers())) return;
         if(!selectedConstructionIds_.empty()) {selectedConstructionIds_.clear();emit constructionSelectionChanged({});}
         if (commandSession_ && commandSession_->kind==CommandSession::Kind::Boolean) {
-            pickAt(e->pos(),true);
+            pickAtF(e->position(),true);
             if(context_->HasDetected()) {
                 const auto object=context_->DetectedInteractive();
                 for(size_t i=0;i<boxes_.size();++i) if(boxes_[i].presentation==object) { selectBooleanParts({i},true); break; }
@@ -2817,7 +2826,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
                 context_->Deactivate(part.presentation);
                 context_->Activate(part.presentation,AIS_Shape::SelectionMode(TopAbs_FACE),Standard_False);
             }
-            pickAt(e->pos(),true);
+            pickAtF(e->position(),true);
             context_->SelectDetected(AIS_SelectionScheme_Replace);
             selectedPartIndices_.clear();
             emit partSelectionChanged(selectionContext().parts);
@@ -2854,7 +2863,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
             for(const auto& [id,presentation]:sketchPresentations_) context_->Deactivate(presentation);
         }
         // Ctrl is reserved for additive face selection, not drag-to-pull.
-        pickAt(e->pos(),true);
+        pickAtF(e->position(),true);
         // A second independent press on the same sole subelement promotes it.
         // No timer or stored TopoDS identity survives geometry replacement.
         if(!partPicking&&!additiveSelection&&context_->HasDetected()&&context_->NbSelected()==1) {
@@ -3227,7 +3236,7 @@ void CadViewport::mouseMoveEvent(QMouseEvent* e) {
         const auto before=context_->DetectedOwner();
         if(!commandSession_&&!moveFacePicking_&&!faceAxisPicking_&&!alignFacePickingReference_&&!targetPicking()&&activeSketchWorkplaneId_.isEmpty())
             activateAutomaticSelection(e->modifiers()&Qt::AltModifier);
-        pickAt(p,true);
+        pickAtF(e->position(),true);
         if(before!=context_->DetectedOwner()) refreshActivePart();
     }
     if(rotating_ || panning_) {refreshActivePart();updateConstructionLabels();view_->Redraw();}

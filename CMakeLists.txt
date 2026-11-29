@@ -556,7 +556,15 @@ if(OPENDESIGNER_BUILD_TESTS)
     add_test(NAME source-independence-refusals COMMAND OpenDesignerSelectionContextTests --si-refusals)
     add_test(NAME source-independence-refusals-hidpi COMMAND OpenDesignerSelectionContextTests --si-refusals)
     set_tests_properties(source-independence-primitives source-independence-primitives-hidpi source-independence-extrusions source-independence-extrusions-hidpi source-independence-blends source-independence-blends-hidpi source-independence-revolutions source-independence-revolutions-hidpi source-independence-booleans source-independence-booleans-hidpi source-independence-transforms source-independence-transforms-hidpi PROPERTIES TIMEOUT 60)
-    set_tests_properties(source-independence-persistence source-independence-persistence-hidpi source-independence-refusals source-independence-refusals-hidpi PROPERTIES TIMEOUT 30)
+    set_tests_properties(source-independence-persistence source-independence-refusals PROPERTIES TIMEOUT 30)
+    # The HiDPI legs now paint the whole device-pixel framebuffer (2286x1720 at
+    # QT_SCALE_FACTOR=2) instead of the quarter-frame the pre-fix logical-size
+    # declaration produced: source-independence-extrusions-hidpi measured 46.9s
+    # on CI against a 27.7s baseline, so the bounds calibrated against the
+    # defective render are exceeded under -j2 contention. The bound covers the
+    # corrected render; the assertions themselves are unchanged.
+    set_tests_properties(source-independence-primitives-hidpi source-independence-extrusions-hidpi source-independence-blends-hidpi source-independence-revolutions-hidpi source-independence-booleans-hidpi source-independence-transforms-hidpi PROPERTIES TIMEOUT 120)
+    set_tests_properties(source-independence-persistence-hidpi source-independence-refusals-hidpi PROPERTIES TIMEOUT 60)
     set_tests_properties(source-independence-primitives-hidpi source-independence-extrusions-hidpi source-independence-blends-hidpi source-independence-revolutions-hidpi source-independence-booleans-hidpi source-independence-persistence-hidpi source-independence-transforms-hidpi source-independence-refusals-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2")
 endif()
 
