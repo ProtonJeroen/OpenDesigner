@@ -37,7 +37,7 @@ struct SketchAdvancedCurveSessionTest {
         check(v.importDocumentSnapshot(snapshot,error),qPrintable(error));check(v.activateSketchWorkplane(wp.id) && v.lookAtWorkplane(wp.id),"spline Workplane activation failed");QApplication::processEvents();w.documentDirty_=false;
         const auto initial=v.sketchEntities_;const auto history=v.undoStack_.size();
         const auto move=[&](Sketch::Point p,bool click) {
-            auto world=Sketch::worldPoint(p,wp.frame);int x,y;v.view_->Convert(world.X(),world.Y(),world.Z(),x,y);QPoint at(x,y);
+            auto world=Sketch::worldPoint(p,wp.frame);double x,y;v.projectLogical(world,x,y);QPoint at(qRound(x),qRound(y));
             const auto event=[&](QEvent::Type type) {QMouseEvent e(type,QPointF(at),QPointF(v.mapToGlobal(at)),type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton,type==QEvent::MouseButtonPress?Qt::LeftButton:Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&e);};
             event(QEvent::MouseMove);if(click) {event(QEvent::MouseButtonPress);event(QEvent::MouseButtonRelease);}
         };

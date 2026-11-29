@@ -147,7 +147,7 @@ bool CadViewport::sketchConstructionMove(const QPoint& pixel) {
     auto& d=*commandSession_->lineConstruction;auto* panel=sketchConstructionPanel_;const auto* owner=constructionObject(activeSketchWorkplaneId_);
     const auto cursor=sketchPlanePoint(pixel);d.referenceHits.clear();d.solutionHits.clear();
     if(!cursor) {panel->setStatus(tr("Workplane is edge-on; use Look Normal. Numeric input remains available."),commandSession_->valid);return true;}
-    const auto projected=[&](Sketch::Point p) {const auto world=Sketch::worldPoint(p,owner->frame);int x,y;view_->Convert(world.X(),world.Y(),world.Z(),x,y);return Sketch::Point{double(x),double(y)};};
+    const auto projected=[&](Sketch::Point p) {const auto world=Sketch::worldPoint(p,owner->frame);double x=0,y=0;projectLogical(world,x,y);return Sketch::Point{x,y};};
     const auto nearby=[&](const Sketch::Geometry& g)->std::optional<Sketch::Point> {
         const auto p=Sketch::nearestPoint(g,*cursor);if(!p) return {};
         const auto at=projected(*p);if(std::hypot(at.x-pixel.x(),at.y-pixel.y())>sketchSnapPixels_) return {};return p;

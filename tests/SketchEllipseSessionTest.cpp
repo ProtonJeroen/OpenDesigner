@@ -30,7 +30,7 @@ struct SketchEllipseSessionTest {
     static void clickCurve(CadViewport& v,const Sketch::Entity& e) {
         const auto& ellipse=std::get<Sketch::Ellipse>(e.geometry);
         const auto world=Sketch::worldPoint(Sketch::ellipsePoint(ellipse,0.8),v.constructionObject(e.workplaneId)->frame);
-        int x,y;v.view_->Convert(world.X(),world.Y(),world.Z(),x,y);const QPoint point(x,y);
+        double x,y;v.projectLogical(world,x,y);const QPoint point(qRound(x),qRound(y));
         QMouseEvent press(QEvent::MouseButtonPress,QPointF(point),QPointF(v.mapToGlobal(point)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
         QMouseEvent release(QEvent::MouseButtonRelease,QPointF(point),QPointF(v.mapToGlobal(point)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
         QApplication::sendEvent(&v,&press);QApplication::sendEvent(&v,&release);

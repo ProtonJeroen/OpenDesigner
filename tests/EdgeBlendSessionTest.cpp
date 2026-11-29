@@ -102,8 +102,8 @@ static void pickActual(CadViewport& v,size_t index,const TopoDS_Face& face) {
     double u0,u1,w0,w1;BRepTools::UVBounds(face,u0,u1,w0,w1);BRepAdaptor_Surface surface(face);
     for(int u=1;u<8;++u)for(int w=1;w<8;++w) {
         auto p=surface.Value(u0+(u1-u0)*u/8,w0+(w1-w0)*w/8).Transformed(v.boxes_[index].orientation);
-        Standard_Integer x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);
-        v.context_->MoveTo(x,y,v.view_,false);
+        double x,y;v.projectLogical(p,x,y);
+        v.pickAt(QPoint(qRound(x),qRound(y)),false);
         if(!v.context_->HasDetected())continue;
         auto owner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
         if(owner.IsNull()||!owner->Shape().IsSame(face))continue;
@@ -325,8 +325,8 @@ static void recovery(const QString& documentPath={}) {
     choose(v,ordinary,cap(before.shape,true));v.startPrimitivePull();check(v.pullMode_&&v.arrowVisible_,"ordinary cone Pull unavailable");
     v.fitAll();const auto target=CadViewport::ConePullTarget::TopDiameter;
     const auto grab=v.coneArrowOrigin(v.boxes_[ordinary],target).Translated(gp_Vec(v.coneArrowDirection(target))*22).Transformed(v.boxes_[ordinary].orientation);
-    Standard_Integer gx,gy;v.view_->Convert(grab.X(),grab.Y(),grab.Z(),gx,gy);
-    check(v.beginArrowDrag(QPoint(gx,gy))&&v.conePullTarget_==target,"ordinary cone Pull target failed");
+    double gx,gy;v.projectLogical(grab,gx,gy);
+    check(v.beginArrowDrag(QPoint(qRound(gx),qRound(gy)))&&v.conePullTarget_==target,"ordinary cone Pull target failed");
     v.dragDimension_->setText("42");check(v.updateCommandParameter(false),"ordinary cone diameter Pull failed");
     check(BRepCheck_Analyzer(v.boxes_[ordinary].shape).IsValid()&&volume(v.boxes_[ordinary].shape)>volume(before.shape),"ordinary cone Pull has no valid geometric effect");
     v.cancelCommandSession();check(v.boxes_[ordinary].shape.IsSame(before.shape),"ordinary cone Pull Cancel failed");v.resetModelingTools();
@@ -382,8 +382,8 @@ static void circular() {
             BRepAdaptor_Curve c(TopoDS::Edge(it.Current()));if(c.GetType()!=GeomAbs_Circle) continue;
             for(int sample=0;sample<12&&!picked;++sample) {
                 auto p=c.Value(c.FirstParameter()+(c.LastParameter()-c.FirstParameter())*(sample+0.5)/12).Transformed(placement);
-                Standard_Integer x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);
-                picked=v.pickEdgeBlend(QPoint(x,y));
+                double x,y;v.projectLogical(p,x,y);
+                picked=v.pickEdgeBlend(QPoint(qRound(x),qRound(y)));
             }
         }
         check(picked&&v.commandSession_->valid,"circular typed picking/preselection preview failed");
@@ -402,7 +402,7 @@ static void circular() {
     arm(true);v.dragDimension_->setText(QLocale().toString(2.345,'f',3));check(v.updateCommandParameter(false),"circular numeric radius failed");
     const auto& session=*v.commandSession_;
     auto mid=session.pivot.Translated(gp_Vec(session.direction)*(session.value-15.5));
-    Standard_Integer x,y;v.view_->Convert(mid.X(),mid.Y(),mid.Z(),x,y);QPoint start(x,y);
+    double x,y;v.projectLogical(mid,x,y);QPoint start(qRound(x),qRound(y));
     check(v.beginMoveFaceDrag(start),"circular orange drag capture failed");
     QPoint end=start+QPoint(int(std::round(v.dragScreenX_/v.dragMmPerPixel_)),int(std::round(v.dragScreenY_/v.dragMmPerPixel_)));
     QMouseEvent drag(QEvent::MouseMove,QPointF(end),QPointF(end),Qt::NoButton,Qt::LeftButton,Qt::ShiftModifier);v.mouseMoveEvent(&drag);
@@ -491,10 +491,10 @@ static void run() {
         for(TopExp_Explorer it(v.boxes_[0].shape,TopAbs_EDGE);it.More() && !picked;it.Next()) {
             BRepAdaptor_Curve curve(TopoDS::Edge(it.Current()));
             auto midpoint=curve.Value((curve.FirstParameter()+curve.LastParameter())/2).Transformed(v.boxes_[0].orientation);
-            Standard_Integer x,y;v.view_->Convert(midpoint.X(),midpoint.Y(),midpoint.Z(),x,y);
-            v.context_->MoveTo(x,y,v.view_,Standard_False);
+            double x,y;v.projectLogical(midpoint,x,y);
+            v.pickAt(QPoint(qRound(x),qRound(y)),false);
             if(v.context_->HasDetected() && v.context_->DetectedInteractive()==v.boxes_[0].presentation)
-                picked=v.pickEdgeBlend(QPoint(x,y));
+                picked=v.pickEdgeBlend(QPoint(qRound(x),qRound(y)));
         }
         check(picked && v.commandSession_->valid,"typed edge pick/preview failed");
         checkFilletDirection(v);
@@ -505,7 +505,7 @@ static void run() {
         check(v.boxes_[0].shape.IsSame(original.shape) && !v.commandSession_->preview.IsNull(),"preview changed canonical geometry");
         const auto& creation=*v.commandSession_;
         const auto arrowMid=creation.pivot.Translated(gp_Vec(creation.direction)*(creation.value+(chamfer?15.5:-15.5)));
-        Standard_Integer ax,ay;v.view_->Convert(arrowMid.X(),arrowMid.Y(),arrowMid.Z(),ax,ay);QPoint dragStart(ax,ay);
+        double ax,ay;v.projectLogical(arrowMid,ax,ay);QPoint dragStart(qRound(ax),qRound(ay));
         check(v.beginMoveFaceDrag(dragStart),"creation orange arrow did not capture");
         QPoint dragEnd=dragStart+QPoint(int(std::round(v.dragScreenX_*3/v.dragMmPerPixel_)),int(std::round(v.dragScreenY_*3/v.dragMmPerPixel_)));
         QMouseEvent dragEvent(QEvent::MouseMove,QPointF(dragEnd),QPointF(dragEnd),Qt::NoButton,Qt::LeftButton,Qt::ShiftModifier);v.mouseMoveEvent(&dragEvent);
@@ -593,8 +593,8 @@ static void features() {
         auto& session=*v.commandSession_;
         const auto origin=session.pivot.Translated(gp_Vec(session.direction)*session.value);
         const auto midpoint=origin.Translated(gp_Vec(session.direction)*(i==0?-15.5:15.5));
-        Standard_Integer x,y;v.view_->Convert(midpoint.X(),midpoint.Y(),midpoint.Z(),x,y);
-        const QPoint start(x,y);check(v.beginMoveFaceDrag(start),"orange arrow did not capture drag");
+        double x,y;v.projectLogical(midpoint,x,y);
+        const QPoint start(qRound(x),qRound(y));check(v.beginMoveFaceDrag(start),"orange arrow did not capture drag");
         const double initial=session.value;
         const QPoint end=start+QPoint(int(std::round(v.dragScreenX_*3/v.dragMmPerPixel_)),int(std::round(v.dragScreenY_*3/v.dragMmPerPixel_)));
         QMouseEvent drag(QEvent::MouseMove,QPointF(end),QPointF(end),Qt::NoButton,Qt::LeftButton,Qt::ShiftModifier);v.mouseMoveEvent(&drag);

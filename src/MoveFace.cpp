@@ -313,7 +313,7 @@ bool CadViewport::startMoveFace(size_t index, const TopoDS_Face& face,bool allow
         commandSession_->valid=false;commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
         showCommandPanel(commandPanel_);
     }
-    context_->MoveTo(-1,-1,view_,Standard_False);
+    clearHoverPick();
     view_->Redraw();
     commandPanel_->activateWindow();
     if(feature==MoveFaceFeature::Planar) {dragDimension_->setFocus();dragDimension_->selectAll();}
@@ -606,9 +606,9 @@ bool CadViewport::beginMoveFaceDrag(const QPoint& point) {
     const auto base=session.kind==CommandSession::Kind::Fillet
         ?origin.Translated(gp_Vec(session.direction)*(-31)):origin;
     const auto tip=base.Translated(gp_Vec(session.direction)*31);
-    Standard_Integer x0,y0,x1,y1;
-    view_->Convert(base.X(),base.Y(),base.Z(),x0,y0);
-    view_->Convert(tip.X(),tip.Y(),tip.Z(),x1,y1);
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    projectLogical(base,x0,y0);
+    projectLogical(tip,x1,y1);
     const double dx=x1-x0,dy=y1-y0,len2=dx*dx+dy*dy;
     if (len2<4) return false;
     const double t=std::clamp(((point.x()-x0)*dx+(point.y()-y0)*dy)/len2,0.0,1.0);

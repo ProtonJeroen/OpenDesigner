@@ -66,7 +66,7 @@ void CadViewport::startEdgeBlend(bool chamfer) {
     emit statusMessage(tr("Select one solid edge, then enter a positive value in mm."));
 }
 bool CadViewport::pickEdgeBlend(const QPoint& point) {
-    context_->MoveTo(point.x(),point.y(),view_,Standard_True);
+    pickAt(point,true);
     if(!context_->HasDetected()) return false;
     auto owner=Handle(StdSelect_BRepOwner)::DownCast(context_->DetectedOwner());
     if(owner.IsNull() || owner->Shape().IsNull() || owner->Shape().ShapeType()!=TopAbs_EDGE) return false;

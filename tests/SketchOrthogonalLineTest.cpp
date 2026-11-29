@@ -37,7 +37,7 @@ void typeCoordinate(QDoubleSpinBox* field,double value) {
 struct SketchOrthogonalLineTest {
     static QPoint pixel(CadViewport& v,Sketch::Point p) {
         const auto world=Sketch::worldPoint(p,v.constructionObject(v.activeSketchWorkplaneId_)->frame);
-        int x,y;v.view_->Convert(world.X(),world.Y(),world.Z(),x,y);return {x,y};
+        double x,y;v.projectLogical(world,x,y);return {qRound(x),qRound(y)};
     }
     static void mouse(CadViewport& v,QPoint p,QEvent::Type type=QEvent::MouseMove) {
         const auto button=type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton;

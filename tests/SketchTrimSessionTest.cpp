@@ -47,8 +47,8 @@ struct SketchTrimSessionTest {
         check(w.viewport_->commandSession_ && w.viewport_->commandSession_->trim && w.viewport_->commandPanel_->isVisible(),"Trim did not use existing visible Sketch command session");
     }
     static void click(CadViewport& v,Sketch::Point point) {
-        const auto p=Sketch::worldPoint(point,v.constructionObject("wp")->frame);int x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);
-        const QPoint at(x,y);QMouseEvent move(QEvent::MouseMove,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::NoButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&move);
+        const auto p=Sketch::worldPoint(point,v.constructionObject("wp")->frame);double x,y;v.projectLogical(p,x,y);
+        const QPoint at(qRound(x),qRound(y));QMouseEvent move(QEvent::MouseMove,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::NoButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&move);
         QMouseEvent press(QEvent::MouseButtonPress,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(&v,&press);
         QMouseEvent release(QEvent::MouseButtonRelease,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&release);
     }
@@ -178,7 +178,7 @@ struct SketchTrimSessionTest {
     static void pickerRestoration(MainWindow& w) {
         auto& v=*w.viewport_;
         const auto pointer=[&](gp_Pnt p,Qt::KeyboardModifiers modifiers=Qt::NoModifier) {
-            int x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);const QPoint at(x,y);
+            double x,y;v.projectLogical(p,x,y);const QPoint at(qRound(x),qRound(y));
             QMouseEvent move(QEvent::MouseMove,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::NoButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&move);
             QMouseEvent press(QEvent::MouseButtonPress,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::LeftButton,modifiers);QApplication::sendEvent(&v,&press);
             QMouseEvent release(QEvent::MouseButtonRelease,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&release);

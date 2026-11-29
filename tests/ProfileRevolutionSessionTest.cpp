@@ -47,7 +47,7 @@ Sketch::Entity entity(QString id,Sketch::Geometry geometry,Sketch::Role role=Ske
 }
 struct ProfileRevolutionSessionTest {
  static void click(CadViewport& v,const gp_Pnt& p) {
-    Standard_Integer x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);
+    double x,y;v.projectLogical(p,x,y);
     QMouseEvent press(QEvent::MouseButtonPress,QPointF(x,y),QPointF(x,y),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);v.mousePressEvent(&press);
     QMouseEvent release(QEvent::MouseButtonRelease,QPointF(x,y),QPointF(x,y),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);v.mouseReleaseEvent(&release);
  }

@@ -50,7 +50,7 @@ std::optional<References::Target> CadViewport::pickReference(const QPoint& pixel
     error.clear();initializeViewer();if(view_.IsNull() || context_.IsNull()) {error=tr("The viewport is not ready.");return {};}
     const auto accepts=[&](Kind kind){return std::find(accepted.begin(),accepted.end(),kind)!=accepted.end();};
     const Sketch::Point cursor{double(pixel.x()),double(pixel.y())};
-    const auto project=[&](const gp_Pnt& p){int x,y;view_->Convert(p.X(),p.Y(),p.Z(),x,y);return Sketch::Point{double(x),double(y)};};
+    const auto project=[&](const gp_Pnt& p){double x=0,y=0;projectLogical(p,x,y);return Sketch::Point{x,y};};
     const double radius=sketchSnapPixels_;
     const auto visibleWorkplane=[&](const QString& id)->const Construction::Object* {
         const auto* wp=constructionObject(id);return wp && wp->kind==Construction::Kind::Workplane && constructionShown(*wp)?wp:nullptr;
@@ -131,7 +131,7 @@ std::optional<References::Target> CadViewport::pickReference(const QPoint& pixel
         if(o.kind==Construction::Kind::Workplane && accepts(Kind::Workplane) && constructionShown(o) && o.selectable)
             context_->Activate(p,AIS_Shape::SelectionMode(TopAbs_EDGE),Standard_False);
     }
-    context_->MoveTo(pixel.x(),pixel.y(),view_,Standard_False);
+    pickAt(pixel,false);
     std::optional<References::Target> result;
     if(context_->HasDetected()) {
         const auto detected=context_->DetectedInteractive();

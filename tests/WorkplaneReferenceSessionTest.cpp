@@ -107,7 +107,7 @@ struct WorkplaneReferenceSessionTest {
         // Renders the current scene and samples Workplane-local points.
         const auto sample=[&](const gp_Ax3& frame,std::vector<Sketch::Point> points) {
             Image_AlienPixMap image;v.context_->ClearDetected(Standard_False);v.view_->Redraw();
-            check(v.view_->ToPixMap(image,v.width(),v.height()),"capture failed");std::vector<Quantity_Color> colors;
+            capture(v,image);std::vector<Quantity_Color> colors;
             for(const auto p:points) {
                 const auto world=Sketch::worldPoint(p,frame);int x,y;v.view_->Convert(world.X(),world.Y(),world.Z(),x,y);
                 check(x>=0 && y>=0 && x<int(image.SizeX()) && y<int(image.SizeY()),"frame sample outside capture");
@@ -156,7 +156,12 @@ struct WorkplaneReferenceSessionTest {
         }
         throw std::runtime_error("edge missing");
     }
-    static QPoint pixel(CadViewport& v,const gp_Pnt& p) {int x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);return {x,y};}
+    static void capture(CadViewport& v,Image_AlienPixMap& image) {
+        const auto physical=v.toDevicePixels(QSize(v.width(),v.height()));
+        check(v.view_->ToPixMap(image,physical.width(),physical.height()),"capture failed");
+    }
+    static QPoint pixel(CadViewport& v,const gp_Pnt& p) {double x,y;v.projectLogical(p,x,y);return {qRound(x),qRound(y)};} // Qt click coordinates
+    static QPoint devicePixel(CadViewport& v,const gp_Pnt& p) {Standard_Integer x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);return {x,y};} // OCCT/raster coordinates
     static void click(CadViewport& v,const QPoint& p) {
         QMouseEvent press(QEvent::MouseButtonPress,QPointF(p),QPointF(v.mapToGlobal(p)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
         QMouseEvent release(QEvent::MouseButtonRelease,QPointF(p),QPointF(v.mapToGlobal(p)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
@@ -338,14 +343,14 @@ struct WorkplaneReferenceSessionTest {
         const auto before=flags();
         const gp_Pnt onTarget(50,40,60);
         const auto detectsTarget=[&] {
-            const auto p=pixel(v,onTarget);v.context_->MoveTo(p.x(),p.y(),v.view_,Standard_False);
+            const auto p=devicePixel(v,onTarget);v.context_->MoveTo(p.x(),p.y(),v.view_,Standard_False);
             const bool hit=v.context_->HasDetected() && v.context_->DetectedInteractive()==v.boxes_[0].presentation;
             v.context_->ClearDetected(Standard_False);return hit;
         };
         const auto rendered=[&] {
-            Image_AlienPixMap image;v.view_->Redraw();check(v.view_->ToPixMap(image,v.width(),v.height()),"capture failed");
+            Image_AlienPixMap image;v.view_->Redraw();capture(v,image);
             // Compare with an empty background pixel in the same capture.
-            const auto p=pixel(v,onTarget);return image.PixelColor(p.x(),p.y()).GetRGB().Distance(image.PixelColor(3,3).GetRGB())>0.05;
+            const auto p=devicePixel(v,onTarget);return image.PixelColor(p.x(),p.y()).GetRGB().Distance(image.PixelColor(3,3).GetRGB())>0.05;
         };
         check(detectsTarget() && rendered(),"target not visible/pickable initially");
         action(w,"view.wireframe")->trigger();check(v.wireframe(),"Wireframe not applied");
@@ -365,8 +370,8 @@ struct WorkplaneReferenceSessionTest {
             Bnd_Box bounds;BRepBndLib::Add(v.boxes_[added].shape,bounds);double x0,y0,z0,x1,y1,z1;bounds.Get(x0,y0,z0,x1,y1,z1);
             Bnd_Box world;world.Add(gp_Pnt(x0,y0,z0).Transformed(v.boxes_[added].orientation));world.Add(gp_Pnt(x1,y1,z1).Transformed(v.boxes_[added].orientation));
             v.view_->FitAll(world,0.5,Standard_False); // frame the (invisible) new Part
-            const auto p=pixel(v,gp_Pnt((x0+x1)/2,(y0+y1)/2,z1).Transformed(v.boxes_[added].orientation));
-            Image_AlienPixMap image;v.view_->Redraw();check(v.view_->ToPixMap(image,v.width(),v.height()),"capture failed");
+            const auto p=devicePixel(v,gp_Pnt((x0+x1)/2,(y0+y1)/2,z1).Transformed(v.boxes_[added].orientation));
+            Image_AlienPixMap image;v.view_->Redraw();capture(v,image);
             check(p.x()>=0 && p.y()>=0 && p.x()<int(image.SizeX()) && p.y()<int(image.SizeY()),"new Part sample outside capture");
             check(image.PixelColor(p.x(),p.y()).GetRGB().Distance(image.PixelColor(3,3).GetRGB())<0.05,"new Part drawn while 3D geometry is hidden");
             v.context_->MoveTo(p.x(),p.y(),v.view_,Standard_False);
@@ -412,15 +417,15 @@ struct WorkplaneReferenceSessionTest {
     }
     static Quantity_Color pixelColor(CadViewport& v,const gp_Pnt& p) {
         Image_AlienPixMap image;v.context_->ClearDetected(Standard_False);v.view_->Redraw();
-        check(v.view_->ToPixMap(image,v.width(),v.height()),"capture failed");
-        const auto q=pixel(v,p);check(q.x()>=0 && q.y()>=0 && q.x()<int(image.SizeX()) && q.y()<int(image.SizeY()),"sample outside capture");
+        capture(v,image);
+        const auto q=devicePixel(v,p);check(q.x()>=0 && q.y()>=0 && q.x()<int(image.SizeX()) && q.y()<int(image.SizeY()),"sample outside capture");
         return image.PixelColor(q.x(),q.y()).GetRGB();
     }
     static Quantity_Color background(CadViewport& v) {
-        Image_AlienPixMap image;v.view_->Redraw();check(v.view_->ToPixMap(image,v.width(),v.height()),"capture failed");return image.PixelColor(3,3).GetRGB();
+        Image_AlienPixMap image;v.view_->Redraw();capture(v,image);return image.PixelColor(3,3).GetRGB();
     }
     static bool detects(CadViewport& v,const gp_Pnt& p,const Handle(AIS_InteractiveObject)& object) {
-        const auto q=pixel(v,p);v.context_->MoveTo(q.x(),q.y(),v.view_,Standard_False);
+        const auto q=devicePixel(v,p);v.context_->MoveTo(q.x(),q.y(),v.view_,Standard_False);
         const bool hit=v.context_->HasDetected() && v.context_->DetectedInteractive()==object;
         v.context_->ClearDetected(Standard_False);return hit;
     }
@@ -455,7 +460,7 @@ struct WorkplaneReferenceSessionTest {
         check(pixelColor(v,ring).Distance(drawnRing)>0.05,"hidden Workplane ring still rendered");
         check(!detects(v,circlePoint,v.sketchPresentations_.at("circ")) && !detects(v,ring,v.constructionPresentations_.at("wp")),"hidden Workplane/Sketch pickable");
         for(const auto& p:{segMid,circleCenter,ring}) {
-            const auto q=pixel(v,p);v.context_->MoveTo(q.x(),q.y(),v.view_,Standard_False);
+            const auto q=devicePixel(v,p);v.context_->MoveTo(q.x(),q.y(),v.view_,Standard_False);
             if(v.context_->HasDetected()) {
                 const auto o=v.context_->DetectedInteractive();
                 for(const auto& [id,sp]:v.sketchPresentations_) check(sp!=o,"Sketch detected while Workplanes hidden");

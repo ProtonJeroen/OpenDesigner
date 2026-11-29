@@ -327,7 +327,7 @@ bool CadViewport::calculateBoolean(BooleanOperation operation, const std::vector
 void CadViewport::restoreBooleanChange(const BooleanChange& change, bool after) {
     finishModelingInteraction();
     context_->ClearSelected(Standard_False);
-    context_->MoveTo(-1,-1,view_,Standard_False);
+    clearHoverPick();
     const auto remove = [&](size_t index) {
         context_->Remove(boxes_[index].presentation,Standard_False);
         boxes_[index].active = false;

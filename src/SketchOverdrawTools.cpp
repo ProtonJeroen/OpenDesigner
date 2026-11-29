@@ -38,7 +38,7 @@ bool CadViewport::overdrawMove(const QPoint& pixel) {
     d.feedback=cursor?QString():tr("Workplane is edge-on; use Look Normal.");
     const auto* owner=constructionObject(activeSketchWorkplaneId_);
     const auto project=[&](Sketch::Point p) {
-        const auto world=Sketch::worldPoint(p,owner->frame);int x,y;view_->Convert(world.X(),world.Y(),world.Z(),x,y);return Sketch::Point{double(x),double(y)};
+        const auto world=Sketch::worldPoint(p,owner->frame);double x=0,y=0;projectLogical(world,x,y);return Sketch::Point{x,y};
     };
     std::vector<size_t> hits;
     if(cursor) {

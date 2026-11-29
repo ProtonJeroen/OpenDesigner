@@ -157,7 +157,7 @@ bool CadViewport::pickFaceRotationAxis(const QPoint& point) {
         context_->Deactivate(boxes_[i].presentation);
         context_->Activate(boxes_[i].presentation,AIS_Shape::SelectionMode(TopAbs_EDGE),Standard_False);
     }
-    context_->MoveTo(point.x(),point.y(),view_,Standard_True);
+    pickAt(point,true);
     if(!context_->HasDetected()) return true;
     const auto owner=Handle(StdSelect_BRepOwner)::DownCast(context_->DetectedOwner());
     const auto object=context_->DetectedInteractive();
@@ -192,7 +192,7 @@ bool CadViewport::pickAlignReference(const QPoint& point) {
         context_->Deactivate(boxes_[i].presentation);
         context_->Activate(boxes_[i].presentation,AIS_Shape::SelectionMode(TopAbs_FACE),Standard_False);
     }
-    context_->MoveTo(point.x(),point.y(),view_,Standard_True);
+    pickAt(point,true);
     if(!context_->HasDetected()) return true;
     const auto owner=Handle(StdSelect_BRepOwner)::DownCast(context_->DetectedOwner());
     const auto object=context_->DetectedInteractive();
@@ -318,7 +318,7 @@ double CadViewport::faceRotationCursorAngle(const QPoint& point) const {
     for(int i=0;i<360;++i) {
         const double a=i*2.0*facePi/360.0;
         const auto p=ElCLib::Value(a,circle);
-        Standard_Integer sx,sy; view_->Convert(p.X(),p.Y(),p.Z(),sx,sy);
+        double sx = 0, sy = 0; projectLogical(p, sx, sy);
         const double d=std::hypot(point.x()-sx,point.y()-sy);
         if(d<best) { best=d; angle=a; }
     }
@@ -334,7 +334,7 @@ bool CadViewport::beginFaceRotationDrag(const QPoint& point) {
     double best=15.0;
     for(int i=0;i<=128;++i) {
         const auto p=ElCLib::Value(i*2.0*facePi/128.0,circle);
-        Standard_Integer sx,sy; view_->Convert(p.X(),p.Y(),p.Z(),sx,sy);
+        double sx = 0, sy = 0; projectLogical(p, sx, sy);
         best=std::min(best,std::hypot(point.x()-sx,point.y()-sy));
     }
     if(best>15.0) return false;

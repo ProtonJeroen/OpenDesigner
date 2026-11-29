@@ -120,7 +120,7 @@ bool CadViewport::captureSketchProjectionSelection() {
 bool CadViewport::sketchProjectionClick(const QPoint& pixel,Qt::KeyboardModifiers modifiers) {
     if(!commandSession_ || !commandSession_->projection) return false;
     if(!validateSketchProjectionSources()) return true;
-    context_->MoveTo(pixel.x(),pixel.y(),view_,Standard_False);
+    pickAt(pixel,false);
     if(context_->HasDetected()) {
         SketchProjectionState::Reference ref{};
         if(!projectionReference(context_->DetectedOwner(),ref)) {

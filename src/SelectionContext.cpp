@@ -99,9 +99,10 @@ void CadViewport::activateAutomaticSelection(bool parts) {
             context_->Activate(part.presentation,AIS_Shape::SelectionMode(TopAbs_EDGE),Standard_False);
         }
     }
-    // QMouseEvent and the native view use logical viewport coordinates. Keep a
-    // four-logical-pixel aperture rather than scaling it a second time on HiDPI.
-    if(context_->PixelTolerance()!=4) context_->SetPixelTolerance(4);
+    // The aperture is authored in logical pixels, but OCCT measures it in the
+    // device-pixel space of the drawable, so it is scaled exactly once here.
+    if(const auto aperture = devicePixelTolerance(4); context_->PixelTolerance() != aperture)
+        context_->SetPixelTolerance(aperture);
 }
 void CadViewport::setSelectionMode(SelectionMode mode) {
     BRepTiming::Scope timingScope("SelectionContext.CadViewport::setSelectionMode");
@@ -373,7 +374,7 @@ void CadViewport::contextMenuEvent(QContextMenuEvent* event) {
             context_->Deactivate(part.presentation);
             context_->Activate(part.presentation,AIS_Shape::SelectionMode(TopAbs_FACE),Standard_False);
         }
-        context_->MoveTo(event->pos().x(),event->pos().y(),view_,Standard_False);
+        pickAt(event->pos(),false);
         if(context_->HasDetected()) {
             selectedPartIndices_.clear(); context_->SelectDetected(AIS_SelectionScheme_Replace);
             selection=selectionContext(); emit partSelectionChanged(selection.parts);

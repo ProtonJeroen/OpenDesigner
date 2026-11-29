@@ -560,6 +560,40 @@ if(OPENDESIGNER_BUILD_TESTS)
     set_tests_properties(source-independence-primitives-hidpi source-independence-extrusions-hidpi source-independence-blends-hidpi source-independence-revolutions-hidpi source-independence-booleans-hidpi source-independence-persistence-hidpi source-independence-transforms-hidpi source-independence-refusals-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2")
 endif()
 
+# D2 HiDPI viewport regression (docs/CROSS_SCREEN_HIDPI.md). The OCCT neutral
+# window must be declared in device pixels (logical size x devicePixelRatio);
+# the -hidpi legs run the same assertions at QT_SCALE_FACTOR=2, where the
+# original defect confined the model to the lower-left quarter of the drawable.
+# The pure conversion leg covers the fractional ratios 1.0/1.25/1.5/1.75/2.0 in
+# one process, because Qt 6.11 has no per-window device pixel ratio setter.
+#
+# Reading the real on-screen framebuffer cannot be a CI assertion: under xvfb
+# QScreen::grabWindow() returns a 0x0 image (verified on this worktree) and Qt
+# Wayland winId() is not an X11 window (src/main.cpp), while V3d_View::ToPixMap
+# renders into an offscreen buffer of the requested size and therefore never
+# exposes a declared-size versus drawable-size mismatch. The physical leg is
+# therefore opt-in and self-skipping.
+option(OPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST "Run the physical HiDPI on-screen framebuffer regression (needs a real desktop session)" OFF)
+if(OPENDESIGNER_BUILD_TESTS)
+    target_sources(OpenDesignerSelectionContextTests PRIVATE tests/ViewportPixelScalingTest.cpp)
+    add_test(NAME viewport-pixel-scaling-window COMMAND OpenDesignerSelectionContextTests --pixel-scaling-window)
+    add_test(NAME viewport-pixel-scaling-window-hidpi COMMAND OpenDesignerSelectionContextTests --pixel-scaling-window)
+    add_test(NAME viewport-pixel-scaling-conversions COMMAND OpenDesignerSelectionContextTests --pixel-scaling-conversions)
+    add_test(NAME viewport-pixel-scaling-projection COMMAND OpenDesignerSelectionContextTests --pixel-scaling-projection)
+    add_test(NAME viewport-pixel-scaling-projection-hidpi COMMAND OpenDesignerSelectionContextTests --pixel-scaling-projection)
+    add_test(NAME viewport-pixel-scaling-picking COMMAND OpenDesignerSelectionContextTests --pixel-scaling-picking)
+    add_test(NAME viewport-pixel-scaling-picking-hidpi COMMAND OpenDesignerSelectionContextTests --pixel-scaling-picking)
+    add_test(NAME viewport-pixel-scaling-resize COMMAND OpenDesignerSelectionContextTests --pixel-scaling-resize)
+    add_test(NAME viewport-pixel-scaling-resize-hidpi COMMAND OpenDesignerSelectionContextTests --pixel-scaling-resize)
+    set_tests_properties(viewport-pixel-scaling-window viewport-pixel-scaling-window-hidpi viewport-pixel-scaling-conversions PROPERTIES TIMEOUT 60)
+    set_tests_properties(viewport-pixel-scaling-projection viewport-pixel-scaling-projection-hidpi viewport-pixel-scaling-picking viewport-pixel-scaling-picking-hidpi viewport-pixel-scaling-resize viewport-pixel-scaling-resize-hidpi PROPERTIES TIMEOUT 90)
+    set_tests_properties(viewport-pixel-scaling-window-hidpi viewport-pixel-scaling-projection-hidpi viewport-pixel-scaling-picking-hidpi viewport-pixel-scaling-resize-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2" RUN_SERIAL TRUE)
+    if(OPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST)
+        add_test(NAME viewport-pixel-scaling-framebuffer COMMAND OpenDesignerSelectionContextTests --pixel-scaling-framebuffer)
+        set_tests_properties(viewport-pixel-scaling-framebuffer PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+    endif()
+endif()
+
 # Isolated F2.9G.2 sweep-clearance experiment; no production routing or eligibility.
 if(OPENDESIGNER_BUILD_TESTS)
     add_executable(OpenDesignerSweepClearanceExperiment tests/experimental/PlanarSweepClearanceExperiment.cpp)

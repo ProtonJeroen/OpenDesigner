@@ -138,7 +138,7 @@ struct SketchProjectionSessionTest {
         for(const auto& [index,shape]:shapes) v.context_->AddOrRemoveSelected(new StdSelect_BRepOwner(shape,v.boxes_[index].presentation,5,Standard_True),Standard_False);
         check(v.captureSketchProjectionSelection(),"projection selection capture failed");
     }
-    static QPoint pixel(CadViewport& v,gp_Pnt p,size_t part=0) {p.Transform(v.boxes_[part].orientation);int x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);return {x,y};}
+    static QPoint pixel(CadViewport& v,gp_Pnt p,size_t part=0) {p.Transform(v.boxes_[part].orientation);double x=0,y=0;v.projectLogical(p,x,y);return {qRound(x),qRound(y)};}
     static void click(CadViewport& v,QPoint p,Qt::KeyboardModifiers modifiers=Qt::NoModifier) {
         QMouseEvent press(QEvent::MouseButtonPress,QPointF(p),QPointF(v.mapToGlobal(p)),Qt::LeftButton,Qt::LeftButton,modifiers);
         QMouseEvent release(QEvent::MouseButtonRelease,QPointF(p),QPointF(v.mapToGlobal(p)),Qt::LeftButton,Qt::NoButton,modifiers);
