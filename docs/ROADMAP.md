@@ -1152,6 +1152,70 @@ and only straight-edge picking (mouse-driven) or a world axis is offered headles
 Delete Face on a hole or bore wall **fills** it (volume grows by the bore volume) on the
 obround and tube fixtures; that is the current certified semantics, asserted as such.
 
+### PR #84 manual acceptance round and the D2 HiDPI blocker (2026-11-29)
+
+PR #84 (source-independence regression matrix, OCCT-gated cylinder wall Pull cell) was
+**manually merged by the maintainer** as `d1f8733` on `develop`. The acceptance round ran
+on Fedora KDE against the freshly built GUI at `0c7bae2`: **15 PASS, 2 FAIL, 1 SKIP**.
+
+| Test | Result |
+| --- | --- |
+| A1 current branch and GUI build | PASS |
+| A2 application startup | PASS |
+| B1 Move Face on primitive | PASS |
+| B2 Move Face on extrusion | PASS |
+| B3 Move Face on obround with two holes | PASS |
+| B4 Move Face on Boolean geometry | PASS |
+| B5 Rotate Face using rotated Workplane sketch line | **FAIL** |
+| B6 Cylindrical Pull after Move Face | PASS |
+| B7 Delete Face preserving unrelated hole | PASS |
+| C1 sequential Undo/Redo | PASS |
+| C2 Save/Open and subsequent modeling | PASS |
+| C3 real legacy `hole.odc` compatibility | PASS |
+| C4 translated and rotated Parts | PASS |
+| C5 duplicated Parts | PASS |
+| D1 selection and manipulators at 100% | PASS |
+| D2 physical KDE HiDPI at 200% | **FAIL** |
+| D3 multi-monitor command panel | SKIP |
+| D4 mouse-driven Rotate Face axis selection | PASS |
+
+**D2 — release blocker; fix implemented, physical acceptance pending.** At physical KDE
+display scaling of 200% the Qt interface scales correctly but the OCCT viewport paints only
+the lower-left quarter of the widget; the rest is black. Root cause: `CadViewport::initializeViewer()`
+declared the `Aspect_NeutralWindow` in Qt logical pixels while Qt/xcb creates the drawable and
+its GLX framebuffer at logical size x `devicePixelRatioF()`, so OCCT set a GL viewport of the
+declared size inside a larger framebuffer. 24 `MoveTo` sites fed logical coordinates into
+device-pixel space and 35 `Convert`/`ConvertWithProj` results were consumed as logical.
+Implemented on `fix/v0.5.7-hidpi-viewport-framebuffer-size` (baseline `d1f8733`): the neutral
+window is declared in device pixels by `CadViewport::syncViewportWindow()` from
+`initializeViewer()`, `paintEvent` and `resizeEvent`, and one adapter block in `CadViewport`
+(`pickAt`, `projectLogical`/`unprojectLogical`/`unprojectRayLogical`, `worldLengthForPixels`,
+`devicePixelTolerance`, `panViewBy`, `startViewRotationAt`, `rotateViewTo`) is the only place a
+logical<->device conversion happens — the raw `MoveTo` sites are down to 2 and the raw
+`Convert` sites outside `CadViewport.cpp` to 0. Qt widget and Command Panel placement stays
+logical. `tests/ViewportPixelScalingTest.cpp` adds **9 always-registered legs** (DPR 1 and DPR 2)
+plus one opt-in physical framebuffer leg behind `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`,
+because the CI runner has no GLX for rendered-pixel validation (documented in
+`docs/CROSS_SCREEN_HIDPI.md`). Measured locally on OCCT 7.9.3 / Qt 6.11.2: 9/9 PASS at both
+ratios, and two mutation checks confirm the legs fail when the window declaration or the pick
+aperture is reverted. The defect predates PR #84 and PR #79: the HiDPI legs never read rendered
+pixels and picking was self-consistently wrong. **D2 stays open** until the maintainer re-runs
+the physical 200% round on the fix branch; automated legs are not acceptance.
+
+**B5 — open, deliberately not implemented in this task.** A straight Sketch line drawn on
+a rotated Workplane cannot be selected as the Rotate Face axis, while an existing straight
+Part edge can (D4 PASS). Decision recorded for the implementation: the selected reference
+must represent the **actual** rotation axis, so no implicit projection of the axis onto the
+target face plane; the current in-plane restriction stays, with an explicit,
+understandable refusal for unsupported axes. Roadmap follow-ups: arbitrary 3D axes, offset
+axes and axes defined by two points.
+
+**D3 — still SKIP**, pending the physical multi-monitor round described above.
+
+**B7 PASS is not proof** that the previously documented Delete Face defects are resolved:
+Delete Face on a hole or bore wall still **fills** it (volume grows by the bore volume) on
+the obround and tube fixtures, asserted as current certified semantics in the matrix.
+
 ### Functional expansion of Move / Rotate / Delete Face
 
 

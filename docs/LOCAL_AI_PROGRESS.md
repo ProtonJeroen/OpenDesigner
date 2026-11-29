@@ -1446,3 +1446,252 @@ refusal message, (2) Delete Face on a hole wall so it does not fill unrelated ma
 tolerance route, (6) Pull on a cylindrical wall left split by the OCCT 7.6.3 reconstruction
 path. P3B sign-off, spline-hole stages and v0.5.8 Advanced Hole Editing stay behind those
 gates. Merging PRs remains the maintainer's action only.
+
+---
+
+## 17. PR #84 merged; manual acceptance round and the two release blockers (2026-11-29)
+
+Snapshot date 2026-11-29. Worktree `/home/Jeroen/OpenDesigner-develop`. The investigation
+half of this section was written on `feature/v0.5.7-source-independent-regression-matrix` at
+`0c7bae2` with a clean tree apart from the untracked private `blocks.odc`; local `develop`
+was fast-forwarded to `d1f8733`. The session then moved to **`fix/v0.5.7-hidpi-viewport-framebuffer-size`**
+branched from `d1f8733`, where the D2 fix was implemented, built and tested. Statements marked
+*measured* were executed here; statements marked *read* come from source inspection only.
+`stash@{0}` ("rotation-pivot CI investigation on PR #79") and `blocks.odc` remain untouched.
+
+### Merge verification (measured)
+
+- `git fetch --prune origin` moved `origin/develop` `fb370e5..d1f8733`.
+- `d1f8733` is the maintainer's squash merge of PR #84, message
+  `test(v0.5.7): source-independence regression matrix across creation routes (#84)`,
+  single parent `14f524b`.
+- `git diff 0c7bae2 d1f8733` is **empty**: the merged tree is byte-identical to the tree
+  the maintainer tested, so the acceptance round applies to `develop` HEAD unchanged.
+- `git fetch origin develop:develop` fast-forwarded local `develop` (checked out in no
+  worktree). `stash@{0}` ("rotation-pivot CI investigation on PR #79") and `blocks.odc`
+  are untouched.
+
+### Manual acceptance round at `0c7bae2` (maintainer, Fedora KDE) — 15 PASS, 2 FAIL, 1 SKIP
+
+PASS: A1 branch/build, A2 startup, B1 Move Face on primitive, B2 Move Face on extrusion,
+B3 Move Face on obround with two holes, B4 Move Face on Boolean geometry, B6 cylindrical
+Pull after Move Face, B7 Delete Face preserving unrelated hole, C1 sequential Undo/Redo,
+C2 Save/Open then modelling, C3 legacy `hole.odc`, C4 translated/rotated Parts, C5
+duplicated Parts, D1 selection at 100%, D4 mouse-driven Rotate Face axis selection.
+**FAIL: B5 (Rotate Face axis from a Workplane sketch line), D2 (physical KDE HiDPI
+viewport).** **SKIP: D3 multi-monitor command panel — still pending, not reclassified.**
+B7 passing is *not* evidence that the other documented Delete Face defects are closed;
+the section 16 refusal list stands.
+
+### D2 – HiDPI viewport renders in the lower-left quarter (release blocker)
+
+Symptom: at physical KDE scaling 200% the Qt chrome scales correctly but the OCCT viewport
+draws into roughly half the width and half the height — the lower-left quarter — with the
+rest black. At 100% it is correct.
+
+Root cause (*read*, corroborated by measured Qt behaviour): the drawable handed to OCCT is
+the physical-pixel X11 window, while OCCT is told the **logical** size.
+
+- `src/CadViewport.cpp:734` (`initializeViewer()`) and `src/CadViewport.cpp:779`
+  (`resizeEvent`) both call `window->SetSize(width(), height())` on the
+  `Aspect_NeutralWindow` created from `window->SetNativeHandle(winId())` at
+  `src/CadViewport.cpp:727-735`. Qt6 sizes the HiDPI framebuffer at
+  `logical × devicePixelRatioF()`, so at DPR 2 the drawable is 2× in each axis and OCCT's
+  GL viewport covers only the lower-left quarter. The Windows branch (`WNT_Window`,
+  `src/CadViewport.cpp:730`) has the same shape of problem on Windows HiDPI (unvalidated).
+- The symptom geometry matches exactly: half width × half height = quarter area, anchored
+  at the GL origin (lower-left).
+- Only 6 `devicePixelRatio` uses exist in the whole app: five highlight line widths
+  (`src/CadViewport.cpp:764, 2012, 3232, 3249, 3252`) that already multiply by
+  `devicePixelRatioF()` — i.e. they already assume physical-pixel space — and the panel
+  positioner (`src/CommandPanelPositioner.cpp:236`).
+- The pixel-space mismatch is systemic, not one line: **24 `context_->MoveTo(...)` call
+  sites across 12 files** (`BooleanOperations, CadViewport, ConstructionTools, EdgeBlendOperations,
+  FaceOperations, MoveFace, ReferencePicking, SelectionContext, SketchExtendTools,
+  SketchProjectionTools, SketchTools, SketchTrimTools`) feed Qt logical coordinates, and
+  **35 `view_->Convert(...)`/`ConvertWithProj` sites** emit OCCT pixel coordinates that are
+  consumed as Qt logical coordinates (manipulator handles, arrow hit-tests, workplane
+  labels, `updateConstructionLabels`). `src/SelectionContext.cpp:103` sets
+  `SetPixelTolerance(4)` with a comment asserting the logical-coordinate assumption.
+- Qt 6.11.2 has **no `sizeInPixels`** anywhere in `/usr/include/qt6` (*measured* by grep),
+  so the fix must multiply by `devicePixelRatioF()` explicitly.
+
+Why the automated HiDPI legs cannot see it (*measured*):
+- The 8 `-hidpi` legs set `QT_SCALE_FACTOR=2` (e.g. `CMakeLists.txt:341,356,363,371,375,379,383,387,393,393,400`). A probe on the live `:0` xcb session (`/tmp/od-probe/dprprobe.cpp`, compiled against Qt6Widgets) showed: screen `HDMI-A-1` 2560×1080 at dpr 1.0 normally; with `QT_SCALE_FACTOR=2` the screen dpr becomes 2.0, the widget stays 400×300 logical, and `primaryScreen->grabWindow(winId())` returns an **800×600** pixmap — so the legs *do* create the 2× physical drawable.
+- `QT_SCREEN_SCALE_FACTORS=:2` is **ignored on xcb** (dpr stays 1.0); it only works on the
+  offscreen platform used by `command-panel-cross-screen` (`CMakeLists.txt:216`, Qt ≥ 6.11,
+  `QT_QPA_OFFSCREEN_NO_GLX=1`), which has no OCCT GL drawable at all.
+- No test in `tests/` or `src/` ever reads rendered pixels: grep for
+  `grabFramebuffer|readPixels|glReadPixels|grabWindow|Screenshot` returned nothing. The
+  HiDPI legs assert Qt widget geometry and pick results only.
+- Picking is self-consistently wrong: both the `MoveTo` coordinates and the declared window
+  size are logical, so hit-tests agree with themselves and interaction tests pass.
+- Pixel-level capture of the running app was **inconclusive** in this environment (no
+  `xdotool`/`wmctrl`/`xwininfo`/`scrot`; `ffmpeg -f x11grab` worked under Xvfb `:98` and on
+  `:0` but the app window region could not be located). Artefacts live in `/tmp/od-probe/`.
+  The maintainer's desktop observation is the primary symptom evidence.
+
+### D2 - implemented on `fix/v0.5.7-hidpi-viewport-framebuffer-size` (2026-11-29, verified locally)
+
+Branch `fix/v0.5.7-hidpi-viewport-framebuffer-size`, baseline `d1f8733` (PR #84 merged). The
+investigation text above stays as the root-cause record; this block replaces the proposal.
+
+**Contract now enforced:** the OCCT neutral window is declared in **device** pixels; everything
+the application reasons about stays in **logical** pixels. One adapter block -
+`src/CadViewport.cpp:715-794`, declared in `src/CadViewport.h:249-282` - is the only place a
+logical<->device conversion may happen. Call sites never multiply by a ratio themselves.
+
+- `deviceWindowPixelSize(logical, ratio)` = `qMax(1, qRound(logical x ratio))` per axis, so
+  fractional ratios round instead of truncating and never collapse to zero.
+- `syncViewportWindow()` is called from `initializeViewer()` (`src/CadViewport.cpp:826`, before
+  `window->Map()` and the first `FitAll`), `paintEvent` (`:843`, catches a screen change, which
+  changes the ratio without a resize event) and `resizeEvent` (`:871`). It reads the live
+  `Aspect_NeutralWindow::Size`, returns when already correct, and otherwise: on a ratio change
+  rescales the orthographic scale by `ratio / windowPixelRatio_` so the model keeps its logical
+  extent, sets the device size, records `windowPixelRatio_`, re-runs
+  `configureSelectionHighlights()` (highlight widths are device pixels) and marks
+  `MustBeResized()`. The Windows `WNT_Window` branch returns early - its size comes from the
+  operating-system client rect; **unvalidated on Windows**.
+- Ratio-explicit static forms (`toDevicePixelAt`, `fromDevicePixelAt`, `deviceToleranceAt`) let
+  one process check 1.0 / 1.25 / 1.5 / 1.75 / 2.0, because Qt 6.11 has no per-window DPR setter;
+  the member forms pass the widget's current ratio and are the only call-site spelling.
+
+**Coordinate audit (measured by grep on this branch):** the 24 raw `context_->MoveTo` sites are
+down to **2**, both inside the adapter (`pickAt` at `:774`, `clearHoverPick` at `:779` - the
+`MoveTo(-1,-1)` sentinel is deliberately never scaled). The 35 raw `view_->Convert` /
+`ConvertWithProj` sites outside `CadViewport.cpp` are down to **0**. Adapter usage: `pickAt` 19,
+`clearHoverPick` 5, `projectLogical` 29, `unprojectLogical` 6, `unprojectRayLogical` 3,
+`worldLengthForPixels` 3, `panViewBy` / `startViewRotationAt` / `rotateViewTo` 1 each,
+`devicePixelTolerance` 1 (`src/SelectionContext.cpp:104`, aperture `4 x ratio`),
+`syncViewportWindow` 3. The five highlight-width sites (`src/CadViewport.cpp:857, 2103, 3321,
+3338, 3341`) already multiplied by `devicePixelRatioF()` and are now consistent with the
+device-pixel window instead of fighting it. Zoom (`:3266`) and camera-snapshot restore (`:1795`)
+work on the scale factor, which is ratio-independent. Qt widget and Command Panel placement
+stays logical: `src/CommandPanelPositioner.cpp` is untouched.
+
+**Automated regression group** `tests/ViewportPixelScalingTest.cpp`, 9 always-registered legs
+(`viewport-pixel-scaling-{window,conversions,projection,picking,resize}` plus `-hidpi` names of
+window/projection/picking/resize at `QT_SCALE_FACTOR=2`) plus one opt-in leg
+`viewport-pixel-scaling-framebuffer` behind `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`
+(real GL readback; kept opt-in because CI has no GLX on the runner image - the reason is
+documented in `docs/CROSS_SCREEN_HIDPI.md`). The picking leg probes the pick aperture directly:
+it finds the longest projected edge, steps 3 logical px outside it (must still detect the Part)
+and 12 logical px outside (must detect nothing). The projection leg asserts that
+`worldLengthForPixels(75)` along the camera-right vector spans 75 logical px +/- 2.0.
+
+**Measured commands (this session, local OCCT 7.9.3 / Qt 6.11.2):**
+- `cmake --build build -j4` -> BUILD_EXIT=0 (`/tmp/d2-build3.log`, re-confirmed in
+  `/tmp/d2-build4.log`, `/tmp/d2-build5.log`, `/tmp/d2-build6.log`).
+- `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -C Release -R
+  "viewport-pixel-scaling" --output-on-failure -j2` -> **9/9 PASS** at DPR 1 and DPR 2
+  (`/tmp/d2-pixelscaling2.log`, exit 0).
+- Mutation check A: with `src/SelectionContext.cpp` temporarily forced to a literal aperture of
+  4, `viewport-pixel-scaling-picking` PASSES while `viewport-pixel-scaling-picking-hidpi` FAILS
+  with "four logical pixel aperture not honoured at this ratio" (`/tmp/d2-mut-pick.log`);
+  production code restored and re-verified green.
+- Mutation check B: reverting the window declaration to logical pixels makes the window/parity
+  legs fail (the defect the group exists to catch).
+- Rerun of the five legs that had failed earlier (`/tmp/d2-rerun.log`) -> **8/10 PASS**. The two
+  failures were `command-panel-positioning` and `command-panel-positioning-hidpi`, both
+  `numeric input did not acquire focus` at `tests/CommandPanelPositionerTest.cpp:54`. That is
+  **flaky under this xvfb / Qt 6.11.2 combination, not a regression**: both legs PASS in the
+  full-suite run below, and `/tmp/focusprobe.cpp` (Qt 6.11.2, same xvfb command, **no
+  OpenDesigner code**) reproduces the no-focus condition at both scale factors. Neither
+  `src/CommandPanelPositioner.cpp` nor `tests/CommandPanelPositionerTest.cpp` is modified on
+  this branch, and CI (Qt 6.4.2) records the legs green.
+- Full local suite: `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir
+  build -C Release --output-on-failure -j2` -> **171/171 PASS, 0 failed**, Total Test time
+  **1366.96 s** (`/tmp/d2-fullsuite-final.log`, exit 0). 171 names register locally; the
+  opt-in framebuffer leg and `move-face-box-shadow-observation` are not configured, while
+  `command-panel-cross-screen` and `experimental-whole-section-lines` do register locally
+  (Qt 6.11.2 and Boost.Multiprecision headers are both present here).
+- Incremental rebuild of the changed sources: `touch src/CadViewport.cpp && cmake --build
+  build -j4` -> exit 0 in **19.46 s** (`/tmp/d2-build-final.log`). The earlier full builds
+  (`/tmp/d2-build3.log` .. `/tmp/d2-build6.log`) were not timed.
+
+**Limitations.** No rendered-pixel assertion runs in CI (no GLX on the runner); the opt-in
+framebuffer leg is the executable fallback and must be run by the maintainer or a GL-capable
+runner. The Windows `WNT_Window` path is untouched and unvalidated. Physical KDE/Wayland HiDPI
+acceptance is **still pending** - the automated legs prove the window declaration, the
+coordinate contract and the aperture, not the pixels on the maintainer's desktop.
+
+Manual acceptance procedure (unchanged, in `docs/CROSS_SCREEN_HIDPI.md`): rebuild the GUI at the
+PR head; 100% baseline; physical KDE 200%; mid-drag window resize; drag the window across
+screens; picking, hover highlight, manipulator drag and workplane labels under the cursor at
+both ratios.
+
+### B5 – Sketch line unusable as Rotate Face axis (release blocker, missing functionality)
+
+Reproduction: Box 100×60×30, Workplane on the top face rotated 45° about its normal, straight
+sketch line drawn, Rotate Face on the top face, click the sketch line → not selectable.
+Control D4 (Part edge axis) passes.
+
+Root cause (*read*): two independent layers, both pre-existing.
+1. **The axis pick set is Part-edge-only.** `src/CadViewport.cpp:152` offers only
+   "Choose a straight edge…", World X/Y/Z. `CadViewport::pickFaceRotationAxis`
+   (`src/FaceOperations.cpp:153`) deactivates Parts and activates only
+   `boxes_[i].presentation` in `TopAbs_EDGE`, then rejects any hit whose owner is not
+   `boxes_[targetIndex].presentation` with "Choose a straight edge on the target face",
+   additionally requires the edge to border the selected face, then
+   `BRepAdaptor_Curve` type `GeomAbs_Line`, and sets `commandSession_->faceAxis` from
+   `curve.Line().Position()`.
+2. **The active Workplane shadows axis picking.** In the click handler
+   (`src/CadViewport.cpp:~2697-2717`) every sketch branch —
+   `sketchProjectionClick`, `sketchTrimClick`, `sketchExtendClick`,
+   `sketchConstructionClick`, `overdrawClick`, `sketchDrawingClick`, the
+   `!activeSketchWorkplaneId_.isEmpty()` sketch-editing branch, `sketchMousePress`,
+   `constructionMousePress` — runs **before** `if(faceAxisPicking_)` at `:2717`. With a
+   Workplane active (exactly the reported scenario) the click never reaches axis picking.
+
+Not a regression: `pickFaceRotationAxis` was introduced in `85f06d9` (v0.3.4, PR #34,
+2026-10-20) and `docs/ROTATE_FACE.md` (53 lines) documents only edge/world-axis scope.
+`docs/ROADMAP.md:1178` already lists the open item "Rotate Face: rotate planar targets about
+a picked valid reference (Edge/Axis/Sketch/Workplane direction as supported)".
+
+Reusable precedent already in the tree: Revolve axis picking —
+`src/SketchProfileRevolutionTools.cpp:33 configureRevolutionPicking()`, `:50 beginRevolutionAxisPick()`,
+`:59 chooseRevolutionAxisId()`, `:79 chooseRevolutionAxis(owner)` — accepts a straight sketch
+line through `Construction::resolve(Sketch::shape(entity,
+ConstructionObject(workplaneId)->frame), gp_Trsf(), Construction::ReferenceKind::Line,
+reference, error)` (`src/ConstructionGeometry.h:20 ReferenceKind`, `:68 resolve`), a
+`Construction::Kind::Axis`, or a Part edge resolved with `part.orientation`; its message is
+"Select a straight sketch line, construction axis or Part edge." Sketch pickability is
+`src/SketchTools.cpp:106 sketchPickable()`.
+
+Design decision settled by the maintainer (2026-11-29, not implemented in this task):
+`src/FaceTransformGeometry.cpp:89` `draft()` refuses unless `|facePlane.Distance(axis.Location())|
+<= 1e-5` **and** `|axis.Direction().Dot(faceNormal)| <= 1e-6`. **The selected reference must
+represent the actual rotation axis: no implicit projection onto the face plane**, because that
+would silently change the intended geometric operation. The initial B5 implementation therefore
+keeps the existing in-plane restriction and returns an explicit, understandable refusal for
+axes outside it. Arbitrary 3D rotation axes, offset axes and axes defined by two points move to
+the roadmap rather than being approximated by projection.
+
+Proposed fix (branch `feature/v0.5.7-rotate-face-reference-axis`, after D2): extend the
+axis pick set with `configureRevolutionPicking`-style activation of
+`sketchPresentations_`/`constructionPresentations_`, resolve hits through
+`Construction::resolve(..., ReferenceKind::Line, ...)`, add the combo entries, and move
+`faceAxisPicking_` ahead of the sketch-editing branches (or gate the sketch branches off
+while an axis pick is in progress). Regression tests: session legs that draw a line on a
+45°-rotated Workplane and select it as the axis (accept case), an offset Workplane line
+(refusal case), and a pin that the existing edge/world-axis paths keep their exact verdicts.
+Manual acceptance: the maintainer's B5 reproduction passes, D4 keeps passing, Undo/Redo
+after a sketch-axis rotation restores the Part exactly.
+
+### Both issues predate PR #84
+
+`window->SetSize(width(), height())` came in with `c22d3f8` (v0.1, 2026-10-15);
+`pickFaceRotationAxis` came in with `85f06d9` (v0.3.4, PR #34, 2026-10-20). PR #84 touched
+only two source lines (`friend struct SourceIndependenceTest;` in `src/CadViewport.h` and
+`src/MainWindow.h`). Neither blocker is caused by the source-independence matrix.
+
+### Recommended order (updated after the D2 delivery)
+
+D2 is **delivered** on `fix/v0.5.7-hidpi-viewport-framebuffer-size` and waits only on the
+maintainer's physical 200% acceptance round before merging. Then: B5 (explicit refusal, no
+implicit axis projection, on `feature/v0.5.7-rotate-face-reference-axis`) → the section 16
+functional-expansion order → P3B sign-off → spline-hole stages → v0.5.8. Documentation
+delivered in this task: the 15/2/1 acceptance row in `docs/ROADMAP.md` release-validation gates
+with neither failure marked passed and D3 still pending, the HiDPI viewport contract in
+`docs/CROSS_SCREEN_HIDPI.md`, and the corrected test counts in `AGENTS.md` / `CLAUDE.md` /
+`docs/LOCAL_AI_HANDOVER.md`.

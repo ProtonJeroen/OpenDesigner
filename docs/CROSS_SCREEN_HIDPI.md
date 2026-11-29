@@ -146,3 +146,112 @@ The offscreen backend does not reproduce KWin's decoration timing, fractional
 Wayland compositor protocol, interactive cross-boundary dragging or hotplug.
 Native Wayland window positioning is not certified; the current application
 continues to use xcb/XWayland. Windows/macOS remain unverified by this phase.
+
+## v0.5.7 D2 — the OCCT drawable bypasses Qt's HiDPI conversion
+
+Baseline: `d1f8733` (PR #84 squash merge on `develop`), branch
+`fix/v0.5.7-hidpi-viewport-framebuffer-size`. Environment: Fedora KDE/xcb, Qt 6.11.2,
+OCCT 7.9.3 locally and OCCT 7.6.3 on CI.
+
+### Symptom
+
+From the maintainer's manual acceptance round at `0c7bae2` (15 PASS, 2 FAIL, 1 SKIP), test
+D2 failed: at physical KDE display scaling of 200% the Qt interface scales correctly, but
+the OCCT viewport renders only into the lower-left quarter of the widget — about half the
+width and half the height — with the remaining area black. At 100% scaling the viewport is
+correct.
+
+### Root cause
+
+The Command Panel rules above are correct for Qt widgets: Qt owns logical-to-physical
+conversion, and application code must not multiply panel placement by a device pixel
+ratio. The defect is that the OCCT drawable sits *outside* that model.
+
+`CadViewport::initializeViewer()` hands OCCT an `Aspect_NeutralWindow` whose native handle
+is the Qt window id, and declared its size as `width() x height()` — Qt **logical** pixels.
+Qt/xcb creates the drawable, and therefore the GLX framebuffer, at
+`logical size x devicePixelRatioF()`. OCCT then sets a GL viewport of the declared size
+inside a larger framebuffer, so at DPR 2 the model occupies the lower-left quarter anchored
+at the GL origin, and every pixel-to-world mapping is off by the ratio.
+
+The mismatch was systemic rather than one line: 24 `context_->MoveTo(...)` sites fed Qt
+logical coordinates into a device-pixel space, and 35 `view_->Convert(...)` /
+`ConvertWithProj` results were consumed as logical coordinates by manipulator handles,
+arrow hit-tests, workplane labels and sketch snapping. `SetPixelTolerance(4)` carried a
+comment asserting the same logical assumption.
+
+### Coordinate contract now enforced
+
+| Layer | Unit |
+| --- | --- |
+| Qt widgets, Command Panel placement, `QMouseEvent` positions, snap radii, drag distances, hit tolerances as authored, manipulator distances | logical pixels |
+| OCCT neutral window size, `MoveTo`, `Convert`, `ConvertWithProj`, `Pan`, `StartRotation`, `Rotation`, `SetPixelTolerance`, highlight line widths | device pixels |
+
+`CadViewport` owns the only conversions (no scattered DPR formulas):
+`deviceWindowPixelSize`, `syncViewportWindow`, `toDevicePixel`/`toDevicePixels`,
+`fromDevicePixel`, `projectLogical`, `unprojectLogical`, `unprojectRayLogical`,
+`worldLengthForPixels`, `devicePixelTolerance`, `pickAt`, `clearHoverPick`,
+`panViewBy`, `startViewRotationAt`, `rotateViewTo`. Call sites pass logical values and
+receive logical values; the ratio-explicit static forms exist so fractional ratios can be
+tested without a per-ratio process (Qt 6.11 has no per-window DPR setter).
+`windowPixelRatio_` records the ratio the declared window was built from, so a screen
+change re-declares the window and scales the orthographic zoom by the ratio instead of
+changing the model's apparent size. Highlight widths already multiplied by
+`devicePixelRatioF()` and are kept as device-pixel values, not scaled twice.
+The Windows `WNT_Window` branch is untouched and remains unverified.
+
+### Why the existing automated HiDPI legs could not see it
+
+- The `-hidpi` legs set `QT_SCALE_FACTOR=2`, which does create the 2x physical drawable
+  (measured with a Qt probe: screen dpr 2.0, widget 400x300 logical, `grabWindow` pixmap
+  800x600), so the environment was right.
+- No test in `tests/` or `src/` ever read rendered pixels; the legs assert Qt widget
+  geometry and pick results only.
+- Picking was self-consistently wrong: both the `MoveTo` coordinates and the declared
+  window size were logical, so hit-tests agreed with themselves and interaction tests
+  passed. A pick-parity test alone cannot detect this defect.
+- `QT_SCREEN_SCALE_FACTORS=:2` is ignored on xcb; it only affects the offscreen platform
+  used by `command-panel-cross-screen`, which has no OCCT GL drawable.
+
+### What CI can and cannot assert
+
+`tests/ViewportPixelScalingTest.cpp` registers five leg families as **nine test names**
+(`window`, `conversions`, `projection`, `picking`, `resize`; all but `conversions` also have a
+`-hidpi` name at `QT_SCALE_FACTOR=2`, since `conversions` is ratio-explicit pure math):
+`viewport-pixel-scaling-window` (declared neutral window equals
+logical size x ratio), `-conversions` (pure ratio math for 1.0/1.25/1.5/1.75/2.0,
+round trips, injectivity, aperture scaling), `-projection` (FitAll fills and centres the
+model in the *logical* viewport, pixel-to-world-to-pixel round trip within one device
+pixel), `-picking` (hover pick at a projected face centre, parity), `-resize` (resize and
+simulated screen change re-declare the window and compensate the orthographic scale).
+
+The structural detectors are `window`, `projection` and `resize`: reverting the window
+declaration to the logical size makes all three fail at `QT_SCALE_FACTOR=2` while
+`picking` stays green, which is the measured proof that interaction tests alone are
+insufficient.
+
+A physical on-screen framebuffer assertion is not possible in CI: under `xvfb`,
+`QScreen::grabWindow(winId())` returns a 0x0 image; the application runs on xcb/XWayland
+where `winId()` is not an X11 window resolvable by `XGetWindowAttributes`; and
+`V3d_View::ToPixMap` renders into an offscreen buffer of the requested size, so it can
+never expose a declared-window versus drawable mismatch. The physical leg
+`viewport-pixel-scaling-framebuffer` is therefore opt-in
+(`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`) and self-skipping with the reason
+printed. It asserts that no quadrant of the real drawable is black, which is the direct
+signature of the lower-left-quarter defect.
+
+### Manual acceptance procedure (still pending)
+
+On the maintainer's Fedora KDE desktop with the freshly built branch:
+
+1. Set the KDE/Wayland display scaling to 200% and start the application.
+2. Confirm the CAD viewport paints the full widget with no black quadrant, at 100%,
+   125%, 150%, 175% and 200% where the compositor supports them.
+3. Hover, select and drag at both 100% and 200%: the highlight and manipulator must land
+   under the cursor, Move Face drag distance must read the same millimetres at every
+   scale, and Workplane labels must sit at the same offset.
+4. Resize the window and drag it across screens; the viewport must re-render fully and
+   the model must keep its apparent size.
+5. Confirm no regression at 100% against the pre-fix build.
+
+Automated legs are not physical HiDPI acceptance; D2 stays open until this round passes.

@@ -141,10 +141,12 @@ Never combine these figures as if they were the same run.
 
 PR #79's CI evidence (run `45071533024` green at `0 tests failed out of 142`, and `develop`
 `fb370e5` run `45172009344` failing only because `rotation-pivot` hit its 60 s `TIMEOUT` at
-60.03 s) is **historical**: the registered-test count has moved since. As of 2026-11-28
-`CMakeLists.txt` has 162 `add_test(` calls and 163 test names (the Fillet/Chamfer `foreach`
-turns one call into two names), 162 names register locally because
-`move-face-box-shadow-observation` is gated off by default, and CI runs 160 because
+60.03 s) is **historical**: the registered-test count has moved since. `CMakeLists.txt` has 172 `add_test(` calls and 173 test names (the Fillet/Chamfer `foreach`
+turns one call into two names; the source-independence matrix adds 16 scenario legs and the D2
+pixel-scaling group adds 9 always-registered legs plus one opt-in framebuffer leg), 171 names
+register locally because `move-face-box-shadow-observation` is gated off by default and
+`viewport-pixel-scaling-framebuffer` needs `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`,
+and CI runs 169 because
 `command-panel-cross-screen` (Qt >= 6.11), `experimental-whole-section-lines`
 (Boost.Multiprecision headers) and `move-face-box-shadow-observation`
 (`OPENDESIGNER_ENABLE_BOX_SHADOW`, default `OFF`) are gated out of the CI image.
@@ -194,41 +196,63 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 10. At handoff, leave a clean or precisely described working tree, with no unsupported success claims.
 
 ## 12. Immediate next investigation
-`docs/LOCAL_AI_PROGRESS.md` is the current snapshot; read its last section first. As of 2026-11-28
-`origin/develop` HEAD is `14f524b` — PR #82 (legacy `.odc` compatibility for F2.9G.5A, `020a6e4`)
-and PR #83 (shared import-side schema predicate) are both merged into `develop` by the maintainer.
-The source-independence regression matrix is on `feature/v0.5.7-source-independent-regression-matrix`
-as an open PR against `develop`; merging PRs is not authorized by the standing rules. PR #84
-has run CI once on OCCT 7.6.3: **158/160**, the two failures being `source-independence-primitives`
-and its `-hidpi` variant on one cell. That cell is now gated on `OCC_VERSION_HEX >= 0x070900`:
-on the split-retaining path a Move Face cap commit leaves a seam-split half-wall that
-`recognizePullPrimitive` rejects, so Pull on that wall refuses on 7.6.3 and commits on 7.9.3.
-PR #84 CI is now green: run 2 after that gate is **160/160** on OCCT 7.6.3 (job 141076649255),
-so both sides of the seam gate have executed evidence; the 7.6.3 capability gap itself is an
-open item.
-Open items in priority order: (1) the **functional expansion of Move / Rotate / Delete Face**
-listed in `docs/ROADMAP.md`, which the matrix now pins as concrete refusal boundaries
-(cylindrical walls carrying circular Fillets, elliptical caps, toroidal blend transitions
-without a certified recipe, the tangent-Fuse Boolean at 3.688e-05 source tolerance, reversed-orientation
-solids, silent hidden-Part refusals, Pull on an OCCT 7.6.3 seam-split wall) and which must stay
-in the v0.5.7 sequence **before** release;
-(2) the remaining v0.5.7 acceptance gates: P3B review/sign-off, spline profiles with one and
-two circular through-holes, and the physical Fedora KDE/Wayland and HiDPI manual rounds; (3) the
-v0.5.8 Advanced Hole Editing track (circular cylindrical hole recognition, then Resize, Move and
-Delete from the current B-Rep only); (4) the stale `v0.5.6` product string in the CI artifact
-README text. The `rotation-pivot` 60 s CI timeout is resolved: `CMakeLists.txt:298`
-sets `TIMEOUT 120` with the measured 58.35 s / 60.03 s evidence in the comment above it.
-No implementation work is authorized merely by reading this handover.
+`docs/LOCAL_AI_PROGRESS.md` is the current snapshot; read its last section first. As of 2026-11-29
+`origin/develop` HEAD is **`d1f8733`** — the maintainer's manual squash-merge of **PR #84**, the
+source-independence regression matrix (16 scenario legs: 8 standard + 8 HiDPI). The branch
+`feature/v0.5.7-source-independent-regression-matrix` is closed; do not re-open, rebase or re-push
+it. PR #84 CI went green on OCCT 7.6.3 (**160/160**, job 141076649255) after the cylinder wall
+Pull cell was gated on `OCC_VERSION_HEX >= 0x070900`: on the split-retaining path a Move Face
+cap commit leaves a seam-split half-wall that `recognizePullPrimitive` rejects, so Pull on that
+wall refuses on 7.6.3 and commits on 7.9.3. Both sides of that gate now have executed evidence;
+the 7.6.3 capability gap itself remains an open item.
+
+The maintainer's manual acceptance round on `0c7bae2` recorded **15 PASS, 2 FAIL, 1 SKIP**. The
+two failures are v0.5.7 release blockers, tracked separately from the merged infrastructure:
+
+1. **D2 - HiDPI viewport rendering (blocker; fix delivered, physical acceptance pending).** At
+   physical KDE scaling 200% the OCCT viewport drew only in the lower-left quarter. Root cause
+   verified: `CadViewport::initializeOcctWindow()` declared a logical-pixel window to
+   `Quantity_DisplayResolution` while Qt allocated the framebuffer at device pixels, so the
+   quartered image was Qt's upscale of a half-size GL canvas. Fixed on
+   `fix/v0.5.7-hidpi-viewport-framebuffer-size` with one shared conversion adapter
+   `CadViewport` pixel adapters (`syncViewportWindow`, `toDevicePixel`, `fromDevicePixel`,
+   `projectLogical`/`unprojectLogical`/`unprojectRayLogical`, `pickAt`, `devicePixelTolerance`)
+   and a nine-leg automated group. The acceptance leg stays
+   **pending** until the maintainer re-runs the GUI at 200% on Fedora KDE.
+2. **B5 - Sketch line as Rotate Face axis (blocker; not started).** The maintainer's decision is
+   recorded: do **not** auto-project a selected axis onto the face plane - the reference must be
+   the actual axis. The initial implementation keeps the in-plane restriction and returns an
+   explicit, understandable refusal; arbitrary 3D axes, offset axes and two-point axes are
+   roadmap work.
+3. **D3 - multi-monitor command panel (SKIP).** Still pending a real two-screen KDE session.
+
+Open items in priority order: (1) **D2 physical acceptance**, the only thing between the delivered
+fix and closing that blocker; (2) **B5** explicit refusal plus regression tests, on its own branch;
+(3) **D3** two-screen acceptance; (4) the remaining v0.5.7 acceptance gates - P3B manual sign-off
+of the eight standard scenarios on the merged build and the F2.9G.5A GUI round, both merged
+infrastructure awaiting manual rounds; (5) the **functional expansion of Move / Rotate / Delete
+Face** listed in `docs/ROADMAP.md`, which the matrix pins as concrete refusal boundaries (cylindrical
+walls carrying circular Fillets, elliptical caps, toroidal blend transitions without a certified
+recipe, the tangent-Fuse Boolean at 3.688e-05 source tolerance, reversed-orientation solids, silent
+hidden-Part refusals, Pull on an OCCT 7.6.3 seam-split wall) and which must stay in the v0.5.7
+sequence **before** release; (6) the v0.5.8 Advanced Hole Editing track (circular cylindrical hole
+recognition, then Resize, Move and Delete from the current B-Rep only); (7) the stale `v0.5.6`
+product string in the CI artifact README text. The `rotation-pivot` 60 s CI timeout is resolved:
+`CMakeLists.txt:298` sets `TIMEOUT 120` with the measured 58.35 s / 60.03 s evidence in the comment
+above it. No implementation work is authorized merely by reading this handover.
 
 ## 13. Provenance / confidence
-**Repository-observed (2026-11-23):** `AGENTS.md`, `CLAUDE.md`, `README.md`, `CMakeLists.txt`,
+**Repository-observed (2026-11-23, re-verified 2026-11-29):** `AGENTS.md`, `CLAUDE.md`, `README.md`, `CMakeLists.txt`,
 `docs/ROADMAP.md`, `docs/SHARED_BREP_RECONSTRUCTION.md`, `docs/LOCAL_AI_HANDOVER.md`,
 `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv` and `.github/workflows/build.yml`
 on `develop` `fb370e5` were inspected while synchronizing the documentation after PR #79.
 PR #68 merge status, PR #79 head/merge SHAs and the CI pass/fail counts were read from Git and
 GitHub Actions in that session. **Not re-executed:** no C++ build or CTest run was performed in
 the documentation session; the local full-suite figures quoted in `docs/LOCAL_AI_PROGRESS.md`
-come from earlier development sessions. **Unverified:** Fedora KDE manual acceptance for the
-v0.5.7 pipeline on legacy `.odc` documents, real multi-monitor behaviour, and whether the
-`rotation-pivot` timeout reproduces on a re-run. Treat these as tasks for direct repository,
-CI and local inspection, not as facts.
+come from earlier development sessions. **Unverified:** physical Fedora KDE acceptance of the D2 HiDPI fix (the automated legs prove
+the window declaration, the coordinate contract and the picking aperture only - the maintainer's
+200% re-run is what closes that gate), real multi-monitor behaviour (D3 remains SKIP), and whether
+the `rotation-pivot` timeout reproduces on a re-run. Treat these as tasks for direct repository,
+CI and local inspection, not as facts. **Executed in the 2026-11-29 session:** the D2 pixel-scaling
+group (9 legs at DPR 1 and DPR 2), the two coordinate-mutation checks, the `CadViewport`
+window-declaration mutation check, and the full local suite on `d1f8733` + the D2 worktree.
