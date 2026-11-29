@@ -1533,8 +1533,10 @@ Why the automated HiDPI legs cannot see it (*measured*):
 
 ### D2 - implemented on `fix/v0.5.7-hidpi-viewport-framebuffer-size` (2026-11-29, verified locally)
 
-Branch `fix/v0.5.7-hidpi-viewport-framebuffer-size`, baseline `d1f8733` (PR #84 merged). The
-investigation text above stays as the root-cause record; this block replaces the proposal.
+Branch `fix/v0.5.7-hidpi-viewport-framebuffer-size`, baseline `d1f8733` (PR #84 merged),
+commits `b72664d` (fix) and `8b292cc` (docs), **PR #85** targeting `develop`:
+`https://github.com/ProtonJeroen/OpenDesigner/pull/85`. The investigation text above stays as
+the root-cause record; this block replaces the proposal.
 
 **Contract now enforced:** the OCCT neutral window is declared in **device** pixels; everything
 the application reasons about stays in **logical** pixels. One adapter block -

@@ -217,7 +217,8 @@ two failures are v0.5.7 release blockers, tracked separately from the merged inf
    `fix/v0.5.7-hidpi-viewport-framebuffer-size` with one shared conversion adapter
    `CadViewport` pixel adapters (`syncViewportWindow`, `toDevicePixel`, `fromDevicePixel`,
    `projectLogical`/`unprojectLogical`/`unprojectRayLogical`, `pickAt`, `devicePixelTolerance`)
-   and a nine-leg automated group. The acceptance leg stays
+   as **PR #85** (`https://github.com/ProtonJeroen/OpenDesigner/pull/85`, commits `b72664d` +
+   `8b292cc`) with a nine-leg automated group. The acceptance leg stays
    **pending** until the maintainer re-runs the GUI at 200% on Fedora KDE.
 2. **B5 - Sketch line as Rotate Face axis (blocker; not started).** The maintainer's decision is
    recorded: do **not** auto-project a selected axis onto the face plane - the reference must be

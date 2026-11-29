@@ -1186,7 +1186,8 @@ declared the `Aspect_NeutralWindow` in Qt logical pixels while Qt/xcb creates th
 its GLX framebuffer at logical size x `devicePixelRatioF()`, so OCCT set a GL viewport of the
 declared size inside a larger framebuffer. 24 `MoveTo` sites fed logical coordinates into
 device-pixel space and 35 `Convert`/`ConvertWithProj` results were consumed as logical.
-Implemented on `fix/v0.5.7-hidpi-viewport-framebuffer-size` (baseline `d1f8733`): the neutral
+Implemented on `fix/v0.5.7-hidpi-viewport-framebuffer-size` (baseline `d1f8733`, **PR #85**
+`https://github.com/ProtonJeroen/OpenDesigner/pull/85`): the neutral
 window is declared in device pixels by `CadViewport::syncViewportWindow()` from
 `initializeViewer()`, `paintEvent` and `resizeEvent`, and one adapter block in `CadViewport`
 (`pickAt`, `projectLogical`/`unprojectLogical`/`unprojectRayLogical`, `worldLengthForPixels`,
