@@ -1247,6 +1247,35 @@ axes and axes defined by two points.
 Delete Face on a hole or bore wall still **fills** it (volume grows by the bore volume) on
 the obround and tube fixtures, asserted as current certified semantics in the matrix.
 
+### PR #85 merged and the physical HiDPI acceptance round (2026-11-30)
+
+PR #85 "fix(v0.5.7): declare the OCCT viewport window in device pixels (D2 HiDPI blocker)"
+was merged **manually by the maintainer** at `23b900f` (squash of head `68d8755`, base
+`d1f8733`). CI on the PR head `68d8755`: **success** (run `46362622478`, job wall 31m37s).
+The post-merge run on `23b900f` was still in progress when this was recorded; it is not
+claimed green here.
+
+Physical acceptance on the maintainer's Fedora KDE/Wayland desktop, OCCT 7.9.3, GUI built
+from `68d8755`: **12 PASS, 0 FAIL, 1 SKIP** — H1.1/H1.2 baseline, H2.1-H2.5 at 200%,
+H3.1-H3.3 at 125/150/175%, H4.1 window resizing, H4.2 dynamic scaling without restart,
+H4.3 mixed-DPI multi-monitor **SKIP** (no second monitor). Full table in
+`docs/CROSS_SCREEN_HIDPI.md`.
+
+**D2 is resolved for the validated Fedora KDE/Wayland environment**: the lower-left-quarter
+viewport defect no longer reproduces at 100%, 125%, 150%, 175% or 200%. The FAIL row in the
+2026-11-29 acceptance table above is kept as history.
+
+Not claimed as passed: mixed-DPI multi-monitor (SKIP), SpaceNavigator (SKIP), the opt-in
+`viewport-pixel-scaling-framebuffer` leg (not executed), the Windows `WNT_Window` path
+(not validated) and macOS (not validated). **D3 therefore stays SKIP** — the multi-monitor
+round has still not been run.
+
+**B5 — still open.** PR #85 closed the D2 pixel defect; it did not touch Rotate Face axis
+selection. The proposal for B5 (Sketch lines, Construction Lines and Construction Axes as
+rotation references, reusing the Revolve axis-selection infrastructure and
+`Construction::resolve`) is prepared separately and has not been implemented; the
+architectural decision above stands.
+
 ### Functional expansion of Move / Rotate / Delete Face
 
 

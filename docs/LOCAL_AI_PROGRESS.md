@@ -1801,3 +1801,120 @@ delivered in this task: the 15/2/1 acceptance row in `docs/ROADMAP.md` release-v
 with neither failure marked passed and D3 still pending, the HiDPI viewport contract in
 `docs/CROSS_SCREEN_HIDPI.md`, and the corrected test counts in `AGENTS.md` / `CLAUDE.md` /
 `docs/LOCAL_AI_HANDOVER.md`.
+
+## 18. PR #85 merged, D2 closed for the validated environment, B5 proposal prepared (2026-11-30)
+
+### Snapshot (state at the time of writing)
+
+- Worktree `/home/Jeroen/OpenDesigner-develop`, branch `docs/v0.5.7-pr85-acceptance`, baseline
+  `23b900f` = `develop` HEAD after the maintainer's merge of PR #85. The delivered fix branch
+  `fix/v0.5.7-hidpi-viewport-framebuffer-size` @ `68d8755` is left intact and checked out nowhere else.
+- Verified by execution: git queries, GitHub API queries, source inspection. **Not executed:** no
+  C++ build and no CTest run — this was a documentation and proposal task.
+- Working tree after the task: only the documentation files listed below are modified. The untracked
+  private `blocks.odc` was not touched. `stash@{0}` ("On docs/synchronize-after-pr-79: rotation-pivot
+  CI onderzoek na PR79") is preserved. Commits are local; **not pushed** (the session prompt does not
+  authorize a push).
+
+### Task objective and completion status
+
+1. Record the PR #85 physical acceptance round and mark **D2 resolved for the validated Fedora
+  KDE/Wayland environment only**, keeping the outstanding platform validations open. **Done.**
+2. Prepare the **B5 (Rotate Face reference axis)** proposal for branch
+  `feature/v0.5.7-rotate-face-reference-axis`. **Delivered as a proposal; no production code
+  changed; awaiting explicit maintainer approval before implementation.**
+
+### Merge and CI verification (measured 2026-11-30)
+
+- PR #85: `merged=true`, `merged_at=2026-11-30T21:43:34Z`, `merge_commit_sha=23b900f7f1fa96480b43eeda978ab0cfb5e47c8e`
+  (squash, single parent `d1f8733`), head `68d87559cff8c85f2e48d9f8dd7bffbc07b433d8`, title
+  "fix(v0.5.7): declare the OCCT viewport window in device pixels (D2 HiDPI blocker)".
+- Check `linux` on head `68d8755`: **success** (run `46362622478`, job `141660986007`).
+- Post-merge run on `23b900f` (run `46519738992`, job `142204940179`) was **in_progress** when
+  checked; it is **not** claimed green here.
+- Local `develop` was fast-forwarded `d1f8733 → 23b900f` with `git fetch origin develop:develop`
+  (`develop` is checked out in no worktree, so the update was safe and non-destructive).
+
+### Physical acceptance round (maintainer, Fedora KDE/Wayland, OCCT 7.9.3, GUI at `68d8755`)
+
+**12 PASS, 0 FAIL, 1 SKIP** — H1.1/H1.2 baseline, H2.1-H2.5 at 200%, H3.1-H3.3 at 125/150/175%,
+H4.1 window resizing, H4.2 dynamic scaling without restart, H4.3 mixed-DPI multi-monitor **SKIP**.
+Full table in `docs/CROSS_SCREEN_HIDPI.md`. **D2 is resolved for that environment.** Not claimed
+as passed: H4.3 (SKIP, no second monitor), SpaceNavigator (SKIP), the opt-in
+`viewport-pixel-scaling-framebuffer` leg (not executed), the Windows `WNT_Window` path and macOS.
+**D3 therefore stays SKIP.**
+
+### New finding: the Rotate Face axis pick is still on the integer aim path
+
+`src/CadViewport.cpp:2817 if(faceAxisPicking_) { pickFaceRotationAxis(e->pos()); return; }` and
+`src/CadViewport.cpp:2818 if(alignFacePickingReference_) { pickAlignReference(e->pos()); return; }`.
+`CadViewport::pickFaceRotationAxis` (`src/FaceOperations.cpp:153`) takes `const QPoint&` and calls
+`pickAt(point,true)`; `pickAt` (`src/CadViewport.cpp:774`) is a thin wrapper over
+`pickAtF(QPointF(point), extend)` (`src/CadViewport.h:285`/`:286`). The D2 fix converted the five
+mouse-driven sites (`src/CadViewport.cpp:2786`, `:2809`, `:2829`, `:2866`, `:3239`) to
+`pickAtF(e->position())`; these two were not converted. At DPR 2 an integer aim sits on a
+`1/ratio` grid and cannot address odd device pixels — the exact class of defect that flipped the
+silhouette pick during the D2 work. B5 must convert the axis pick to the fractional position and
+cover it with a HiDPI leg.
+
+### B5 root cause (re-verified by source inspection on `23b900f`)
+
+Three layers, all pre-existing and untouched by PR #84/#85:
+1. **Part-edge-only pick set.** `pickFaceRotationAxis` deactivates Parts, activates only
+   `AIS_Shape::SelectionMode(TopAbs_EDGE)` on every part, rejects any hit whose
+   `DetectedInteractive() != boxes_[targetIndex].presentation` with "Choose a straight edge on the
+   target face.", requires the edge to border the selected face, requires
+   `BRepAdaptor_Curve` type `GeomAbs_Line`, and sets `commandSession_->faceAxis` from
+   `curve.Line().Position()` — **Part-local** coordinates. The command-panel combo offers only
+   "Choose a straight edge…", World X/Y/Z (`src/CadViewport.cpp:152`).
+2. **The active Workplane shadows axis picking.** In `CadViewport::mousePressEvent` every sketch
+   branch (`sketchProjectionClick`, `sketchTrimClick`, `sketchExtendClick`, `sketchConstructionClick`,
+   `overdrawClick`, `sketchDrawingClick`, the `!activeSketchWorkplaneId_.isEmpty()` editing branch,
+   `sketchMousePress`, `constructionMousePress`) returns **before** `if(faceAxisPicking_)` at
+   `src/CadViewport.cpp:2817`.
+3. **`CadViewport::refreshSketchPicking(bool restore3D)`** (`src/SketchDrawing.cpp:56`) re-activates
+   sketch and construction presentations and deactivates the Part pick mode whenever a Workplane is
+   active, clobbering the Rotate Face EDGE pick set. It already delegates to
+   `configureRevolutionPicking()` when `commandSession_->kind==CommandSession::Kind::Revolve`
+   (`src/SketchDrawing.cpp:58`) — the precedent for the B5 fix.
+
+Coordinate space: `CommandSession::faceAxis` (`src/CadViewport.h:505`) is **Part-local** — consumed
+by `FaceTransformGeometry::rotate` on `session.faceBefore->shape` and world-projected through
+`.Transformed(part.orientation)` in `updateFaceRotationManipulator`. `Construction::resolve` yields
+**world** coordinates, so B5 must apply `part.orientation.Inverted()`.
+
+Approved constraint (maintainer, 2026-11-29, unchanged): `draft()` in `src/FaceTransformGeometry.cpp`
+refuses unless `|facePlane.Distance(axis.Location())| <= 1.e-5` **and**
+`|axis.Direction().Dot(normal)| <= 1.e-6`. Keep the in-plane restriction, no implicit projection,
+no silent relocation, tolerances unchanged; arbitrary 3D axes, offset axes and two-point axes stay
+roadmap items.
+
+### Files changed in this task and why
+
+- `docs/CROSS_SCREEN_HIDPI.md` — the pending acceptance section now records the completed 12/0/1
+  round, the environment, and the explicit list of validations that did **not** pass.
+- `docs/ROADMAP.md` — new dated section "PR #85 merged and the physical HiDPI acceptance round
+  (2026-11-30)": merge/CI facts, D2 resolved for the validated environment only, the 2026-11-29
+  FAIL row kept as history, B5 still open with the proposal prepared.
+- `docs/LOCAL_AI_HANDOVER.md` — D2 moved from "pending" to resolved-for-validated-environment,
+  B5 marked proposal-prepared, open-item list renumbered, provenance section extended with what
+  the 2026-11-30 session did and did not execute.
+- `AGENTS.md` + `CLAUDE.md` — stale version status (`develop` HEAD `fb370e5`, PR #79) replaced with
+  `23b900f` / PR #85 and the merged PR list #79-#85; both files in the same commit per the standing
+  rule. No version number or release touched.
+
+### Commands and results (executed in this session)
+
+- `git fetch origin develop:develop` → `d1f8733 → 23b900f` (fast-forward, PASS).
+- `git checkout -b docs/v0.5.7-pr85-acceptance 23b900f` → PASS.
+- GitHub API (`curl`) reads of PR #79-#85 merge state, SHAs, titles and check runs → PASS.
+- Source inspection greps of `src/CadViewport.cpp`, `src/FaceOperations.cpp`,
+  `src/SketchDrawing.cpp`, `src/CadViewport.h`, `src/SketchProfileRevolutionTools.cpp` → PASS.
+- **Build: not run. CTest: not run** — no source files changed, so the 172/173-name counts quoted
+  from `AGENTS.md` were not re-measured in this session.
+
+### Remaining problems and next step
+
+B5 is the next development step, gated on maintainer approval of the proposal. D3 (two-screen
+acceptance), the opt-in framebuffer leg, the Windows/macOS paths, P3B sign-off and the functional
+expansion order from section 16 remain open.
