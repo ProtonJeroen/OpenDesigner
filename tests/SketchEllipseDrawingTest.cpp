@@ -41,8 +41,8 @@ struct SketchEllipseDrawingTest {
         wp.id="wp2";wp.name="WP2";wp.frame=gp_Ax3(gp_Pnt(-30,40,50),gp_Dir(0,0,1));s.constructions.push_back(wp);return s;
     }
     static QPoint pixel(CadViewport& v,Sketch::Point p) {
-        const auto world=Sketch::worldPoint(p,v.constructionObject(v.activeSketchWorkplaneId_)->frame);int x,y;
-        v.view_->Convert(world.X(),world.Y(),world.Z(),x,y);return {x,y};
+        const auto world=Sketch::worldPoint(p,v.constructionObject(v.activeSketchWorkplaneId_)->frame);double x,y;
+        v.projectLogical(world,x,y);return {qRound(x),qRound(y)};
     }
     static void click(CadViewport& v,Sketch::Point p) {const auto at=pixel(v,p);mouse(v,QEvent::MouseMove,at);mouse(v,QEvent::MouseButtonPress,at);mouse(v,QEvent::MouseButtonRelease,at);}
     static void center(CadViewport& v,double x=1.234567890123,double y=-7.654321098765) {

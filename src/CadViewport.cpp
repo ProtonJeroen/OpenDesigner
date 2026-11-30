@@ -704,6 +704,104 @@ void CadViewport::setShowWorkplanes(bool show) {
     emit viewModesChanged();
     emit statusMessage(show?tr("Workplanes shown."):tr("Workplanes and their Sketches hidden (view only); Workplane and Sketch visibility is unchanged."));
 }
+// --- HiDPI pixel adapters ------------------------------------------------------
+// Qt sizes the X11 drawable (and therefore the GLX framebuffer) at the widget's
+// logical size multiplied by the device pixel ratio, while QMouseEvent positions
+// stay logical. OCCT is told the window is `width() x height()` logical pixels,
+// so it sets a GL viewport of that size inside a larger framebuffer: at 200% the
+// model is confined to the lower-left quarter and every pixel<->world mapping is
+// off by the ratio. The adapters below make OCCT's pixel space device pixels and
+// keep everything the application reasons about in logical pixels.
+QSize CadViewport::deviceWindowPixelSize(const QSize& logical, qreal ratio) {
+    return QSize(qMax(1, qRound(logical.width() * ratio)), qMax(1, qRound(logical.height() * ratio)));
+}
+void CadViewport::syncViewportWindow() {
+    if (view_.IsNull()) return;
+    const Handle(Aspect_NeutralWindow) window = Handle(Aspect_NeutralWindow)::DownCast(view_->Window());
+    // The Windows branch hands OCCT a WNT_Window, which takes its size from the
+    // operating-system client rect; it is left untouched here.
+    if (window.IsNull()) return;
+    const qreal ratio = devicePixelRatioF();
+    const QSize required = deviceWindowPixelSize(size(), ratio);
+    int width = 0, height = 0;
+    window->Size(width, height);
+    if (width == required.width() && height == required.height()) return;
+    // A screen change keeps the model's logical extent: the orthographic scale is
+    // world -> device pixels, so it has to follow the ratio.
+    if (windowPixelRatio_ > 0.0 && std::abs(ratio - windowPixelRatio_) > 1e-9 && view_->Scale() > 0.0)
+        view_->SetScale(view_->Scale() * ratio / windowPixelRatio_);
+    window->SetSize(required.width(), required.height());
+    windowPixelRatio_ = ratio;
+    // Highlight widths are stored in device pixels, so they follow the ratio too.
+    configureSelectionHighlights();
+    view_->MustBeResized();
+}
+QPoint CadViewport::toDevicePixelAt(const QPoint& point, qreal ratio) {
+    return QPoint(qRound(point.x() * ratio), qRound(point.y() * ratio));
+}
+QPointF CadViewport::fromDevicePixelAt(const QPoint& device, qreal ratio) {
+    return QPointF(device.x() / ratio, device.y() / ratio);
+}
+QPoint CadViewport::toDevicePixelAtF(const QPointF& point, qreal ratio) {
+    return QPoint(qRound(point.x() * ratio), qRound(point.y() * ratio));
+}
+void CadViewport::projectLogical(const gp_Pnt& point, double& x, double& y) const {
+    if (view_.IsNull()) { x = 0.0; y = 0.0; return; }
+    Standard_Integer px = 0, py = 0;
+    view_->Convert(point.X(), point.Y(), point.Z(), px, py);
+    const QPointF logical = fromDevicePixel(QPoint(px, py));
+    x = logical.x();
+    y = logical.y();
+}
+void CadViewport::unprojectLogical(const QPoint& point, double& x, double& y, double& z) const {
+    if (view_.IsNull()) { x = y = z = 0.0; return; }
+    const auto device = toDevicePixel(point);
+    view_->Convert(device.x(), device.y(), x, y, z);
+}
+void CadViewport::unprojectRayLogical(const QPoint& point, double& x, double& y, double& z,
+                                      double& dx, double& dy, double& dz) const {
+    if (view_.IsNull()) { x = y = z = dx = dy = dz = 0.0; return; }
+    const auto device = toDevicePixel(point);
+    view_->ConvertWithProj(device.x(), device.y(), x, y, z, dx, dy, dz);
+}
+double CadViewport::worldLengthForPixels(double logicalPixels) const {
+    if (view_.IsNull()) return logicalPixels;
+    return view_->Convert(qRound(logicalPixels * devicePixelRatioF()));
+}
+int CadViewport::deviceToleranceAt(double logicalPixels, qreal ratio) {
+    return qMax(1, qRound(logicalPixels * ratio));
+}
+void CadViewport::pickAt(const QPoint& point, bool extend) {
+    pickAtF(QPointF(point), extend);
+}
+void CadViewport::pickAtF(const QPointF& point, bool extend) {
+    if (context_.IsNull() || view_.IsNull()) return;
+    // The fractional logical position is kept so the aim lands on the exact
+    // device pixel the cursor occupies; at 200% an integer logical aim is a
+    // two-device-pixel grid and misses silhouette boundaries.
+    const auto device = toDevicePixelAtF(point, devicePixelRatioF());
+    context_->MoveTo(device.x(), device.y(), view_, extend ? Standard_True : Standard_False);
+}
+void CadViewport::clearHoverPick() {
+    if (context_.IsNull() || view_.IsNull()) return;
+    // Sentinel coordinates, not a position: never scaled.
+    context_->MoveTo(-1, -1, view_, Standard_False);
+}
+void CadViewport::panViewBy(const QPoint& delta) {
+    if (view_.IsNull()) return;
+    const auto device = toDevicePixel(delta);
+    view_->Pan(device.x(), device.y());
+}
+void CadViewport::startViewRotationAt(const QPoint& point) {
+    if (view_.IsNull()) return;
+    const auto device = toDevicePixel(point);
+    view_->StartRotation(device.x(), device.y());
+}
+void CadViewport::rotateViewTo(const QPoint& point) {
+    if (view_.IsNull()) return;
+    const auto device = toDevicePixel(point);
+    view_->Rotation(device.x(), device.y());
+}
 void CadViewport::initializeViewer() {
     if (!view_.IsNull()) return;
     display_ = new Aspect_DisplayConnection();
@@ -731,9 +829,10 @@ void CadViewport::initializeViewer() {
 #else
     Handle(Aspect_NeutralWindow) window = new Aspect_NeutralWindow();
     window->SetNativeHandle(static_cast<Aspect_Drawable>(winId()));
-    window->SetSize(width(), height());
 #endif
     view_->SetWindow(window);
+    // Declares the OCCT window in device pixels before FitAll derives the zoom.
+    syncViewportWindow();
     if (!window->IsMapped()) window->Map();
     view_->SetBackgroundColor(Quantity_NOC_GRAY20);
     view_->MustBeResized();
@@ -748,6 +847,9 @@ void CadViewport::paintEvent(QPaintEvent*) {
     refreshActivePart(false);
     if (!view_.IsNull()) {
         updateConstructionLabels();
+        // A window moved between screens changes the device pixel ratio without
+        // a resize event; the declared window size has to follow it.
+        syncViewportWindow();
         BRepTiming::Event event("Viewport.paintEvent.Redraw");view_->Redraw();event.finish();
     }
 }
@@ -775,9 +877,7 @@ void CadViewport::leaveEvent(QEvent* event) {
 void CadViewport::resizeEvent(QResizeEvent*) {
     configureSelectionHighlights();
     if (!view_.IsNull()) {
-        Handle(Aspect_NeutralWindow) window = Handle(Aspect_NeutralWindow)::DownCast(view_->Window());
-        if (!window.IsNull()) window->SetSize(width(), height());
-        view_->MustBeResized();
+        syncViewportWindow();
         updateConstructionLabels();
     }
 }
@@ -1765,7 +1865,7 @@ bool CadViewport::importDocumentSnapshot(const NativeDocumentSnapshot& snapshot,
 }
 bool CadViewport::beginFaceDrag(const QPoint& origin) {
     if (context_.IsNull()) return false;
-    context_->MoveTo(origin.x(), origin.y(), view_, Standard_False);
+    pickAt(origin, false);
     context_->SelectDetected(AIS_SelectionScheme_Replace);
     if (context_->NbSelected() != 1) return false;
     context_->InitSelected();
@@ -1803,9 +1903,9 @@ bool CadViewport::beginFaceDrag(const QPoint& origin) {
     b.SetCoord(axis + 1, outward * 100.0);
     a.Transform(boxes_[index].orientation);
     b.Transform(boxes_[index].orientation);
-    Standard_Integer ax, ay, bx, by;
-    view_->Convert(a.X(), a.Y(), a.Z(), ax, ay);
-    view_->Convert(b.X(), b.Y(), b.Z(), bx, by);
+    double ax = 0, ay = 0, bx = 0, by = 0;
+    projectLogical(a, ax, ay);
+    projectLogical(b, bx, by);
     const double dx = static_cast<double>(bx - ax);
     const double dy = static_cast<double>(by - ay);
     const double pixels = std::hypot(dx, dy);
@@ -1849,9 +1949,9 @@ bool CadViewport::beginArrowDrag(const QPoint& origin) {
     gp_Pnt tip = center.Translated(outward.Multiplied(31.0));
     center.Transform(part.orientation);
     tip.Transform(part.orientation);
-    Standard_Integer x0, y0, x1, y1;
-    view_->Convert(center.X(), center.Y(), center.Z(), x0, y0);
-    view_->Convert(tip.X(), tip.Y(), tip.Z(), x1, y1);
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    projectLogical(center, x0, y0);
+    projectLogical(tip, x1, y1);
     const double dx = static_cast<double>(x1 - x0);
     const double dy = static_cast<double>(y1 - y0);
     const double lengthSquared = dx * dx + dy * dy;
@@ -1882,7 +1982,7 @@ bool CadViewport::beginArrowDrag(const QPoint& origin) {
         draggingFace_ = true;
         beginPullSession();
         context_->ClearSelected(Standard_False);
-        context_->MoveTo(-1,-1,view_,Standard_False);
+        clearHoverPick();
         dragDimension_->setToolTip(primitivePullIsDiameter()
             ? tr("Final diameter in mm") : tr("Final height in mm"));
         dragDimension_->setText(primitivePullDimensionText());
@@ -2071,9 +2171,9 @@ bool CadViewport::pickConeArrow(const QPoint& point) {
         const gp_Pnt a = local.Transformed(part.orientation);
         const gp_Pnt b = local.Translated(gp_Vec(coneArrowDirection(target))*31.0)
             .Transformed(part.orientation);
-        Standard_Integer ax,ay,bx,by;
-        view_->Convert(a.X(),a.Y(),a.Z(),ax,ay);
-        view_->Convert(b.X(),b.Y(),b.Z(),bx,by);
+        double ax = 0, ay = 0, bx = 0, by = 0;
+        projectLogical(a,ax,ay);
+        projectLogical(b,bx,by);
         const double dx = bx-ax, dy = by-ay;
         const double lengthSquared = dx*dx+dy*dy;
         if (lengthSquared < 4.0) continue;
@@ -2482,9 +2582,9 @@ bool CadViewport::beginMoveAxisDrag(const QPoint& point) {
     for (int axis=0;axis<3;++axis) {
         const gp_Dir dir=gp_Dir(axis==0?1:0,axis==1?1:0,axis==2?1:0).Transformed(part.orientation);
         const gp_Pnt tip=center.Translated(gp_Vec(dir).Multiplied(52.0));
-        Standard_Integer x0,y0,x1,y1;
-        view_->Convert(center.X(),center.Y(),center.Z(),x0,y0);
-        view_->Convert(tip.X(),tip.Y(),tip.Z(),x1,y1);
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        projectLogical(center,x0,y0);
+        projectLogical(tip,x1,y1);
         const double dx=x1-x0,dy=y1-y0,len2=dx*dx+dy*dy;
         if (len2<16.0) continue;
         const double t=std::clamp(((point.x()-x0)*dx+(point.y()-y0)*dy)/len2,0.12,1.0);
@@ -2507,7 +2607,7 @@ bool CadViewport::beginMoveAxisDrag(const QPoint& point) {
     // The cursor was hovering over the old cylinder face before grabbing
     // the move gizmo. Drop OCCT's dynamic highlight now so its white edge
     // presentation cannot remain at the pre-drag position.
-    context_->MoveTo(-1, -1, view_, Standard_False);
+    clearHoverPick();
     beginCommandSession(CommandSession::Kind::Move,
         selectedPartIndices_.size()>1 ? selectedPartIndices_ : std::vector<size_t>{moveIndex_},
         gp_Dir(hit==0?1:0,hit==1?1:0,hit==2?1:0).Transformed(part.orientation));
@@ -2588,8 +2688,8 @@ bool CadViewport::beginRotationDrag(const QPoint& point) {
         for (int i = 0; i <= 96; ++i) {
             const double angle = 3.14159265358979323846 / 12.0 + i * (2.0 * 3.14159265358979323846 / 3.0) / 96.0;
             const gp_Pnt world = ElCLib::Value(angle, circle);
-            Standard_Integer x,y;
-            view_->Convert(world.X(),world.Y(),world.Z(),x,y);
+            double x = 0, y = 0;
+            projectLogical(world,x,y);
             const double distance = std::hypot(point.x()-x,point.y()-y);
             if (distance < best) { best = distance; axisHit = axis; }
         }
@@ -2609,7 +2709,7 @@ bool CadViewport::beginRotationDrag(const QPoint& point) {
     // Match direct-move startup: remove the previous OCCT hover outline
     // before changing the part's local transformation.
     if (!context_.IsNull()) {
-        context_->MoveTo(-1, -1, view_, Standard_False);
+        clearHoverPick();
         view_->Redraw();
     }
     beginCommandSession(CommandSession::Kind::Rotate,
@@ -2636,8 +2736,8 @@ double CadViewport::rotationCursorAngle(const QPoint& point, int axis, const gp_
     for (int i=0; i<samples; ++i) {
         const double angle = i * 2.0 * 3.14159265358979323846 / samples;
         const gp_Pnt world = ElCLib::Value(angle,circle);
-        Standard_Integer x,y;
-        view_->Convert(world.X(),world.Y(),world.Z(),x,y);
+        double x = 0, y = 0;
+        projectLogical(world,x,y);
         const double d = std::hypot(point.x()-x,point.y()-y);
         if (d < best) { best=d; result=angle; }
     }
@@ -2671,7 +2771,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
     previous_ = e->pos();
     rotating_ = e->button() == Qt::MiddleButton && !(e->modifiers() & Qt::ShiftModifier);
     panning_ = e->button() == Qt::MiddleButton && (e->modifiers() & Qt::ShiftModifier);
-    if (rotating_ && !view_.IsNull()) view_->StartRotation(previous_.x(), previous_.y());
+    if (rotating_ && !view_.IsNull()) startViewRotationAt(previous_);
     if (e->button() == Qt::LeftButton && !context_.IsNull()) {
         if(targetPicking()) {
             const auto index=detectedPart(e->pos());
@@ -2683,7 +2783,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
         if(pickMoveDirection(e->pos())) return;
         if(commandSession_ && commandSession_->sweep) {
             if(commandSession_->kind==CommandSession::Kind::Revolve && commandSession_->sweep->axisPicking) {
-                context_->MoveTo(e->pos().x(),e->pos().y(),view_,Standard_True);
+                pickAtF(e->position(),true);
                 chooseRevolutionAxis(context_->HasDetected()?context_->DetectedOwner():Handle(SelectMgr_EntityOwner)());
             }
             return;
@@ -2706,7 +2806,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
         if(constructionMousePress(e->pos(),e->modifiers())) return;
         if(!selectedConstructionIds_.empty()) {selectedConstructionIds_.clear();emit constructionSelectionChanged({});}
         if (commandSession_ && commandSession_->kind==CommandSession::Kind::Boolean) {
-            context_->MoveTo(e->pos().x(),e->pos().y(),view_,Standard_True);
+            pickAtF(e->position(),true);
             if(context_->HasDetected()) {
                 const auto object=context_->DetectedInteractive();
                 for(size_t i=0;i<boxes_.size();++i) if(boxes_[i].presentation==object) { selectBooleanParts({i},true); break; }
@@ -2726,7 +2826,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
                 context_->Deactivate(part.presentation);
                 context_->Activate(part.presentation,AIS_Shape::SelectionMode(TopAbs_FACE),Standard_False);
             }
-            context_->MoveTo(e->pos().x(),e->pos().y(),view_,Standard_True);
+            pickAtF(e->position(),true);
             context_->SelectDetected(AIS_SelectionScheme_Replace);
             selectedPartIndices_.clear();
             emit partSelectionChanged(selectionContext().parts);
@@ -2763,7 +2863,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
             for(const auto& [id,presentation]:sketchPresentations_) context_->Deactivate(presentation);
         }
         // Ctrl is reserved for additive face selection, not drag-to-pull.
-        context_->MoveTo(e->position().x(), e->position().y(), view_, Standard_True);
+        pickAtF(e->position(),true);
         // A second independent press on the same sole subelement promotes it.
         // No timer or stored TopoDS identity survives geometry replacement.
         if(!partPicking&&!additiveSelection&&context_->HasDetected()&&context_->NbSelected()==1) {
@@ -2908,9 +3008,9 @@ void CadViewport::updateSelectedFaceArrow(const QPoint& point) {
                     // projected arrow. The topmost layer keeps an inner wall's
                     // outward (diameter-increasing) handle visible over material.
                     Standard_Real x,y,z,rx,ry,rz,ux,uy,uz;
-                    view_->Convert(point.x(),point.y(),x,y,z);
-                    view_->Convert(point.x()+40,point.y(),rx,ry,rz);
-                    view_->Convert(point.x(),point.y()+40,ux,uy,uz);
+                    unprojectLogical(point,x,y,z);
+                    unprojectLogical(point + QPoint(40,0),rx,ry,rz);
+                    unprojectLogical(point + QPoint(0,40),ux,uy,uz);
                     const auto inverse=boxes_[i].orientation.Inverted();
                     gp_Vec radial=gp_Vec(gp_Pnt(x,y,z),gp_Pnt(rx,ry,rz)).Transformed(inverse);
                     gp_Vec alternate=gp_Vec(gp_Pnt(x,y,z),gp_Pnt(ux,uy,uz)).Transformed(inverse);
@@ -2938,8 +3038,8 @@ void CadViewport::updateSelectedFaceArrow(const QPoint& point) {
                 if (boxes_[i].conePrimitive && !movePartMode_) {
                     const auto& part = boxes_[i];
                     Standard_Real x,y,z,rx,ry,rz;
-                    view_->Convert(point.x(),point.y(),x,y,z);
-                    view_->Convert(point.x()+40,point.y(),rx,ry,rz);
+                    unprojectLogical(point,x,y,z);
+                    unprojectLogical(point + QPoint(40,0),rx,ry,rz);
                     const gp_Vec right = gp_Vec(gp_Pnt(x,y,z),gp_Pnt(rx,ry,rz))
                         .Transformed(part.orientation.Inverted());
                     gp_Vec radial(right.X(),right.Y(),0);
@@ -2959,8 +3059,7 @@ void CadViewport::updateSelectedFaceArrow(const QPoint& point) {
                     const auto& part = boxes_[i];
                     const gp_Pnt center = partLocalCenter(part);
                     Standard_Real eyeX, eyeY, eyeZ, rayX, rayY, rayZ;
-                    view_->ConvertWithProj(point.x(), point.y(),
-                        eyeX, eyeY, eyeZ, rayX, rayY, rayZ);
+                    unprojectRayLogical(point, eyeX, eyeY, eyeZ, rayX, rayY, rayZ);
                     const gp_Trsf inverse = part.orientation.Inverted();
                     const gp_Pnt rayOrigin = gp_Pnt(eyeX,eyeY,eyeZ).Transformed(inverse);
                     const gp_Vec rayDirection = gp_Vec(rayX,rayY,rayZ).Transformed(inverse);
@@ -2971,7 +3070,7 @@ void CadViewport::updateSelectedFaceArrow(const QPoint& point) {
                         // Use screen right for a visible, draggable arrow even
                         // when the user clicks the center of the sphere.
                         Standard_Real rightX, rightY, rightZ;
-                        view_->Convert(point.x()+40,point.y(),rightX,rightY,rightZ);
+                        unprojectLogical(point + QPoint(40,0),rightX,rightY,rightZ);
                         radial = gp_Vec(gp_Pnt(eyeX,eyeY,eyeZ),
                             gp_Pnt(rightX,rightY,rightZ)).Transformed(inverse);
                     }
@@ -2999,8 +3098,7 @@ void CadViewport::updateSelectedFaceArrow(const QPoint& point) {
                         // AIS_InteractiveContext::DetectedPoint is not available
                         // in the OCCT version shipped by Fedora.
                         Standard_Real eyeX, eyeY, eyeZ, rayX, rayY, rayZ;
-                        view_->ConvertWithProj(point.x(), point.y(),
-                            eyeX, eyeY, eyeZ, rayX, rayY, rayZ);
+                        unprojectRayLogical(point, eyeX, eyeY, eyeZ, rayX, rayY, rayZ);
                         const gp_Pnt rayOrigin = gp_Pnt(eyeX,eyeY,eyeZ)
                             .Transformed(part.orientation.Inverted());
                         const gp_Vec rayDirection = gp_Vec(rayX,rayY,rayZ)
@@ -3132,13 +3230,13 @@ void CadViewport::mouseMoveEvent(QMouseEvent* e) {
             return;
         }
         cancelCommandSession();
-    } else if (rotating_) view_->Rotation(p.x(), p.y());
-    else if (panning_) view_->Pan(p.x() - previous_.x(), previous_.y() - p.y());
+    } else if (rotating_) rotateViewTo(p);
+    else if (panning_) panViewBy(QPoint(p.x() - previous_.x(), previous_.y() - p.y()));
     else if (!context_.IsNull()) {
         const auto before=context_->DetectedOwner();
         if(!commandSession_&&!moveFacePicking_&&!faceAxisPicking_&&!alignFacePickingReference_&&!targetPicking()&&activeSketchWorkplaneId_.isEmpty())
             activateAutomaticSelection(e->modifiers()&Qt::AltModifier);
-        context_->MoveTo(p.x(),p.y(),view_,Standard_True);
+        pickAtF(e->position(),true);
         if(before!=context_->DetectedOwner()) refreshActivePart();
     }
     if(rotating_ || panning_) {refreshActivePart();updateConstructionLabels();view_->Redraw();}
@@ -3280,7 +3378,7 @@ void CadViewport::refreshActivePart(bool redraw) {
 }
 std::optional<size_t> CadViewport::detectedPart(const QPoint& position) {
     if(context_.IsNull())return {};
-    context_->MoveTo(position.x(),position.y(),view_,Standard_True);
+    pickAt(position,true);
     if(context_->HasDetected()) for(size_t i=0;i<boxes_.size();++i)
         if(isPartVisible(i) && boxes_[i].presentation==context_->DetectedInteractive())return i;
     return {};

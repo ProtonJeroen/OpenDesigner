@@ -23,6 +23,13 @@
 
 namespace {void check(bool value,const char* message) {if(!value) throw std::runtime_error(message);}}
 struct WorkplaneRenderingTest {
+    // Offscreen captures must match the framebuffer the OCCT window declares, i.e.
+    // Qt logical size x device pixel ratio, so projected sample coordinates
+    // (device pixels) index the raster correctly at any display scaling.
+    static void captureRaster(CadViewport& v, Image_AlienPixMap& image, const char* what) {
+        const auto physical = v.toDevicePixels(QSize(v.width(), v.height()));
+        check(v.view_->ToPixMap(image, physical.width(), physical.height()), what);
+    }
     static NativeDocumentSnapshot fixture(bool rotated,bool parts=false) {
         NativeDocumentSnapshot doc;Construction::Object wp;wp.id="wp";wp.name="WP1";wp.kind=Construction::Kind::Workplane;
         if(rotated) wp.frame=gp_Ax3(gp_Pnt(20,30,70),gp_Dir(1,2,3),gp_Dir(2,-1,0));
@@ -56,7 +63,7 @@ struct WorkplaneRenderingTest {
         for(bool active:{true,false}) {
             if(!active) v.endSketchEditing();
             v.context_->ClearDetected(Standard_False);v.context_->ClearSelected(Standard_False);v.view_->Redraw();
-            Image_AlienPixMap image;check(v.view_->ToPixMap(image,v.width(),v.height()),"border raster capture failed");
+            Image_AlienPixMap image;captureRaster(v,image,"border raster capture failed");
             const auto pixel=[&](const Image_AlienPixMap& raster,Sketch::Point local) {
                 const auto world=Sketch::worldPoint(local,wp->frame);int x,y;v.view_->Convert(world.X(),world.Y(),world.Z(),x,y);
                 check(x>=0 && y>=0 && x<int(raster.SizeX()) && y<int(raster.SizeY()),"border pixel outside capture");
@@ -76,7 +83,7 @@ struct WorkplaneRenderingTest {
             // Distinguish a translucent surface from an opaque fill, not only
             // from wireframe. Restore the presentation immediately afterwards.
             p->SetTransparency(0);v.context_->Redisplay(p,Standard_False);v.view_->Redraw();Image_AlienPixMap opaque;
-            check(v.view_->ToPixMap(opaque,v.width(),v.height()),"opaque comparison capture failed");
+            captureRaster(v,opaque,"opaque comparison capture failed");
             const auto solid=pixel(opaque,{r.minX-h,midY});
             p->SetTransparency(0.5);v.context_->Redisplay(p,Standard_False);
             check(solid.Distance(*strip)>0.05,"border transparency has no visible effect");
@@ -101,7 +108,7 @@ struct WorkplaneRenderingTest {
             for(double t:{0.,1.,2.}) samples.push_back(Sketch::ellipsePoint(*e,t));
         } else throw std::runtime_error("add a visual sample for this preview type");
         v.fitConstructions({wp->id});v.view_->Redraw();Image_AlienPixMap image;
-        check(v.view_->ToPixMap(image,v.width(),v.height()),"preview raster capture failed");
+        captureRaster(v,image,"preview raster capture failed");
         for(const auto sample:samples) {
             const auto world=Sketch::worldPoint(sample,wp->frame);int x,y;v.view_->Convert(world.X(),world.Y(),world.Z(),x,y);bool blue=false;
             for(int py=std::max(0,y-7);py<std::min(int(image.SizeY()),y+8);++py)

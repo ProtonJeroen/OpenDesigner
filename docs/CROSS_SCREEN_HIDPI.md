@@ -146,3 +146,202 @@ The offscreen backend does not reproduce KWin's decoration timing, fractional
 Wayland compositor protocol, interactive cross-boundary dragging or hotplug.
 Native Wayland window positioning is not certified; the current application
 continues to use xcb/XWayland. Windows/macOS remain unverified by this phase.
+
+## v0.5.7 D2 — the OCCT drawable bypasses Qt's HiDPI conversion
+
+Baseline: `d1f8733` (PR #84 squash merge on `develop`), branch
+`fix/v0.5.7-hidpi-viewport-framebuffer-size`. Environment: Fedora KDE/xcb, Qt 6.11.2,
+OCCT 7.9.3 locally and OCCT 7.6.3 on CI.
+
+### Symptom
+
+From the maintainer's manual acceptance round at `0c7bae2` (15 PASS, 2 FAIL, 1 SKIP), test
+D2 failed: at physical KDE display scaling of 200% the Qt interface scales correctly, but
+the OCCT viewport renders only into the lower-left quarter of the widget — about half the
+width and half the height — with the remaining area black. At 100% scaling the viewport is
+correct.
+
+### Root cause
+
+The Command Panel rules above are correct for Qt widgets: Qt owns logical-to-physical
+conversion, and application code must not multiply panel placement by a device pixel
+ratio. The defect is that the OCCT drawable sits *outside* that model.
+
+`CadViewport::initializeViewer()` hands OCCT an `Aspect_NeutralWindow` whose native handle
+is the Qt window id, and declared its size as `width() x height()` — Qt **logical** pixels.
+Qt/xcb creates the drawable, and therefore the GLX framebuffer, at
+`logical size x devicePixelRatioF()`. OCCT then sets a GL viewport of the declared size
+inside a larger framebuffer, so at DPR 2 the model occupies the lower-left quarter anchored
+at the GL origin, and every pixel-to-world mapping is off by the ratio.
+
+The mismatch was systemic rather than one line: 24 `context_->MoveTo(...)` sites fed Qt
+logical coordinates into a device-pixel space, and 35 `view_->Convert(...)` /
+`ConvertWithProj` results were consumed as logical coordinates by manipulator handles,
+arrow hit-tests, workplane labels and sketch snapping. `SetPixelTolerance(4)` carried a
+comment asserting the same logical assumption.
+
+### Coordinate contract now enforced
+
+| Layer | Unit |
+| --- | --- |
+| Qt widgets, Command Panel placement, `QMouseEvent` positions, snap radii, drag distances, hit tolerances as authored, manipulator distances | logical pixels |
+| OCCT neutral window size, `MoveTo`, `Convert`, `ConvertWithProj`, `Pan`, `StartRotation`, `Rotation`, `SetPixelTolerance`, highlight line widths | device pixels |
+
+`CadViewport` owns the only conversions (no scattered DPR formulas):
+`deviceWindowPixelSize`, `syncViewportWindow`, `toDevicePixel`/`toDevicePixels`,
+`fromDevicePixel`, `projectLogical`, `unprojectLogical`, `unprojectRayLogical`,
+`worldLengthForPixels`, `devicePixelTolerance`, `pickAt`, `clearHoverPick`,
+`panViewBy`, `startViewRotationAt`, `rotateViewTo`. Call sites pass logical values and
+receive logical values; the ratio-explicit static forms exist so fractional ratios can be
+tested without a per-ratio process (Qt 6.11 has no per-window DPR setter).
+`windowPixelRatio_` records the ratio the declared window was built from, so a screen
+change re-declares the window and scales the orthographic zoom by the ratio instead of
+changing the model's apparent size. Highlight widths already multiplied by
+`devicePixelRatioF()` and are kept as device-pixel values, not scaled twice.
+The Windows `WNT_Window` branch is untouched and remains unverified.
+
+Aim must stay fractional: `pickAtF(QPointF, bool)` and the ratio-explicit
+`toDevicePixelAtF(QPointF, qreal)` are the pick path, and `pickAt(QPoint, bool)` is only
+the integer convenience wrapper around it. Qt 6 delivers `QMouseEvent::position()` as a
+fractional logical position, and `qRound(x * ratio)` is not invertible for odd device
+pixels, so an integer aim moves the click up to one device pixel.
+
+### Why the existing automated HiDPI legs could not see it
+
+- The `-hidpi` legs set `QT_SCALE_FACTOR=2`, which does create the 2x physical drawable
+  (measured with a Qt probe: screen dpr 2.0, widget 400x300 logical, `grabWindow` pixmap
+  800x600), so the environment was right.
+- No test in `tests/` or `src/` ever read rendered pixels; the legs assert Qt widget
+  geometry and pick results only.
+- Picking was self-consistently wrong: both the `MoveTo` coordinates and the declared
+  window size were logical, so hit-tests agreed with themselves and interaction tests
+  passed. A pick-parity test alone cannot detect this defect.
+- `QT_SCREEN_SCALE_FACTORS=:2` is ignored on xcb; it only affects the offscreen platform
+  used by `command-panel-cross-screen`, which has no OCCT GL drawable.
+
+### What CI can and cannot assert
+
+`tests/ViewportPixelScalingTest.cpp` registers five leg families as **nine test names**
+(`window`, `conversions`, `projection`, `picking`, `resize`; all but `conversions` also have a
+`-hidpi` name at `QT_SCALE_FACTOR=2`, since `conversions` is ratio-explicit pure math):
+`viewport-pixel-scaling-window` (declared neutral window equals
+logical size x ratio), `-conversions` (pure ratio math for 1.0/1.25/1.5/1.75/2.0,
+round trips, injectivity, aperture scaling), `-projection` (FitAll fills and centres the
+model in the *logical* viewport, pixel-to-world-to-pixel round trip within one device
+pixel), `-picking` (hover pick at a projected face centre, parity), `-resize` (resize and
+simulated screen change re-declare the window and compensate the orthographic scale).
+
+The structural detectors are `window`, `projection` and `resize`: reverting the window
+declaration to the logical size makes all three fail at `QT_SCALE_FACTOR=2` while
+`picking` stays green, which is the measured proof that interaction tests alone are
+insufficient.
+
+A physical on-screen framebuffer assertion is not possible in CI: under `xvfb`,
+`QScreen::grabWindow(winId())` returns a 0x0 image; the application runs on xcb/XWayland
+where `winId()` is not an X11 window resolvable by `XGetWindowAttributes`; and
+`V3d_View::ToPixMap` renders into an offscreen buffer of the requested size, so it can
+never expose a declared-window versus drawable mismatch. The physical leg
+`viewport-pixel-scaling-framebuffer` is therefore opt-in
+(`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`) and self-skipping with the reason
+printed. It asserts that no quadrant of the real drawable is black, which is the direct
+signature of the lower-left-quarter defect.
+
+### The second-order defect the fix exposed on CI
+
+The first CI round of PR #85 (run `46298597680`, OCCT 7.6.3 / Qt 6.4.2) failed two legs
+that pass on the local OCCT 7.9.3 / Qt 6.11.2 toolchain. Both were consequences of the
+fix, not of the original defect, and both were measured rather than assumed.
+
+**`sketch-curve-workflows-hidpi` — aim quantization.** The session leg failed at
+`tests/SketchTrimSessionTest.cpp:199` ("Edge picking not restored after Sketch command")
+while its DPR 1 twin passed. A temporary probe in the test showed the aim point for
+edge `(100, 40, 60)` of the 100x60x40 box projects to raw device pixel `2087, 439` at
+ratio 2.0. The test fed that through `projectLogical` (logical `1043.5`), rounded to
+`1044`, and the pick re-derived device pixel `2088` — one device pixel away from the
+true projection. Locally the pick still returned the edge; on CI the offset lands on the
+adjacent face at a boundary point. Before the fix this could not happen because OCCT's
+pixel space equalled Qt's logical space, so the round trip was exact. The production
+fix is to preserve Qt's fractional cursor position through the pick (`pickAtF`), used
+at the five mouse-driven pick sites in `src/CadViewport.cpp`; the test now dispatches
+the fractional `QPointF` from `projectLogical` directly instead of rounding it.
+`src/SelectionContext.cpp` keeps the integer wrapper because `QContextMenuEvent` has
+no `position()`.
+
+Deterministic local detector for this class: the `conversions` leg walks the whole
+device-pixel grid for each ratio and requires `toDevicePixelAtF(QPointF(d / ratio, d /
+ratio))` to reproduce `(d, d)`, counting the device pixels an integer aim cannot reach
+and asserting at ratio 2.0 that this count equals `(width + 1) / 2` — half the grid.
+The `picking` leg additionally aims at the raw `view_->Convert` device pixel of the
+longest projected box edge and requires a `TopAbs_EDGE` shape, which is the pick-parity
+assertion that does not depend on the test's own conversion.
+
+**The aim fix was necessary, but it did not make that leg pass.** Run `46311927665`
+(head `46fe692`) still failed `sketch-curve-workflows-hidpi`, and run `46315747974`
+(head `f856928`) printed the aim state: the aim now reproduces the projected device
+pixel exactly (`aimDevice=2116,455 projected=2116,455`), so quantization was solved.
+The remaining failure is a different one. Sweeping the cursor across the projected
+midpoint of the top-face edge of the 100x80x60 fixture box in `V3d_Zpos` measures
+which candidate wins the pick:
+
+| Offset from the projected edge | OCCT 7.9.3 (local) | OCCT 7.6.3 (CI) |
+|---|---|---|
+| -0.6 mm | top face, z=[60,60] | top face, z=[60,60] |
+| -0.4 mm | edge, z=[59.6,60.4] | edge, z=[59.6,60.4] |
+| -0.2 mm to +0.4 mm | edge, z=[59.6,60.4] | edge-on side face, z=[0,60] |
+| +0.6 mm | nothing | nothing |
+
+At a face-on silhouette in an axis-aligned view OCCT decides internally between the
+edge and the adjacent faces, and 7.6.3 keeps the edge-on side face sensitive where
+7.9.3 does not. The single-point assertion passed on `develop` only because its
+rounded aim landed one device pixel off the exact projection, so it is not a usable
+regression target across the two OCCT versions the project supports.
+
+The check now asserts the two facts that do not depend on that tie-break: `FACE` and
+`EDGE` selection modes are re-activated on the part after a Sketch command, and an
+`EDGE` pick occurs somewhere within ±0.5 mm of the projected edge while no `EDGE` pick
+occurs 5 mm away. A wrong logical-to-device conversion cannot satisfy the band
+assertion, because it moves the aim by hundreds of device pixels rather than by a
+fraction of a millimetre.
+
+`AIS_InteractiveContext::PixelTolerance()` does not report what the application set:
+measured on both versions it returns the set value plus three (4 → 7 at 100%, 8 → 11
+at 200%), so the guard in `src/SelectionContext.cpp` re-applies the aperture on every
+hover and the getter cannot be used to verify the aperture. Aperture verification
+stays behavioural: the `picking` leg requires detection 3 logical pixels off a
+silhouette and no detection 12 logical pixels off.
+
+**`source-independence-extrusions-hidpi` — timeout.** The leg exceeded its 60 s bound
+(measured 46.85 s on the PR head against 27.65 s on the base develop run). The fix makes
+the HiDPI legs paint the whole device-pixel framebuffer instead of the pre-fix quarter,
+so the bound that was calibrated against the defective render no longer holds under
+`-j2`. The response was to rebalance `set_tests_properties` timeouts only (heavy
+`-hidpi` legs 120 s, lighter legs 60 s, standard legs 30 s); no assertion, tolerance or
+scenario was changed.
+
+**`sketch-curve-workflows-hidpi` — sweep resolution.** Replacing the single-point pick with a
+sweep across the edge's sensitivity band is not enough on its own: the 0.25 mm sweep on head
+`1acf61e` (CI run `46324115852`) reported `bandOffset=99.000000`, because on OCCT 7.6.3 the
+window in which the edge itself wins at a face-on silhouette lies between the sampled points
+(the 0.2 mm diagnostic sweep found it only at -0.4 mm). Head `7b5385c` samples every 0.1 mm
+across ±0.6 mm and accepts a winner inside ±0.6 mm, which is on the grid for the 7.6.3
+measurement and inside the -0.4 mm .. +0.4 mm band on 7.9.3. The bound still rejects a
+coordinate defect: a wrong logical-to-device conversion displaces the aim by hundreds of
+device pixels, and the far probe 5 mm away must not report an edge on either toolchain. CI run
+`46328137074` on head `7b5385c` is **169/169 PASS, 0 failed** (Total Test time 1359.54 s, job
+wall 31m37s, `--log-failed` empty): the first fully green CI on this branch.
+
+### Manual acceptance procedure (still pending)
+
+On the maintainer's Fedora KDE desktop with the freshly built branch:
+
+1. Set the KDE/Wayland display scaling to 200% and start the application.
+2. Confirm the CAD viewport paints the full widget with no black quadrant, at 100%,
+   125%, 150%, 175% and 200% where the compositor supports them.
+3. Hover, select and drag at both 100% and 200%: the highlight and manipulator must land
+   under the cursor, Move Face drag distance must read the same millimetres at every
+   scale, and Workplane labels must sit at the same offset.
+4. Resize the window and drag it across screens; the viewport must re-render fully and
+   the model must keep its apparent size.
+5. Confirm no regression at 100% against the pre-fix build.
+
+Automated legs are not physical HiDPI acceptance; D2 stays open until this round passes.

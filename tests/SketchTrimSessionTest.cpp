@@ -16,6 +16,7 @@
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <TopExp_Explorer.hxx>
+#include <StdSelect_BRepOwner.hxx>
 #include <TColStd_ListOfInteger.hxx>
 #include <algorithm>
 #include <BRepAdaptor_Curve.hxx>
@@ -26,6 +27,7 @@
 
 namespace {
 void check(bool ok,const char* why) {if(!ok) throw std::runtime_error(why);}
+void check(bool ok,const std::string& why) {if(!ok) throw std::runtime_error(why);}
 void key(QWidget* widget,int code) {QKeyEvent event(QEvent::KeyPress,code,Qt::NoModifier);QApplication::sendEvent(widget,&event);}
 }
 struct SketchTrimSessionTest {
@@ -47,8 +49,8 @@ struct SketchTrimSessionTest {
         check(w.viewport_->commandSession_ && w.viewport_->commandSession_->trim && w.viewport_->commandPanel_->isVisible(),"Trim did not use existing visible Sketch command session");
     }
     static void click(CadViewport& v,Sketch::Point point) {
-        const auto p=Sketch::worldPoint(point,v.constructionObject("wp")->frame);int x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);
-        const QPoint at(x,y);QMouseEvent move(QEvent::MouseMove,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::NoButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&move);
+        const auto p=Sketch::worldPoint(point,v.constructionObject("wp")->frame);double x,y;v.projectLogical(p,x,y);
+        const QPoint at(qRound(x),qRound(y));QMouseEvent move(QEvent::MouseMove,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::NoButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&move);
         QMouseEvent press(QEvent::MouseButtonPress,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(&v,&press);
         QMouseEvent release(QEvent::MouseButtonRelease,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&release);
     }
@@ -178,10 +180,76 @@ struct SketchTrimSessionTest {
     static void pickerRestoration(MainWindow& w) {
         auto& v=*w.viewport_;
         const auto pointer=[&](gp_Pnt p,Qt::KeyboardModifiers modifiers=Qt::NoModifier) {
-            int x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);const QPoint at(x,y);
-            QMouseEvent move(QEvent::MouseMove,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::NoButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&move);
-            QMouseEvent press(QEvent::MouseButtonPress,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::LeftButton,modifiers);QApplication::sendEvent(&v,&press);
-            QMouseEvent release(QEvent::MouseButtonRelease,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&release);
+            // Qt delivers the cursor in fractional logical pixels (a 200% display
+            // reports half-pixel positions), so the aim keeps that precision:
+            // rounding to whole logical pixels moves the click by up to one
+            // device pixel, which at a silhouette boundary flips the pick from
+            // the edge to the adjacent face.
+            double x,y;v.projectLogical(p,x,y);const QPointF at(x,y);const QPoint rounded(at.toPoint());
+            QMouseEvent move(QEvent::MouseMove,at,QPointF(v.mapToGlobal(rounded)),Qt::NoButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&move);
+            QMouseEvent press(QEvent::MouseButtonPress,at,QPointF(v.mapToGlobal(rounded)),Qt::LeftButton,Qt::LeftButton,modifiers);QApplication::sendEvent(&v,&press);
+            QMouseEvent release(QEvent::MouseButtonRelease,at,QPointF(v.mapToGlobal(rounded)),Qt::LeftButton,Qt::NoButton,modifiers);QApplication::sendEvent(&v,&release);
+        };
+        // Which pick won, and in which pixel space, is the only way to tell a
+        // HiDPI coordinate defect from a genuine selection-mode regression.
+        const auto shapeName=[](const TopoDS_Shape& shape){
+            if(shape.IsNull()) return QStringLiteral("null");
+            switch(shape.ShapeType()){
+            case TopAbs_FACE: return QStringLiteral("face");
+            case TopAbs_EDGE: return QStringLiteral("edge");
+            case TopAbs_VERTEX: return QStringLiteral("vertex");
+            default: return QStringLiteral("other");
+            }
+        };
+        const auto describe=[&](const char* label,const gp_Pnt& point){
+            double x=0,y=0;v.projectLogical(point,x,y);
+            Standard_Integer px=0,py=0;v.view_->Convert(point.X(),point.Y(),point.Z(),px,py);
+            const auto aim=CadViewport::toDevicePixelAtF(QPointF(x,y),v.devicePixelRatioF());
+            QString selected;
+            for(v.context_->InitSelected();v.context_->MoreSelected();v.context_->NextSelected()){
+                const auto owner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->SelectedOwner());
+                selected+=owner.IsNull()?QStringLiteral("raw "):shapeName(owner->Shape())+QStringLiteral(" ");
+            }
+            const auto detected=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
+            const auto kind=v.selectionContext().kind;
+            const char* kindName[]={"None","Parts","Faces","Edges","Constructions","Sketches"};
+            return QString(label)
+                +" at ("+QString::number(point.X())+","+QString::number(point.Y())+","+QString::number(point.Z())+")"
+                +" kind="+QString(kindName[(int)kind])
+                +" selected=["+selected+"] nb="+QString::number(v.context_->NbSelected())
+                +" detected="+(detected.IsNull()?QStringLiteral("null"):shapeName(detected->Shape()))
+                +" aimLogical="+QString("%1,%2").arg(x,0,'f',2).arg(y,0,'f',2)
+                +" aimDevice="+QString("%1,%2").arg(aim.x()).arg(aim.y())
+                +" projected="+QString("%1,%2").arg(px).arg(py)
+                +" widget="+QString("%1x%2").arg(v.width()).arg(v.height())
+                +" ratio="+QString::number(v.devicePixelRatioF(),'f',2)
+                +" window="+QString("%1x%2").arg(v.deviceWindowPixelSize(v.size(),v.devicePixelRatioF()).width()).arg(v.deviceWindowPixelSize(v.size(),v.devicePixelRatioF()).height())
+                +" pixelTolerance="+QString::number(v.context_->PixelTolerance());
+        };
+        // Which candidate wins a fraction of a millimetre at a face-on silhouette
+        // is decided inside OCCT and is not stable across versions: measured at the
+        // projected midpoint of the top face edge of a 100x80x60 box in V3d_Zpos,
+        // OCCT 7.9.3 reports the edge from -0.4mm to +0.4mm, while OCCT 7.6.3 keeps
+        // the edge-on side face sensitive (z=[0,60]) and it wins from -0.2mm to +0.4mm,
+        // leaving the edge itself the winner only in a narrow window inside that band
+        // (measured at -0.4mm, with the top face winning at -0.6mm). The sweep therefore
+        // samples every 0.1mm across +-0.6mm and takes the first offset where the edge
+        // wins, so the assertion holds on both OCCT versions while a wrong logical-to-device
+        // conversion, which displaces the aim by hundreds of device pixels, still fails.
+        // The restoration check asserts the facts that do not depend on that tie-break:
+        // the Face and Edge selection modes are re-activated on the part, the edge is
+        // pickable within +-0.6mm of its projection, and it is not pickable 5mm away.
+        const auto edgeBandPick=[&](const gp_Pnt& centre){
+            for(double offset=-0.6;offset<=0.61;offset+=0.1) {
+                v.selectParts({});pointer(gp_Pnt(centre.X()+offset,centre.Y(),centre.Z()));
+                if(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Edges) return offset;
+            }
+            return 99.0;
+        };
+        const auto modesRestored=[&](){
+            TColStd_ListOfInteger modes;v.context_->ActivatedModes(v.boxes_[0].presentation,modes);
+            return modes.Contains(AIS_Shape::SelectionMode(TopAbs_FACE))&&
+                modes.Contains(AIS_Shape::SelectionMode(TopAbs_EDGE));
         };
         for(const auto* command:{"sketch.trim","sketch.extend","sketch.overdraw"}) {
             auto snapshot=fixture();snapshot.constructions[0].frame=gp_Ax3(gp_Pnt(0,0,80),gp_Dir(0,0,1),gp_Dir(1,0,0));snapshot.sketchEntities[0].role=Sketch::Role::Construction;
@@ -195,9 +263,12 @@ struct SketchTrimSessionTest {
             else {click(v,{-20,0});click(v,{0,0});}
             check(v.commandSession_->valid,"picker-restoration fixture has no active preview");
             v.endSketchEditing();clean(v);available(w,false);v.view_->SetProj(V3d_Zpos);v.fitAll();QApplication::processEvents();
-            v.selectParts({});pointer({50,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Faces,"Face picking not restored after Sketch command");
-            v.selectParts({});pointer({100,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Edges,"Edge picking not restored after Sketch command");
-            pointer({50,40,60},Qt::AltModifier);check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Parts,"Alt Part picking not restored after Sketch command");
+            v.selectParts({});pointer({50,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Faces,"Face picking not restored after Sketch command; "+describe("face probe",{50,40,60}).toStdString());
+            v.selectParts({});const auto modesOk=modesRestored();const auto bandOffset=edgeBandPick({100,40,60});const auto edgeReport=describe("edge probe",{100,40,60});
+            check(modesOk,"Face and Edge selection modes not restored on the part after a Sketch command; "+edgeReport.toStdString());
+            check(std::abs(bandOffset)<=0.6,"Edge picking not restored after Sketch command; "+edgeReport.toStdString()+" bandOffset="+std::to_string(bandOffset));
+            v.selectParts({});pointer({105,40,60});check(v.selectionContext().kind!=CadViewport::SelectionContext::Kind::Edges,"Edge pickable 5mm from its projection; "+describe("far probe",{105,40,60}).toStdString());
+            pointer({50,40,60},Qt::AltModifier);check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Parts,"Alt Part picking not restored after Sketch command; "+describe("alt part probe",{50,40,60}).toStdString());
         }
         v.selectParts({});
     }

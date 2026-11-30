@@ -26,7 +26,7 @@ void CadViewport::startSketchTrim() {
 }
 bool CadViewport::sketchTrimMove(const QPoint& pixel) {
     if(!commandSession_ || !commandSession_->trim) return false;
-    if(!commandSession_->valid) context_->MoveTo(pixel.x(),pixel.y(),view_,Standard_True);
+    if(!commandSession_->valid) pickAt(pixel,true);
     return true;
 }
 bool CadViewport::sketchTrimClick(const QPoint& pixel) {
@@ -73,7 +73,7 @@ bool CadViewport::sketchTrimClick(const QPoint& pixel) {
 // Native AIS detection and the established Sketch eligibility rules, shared by
 // Trim and Extend. No alternate selection model or geometry approximation.
 QStringList CadViewport::sketchCurveHits(const QPoint& pixel) {
-    context_->MoveTo(pixel.x(),pixel.y(),view_,Standard_False);
+    pickAt(pixel,false);
     QStringList hits;
     for(context_->InitDetected();context_->MoreDetected();context_->NextDetected()) {
         const auto detected=context_->DetectedCurrentOwner();if(detected.IsNull()) continue;

@@ -27,7 +27,7 @@ void CadViewport::startSketchExtend() {
 }
 bool CadViewport::sketchExtendMove(const QPoint& pixel) {
     if(!commandSession_ || !commandSession_->extend) return false;
-    if(!commandSession_->valid) context_->MoveTo(pixel.x(),pixel.y(),view_,Standard_True);
+    if(!commandSession_->valid) pickAt(pixel,true);
     return true;
 }
 bool CadViewport::sketchExtendClick(const QPoint& pixel) {
@@ -51,7 +51,7 @@ bool CadViewport::sketchExtendClick(const QPoint& pixel) {
         const auto ends=SketchCurveOperations::extensionEnds(picked->geometry);
         if(ends.status!=SketchCurveOperations::Status::Success) {feedback(tr("Extend unavailable: %1").arg(ends.message));return true;}
         const auto distance=[&](Sketch::Point p) {
-            const auto world=Sketch::worldPoint(p,owner->frame);int x,y;view_->Convert(world.X(),world.Y(),world.Z(),x,y);
+            const auto world=Sketch::worldPoint(p,owner->frame);double x=0,y=0;projectLogical(world,x,y);
             return std::hypot(double(x-pixel.x()),double(y-pixel.y()));
         };
         const bool start=distance(ends.start)<=sketchSnapPixels_,end=distance(ends.end)<=sketchSnapPixels_;

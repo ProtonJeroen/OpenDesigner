@@ -52,9 +52,11 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
   OCCT-version-gated behaviour must be checked on both sides of the gate: `src/BRepReconstruction.cpp`
   merges stacked cylindrical seams only for `OCC_VERSION_HEX >= 0x070900`, so CI exercises the
   split-retaining path while a local OCCT 7.9.x build exercises the merged path.
-- `CMakeLists.txt` has 162 `add_test(` calls but 163 test names (the Fillet/Chamfer loop registers
-  two; the source-independence matrix adds 16 scenario legs, 8 standard + 8 HiDPI). Locally 162 names
-  register because `move-face-box-shadow-observation` is gated off by default. CI runs 160 because
+- `CMakeLists.txt` has 172 `add_test(` calls but 173 test names (the Fillet/Chamfer loop registers
+  two; the source-independence matrix adds 16 scenario legs, 8 standard + 8 HiDPI; the D2 pixel-scaling
+  group adds 9 always-registered legs plus the opt-in `viewport-pixel-scaling-framebuffer`). Locally 171
+  names register because `move-face-box-shadow-observation` is gated off by default and the framebuffer
+  leg needs `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`. CI runs 169 because
   `command-panel-cross-screen` (Qt >= 6.11),
   `experimental-whole-section-lines` (Boost.Multiprecision headers) and
   `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW`, default `OFF`) are gated

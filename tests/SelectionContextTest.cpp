@@ -48,7 +48,7 @@ struct SelectionContextTest {
         const auto blueAt=[&](const gp_Pnt& point) {
             Standard_Integer width,height;v.view_->Window()->Size(width,height);
             Image_PixMap pixels;require(v.view_->ToPixMap(pixels,width,height),"contour raster capture failed");
-            const auto p=project(v,point);
+            const auto p=projectDevice(v,point);
             for(int dy=-3;dy<=3;++dy)for(int dx=-3;dx<=3;++dx)
                 if(pixels.PixelColor(p.x()+dx,p.y()+dy,true).GetRGB().Distance(blue)<0.03)return true;
             return false;
@@ -139,7 +139,12 @@ struct SelectionContextTest {
         auto stale=owners(c);c.undoPull();c.redoPull();
         for(const auto& owner:stale)require(!owner->IsSelected(),"geometry replacement kept old subshape selected");
     }
-    static QPoint project(const CadViewport& v,const gp_Pnt& p) {
+    // Qt event coordinates are logical pixels; the raster capture below is in
+    // device pixels, so the two spaces get their own projection helper.
+    static QPoint project(CadViewport& v,const gp_Pnt& p) {
+        double x,y;v.projectLogical(p,x,y);return QPoint(qRound(x),qRound(y));
+    }
+    static QPoint projectDevice(CadViewport& v,const gp_Pnt& p) {
         Standard_Integer x,y;v.view_->Convert(p.X(),p.Y(),p.Z(),x,y);return QPoint(x,y);
     }
     static void click(CadViewport& v,const QPoint& point,Qt::KeyboardModifiers modifiers=Qt::NoModifier) {
@@ -509,6 +514,12 @@ void runSourceIndependenceBooleans();
 void runSourceIndependencePersistence();
 void runSourceIndependenceTransforms();
 void runSourceIndependenceRefusals();
+void runViewportPixelScalingWindow();
+void runViewportPixelScalingConversions();
+void runViewportPixelScalingProjection();
+void runViewportPixelScalingPicking();
+void runViewportPixelScalingResize();
+void runViewportPixelScalingFramebuffer();
 int main(int argc,char** argv) {
 #if defined(Q_OS_LINUX)
     if(qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && !qEnvironmentVariableIsEmpty("DISPLAY"))qputenv("QT_QPA_PLATFORM","xcb");
@@ -528,6 +539,12 @@ int main(int argc,char** argv) {
         else if(app.arguments().contains("--si-persistence")) runSourceIndependencePersistence();
         else if(app.arguments().contains("--si-transforms")) runSourceIndependenceTransforms();
         else if(app.arguments().contains("--si-refusals")) runSourceIndependenceRefusals();
+        else if(app.arguments().contains("--pixel-scaling-window")) runViewportPixelScalingWindow();
+        else if(app.arguments().contains("--pixel-scaling-conversions")) runViewportPixelScalingConversions();
+        else if(app.arguments().contains("--pixel-scaling-projection")) runViewportPixelScalingProjection();
+        else if(app.arguments().contains("--pixel-scaling-picking")) runViewportPixelScalingPicking();
+        else if(app.arguments().contains("--pixel-scaling-resize")) runViewportPixelScalingResize();
+        else if(app.arguments().contains("--pixel-scaling-framebuffer")) runViewportPixelScalingFramebuffer();
         else if(app.arguments().contains("--automatic-selection")) SelectionContextTest::automatic();
         else if(app.arguments().contains("--edge-blend-features")) runEdgeBlendFeatureSessions();
         else if(app.arguments().contains("--direct-modeling-recovery")) runDirectModelingRecovery();

@@ -265,8 +265,8 @@ struct SourceIndependenceTest {
     };
 
     // ---- friend-only plumbing -------------------------------------------------
-    static QPoint project(const CadViewport& v,const gp_Pnt& point) {
-        Standard_Integer x,y; v.view_->Convert(point.X(),point.Y(),point.Z(),x,y); return QPoint(x,y);
+    static QPoint project(CadViewport& v,const gp_Pnt& point) {
+        double x,y; v.projectLogical(point,x,y); return QPoint(qRound(x),qRound(y));
     }
     static void chooseFace(CadViewport& v,std::size_t index,const TopoDS_Face& face) {
         // A missing fixture Face must abort the leg with a clear message rather than

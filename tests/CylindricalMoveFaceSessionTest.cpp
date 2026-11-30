@@ -588,7 +588,7 @@ struct CylindricalMoveFaceSessionTest {
             if(s.GetType()!=GeomAbs_Cylinder||std::abs(s.Cylinder().Radius()-17)>1.e-7) continue;
             for(double fraction:{.98,.85,.5}) for(int u=0;u<40&&!picked;++u) {
                 const auto point=s.Value(s.FirstUParameter()+(u+.37)/40*(s.LastUParameter()-s.FirstUParameter()),s.FirstVParameter()+fraction*(s.LastVParameter()-s.FirstVParameter())).Transformed(before.orientation);
-                const auto screen=project(v,point);v.context_->MoveTo(screen.x(),screen.y(),v.view_,Standard_False);
+                const auto screen=project(v,point);v.pickAt(screen,false);
                 if(!v.context_->HasDetected()) continue;const auto owner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
                 if(!owner.IsNull()&&owner->Shape().IsSame(face)) {v.context_->SelectDetected(AIS_SelectionScheme_Replace);picked=true;}
             }
@@ -751,7 +751,7 @@ struct CylindricalMoveFaceSessionTest {
             for(double u:{.5,.2,.8}) for(double w:{.5,.2,.8}) {
                 const auto p=planeSurface.Value(planeSurface.FirstUParameter()+u*(planeSurface.LastUParameter()-planeSurface.FirstUParameter()),
                     planeSurface.FirstVParameter()+w*(planeSurface.LastVParameter()-planeSurface.FirstVParameter()));
-                const auto point=project(v,p.Transformed(v.boxes_[0].orientation));v.context_->MoveTo(point.x(),point.y(),v.view_,Standard_False);
+                const auto point=project(v,p.Transformed(v.boxes_[0].orientation));v.pickAt(point,false);
                 if(!v.context_->HasDetected()) continue;const auto owner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
                 if(!owner.IsNull()&&owner->Shape().IsSame(planar)) {v.context_->SelectDetected(AIS_SelectionScheme_Replace);pickedPlane=true;break;}
             }
@@ -872,13 +872,13 @@ struct CylindricalMoveFaceSessionTest {
             for(double fraction:{.1,.5,.85,.98}) for(int u=0;u<48&&!found;++u) {
                 const auto p=surface.Value(surface.FirstUParameter()+(u+.37)/48*(surface.LastUParameter()-surface.FirstUParameter()),
                     surface.FirstVParameter()+fraction*(surface.LastVParameter()-surface.FirstVParameter())).Transformed(v.boxes_[0].orientation);
-                const auto screen=project(v,p);v.context_->MoveTo(screen.x(),screen.y(),v.view_,Standard_False);
+                const auto screen=project(v,p);v.pickAt(screen,false);
                 if(!v.context_->HasDetected()) continue;
                 const auto owner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
                 if(!owner.IsNull()&&owner->Shape().IsSame(face)) {hit=screen;found=true;}
             }
             check(found,"Document cylinder cannot be selected in viewport");
-            v.context_->MoveTo(hit.x(),hit.y(),v.view_,Standard_False);v.context_->SelectDetected(AIS_SelectionScheme_Replace);
+            v.pickAt(hit,false);v.context_->SelectDetected(AIS_SelectionScheme_Replace);
             const auto selected=v.selectionContext();
             check(selected.kind==CadViewport::SelectionContext::Kind::Faces&&selected.faces.size()==1&&selected.faces.front().partIndex==0,
                 "Typed selection did not resolve document cylinder to its actual Part");
@@ -947,7 +947,7 @@ struct CylindricalMoveFaceSessionTest {
         std::cout<<"Two-feature document selection/availability/recognition regression passed\n";
     }
     static QPoint project(CadViewport& v,const gp_Pnt& point) {
-        Standard_Integer x,y;v.view_->Convert(point.X(),point.Y(),point.Z(),x,y);return {x,y};
+        double x,y;v.projectLogical(point,x,y);return {qRound(x),qRound(y)};
     }
     static void select(CadViewport& v,size_t index,const TopoDS_Face& face) {
         v.selectParts({index});v.context_->ClearSelected(Standard_False);
@@ -1074,7 +1074,7 @@ struct CylindricalMoveFaceSessionTest {
         for(int i=0;i<16&&!picked;++i) {
             const double angle=2*pi*i/16;
             const auto point=project(v,gp_Pnt(30+10*std::cos(angle),40+10*std::sin(angle),40));
-            v.context_->MoveTo(point.x(),point.y(),v.view_,Standard_False);
+            v.pickAt(point,false);
             if(!v.context_->HasDetected()) continue;
             const auto owner=Handle(StdSelect_BRepOwner)::DownCast(v.context_->DetectedOwner());
             if(owner.IsNull()||owner->Shape().ShapeType()!=TopAbs_FACE||BRepAdaptor_Surface(TopoDS::Face(owner->Shape())).GetType()!=GeomAbs_Cylinder) continue;

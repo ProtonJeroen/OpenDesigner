@@ -275,7 +275,7 @@ bool CadViewport::deleteSketchEntities(const QStringList& ids,QString& error) {
 }
 bool CadViewport::sketchMousePress(const QPoint& point,Qt::KeyboardModifiers modifiers) {
     if(commandSession_ || modifiers&Qt::AltModifier || context_.IsNull()) return false;
-    context_->MoveTo(point.x(),point.y(),view_,Standard_False);
+    pickAt(point,false);
     if(!context_->HasDetected()) return false;
     for(const auto& [id,p]:sketchPresentations_) if(p==context_->DetectedInteractive()) {
         auto ids=modifiers&Qt::ControlModifier?selectedSketchIds_:QStringList{};

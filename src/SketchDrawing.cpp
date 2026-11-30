@@ -104,7 +104,7 @@ void CadViewport::setSketchSnapPixels(int pixels) {sketchSnapPixels_=std::clamp(
 void CadViewport::setSketchSnapping(bool enabled) {sketchSnapping_=enabled;clearSketchFeedback();}
 std::optional<Sketch::Point> CadViewport::sketchPlanePoint(const QPoint& pixel) const {
     const auto* owner=constructionObject(activeSketchWorkplaneId_);if(!owner || view_.IsNull()) return {};
-    double x,y,z,vx,vy,vz;view_->ConvertWithProj(pixel.x(),pixel.y(),x,y,z,vx,vy,vz);
+    double x,y,z,vx,vy,vz;unprojectRayLogical(pixel,x,y,z,vx,vy,vz);
     const gp_Vec ray(vx,vy,vz),normal(owner->frame.Direction());const double denominator=ray.Dot(normal);
     if(std::abs(denominator)<1.e-10) return {};
     const gp_Pnt origin(x,y,z);const auto hit=origin.Translated(ray*(gp_Vec(origin,owner->frame.Location()).Dot(normal)/denominator));
@@ -167,7 +167,7 @@ bool CadViewport::sketchDrawingMove(const QPoint& pixel,Qt::KeyboardModifiers mo
         if(d.tool==Sketch::DrawTool::EllipticalArc && d.points.size()>=3)
             std::erase_if(targets,[&](const auto& target){return !Sketch::contains(d.ellipse,target.point);});
         d.snap=Sketch::closestSnap(targets,{double(pixel.x()),double(pixel.y())},sketchSnapPixels_,[&](Sketch::Point p) {
-            const auto world=Sketch::worldPoint(p,owner->frame);int x,y;view_->Convert(world.X(),world.Y(),world.Z(),x,y);return Sketch::Point{double(x),double(y)};
+            const auto world=Sketch::worldPoint(p,owner->frame);double x=0,y=0;projectLogical(world,x,y);return Sketch::Point{x,y};
         });
         if(d.snap) d.cursor=d.snap->point;
     }
@@ -347,7 +347,7 @@ void CadViewport::updateSketchFeedback() {
     }
     const auto world=Sketch::worldPoint(*d.cursor,owner->frame);const auto camera=view_->Camera();
     const auto right=gp_Vec(camera->Direction()).Crossed(gp_Vec(camera->Up())).Normalized();
-    sketchCursorLabel_->SetPosition(world.Translated((right+gp_Vec(camera->Up()))*view_->Convert(12)));
+    sketchCursorLabel_->SetPosition(world.Translated((right+gp_Vec(camera->Up()))*worldLengthForPixels(12)));
     QString text=Sketch::orthogonalLineTool(d.tool)
         ?QString("%1%2 %3 mm").arg(d.snap?d.snap->label+" | ":QString(),d.tool==Sketch::DrawTool::HorizontalInfiniteLine?"Y":"X")
             .arg(d.tool==Sketch::DrawTool::HorizontalInfiniteLine?d.cursor->y:d.cursor->x,0,'f',6)

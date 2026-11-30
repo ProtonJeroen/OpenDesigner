@@ -249,6 +249,46 @@ private:
     friend struct EdgeBlendSessionTest;
     friend struct WorkplaneReferenceSessionTest;
     friend struct SourceIndependenceTest;
+    friend struct ViewportPixelScalingTest;
+    // --- HiDPI pixel adapters (D2, docs/CROSS_SCREEN_HIDPI.md) -----------------
+    // The OCCT neutral window is declared in device pixels: Qt creates the X11
+    // drawable at logical size x devicePixelRatio, so every OCCT pixel value
+    // (MoveTo, Convert, ConvertWithProj, Pan, Rotation, pixel tolerance) is a
+    // device pixel, while Qt events, hit tolerances, snap radii and panel
+    // placement stay logical. These helpers are the only place a logical<->device
+    // conversion may happen; call sites must never multiply by a ratio themselves.
+    static QSize deviceWindowPixelSize(const QSize& logical, qreal ratio);
+    void syncViewportWindow();  // declares the OCCT window in device pixels
+    qreal deviceRatio() const { return devicePixelRatioF(); }
+    // Pure ratio-explicit form of every conversion, so fractional scaling can be
+    // checked for 1.0/1.25/1.5/1.75/2.0 in one process (Qt 6.11 has no per-window
+    // device pixel ratio setter). The member forms below are the only call-site
+    // spelling and simply pass the widget's current ratio.
+    static QPoint toDevicePixelAt(const QPoint& logical, qreal ratio);
+    // Qt 6 reports the cursor in fractional logical pixels (QMouseEvent::position
+    // on a 200% display carries half-pixel positions). A picking aim has to keep
+    // that fraction: rounding to whole logical pixels moves the click by up to
+    // one device pixel, and at a silhouette boundary that flips the pick from
+    // the edge to the adjacent face.
+    static QPoint toDevicePixelAtF(const QPointF& logical, qreal ratio);
+    static QPointF fromDevicePixelAt(const QPoint& device, qreal ratio);
+    static int deviceToleranceAt(double logicalPixels, qreal ratio);
+    QPoint toDevicePixel(const QPoint& logical) const { return toDevicePixelAt(logical, devicePixelRatioF()); }
+    QSize toDevicePixels(const QSize& logical) const { return deviceWindowPixelSize(logical, devicePixelRatioF()); }
+    QPointF fromDevicePixel(const QPoint& device) const { return fromDevicePixelAt(device, devicePixelRatioF()); }
+    void projectLogical(const gp_Pnt& world, double& x, double& y) const;  // world -> logical pixels
+    void unprojectLogical(const QPoint& logical, double& x, double& y, double& z) const;
+    void unprojectRayLogical(const QPoint& logical, double& x, double& y, double& z,
+                             double& dx, double& dy, double& dz) const;  // logical pixel -> eye + ray
+    double worldLengthForPixels(double logicalPixels) const;
+    int devicePixelTolerance(double logicalPixels) const { return deviceToleranceAt(logicalPixels, devicePixelRatioF()); }
+    void pickAt(const QPoint& logical, bool extend);  // hover/extend picking
+    void pickAtF(const QPointF& logical, bool extend);  // hover pick at Qt's fractional position
+    void clearHoverPick();  // MoveTo(-1,-1) sentinel, never scaled
+    void panViewBy(const QPoint& logicalDelta);
+    void startViewRotationAt(const QPoint& logical);
+    void rotateViewTo(const QPoint& logical);
+    qreal windowPixelRatio_ = 1.0;  // ratio the declared OCCT window size was built from
     struct SelectedEdge { size_t partIndex; TopoDS_Edge edge; };
     void activateAutomaticSelection(bool parts=false);
     void configureSelectionHighlights();

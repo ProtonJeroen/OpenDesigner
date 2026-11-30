@@ -37,8 +37,8 @@ struct SketchExtendSessionTest {
         check(w.viewport_->commandSession_ && w.viewport_->commandSession_->extend && w.viewport_->commandPanel_->isVisible(),"Extend did not use the existing Sketch session/panel");
     }
     static void click(CadViewport& v,Sketch::Point p) {
-        const auto world=Sketch::worldPoint(p,v.constructionObject("wp")->frame);int x,y;v.view_->Convert(world.X(),world.Y(),world.Z(),x,y);
-        const QPoint at(x,y);QMouseEvent move(QEvent::MouseMove,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::NoButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&move);
+        const auto world=Sketch::worldPoint(p,v.constructionObject("wp")->frame);double x,y;v.projectLogical(world,x,y);
+        const QPoint at(qRound(x),qRound(y));QMouseEvent move(QEvent::MouseMove,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::NoButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&move);
         QMouseEvent press(QEvent::MouseButtonPress,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(&v,&press);
         QMouseEvent release(QEvent::MouseButtonRelease,QPointF(at),QPointF(v.mapToGlobal(at)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(&v,&release);
     }

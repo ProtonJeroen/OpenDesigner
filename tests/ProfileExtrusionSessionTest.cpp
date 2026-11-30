@@ -73,7 +73,7 @@ struct ProfileExtrusionSessionTest {
     // Explicit viewport override uses Part 2, without modifying Active Part.
     v.sweepControls_->findChild<QPushButton*>("pickTargetPart")->click();
     check(v.targetPicking(),"explicit target override did not start picking");
-    v.view_->SetProj(0,0,1);v.fitAll();Standard_Integer x,y;v.view_->Convert(200,50,40,x,y);
+    v.view_->SetProj(0,0,1);v.fitAll();double x,y;v.projectLogical(gp_Pnt(200,50,40),x,y);
     QMouseEvent click(QEvent::MouseButtonPress,QPointF(x,y),QPointF(x,y),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);v.mousePressEvent(&click);
     QMouseEvent release(QEvent::MouseButtonRelease,QPointF(x,y),QPointF(x,y),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);v.mouseReleaseEvent(&release);
     check(v.commandSession_->sweep->target==std::optional<size_t>(1) && target->currentData(Qt::UserRole+1).toString()==second.id
@@ -208,8 +208,8 @@ struct ProfileExtrusionSessionTest {
     check(v.commandSession_ && !v.targetPicking(),"Escape cancelled entire Cut command");
     v.sweepControls_->findChild<QPushButton*>("pickTargetPart")->click();
     check(v.targetPicking(),"Pick button did not resume target picking");
-    v.view_->SetProj(0,0,1);v.fitAll();Standard_Integer pickX,pickY;
-    v.view_->Convert(35,45,10,pickX,pickY);
+    v.view_->SetProj(0,0,1);v.fitAll();double pickX,pickY;
+    v.projectLogical(gp_Pnt(35,45,10),pickX,pickY);
     QMouseEvent targetClick(QEvent::MouseButtonPress,QPointF(pickX,pickY),QPointF(pickX,pickY),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
     v.mousePressEvent(&targetClick);
     QMouseEvent targetRelease(QEvent::MouseButtonRelease,QPointF(pickX,pickY),QPointF(pickX,pickY),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);

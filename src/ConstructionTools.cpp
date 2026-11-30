@@ -104,7 +104,7 @@ void CadViewport::updateConstructionLabels() {
     if(view_.IsNull() || context_.IsNull()) return;
     refreshWorkplaneDisplay();
     const gp_Vec right=gp_Vec(view_->Camera()->Direction()).Crossed(gp_Vec(view_->Camera()->Up())).Normalized();
-    const gp_Vec up(view_->Camera()->Up());const double padding=view_->Convert(7);
+    const gp_Vec up(view_->Camera()->Up());const double padding=worldLengthForPixels(7);
     const auto update=[&](const Object& object,const Handle(AIS_TextLabel)& label) {
         bool restyle=false;
         if(object.kind==Kind::Workplane) {
@@ -115,7 +115,7 @@ void CadViewport::updateConstructionLabels() {
         if(object.kind==Kind::Workplane) {
             // Lowest-left projected corner, recalculated as the camera rotates.
             int best=std::numeric_limits<int>::min();
-            for(const auto& corner:bounds) {int x,y;view_->Convert(corner.X(),corner.Y(),corner.Z(),x,y);
+            for(const auto& corner:bounds) {double x=0,y=0;projectLogical(corner,x,y);
                 if(y-x>best) {best=y-x;anchor=corner;}}
         }
         anchor.Translate((right+up)*(object.kind==Kind::Point?padding:-padding));
@@ -358,7 +358,7 @@ bool CadViewport::captureConstructionReference(const QPoint& point) {
             }
         }
     }
-    context_->MoveTo(point.x(),point.y(),view_,Standard_True);
+    pickAt(point,true);
     if(!context_->HasDetected()) return true;
     const auto detected=context_->DetectedInteractive();
     for(const auto& [id,presentation]:constructionPresentations_) if(detected==presentation) {
@@ -479,7 +479,7 @@ void CadViewport::displayConstructionHandles() {
     const auto& state=*commandSession_->construction;const auto method=state.request.method;
     if(method!=Method::PlaneMove && method!=Method::AxisMove && method!=Method::PlaneRotate && method!=Method::AxisRotate) return;
     constructionRotating_=method==Method::PlaneRotate || method==Method::AxisRotate;
-    constructionHandleLength_=std::max(1.e-4,view_->Convert(75));
+    constructionHandleLength_=std::max(1.e-4,worldLengthForPixels(75));
     const auto center=state.request.references[0].frame.Location();
     for(int axis=0;axis<3;++axis) {
         const gp_Dir direction(axis==0?1:0,axis==1?1:0,axis==2?1:0);
@@ -502,7 +502,7 @@ double CadViewport::constructionCursorAngle(const QPoint& point) const {
     const int axis=constructionDragAxis_;const gp_Dir normal(axis==0?1:0,axis==1?1:0,axis==2?1:0);
     const gp_Circ circle(gp_Ax2(center,normal),constructionHandleLength_);
     double best=1.e100,result=0;
-    for(int i=0;i<720;++i) {const double angle=2*pi*i/720;const auto p=ElCLib::Value(angle,circle);int x,y;view_->Convert(p.X(),p.Y(),p.Z(),x,y);
+    for(int i=0;i<720;++i) {const double angle=2*pi*i/720;const auto p=ElCLib::Value(angle,circle);double x=0,y=0;projectLogical(p,x,y);
         const double distance=std::hypot(point.x()-x,point.y()-y);if(distance<best) {best=distance;result=angle;}}
     return result;
 }
@@ -519,7 +519,7 @@ bool CadViewport::constructionMousePress(const QPoint& point,Qt::KeyboardModifie
                 const int samples=constructionRotating_?180:20;
                 for(int i=1;i<=samples;++i) {
                     const auto p=constructionRotating_?ElCLib::Value(2*pi*i/samples,circle):center.Translated(gp_Vec(normal)*(constructionHandleLength_*i/samples));
-                    int x,y;view_->Convert(p.X(),p.Y(),p.Z(),x,y);const double distance=std::hypot(point.x()-x,point.y()-y);
+                    double x=0,y=0;projectLogical(p,x,y);const double distance=std::hypot(point.x()-x,point.y()-y);
                     if(distance<best) {best=distance;hit=axis;}
                 }
             }
@@ -536,7 +536,7 @@ bool CadViewport::constructionMousePress(const QPoint& point,Qt::KeyboardModifie
         return constructionMousePress(point,modifiers);
     }
     if(modifiers&Qt::AltModifier || context_.IsNull()) return false;
-    context_->MoveTo(point.x(),point.y(),view_,Standard_True);
+    pickAt(point,true);
     if(!context_->HasDetected()) return false;
     for(const auto& [id,presentation]:constructionPresentations_) if(presentation==context_->DetectedInteractive()) {
         QStringList selection=(modifiers&Qt::ControlModifier)?selectedConstructionIds_:QStringList();
@@ -557,7 +557,7 @@ bool CadViewport::constructionMouseMove(const QPoint& point,Qt::KeyboardModifier
     } else {
         const auto center=commandSession_->construction->request.references[0].frame.Location();
         const int axis=constructionDragAxis_;const gp_Vec direction(axis==0?1:0,axis==1?1:0,axis==2?1:0);
-        int x,y,xx,yy;view_->Convert(center.X(),center.Y(),center.Z(),x,y);const auto end=center.Translated(direction*constructionHandleLength_);view_->Convert(end.X(),end.Y(),end.Z(),xx,yy);
+        double x=0,y=0,xx=0,yy=0;projectLogical(center,x,y);const auto end=center.Translated(direction*constructionHandleLength_);projectLogical(end,xx,yy);
         const double dx=xx-x,dy=yy-y,denom=dx*dx+dy*dy;
         if(denom<4.0) return true;
         double distance=((point.x()-constructionDragStart_.x())*dx+(point.y()-constructionDragStart_.y())*dy)/denom*constructionHandleLength_;
