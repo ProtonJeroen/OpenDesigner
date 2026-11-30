@@ -1859,24 +1859,37 @@ cover it with a HiDPI leg.
 
 ### B5 root cause (re-verified by source inspection on `23b900f`)
 
-Three layers, all pre-existing and untouched by PR #84/#85:
-1. **Part-edge-only pick set.** `pickFaceRotationAxis` deactivates Parts, activates only
-   `AIS_Shape::SelectionMode(TopAbs_EDGE)` on every part, rejects any hit whose
+Three layers, all pre-existing and untouched by PR #84/#85. **This refines the 2026-11-29
+attribution in section 17**: the `!activeSketchWorkplaneId_.isEmpty()` branch is *not* the
+mechanism for the reported reproduction, because the GUI Rotate Face action
+(`src/SelectionContext.cpp:334` → `CadViewport::rotateFace`) calls `endSketchEditing()`
+(`src/SketchDrawing.cpp:44`), which clears `activeSketchWorkplaneId_` before the axis pick
+starts. The verified layers are:
+1. **Pick set and owner rejection.** `pickFaceRotationAxis` (`src/FaceOperations.cpp:153`)
+   deactivates Parts and activates only `AIS_Shape::SelectionMode(TopAbs_EDGE)`, never touches
+   `sketchPresentations_`/`constructionPresentations_`, and rejects any hit whose
    `DetectedInteractive() != boxes_[targetIndex].presentation` with "Choose a straight edge on the
-   target face.", requires the edge to border the selected face, requires
+   target face.", then requires the edge to border the selected face and
    `BRepAdaptor_Curve` type `GeomAbs_Line`, and sets `commandSession_->faceAxis` from
    `curve.Line().Position()` — **Part-local** coordinates. The command-panel combo offers only
-   "Choose a straight edge…", World X/Y/Z (`src/CadViewport.cpp:152`).
-2. **The active Workplane shadows axis picking.** In `CadViewport::mousePressEvent` every sketch
-   branch (`sketchProjectionClick`, `sketchTrimClick`, `sketchExtendClick`, `sketchConstructionClick`,
-   `overdrawClick`, `sketchDrawingClick`, the `!activeSketchWorkplaneId_.isEmpty()` editing branch,
-   `sketchMousePress`, `constructionMousePress`) returns **before** `if(faceAxisPicking_)` at
-   `src/CadViewport.cpp:2817`.
-3. **`CadViewport::refreshSketchPicking(bool restore3D)`** (`src/SketchDrawing.cpp:56`) re-activates
-   sketch and construction presentations and deactivates the Part pick mode whenever a Workplane is
-   active, clobbering the Rotate Face EDGE pick set. It already delegates to
+   "Choose a straight edge…", World X/Y/Z (`src/CadViewport.cpp:152`). A sketch line that *is*
+   pick-active therefore loses to this owner test rather than being considered.
+2. **Event routing for Construction objects.** `CadViewport::constructionMousePress`
+   (`src/ConstructionTools.cpp:509`, called at `src/CadViewport.cpp:2811`) has **no**
+   `commandSession_` guard on its generic path: it calls `pickAt(point,true)` and returns
+   `true` for any hit whose detected interactive is a construction presentation. Construction
+   Lines and Construction Axes are consumed there and never reach `if(faceAxisPicking_)` at
+   `src/CadViewport.cpp:2817`. The six `sketch*Click` branches and `sketchMousePress`
+   (`src/SketchTools.cpp:276`) do **not** intercept, because each requires its own
+   `commandSession_->projection/trim/extend/lineConstruction/overdraw/drawing` substate or
+   returns early when `commandSession_` is set.
+3. **Presentation state is not owned by the axis pick.** `CadViewport::refreshSketchPicking(bool
+   restore3D)` (`src/SketchDrawing.cpp:56`) re-activates pickable sketch presentations and
+   non-Workplane construction presentations even when no Workplane is active, and the Rotate Face
+   axis pick never activates anything deliberately. It already delegates to
    `configureRevolutionPicking()` when `commandSession_->kind==CommandSession::Kind::Revolve`
    (`src/SketchDrawing.cpp:58`) — the precedent for the B5 fix.
+4. **Integer aim** (the finding above): the axis pick still uses `e->pos()`/`pickAt`.
 
 Coordinate space: `CommandSession::faceAxis` (`src/CadViewport.h:505`) is **Part-local** — consumed
 by `FaceTransformGeometry::rotate` on `session.faceBefore->shape` and world-projected through
@@ -1888,6 +1901,18 @@ refuses unless `|facePlane.Distance(axis.Location())| <= 1.e-5` **and**
 `|axis.Direction().Dot(normal)| <= 1.e-6`. Keep the in-plane restriction, no implicit projection,
 no silent relocation, tolerances unchanged; arbitrary 3D axes, offset axes and two-point axes stay
 roadmap items.
+
+**Existing World X/Y/Z behaviour conflicts with that wording and must be handled explicitly.**
+`chooseFaceRotationAxis(choice)` (`src/FaceOperations.cpp:113`, choices 1-3) already *projects* the
+world direction onto the face plane (`projected -= normal * normal.Dot(projected)`) and *relocates*
+it to the face centre (`gp_Ax1(center, projected)`), refusing only when the world axis is normal to
+the face ("That reference axis is normal to this face."). That is a reference-axis **preset**, not a
+picked object, and its behaviour is documented in `docs/ROTATE_FACE.md` and pinned by existing tests.
+The "no implicit projection" decision applies to newly picked references (Sketch lines, Construction
+Lines, Construction Axes): they must be used as the actual axis, with an explicit refusal when they
+fall outside the in-plane restriction. Changing the World X/Y/Z presets to literal world axes is
+**out of scope for B5** and needs a separate maintainer decision, because it would change existing
+verdicts.
 
 ### Files changed in this task and why
 
