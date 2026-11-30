@@ -230,14 +230,17 @@ struct SketchTrimSessionTest {
         // is decided inside OCCT and is not stable across versions: measured at the
         // projected midpoint of the top face edge of a 100x80x60 box in V3d_Zpos,
         // OCCT 7.9.3 reports the edge from -0.4mm to +0.4mm, while OCCT 7.6.3 keeps
-        // the edge-on side face sensitive (z=[0,60]) and it wins from -0.2mm to +0.4mm.
-        // The restoration check therefore asserts the two facts that do not depend on
-        // that tie-break: the Face and Edge selection modes are re-activated on the
-        // part, and a cursor aimed at the projected edge lands inside the edge's own
-        // sensitivity band (+-0.4mm), which a wrong logical-to-device conversion cannot
-        // satisfy.
+        // the edge-on side face sensitive (z=[0,60]) and it wins from -0.2mm to +0.4mm,
+        // leaving the edge itself the winner only in a narrow window inside that band
+        // (measured at -0.4mm, with the top face winning at -0.6mm). The sweep therefore
+        // samples every 0.1mm across +-0.6mm and takes the first offset where the edge
+        // wins, so the assertion holds on both OCCT versions while a wrong logical-to-device
+        // conversion, which displaces the aim by hundreds of device pixels, still fails.
+        // The restoration check asserts the facts that do not depend on that tie-break:
+        // the Face and Edge selection modes are re-activated on the part, the edge is
+        // pickable within +-0.6mm of its projection, and it is not pickable 5mm away.
         const auto edgeBandPick=[&](const gp_Pnt& centre){
-            for(double offset=-0.5;offset<=0.51;offset+=0.25) {
+            for(double offset=-0.6;offset<=0.61;offset+=0.1) {
                 v.selectParts({});pointer(gp_Pnt(centre.X()+offset,centre.Y(),centre.Z()));
                 if(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Edges) return offset;
             }
@@ -263,7 +266,7 @@ struct SketchTrimSessionTest {
             v.selectParts({});pointer({50,40,60});check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Faces,"Face picking not restored after Sketch command; "+describe("face probe",{50,40,60}).toStdString());
             v.selectParts({});const auto modesOk=modesRestored();const auto bandOffset=edgeBandPick({100,40,60});const auto edgeReport=describe("edge probe",{100,40,60});
             check(modesOk,"Face and Edge selection modes not restored on the part after a Sketch command; "+edgeReport.toStdString());
-            check(std::abs(bandOffset)<=0.5,"Edge picking not restored after Sketch command; "+edgeReport.toStdString()+" bandOffset="+std::to_string(bandOffset));
+            check(std::abs(bandOffset)<=0.6,"Edge picking not restored after Sketch command; "+edgeReport.toStdString()+" bandOffset="+std::to_string(bandOffset));
             v.selectParts({});pointer({105,40,60});check(v.selectionContext().kind!=CadViewport::SelectionContext::Kind::Edges,"Edge pickable 5mm from its projection; "+describe("far probe",{105,40,60}).toStdString());
             pointer({50,40,60},Qt::AltModifier);check(v.selectionContext().kind==CadViewport::SelectionContext::Kind::Parts,"Alt Part picking not restored after Sketch command; "+describe("alt part probe",{50,40,60}).toStdString());
         }
