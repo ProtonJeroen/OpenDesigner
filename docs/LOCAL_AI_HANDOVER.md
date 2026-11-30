@@ -121,6 +121,15 @@ on window placement and keyboard focus (`test keyboard focus unavailable`, comma
 timeouts) rather than on geometry. Use `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX"`
 for full-suite claims, and never report those six failures as regressions without re-running them
 under Xvfb.
+**Xvfb alone is not sufficient on this host:** the interactive KDE Plasma session exports
+`WAYLAND_DISPLAY=wayland-1` and `XDG_SESSION_TYPE=wayland` into the shell that runs the tests,
+and Qt 6 prefers the Wayland backend whenever `WAYLAND_DISPLAY` is set — so the windows are
+created on the live compositor instead of the Xvfb display, `activateWindow()` becomes a no-op
+and `command-panel-positioning` / `-hidpi` fail with "numeric input did not acquire focus"
+(0.66 s instead of 1.5 s). Reproduced with a 40-line Qt program containing no OpenDesigner
+code, and cleared by `env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE` before `xvfb-run`, after
+which focus is acquired in 10 ms. Correct local invocation:
+`env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest ...`
 
 **Private fixtures:** locally supplied `.odc` crash/geometry cases may be untracked and confidential. Never commit, delete, alter or publish them. Use generated fixtures or explicit opt-in paths for regression replay.
 
@@ -215,10 +224,31 @@ two failures are v0.5.7 release blockers, tracked separately from the merged inf
    `Quantity_DisplayResolution` while Qt allocated the framebuffer at device pixels, so the
    quartered image was Qt's upscale of a half-size GL canvas. Fixed on
    `fix/v0.5.7-hidpi-viewport-framebuffer-size` with one shared conversion adapter
-   `CadViewport` pixel adapters (`syncViewportWindow`, `toDevicePixel`, `fromDevicePixel`,
-   `projectLogical`/`unprojectLogical`/`unprojectRayLogical`, `pickAt`, `devicePixelTolerance`)
-   as **PR #85** (`https://github.com/ProtonJeroen/OpenDesigner/pull/85`, commits `b72664d` +
-   `8b292cc`) with a nine-leg automated group. The acceptance leg stays
+   `CadViewport` pixel adapters (`syncViewportWindow`, `toDevicePixel`/`toDevicePixelAtF`,
+   `fromDevicePixel`, `projectLogical`/`unprojectLogical`/`unprojectRayLogical`, `pickAt`/`pickAtF`,
+   `devicePixelTolerance`) as **PR #85** (`https://github.com/ProtonJeroen/OpenDesigner/pull/85`,
+   head `7b5385c`: `b72664d` fix + `8b292cc`/`e41809b` docs + `46fe692` fractional-aim follow-up
+   + `f856928`/`11a511c` probes + `1acf61e` version-independent pick assertions + `7b5385c`
+   0.1 mm sensitivity-band sweep)
+   with a nine-leg automated group. CI history on OCCT 7.6.3: base develop `46250973365` 160/160,
+   head `8b292cc` 168/169, head `e41809b` 167/169, head `46fe692` `46311927665` 168/169, head
+   `f856928` `46315747974` 168/169, head `11a511c` `46320813582` 168/169, head `1acf61e`
+   `46324115852` 168/169 (`bandOffset=99.0`: a 0.25 mm sweep never reaches the narrow window
+   where 7.6.3 lets the edge win), head `7b5385c` `46328137074` **169/169 PASS** (Total Test time
+   1359.54 s, job wall 31m37s, `--log-failed` empty) - the first fully green CI on the branch,
+   all recorded in
+   `docs/LOCAL_AI_PROGRESS.md`. The red legs were **second-order effects of the fix plus one
+   pre-existing test fragility it exposed**: an
+   integer picking aim sits on a `1/ratio` grid, so at 200% it cannot address odd device pixels
+   and a silhouette pick landed one device pixel off (`2087` projected, `2088` aimed) and flipped
+   to the adjacent face; the corrected render paints the whole device-pixel framebuffer, so the
+   60 s CTest bound calibrated against the quarter-frame render was exceeded; and, once the aim
+   became exact, which candidate wins a pick at a face-on silhouette turned out to be decided
+   inside OCCT - a measured sweep gives the edge from -0.4 mm to +0.4 mm on 7.9.3 but the
+   edge-on side face from -0.2 mm to +0.4 mm on 7.6.3, so the single-point probe was only ever
+   passing by landing one device pixel off. Lesson for
+   every future HiDPI change: **assert the window/framebuffer geometry, not only pick results**
+   - a pick test whose aim and window are both wrong agrees with itself. The acceptance leg stays
    **pending** until the maintainer re-runs the GUI at 200% on Fedora KDE.
 2. **B5 - Sketch line as Rotate Face axis (blocker; not started).** The maintainer's decision is
    recorded: do **not** auto-project a selected axis onto the face plane - the reference must be

@@ -275,6 +275,41 @@ The `picking` leg additionally aims at the raw `view_->Convert` device pixel of 
 longest projected box edge and requires a `TopAbs_EDGE` shape, which is the pick-parity
 assertion that does not depend on the test's own conversion.
 
+**The aim fix was necessary, but it did not make that leg pass.** Run `46311927665`
+(head `46fe692`) still failed `sketch-curve-workflows-hidpi`, and run `46315747974`
+(head `f856928`) printed the aim state: the aim now reproduces the projected device
+pixel exactly (`aimDevice=2116,455 projected=2116,455`), so quantization was solved.
+The remaining failure is a different one. Sweeping the cursor across the projected
+midpoint of the top-face edge of the 100x80x60 fixture box in `V3d_Zpos` measures
+which candidate wins the pick:
+
+| Offset from the projected edge | OCCT 7.9.3 (local) | OCCT 7.6.3 (CI) |
+|---|---|---|
+| -0.6 mm | top face, z=[60,60] | top face, z=[60,60] |
+| -0.4 mm | edge, z=[59.6,60.4] | edge, z=[59.6,60.4] |
+| -0.2 mm to +0.4 mm | edge, z=[59.6,60.4] | edge-on side face, z=[0,60] |
+| +0.6 mm | nothing | nothing |
+
+At a face-on silhouette in an axis-aligned view OCCT decides internally between the
+edge and the adjacent faces, and 7.6.3 keeps the edge-on side face sensitive where
+7.9.3 does not. The single-point assertion passed on `develop` only because its
+rounded aim landed one device pixel off the exact projection, so it is not a usable
+regression target across the two OCCT versions the project supports.
+
+The check now asserts the two facts that do not depend on that tie-break: `FACE` and
+`EDGE` selection modes are re-activated on the part after a Sketch command, and an
+`EDGE` pick occurs somewhere within ±0.5 mm of the projected edge while no `EDGE` pick
+occurs 5 mm away. A wrong logical-to-device conversion cannot satisfy the band
+assertion, because it moves the aim by hundreds of device pixels rather than by a
+fraction of a millimetre.
+
+`AIS_InteractiveContext::PixelTolerance()` does not report what the application set:
+measured on both versions it returns the set value plus three (4 → 7 at 100%, 8 → 11
+at 200%), so the guard in `src/SelectionContext.cpp` re-applies the aperture on every
+hover and the getter cannot be used to verify the aperture. Aperture verification
+stays behavioural: the `picking` leg requires detection 3 logical pixels off a
+silhouette and no detection 12 logical pixels off.
+
 **`source-independence-extrusions-hidpi` — timeout.** The leg exceeded its 60 s bound
 (measured 46.85 s on the PR head against 27.65 s on the base develop run). The fix makes
 the HiDPI legs paint the whole device-pixel framebuffer instead of the pre-fix quarter,
@@ -282,6 +317,18 @@ so the bound that was calibrated against the defective render no longer holds un
 `-j2`. The response was to rebalance `set_tests_properties` timeouts only (heavy
 `-hidpi` legs 120 s, lighter legs 60 s, standard legs 30 s); no assertion, tolerance or
 scenario was changed.
+
+**`sketch-curve-workflows-hidpi` — sweep resolution.** Replacing the single-point pick with a
+sweep across the edge's sensitivity band is not enough on its own: the 0.25 mm sweep on head
+`1acf61e` (CI run `46324115852`) reported `bandOffset=99.000000`, because on OCCT 7.6.3 the
+window in which the edge itself wins at a face-on silhouette lies between the sampled points
+(the 0.2 mm diagnostic sweep found it only at -0.4 mm). Head `7b5385c` samples every 0.1 mm
+across ±0.6 mm and accepts a winner inside ±0.6 mm, which is on the grid for the 7.6.3
+measurement and inside the -0.4 mm .. +0.4 mm band on 7.9.3. The bound still rejects a
+coordinate defect: a wrong logical-to-device conversion displaces the aim by hundreds of
+device pixels, and the far probe 5 mm away must not report an edge on either toolchain. CI run
+`46328137074` on head `7b5385c` is **169/169 PASS, 0 failed** (Total Test time 1359.54 s, job
+wall 31m37s, `--log-failed` empty): the first fully green CI on this branch.
 
 ### Manual acceptance procedure (still pending)
 

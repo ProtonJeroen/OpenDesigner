@@ -1203,6 +1203,36 @@ aperture is reverted. The defect predates PR #84 and PR #79: the HiDPI legs neve
 pixels and picking was self-consistently wrong. **D2 stays open** until the maintainer re-runs
 the physical 200% round on the fix branch; automated legs are not acceptance.
 
+**CI on PR #85 (measured, OCCT 7.6.3 / Qt 6.4.2).** Base `develop` run `46250973365`: **160/160 PASS**.
+Head `8b292cc` run `46298528563`: **168/169**; head `e41809b` run `46298597680`: **167/169**. The two
+failing legs were second-order effects of the fix, not of the original defect, and all four
+`viewport-pixel-scaling-*-hidpi` legs were green on every run. `sketch-curve-workflows-hidpi` failed
+because the picking aim was quantised to whole logical pixels: the edge point projects to raw
+device pixel `2087,439` at ratio 2.0, the test rounded the logical `1043.5` to `1044` and the pick
+re-derived `2088`, one device pixel off, which flips a silhouette pick to the adjacent face on the
+CI toolchain. `source-independence-extrusions-hidpi` exceeded its 60 s bound (46.85 s against the
+27.65 s baseline) because the corrected render paints the whole device-pixel framebuffer instead
+of the pre-fix quarter-frame. Both fixed in `46fe692`: `CadViewport::pickAtF` preserves Qt 6's
+fractional cursor position, and the CTest bounds were rebalanced (heavy `-hidpi` legs 120 s) with
+no assertion, tolerance or scenario changed. Post-fix local suite **171/171 PASS** in 1007.13 s. Run `46311927665` on head `46fe692`
+is **168/169**: the extrusions leg is green, `sketch-curve-workflows-hidpi` is not, and
+run `46315747974` (head `f856928`) shows the aim is now exact (`aimDevice=2116,455
+projected=2116,455`). The remaining failure is a pre-existing test fragility the fix
+exposed, not a coordinate defect: which candidate wins a pick at a face-on silhouette
+is decided inside OCCT, and a measured sweep across the projected edge midpoint returns
+the edge from -0.4 mm to +0.4 mm on OCCT 7.9.3 but the edge-on side face from -0.2 mm
+to +0.4 mm on OCCT 7.6.3. The single-point assertion passed on `develop` only because
+its rounded aim landed one device pixel off the exact projection. Head `1acf61e`
+replaces it with two version-independent assertions — `FACE` and `EDGE` modes re-activated
+on the part, and an `EDGE` pick inside ±0.6 mm of the projected edge with none 5 mm
+away — recorded in `docs/CROSS_SCREEN_HIDPI.md`. Run `46324115852` on head `1acf61e` is
+still **168/169** with `bandOffset=99.000000`: the 0.25 mm sweep never lands on the narrow
+window where 7.6.3 lets the edge win. Head `7b5385c` samples every 0.1 mm across ±0.6 mm,
+which puts -0.4 mm on the grid for 7.6.3 and covers the -0.4 mm .. +0.4 mm band on 7.9.3. CI
+run `46328137074` on head `7b5385c` is **169/169 PASS, 0 failed**, Total Test time 1359.54 s
+(job wall 31m37s, `--log-failed` empty) — the first fully green CI on the branch, 160 base legs
+plus the 9 new pixel-scaling legs. Local suite on the same head: **171/171 PASS** in 1034.79 s.
+
 **B5 — open, deliberately not implemented in this task.** A straight Sketch line drawn on
 a rotated Workplane cannot be selected as the Rotate Face axis, while an existing straight
 Part edge can (D4 PASS). Decision recorded for the implementation: the selected reference

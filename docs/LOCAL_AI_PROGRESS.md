@@ -1558,10 +1558,12 @@ logical<->device conversion may happen. Call sites never multiply by a ratio the
   one process check 1.0 / 1.25 / 1.5 / 1.75 / 2.0, because Qt 6.11 has no per-window DPR setter;
   the member forms pass the widget's current ratio and are the only call-site spelling.
 
-**Coordinate audit (measured by grep on this branch):** the 24 raw `context_->MoveTo` sites are
-down to **2**, both inside the adapter (`pickAt` at `:774`, `clearHoverPick` at `:779` - the
+**Coordinate audit (measured by grep on head `46fe692`):** the 24 raw `context_->MoveTo` sites are
+down to **2**, both inside the adapter (`pickAtF` at `:783`, `clearHoverPick` at `:788` - the
 `MoveTo(-1,-1)` sentinel is deliberately never scaled). The 35 raw `view_->Convert` /
-`ConvertWithProj` sites outside `CadViewport.cpp` are down to **0**. Adapter usage: `pickAt` 19,
+`ConvertWithProj` sites outside `CadViewport.cpp` are down to **0** (the only remaining matches
+are comments in `src/CadViewport.h`). Adapter usage: `pickAt` 14 + `pickAtF` 5 (the five
+mouse-driven sites, which keep Qt's fractional cursor position),
 `clearHoverPick` 5, `projectLogical` 29, `unprojectLogical` 6, `unprojectRayLogical` 3,
 `worldLengthForPixels` 3, `panViewBy` / `startViewRotationAt` / `rotateViewTo` 1 each,
 `devicePixelTolerance` 1 (`src/SelectionContext.cpp:104`, aperture `4 x ratio`),
@@ -1610,6 +1612,108 @@ and 12 logical px outside (must detect nothing). The projection leg asserts that
 - Incremental rebuild of the changed sources: `touch src/CadViewport.cpp && cmake --build
   build -j4` -> exit 0 in **19.46 s** (`/tmp/d2-build-final.log`). The earlier full builds
   (`/tmp/d2-build3.log` .. `/tmp/d2-build6.log`) were not timed.
+
+**CI on PR #85 (measured, OCCT 7.6.3 / Qt 6.4.2, `xvfb-run -a -s "-screen 0 1280x1024x24
++extension GLX" ctest --test-dir build -C Release --output-on-failure -j2`, 169 names
+register on this branch = 160 develop legs + 9 viewport-pixel-scaling legs):**
+
+- Base `develop` run `46250973365` (`d1f8733`): **160/160 PASS**; `source-independence-extrusions-hidpi`
+  27.65 s, `sketch-curve-workflows-hidpi` 16.04 s.
+- Head `8b292cc` run `46298528563`: **168/169** — `sketch-curve-workflows-hidpi` **Failed** at 25.27 s
+  (`tests/SketchTrimSessionTest.cpp:199` "Edge picking not restored after Sketch command").
+- Head `e41809b` run `46298597680`: **167/169** — the same leg Failed at 32.26 s **plus**
+  `source-independence-extrusions-hidpi` **Timeout 60.03 s**.
+- All four `viewport-pixel-scaling-*-hidpi` legs passed on every CI run, so the window
+  declaration itself is green on the CI toolchain; the two failures are second-order effects of
+  the fix, not of the original defect.
+
+**Root cause 1 — aim quantization (measured with a temporary probe in the session test at
+`QT_SCALE_FACTOR=2`):** local widget `size=1143x860`, declared `win=2286x1720`; the aim point
+for edge `(100,40,60)` of the 100x80x60 box projects to raw device pixel **2087,439** (odd).
+`projectLogical` returns logical `1043.5`, the test rounded to `1044`, and `pickAt` re-derived
+device pixel **2088** — one device pixel off the true projection. Locally the pick still
+returned the edge; on CI the offset wins the adjacent face at a silhouette boundary. Before
+the window fix OCCT's pixel space equalled Qt's logical space, so the round trip was exact and
+this class of error could not occur. Fix: `CadViewport::pickAtF(QPointF, bool)` plus
+ratio-explicit `toDevicePixelAtF(QPointF, qreal)` preserve Qt 6's fractional cursor position
+(`QMouseEvent::position()`); `pickAt(QPoint, bool)` is now only the integer wrapper. Five
+mouse-driven sites in `src/CadViewport.cpp` (`:2786, :2809, :2829, :2866, :3239`) pass the
+fractional position; `src/SelectionContext.cpp` keeps the integer wrapper because
+`QContextMenuEvent` has no `position()`. The session test now dispatches the fractional
+`QPointF` from `projectLogical` instead of rounding it.
+
+**Root cause 2 — CTest budget:** the fix makes the HiDPI legs paint the whole device-pixel
+framebuffer (2286x1720) instead of the pre-fix quarter-frame, so `source-independence-extrusions-hidpi`
+measured 46.85 s against the 27.65 s baseline and exceeded the 60 s bound calibrated on the
+defective render under `-j2` contention. Response: `set_tests_properties` bounds rebalanced only
+(heavy `-hidpi` legs 120 s, `persistence`/`refusals` `-hidpi` 60 s, standard legs 30 s). No
+assertion, tolerance or scenario changed.
+
+**Root cause 3 — the pick winner at a face-on silhouette is OCCT-version-dependent
+(measured by sweeping the cursor across the projected edge midpoint, temporary probe at
+head `11a511c`):** the aim fix was necessary but did not make the leg pass. Run
+`46311927665` on head `46fe692` is **168/169** (extrusions green, this leg still failing), and
+run `46315747974` on head `f856928` prints `aimDevice=2116,455 projected=2116,455`, so
+quantization is solved. Sweeping ±0.6 mm around the projected midpoint of the top-face edge
+of the 100x80x60 fixture box in `V3d_Zpos` gives, on local OCCT 7.9.3, the edge from -0.4 mm
+to +0.4 mm (`z=[59.6,60.4]`) and the top face at -0.6 mm; on CI OCCT 7.6.3 the edge wins only
+at -0.4 mm and the **edge-on side face** (`z=[0,60]`, degenerate in this view) wins from -0.2
+mm to +0.4 mm. The single-point assertion passed on `develop` only because its rounded aim
+landed one device pixel off the exact projection. Head `1acf61e` replaces it with two
+version-independent assertions: `FACE` and `EDGE` modes re-activated on the part
+(`context_->ActivatedModes`), and an `EDGE` pick somewhere inside ±0.5 mm of the projected
+edge with no `EDGE` pick 5 mm away. A wrong logical-to-device conversion moves the aim by
+hundreds of device pixels, so it cannot satisfy the band assertion.
+
+**Aperture getter finding.** `AIS_InteractiveContext::PixelTolerance()` does not return the
+value the application set: measured on both OCCT versions it reports the set value plus three
+(4 -> 7 at 100%, 8 -> 11 at 200%). The guard in `src/SelectionContext.cpp:104` therefore
+re-applies the aperture on every hover (harmless), and the getter must not be used to verify
+the aperture in tests; verification stays behavioural (detected 3 logical pixels off a
+silhouette, not detected 12 off).
+
+**Root cause 4 — the sensitivity-band sweep was too coarse for OCCT 7.6.3 (measured on CI head
+`1acf61e`, run `46324115852`, 168/169):** the sweep sampled at 0.25 mm across ±0.5 mm and found
+no `EDGE` winner at all on the CI toolchain (`bandOffset=99.000000`), because the window in which
+7.6.3 lets the edge itself win lies between the sampled points (the 0.2 mm diagnostic sweep found
+it only at -0.4 mm). Head `7b5385c` samples every 0.1 mm across ±0.6 mm and accepts a winner
+inside ±0.6 mm: -0.4 mm is on the new grid, and the 7.9.3 band (-0.4 mm .. +0.4 mm) contains
+several samples, so the assertion holds on both toolchains while a wrong logical-to-device
+conversion, which displaces the aim by hundreds of device pixels, still fails.
+
+**Local harness finding — the KDE Wayland session leaks into the test environment.** The
+interactive Plasma session exports `WAYLAND_DISPLAY=wayland-1` and `XDG_SESSION_TYPE=wayland`
+into the shell that runs the tests, and Qt 6 prefers the Wayland platform backend whenever
+`WAYLAND_DISPLAY` is set. `xvfb-run` then creates a display the tests never use and the windows
+are created on the live KDE compositor, which refuses keyboard focus to a background window:
+`activateWindow()` becomes a no-op, `QApplication::focusWidget()` stays null and
+`command-panel-positioning` / `command-panel-positioning-hidpi` fail with
+"numeric input did not acquire focus" at 0.66 s instead of 1.5 s. Reproduced with a 40-line
+Qt program containing no OpenDesigner code (single window, plain window and Tool window all
+fail), and cleared by `env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE` before `xvfb-run`, after
+which focus is acquired in 10 ms. Not a product defect and not a branch regression: the
+`OpenDesignerCommandPanelTests` binary is unchanged since 2026-11-25, contains no
+`CadViewport::` symbol at all, and both legs pass in CI. **Every local Qt test run on this
+host must use** `env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -a -s "-screen 0 1280x1024x24
++extension GLX" ctest ...`.
+
+**Post-fix measurements (this session, same toolchain):** `cmake --build build -j4` exit 0;
+`ctest -R "viewport-pixel-scaling"` **9/9 PASS**; `ctest -R "sketch-curve-workflows"` **2/2 PASS**
+(2.96 s / 15.16 s); full suite `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest
+--test-dir build -C Release --output-on-failure -j2` -> **171/171 PASS, 0 failed**, Total Test
+time **1007.13 s** (`/tmp/d2-fullsuite-final2.log`, exit 0). Head `46fe692` pushed.
+
+**Final head `7b5385c` measurements (this session, corrected environment):** targeted
+`ctest -R "sketch-curve-workflows|command-panel-positioning"` -> **4/4 PASS** in 22.57 s
+(command-panel 1.48 s / 1.55 s, sketch-curve-workflows 3.14 s / 16.39 s) under
+`env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX"
+ctest --test-dir build -C Release -R "sketch-curve-workflows|command-panel-positioning"
+--output-on-failure`; `cmake --build build --target OpenDesignerSelectionContextTests -j4` exit 0
+in 4.9 s. Full suite with the same corrected invocation -> **171/171 PASS, 0 failed**, Total Test
+time **1034.79 s** (`/tmp/d2-fullsuite-final5.log`, exit 0). CI on OCCT 7.6.3, run
+`46328137074`, job `141551549613`: **169/169 PASS, 0 failed**, Total Test time **1359.54 s**,
+job wall 31m37s, `--log-failed` empty. This is the first fully green CI on the branch: 160 legs
+on base `develop` plus the 9 new pixel-scaling legs.
 
 **Limitations.** No rendered-pixel assertion runs in CI (no GLX on the runner); the opt-in
 framebuffer leg is the executable fallback and must be run by the maintainer or a GL-capable
