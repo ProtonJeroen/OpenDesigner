@@ -1277,7 +1277,7 @@ rotation references, reusing the Revolve axis-selection infrastructure and
 architectural decision above stands. B5 is implemented on
 `feature/v0.5.7-rotate-face-reference-axis` — see the section below.
 
-### B5 Rotate Face reference-axis selection (2026-12-01, implemented, pending physical acceptance)
+### B5 Rotate Face reference-axis selection (2026-12-01, implemented; accepted — see the PR #86 round below)
 
 **Scope closed.** Rotate Face can now take its axis from an explicitly selected
 geometric reference instead of only a straight edge of the target face or a World
@@ -1339,7 +1339,8 @@ Qt 6.11.2 under Xvfb (185 names register in total; `move-face-box-shadow-observa
 opt-in `viewport-pixel-scaling-framebuffer` leg are not enabled locally). CI on OCCT 7.6.3 is
 **green on PR #86** (run `46576710204`, job `142400901225`, 30m5s wall): **181/181 PASS, 0 failed**
 in 1284.75 s, all 12 `rotate-face-*` legs passing on 7.6.3. Physical manual acceptance at 100% and
-200% on Fedora KDE/Wayland has **not** been run yet, so B5 is implemented but not accepted.
+200% on Fedora KDE/Wayland had **not** been run when this was written, so B5 was implemented but not
+accepted at that point; it has since completed — see the PR #86 acceptance round recorded below.
 
 **Still open for v0.5.7.** Arbitrary 3D rotation axes, offset axes and axes defined
 by two points stay roadmap requirements, as does a review of the World X/Y/Z preset
@@ -1348,6 +1349,42 @@ SpaceNavigator, the opt-in `viewport-pixel-scaling-framebuffer` leg, Windows
 `WNT_Window` and macOS validation, P3B sign-off, spline extrusions with one and two
 circular through-holes, and the remaining Move/Delete/Rotate functional expansion
 below.
+
+### PR #86 merged and the B5 physical acceptance round (2026-12-01, accepted)
+
+**Merge state (read from GitHub).** PR #86 "feat(v0.5.7): pick Rotate Face axes from explicit
+geometric references" was merged **manually by the maintainer** at `5ad48c6104f7eef495eac2e4b55834303bb45dd1`
+(squash of head `a930891`, base `develop`, head branch `feature/v0.5.7-rotate-face-reference-axis`,
+merged at `2026-12-01T17:01:11Z`, +1802/−86 over 16 files). The PR-head check `linux` was **pass**
+(30m45s). The post-merge `develop` run on `5ad48c6` is **green**: run `46580974185`,
+**100% tests passed, 0 tests failed out of 181**, Total Test time **1310.31 s** on OCCT 7.6.3 / Qt 6.4.2,
+with all 12 `rotate-face-*` legs passing (standard 4.78 / 0.72 / 0.95 / 2.11 / 0.80 / 1.48 s,
+HiDPI 8.13 / 1.17 / 1.71 / 3.86 / 1.33 / 3.07 s).
+
+**Tree equivalence.** `git diff --stat 2b8f56d 5ad48c6` is **empty**: the merged `develop` tree is
+byte-identical to `2b8f56d`, the commit whose GUI build the maintainer tested. The acceptance round
+therefore applies to current `develop` without a rebuild.
+
+**Manual acceptance report (maintainer, Fedora KDE/Wayland, GUI built from `2b8f56d`): 19 PASS, 0 FAIL, 0 SKIP.**
+
+- **R1 baseline** — branch and GUI build, Rotate Face driven by an existing Part edge, World X/Y/Z presets: PASS.
+- **R2 new geometric references** — straight Sketch line, Construction Line, Construction Axis, a Sketch line
+  drawn on a 45-degree rotated Workplane, and the Active Workplane selected before Rotate Face: PASS.
+- **R3 validation and integrity** — invalid and curved references, offset and out-of-plane references,
+  overlapping references with combo-box selection, Undo/Redo and Cancel/Escape, restoration of normal
+  selection modes, translated and rotated Parts, rotation direction and angle sign: PASS.
+- **R4 physical HiDPI** — 200%, 125%, 150% and 175% display scaling: PASS.
+
+The refusal of offset and out-of-plane axes was **accepted as correct intentional behaviour**, matching the
+maintainer's constraint that the in-plane restriction stay in force and no implicit projection or tolerance
+change be introduced. The original B5 failure recorded during the PR #84 acceptance round (2026-11-29,
+15 PASS / 2 FAIL / 1 SKIP) is **resolved**. The historical FAIL rows for D2 and B5 in that round are kept
+unchanged: they record what was observed at the time, not the current state.
+
+**B5 is resolved for the validated environment only.** The round covered one Fedora KDE/Wayland desktop at
+fractional and 200% scaling. SpaceNavigator, mixed-DPI multi-monitor (D3, still SKIP for want of a second
+screen), the opt-in `viewport-pixel-scaling-framebuffer` leg, the Windows `WNT_Window` path and macOS
+remain unvalidated, as do the remaining v0.5.7 gates listed above.
 
 ### Functional expansion of Move / Rotate / Delete Face
 
