@@ -319,6 +319,8 @@ count is not exposed through the GitHub API, so only the conclusion is claimed. 
 2026-12-01 B5 session:** incremental build of `OpenDesignerSelectionContextTests`, the 12 new
 `rotate-face-*` legs, the 46-leg targeted reference/selection/pixel-scaling group, the 48-leg
 `sketch` group and the full local suite, all on OCCT 7.9.3 / Qt 6.11.2 under Xvfb; CI on the
-B5 branch head is pending the PR and runs OCCT 7.6.3 / Qt 6.4.2. **Not executed:** the opt-in
+B5 branch head is **green on PR #86** (run `46576710204`, job `142400901225`, 30m5s wall):
+**181/181 PASS, 0 failed** in 1284.75 s on OCCT 7.6.3, including all 12 `rotate-face-*` legs.
+**Not executed:** the opt-in
 `viewport-pixel-scaling-framebuffer` leg, the three CI-gated legs, and any physical
 Fedora KDE/Wayland, Windows, macOS, SpaceNavigator or multi-monitor acceptance of B5.

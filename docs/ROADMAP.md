@@ -1336,9 +1336,10 @@ geometry): **46/46 PASS** in 108.76 s. The five legs that the double conversion 
 `source-independence-primitives` and its `-hidpi` leg) pass again after the fix.
 Complete local suite on the final tree: **183/183 PASS, 0 failed** in 846.54 s on OCCT 7.9.3 /
 Qt 6.11.2 under Xvfb (185 names register in total; `move-face-box-shadow-observation` and the
-opt-in `viewport-pixel-scaling-framebuffer` leg are not enabled locally). CI on OCCT 7.6.3 runs
-on the Pull Request head and is recorded there. Physical manual acceptance at 100% and 200% on
-Fedora KDE/Wayland has **not** been run yet, so B5 is implemented but not accepted.
+opt-in `viewport-pixel-scaling-framebuffer` leg are not enabled locally). CI on OCCT 7.6.3 is
+**green on PR #86** (run `46576710204`, job `142400901225`, 30m5s wall): **181/181 PASS, 0 failed**
+in 1284.75 s, all 12 `rotate-face-*` legs passing on 7.6.3. Physical manual acceptance at 100% and
+200% on Fedora KDE/Wayland has **not** been run yet, so B5 is implemented but not accepted.
 
 **Still open for v0.5.7.** Arbitrary 3D rotation axes, offset axes and axes defined
 by two points stay roadmap requirements, as does a review of the World X/Y/Z preset

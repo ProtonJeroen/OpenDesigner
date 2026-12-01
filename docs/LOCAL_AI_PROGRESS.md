@@ -2056,6 +2056,10 @@ did not cover the preset path.
 - The five regressed legs re-run verbosely after the fix → **5/5 PASS**, 21.32 s (`/tmp/b5-fix-legs1.log`).
 - Mutation check: preset call site reverted to `setFaceRotationAxis` → `rotate-face-placed-part` **FAIL**; restored → both placed-part legs **PASS**.
 - `ctest --test-dir build -C Release -N` → **183** registered locally (185 names in `CMakeLists.txt`).
+- CI on the PR head, observed by execution (`gh run watch 46576710204 --exit-status` exit 0): run
+  `46576710204` on `a930891`, job `linux` `142400901225` in 30m5s, **181/181 PASS, 0 failed**,
+  Total Test time 1284.75 s on OCCT 7.6.3 (apt `7.6.3+dfsg1-7.1build1`); the worst B5 HiDPI leg
+  took 8.05 s against `TIMEOUT 180`.
 - **Not run:** the opt-in `viewport-pixel-scaling-framebuffer` leg, the three CI-gated legs
   (`command-panel-cross-screen`, `experimental-whole-section-lines`,
   `move-face-box-shadow-observation`), and any physical desktop acceptance.
@@ -2068,7 +2072,7 @@ axis direction follows B-Rep edge orientation, so the rotation sign can mirror t
 Workplane boundaries and curved Sketch entities are not pickable, so their feedback is a refusal
 message rather than a selection.
 
-Next step: push the branch, open the PR against `develop`, let CI run OCCT 7.6.3 / Qt 6.4.2, then
-run the physical acceptance round (100% and 200% on Fedora KDE/Wayland) and hand the merge to the
-maintainer. Do not start P3B sign-off, spline-hole work or v0.5.8.
+Next step: run the physical acceptance round (100% and 200% on Fedora KDE/Wayland, plus 125/150/175%)
+against PR #86 and hand the merge to the maintainer; the branch is pushed and CI on OCCT 7.6.3 is
+already green. Do not start P3B sign-off, spline-hole work or v0.5.8.
 
