@@ -171,7 +171,12 @@ CadViewport::CadViewport(QWidget* parent) : QWidget(parent) {
     commandButtons_->hide();
     connect(commandButtons_, &QDialogButtonBox::accepted, this, &CadViewport::confirmCommandSession);
     connect(commandButtons_, &QDialogButtonBox::rejected, this, &CadViewport::cancelCommandSession);
-    connect(faceAxisSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,&CadViewport::chooseFaceRotationAxis);
+    connect(faceAxisSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int index) {
+        // Entries carrying an associated document id are geometric references;
+        // the four fixed entries are the index-based presets.
+        const auto id=faceAxisSelector_->itemData(index).toString();
+        if(!id.isEmpty()) chooseFaceRotationAxisId(id); else chooseFaceRotationAxis(index);
+    });
     connect(faceAlignSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int index) {
         if(commandSession_ && commandSession_->kind==CommandSession::Kind::AlignFace && commandSession_->hasReference) {
             commandSession_->coplanar=index==0;
@@ -557,6 +562,21 @@ void CadViewport::closeCommandSession(bool confirm) {
     commandLayout_->removeWidget(dragDimension_);
     dragDimension_->setParent(this);
     resetModelingTools();
+    // B5: Rotate Face owns the pick set while it chooses its reference axis
+    // (Part edges, straight Sketch lines, construction axes). Hand the default
+    // pick set back when the session ends so Sketch and Construction picking
+    // work again after a commit or a cancel, keeping the passive Face selection
+    // that closeCommandSession restored.
+    if(session.kind==CommandSession::Kind::RotateFace && !context_.IsNull()) {
+        std::vector<Handle(SelectMgr_EntityOwner)> retained;
+        for(context_->InitSelected();context_->MoreSelected();context_->NextSelected())
+            retained.push_back(context_->SelectedOwner());
+        refreshSketchPicking(true);
+        context_->ClearSelected(Standard_False);
+        for(const auto& owner:retained) if(!owner.IsNull()
+            && context_->IsDisplayed(Handle(AIS_InteractiveObject)::DownCast(owner->Selectable())))
+            context_->AddOrRemoveSelected(owner,Standard_False);
+    }
     if(faceCommand) redrawFacePreview();
     else view_->Redraw();
     setFocus();
@@ -2788,6 +2808,12 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
             }
             return;
         }
+        // B5: a Rotate Face axis pick owns the click before any Sketch, Workplane
+        // or Construction interaction can consume it, so an active Workplane or
+        // a selected Construction object cannot intercept the reference pick.
+        if(commandSession_ && commandSession_->kind==CommandSession::Kind::RotateFace && faceAxisPicking_) {
+            pickFaceRotationAxis(e->position()); return;
+        }
         if(sketchProjectionClick(e->pos(),e->modifiers())) return;
         if(sketchTrimClick(e->pos())) return;
         if(sketchExtendClick(e->pos())) return;
@@ -2814,7 +2840,6 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
             return;
         }
         if(commandSession_ && (commandSession_->kind==CommandSession::Kind::Fillet || commandSession_->kind==CommandSession::Kind::Chamfer) && !commandSession_->faceBefore) { pickEdgeBlend(e->pos()); return; }
-        if(faceAxisPicking_) { pickFaceRotationAxis(e->pos()); return; }
         if(alignFacePickingReference_) { pickAlignReference(e->pos()); return; }
         if(commandSession_ && commandSession_->kind==CommandSession::Kind::RotateFace
            && beginFaceRotationDrag(e->pos())) return;

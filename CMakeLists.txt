@@ -602,6 +602,30 @@ if(OPENDESIGNER_BUILD_TESTS)
     endif()
 endif()
 
+# B5 Rotate Face reference-axis regression (docs/ROTATE_FACE.md). The -hidpi legs
+# repeat the same scenarios at QT_SCALE_FACTOR=2 so the fractional logical to
+# device pixel aim of PR #85 is exercised on the reference-axis picker as well.
+# Each aim is swept over the device pixels around the projected reference because
+# OCCT edge sensitivity is a sub-millimetre band on both OCCT 7.6.3 (CI) and
+# OCCT 7.9.3 (local); the budgets cover that sweep at both scales.
+if(OPENDESIGNER_BUILD_TESTS)
+    target_sources(OpenDesignerSelectionContextTests PRIVATE tests/RotateFaceReferenceAxisTest.cpp)
+    add_test(NAME rotate-face-references COMMAND OpenDesignerSelectionContextTests --rotate-face-references)
+    add_test(NAME rotate-face-references-hidpi COMMAND OpenDesignerSelectionContextTests --rotate-face-references)
+    add_test(NAME rotate-face-refusals COMMAND OpenDesignerSelectionContextTests --rotate-face-refusals)
+    add_test(NAME rotate-face-refusals-hidpi COMMAND OpenDesignerSelectionContextTests --rotate-face-refusals)
+    add_test(NAME rotate-face-part-edges COMMAND OpenDesignerSelectionContextTests --rotate-face-part-edges)
+    add_test(NAME rotate-face-part-edges-hidpi COMMAND OpenDesignerSelectionContextTests --rotate-face-part-edges)
+    add_test(NAME rotate-face-sessions COMMAND OpenDesignerSelectionContextTests --rotate-face-sessions)
+    add_test(NAME rotate-face-sessions-hidpi COMMAND OpenDesignerSelectionContextTests --rotate-face-sessions)
+    add_test(NAME rotate-face-pixel-aim COMMAND OpenDesignerSelectionContextTests --rotate-face-pixel-aim)
+    add_test(NAME rotate-face-pixel-aim-hidpi COMMAND OpenDesignerSelectionContextTests --rotate-face-pixel-aim)
+    add_test(NAME rotate-face-placed-part COMMAND OpenDesignerSelectionContextTests --rotate-face-placed-part)
+    add_test(NAME rotate-face-placed-part-hidpi COMMAND OpenDesignerSelectionContextTests --rotate-face-placed-part)
+    set_tests_properties(rotate-face-references rotate-face-refusals rotate-face-part-edges rotate-face-sessions rotate-face-pixel-aim rotate-face-placed-part PROPERTIES TIMEOUT 120)
+    set_tests_properties(rotate-face-references-hidpi rotate-face-refusals-hidpi rotate-face-part-edges-hidpi rotate-face-sessions-hidpi rotate-face-pixel-aim-hidpi rotate-face-placed-part-hidpi PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_SCALE_FACTOR=2" RUN_SERIAL TRUE)
+endif()
+
 # Isolated F2.9G.2 sweep-clearance experiment; no production routing or eligibility.
 if(OPENDESIGNER_BUILD_TESTS)
     add_executable(OpenDesignerSweepClearanceExperiment tests/experimental/PlanarSweepClearanceExperiment.cpp)

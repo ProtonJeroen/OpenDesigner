@@ -535,6 +535,10 @@ bool CadViewport::constructionMousePress(const QPoint& point,Qt::KeyboardModifie
         cancelCommandSession();
         return constructionMousePress(point,modifiers);
     }
+    // A Rotate Face axis pick must not be swallowed by ordinary Construction
+    // selection: the reference is resolved by the Rotate Face session, which
+    // owns the click.
+    if(faceAxisPicking_) return false;
     if(modifiers&Qt::AltModifier || context_.IsNull()) return false;
     pickAt(point,true);
     if(!context_->HasDetected()) return false;

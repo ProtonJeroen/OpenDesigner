@@ -250,6 +250,7 @@ private:
     friend struct WorkplaneReferenceSessionTest;
     friend struct SourceIndependenceTest;
     friend struct ViewportPixelScalingTest;
+    friend struct RotateFaceReferenceAxisTest;
     // --- HiDPI pixel adapters (D2, docs/CROSS_SCREEN_HIDPI.md) -----------------
     // The OCCT neutral window is declared in device pixels: Qt creates the X11
     // drawable at logical size x devicePixelRatio, so every OCCT pixel value
@@ -723,11 +724,29 @@ private:
     bool startRotateFace(size_t index, const TopoDS_Face& face);
     bool startAlignFace(size_t index, const TopoDS_Face& face);
     bool previewFaceTransform(double value);
+    // B5 reference-axis selection. World X/Y/Z remain direction presets: their
+    // direction is projected onto the face plane and the axis is positioned at
+    // the face centre. An explicitly picked reference (a straight Part edge, a
+    // straight Sketch line - including a Construction Line - or a construction
+    // axis) is used as the resolved geometric axis: no projection, no relocation,
+    // no repositioning.
+    void configureFaceAxisPicking();
+    void populateFaceAxisChoices();
+    void armFaceAxisPicking();
     void chooseFaceRotationAxis(int choice);
+    void chooseFaceRotationAxisId(const QString& id);
     void updateFaceRotationManipulator();
     bool beginFaceRotationDrag(const QPoint& point);
     double faceRotationCursorAngle(const QPoint& point) const;
-    bool pickFaceRotationAxis(const QPoint& point);
+    bool pickFaceRotationAxis(const QPointF& point);
+    bool chooseFaceRotationAxisOwner(const Handle(SelectMgr_EntityOwner)& owner);
+    bool setFaceRotationAxis(const gp_Ax1& worldAxis, QString& error);
+    bool installFaceRotationAxis(const gp_Ax1& localAxis, QString& error);
+    std::pair<int,int> faceAxisCandidateRank(const Handle(SelectMgr_EntityOwner)& owner) const;
+    double faceAxisAimDistance(const Handle(SelectMgr_EntityOwner)& owner, const QPointF& point) const;
+    QString faceAxisRefusal(const Handle(SelectMgr_EntityOwner)& owner) const;
+    bool straightSketchAxisReference(const Sketch::Entity& entity) const;
+    void syncFaceAxisChoice(const QString& id);
     bool pickAlignReference(const QPoint& point);
     bool beginMoveFaceDrag(const QPoint& point);
     void applyFaceState(size_t index, const CadPart& state);
@@ -761,6 +780,9 @@ private:
     QLabel* faceAlignTargetLabel_ = nullptr;
     QLabel* faceAlignReferenceLabel_ = nullptr;
     bool faceAxisPicking_ = false;
+    // Document id of the Sketch entity or Construction object currently
+    // driving the Rotate Face axis; empty for a Part edge or a World preset.
+    QString faceAxisReferenceId_;
     bool alignFacePickingReference_ = false;
     bool draggingFaceRotation_ = false;
     double faceRotationPreviousAngle_ = 0.0;
