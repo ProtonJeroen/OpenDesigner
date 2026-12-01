@@ -330,7 +330,7 @@ device pixels, and the far probe 5 mm away must not report an edge on either too
 `46328137074` on head `7b5385c` is **169/169 PASS, 0 failed** (Total Test time 1359.54 s, job
 wall 31m37s, `--log-failed` empty): the first fully green CI on this branch.
 
-### Manual acceptance procedure (still pending)
+### Manual acceptance procedure (run 2026-11-30 on PR #85 — 12 PASS, 0 FAIL, 1 SKIP)
 
 On the maintainer's Fedora KDE desktop with the freshly built branch:
 
@@ -345,3 +345,71 @@ On the maintainer's Fedora KDE desktop with the freshly built branch:
 5. Confirm no regression at 100% against the pre-fix build.
 
 Automated legs are not physical HiDPI acceptance; D2 stays open until this round passes.
+The round was run on 2026-11-30 against PR #85 and is recorded below.
+
+### Manual acceptance result — PR #85 (2026-11-30)
+
+Environment: Fedora KDE/Wayland, OCCT 7.9.3, GUI built from PR #85 head `68d8755`
+(`fix/v0.5.7-hidpi-viewport-framebuffer-size`, "declare the OCCT viewport window in device
+pixels (D2 HiDPI blocker)"). PR #85 was merged manually by the maintainer at
+`23b900f` after this round.
+
+Result: **12 PASS, 0 FAIL, 1 SKIP.**
+
+| Check | Result |
+| --- | --- |
+| H1.1 Current branch and GUI build | PASS |
+| H1.2 Baseline at 100% | PASS |
+| H2.1 Full viewport rendering at 200% | PASS |
+| H2.2 Hover and selection at 200% | PASS |
+| H2.3 Manipulators at 200% | PASS |
+| H2.4 Workplane and Sketch at 200% | PASS |
+| H2.5 Zoom, Pan and Rotate at 200% | PASS |
+| H3.1 Fractional scaling at 125% | PASS |
+| H3.2 Fractional scaling at 150% | PASS |
+| H3.3 Fractional scaling at 175% | PASS |
+| H4.1 Window resizing | PASS |
+| H4.2 Dynamic display scaling without restarting | PASS |
+| H4.3 Mixed-DPI multi-monitor | SKIP |
+
+**D2 is resolved on the tested Fedora KDE/Wayland environment**: the original lower-left-quarter
+viewport defect no longer reproduces at 100%, 125%, 150%, 175% or 200%, and the scaling
+transitions without a restart keep the model's apparent size.
+
+Outstanding validations, explicitly **not** claimed as passed:
+
+- Mixed-DPI multi-monitor (H4.3): SKIP, no second monitor available.
+- SpaceNavigator: SKIP.
+- The opt-in `viewport-pixel-scaling-framebuffer` leg: not executed.
+- Windows `WNT_Window` path: not validated.
+- macOS: not validated.
+
+
+## B5 Rotate Face reference-axis picker under the same contract (2026-12-01)
+
+The B5 reference-axis picker was written after the D2 correction, so it inherits
+the coordinate contract instead of re-deriving one:
+
+- `CadViewport::pickFaceRotationAxis` takes a `QPointF` and calls `pickAtF`, so
+  Qt 6's fractional cursor position is preserved until the device-pixel conversion
+  inside the adapter block; no `QPoint` truncation on the axis route.
+- The screen-space tie-break (`CadViewport::faceAxisAimDistance`) measures
+  distances in **logical** pixels via `projectLogical`, the same space the cursor
+  is in, so the tie-break is scale-independent.
+- `configureFaceAxisPicking()` changes only selection *modes*, never the neutral
+  window declaration made by `syncViewportWindow()`.
+
+`tests/RotateFaceReferenceAxisTest.cpp` registers six legs and six
+`QT_SCALE_FACTOR=2` twins (`rotate-face-*` and `rotate-face-*-hidpi`). Each
+mouse aim is swept over the device pixels around the projected reference, using
+fractional logical offsets of `1/devicePixelRatio`, because OCCT edge sensitivity
+at these fixture zooms is a sub-millimetre band that differs between OCCT 7.6.3
+(CI) and OCCT 7.9.3 (local) — the same lesson recorded in
+"The second-order defect the fix exposed on CI". The `-pixel-aim` leg additionally
+aims at odd physical device pixels so a lost half-pixel cannot cancel out.
+
+Measured locally on OCCT 7.9.3 / Qt 6.11.2 under Xvfb: **12/12 PASS**
+(6 standard + 6 HiDPI). CI on OCCT 7.6.3 runs the same 12 legs; the result is
+recorded with the PR, not here. Physical Fedora KDE/Wayland acceptance of
+reference-axis selection at 100% and 200% is **still pending** and is part of the
+B5 acceptance procedure in `docs/ROTATE_FACE.md`.

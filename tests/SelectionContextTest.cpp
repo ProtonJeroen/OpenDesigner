@@ -520,6 +520,12 @@ void runViewportPixelScalingProjection();
 void runViewportPixelScalingPicking();
 void runViewportPixelScalingResize();
 void runViewportPixelScalingFramebuffer();
+void runRotateFaceReferences();
+void runRotateFaceRefusals();
+void runRotateFacePartEdges();
+void runRotateFaceSessions();
+void runRotateFacePixelAim();
+void runRotateFacePlacedPart();
 int main(int argc,char** argv) {
 #if defined(Q_OS_LINUX)
     if(qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && !qEnvironmentVariableIsEmpty("DISPLAY"))qputenv("QT_QPA_PLATFORM","xcb");
@@ -527,7 +533,13 @@ int main(int argc,char** argv) {
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc,argv);
     try {
-        if(app.arguments().contains("--contours")) runSelectionContours();
+        if(app.arguments().contains("--rotate-face-references")) runRotateFaceReferences();
+        else if(app.arguments().contains("--rotate-face-refusals")) runRotateFaceRefusals();
+        else if(app.arguments().contains("--rotate-face-part-edges")) runRotateFacePartEdges();
+        else if(app.arguments().contains("--rotate-face-sessions")) runRotateFaceSessions();
+        else if(app.arguments().contains("--rotate-face-pixel-aim")) runRotateFacePixelAim();
+        else if(app.arguments().contains("--rotate-face-placed-part")) runRotateFacePlacedPart();
+        else if(app.arguments().contains("--contours")) runSelectionContours();
         else if(app.arguments().contains("--workplane-references")) runWorkplaneReferenceSessions();
         else if(app.arguments().contains("--workplane-visibility")) runWorkplaneVisibilitySessions();
         else if(app.arguments().contains("--move-by-points")) runMoveFaceByPointsSessions();

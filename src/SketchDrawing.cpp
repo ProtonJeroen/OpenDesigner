@@ -55,6 +55,10 @@ void CadViewport::validateActiveSketchContext() {
 }
 void CadViewport::refreshSketchPicking(bool restore3D) {
     if(context_.IsNull() || (activeSketchWorkplaneId_.isEmpty() && !restore3D)) return;
+    // B5: while Rotate Face is choosing its reference axis, the pickable set is
+    // the axis set. Neither the default Sketch/Construction set nor a Workplane
+    // boundary may replace it in the middle of the session.
+    if(commandSession_ && commandSession_->kind==CommandSession::Kind::RotateFace && faceAxisPicking_) { configureFaceAxisPicking(); return; }
     if(commandSession_ && commandSession_->sweep) {
         if(commandSession_->kind==CommandSession::Kind::Revolve) {configureRevolutionPicking();return;}
         for(const auto& p:boxes_) if(p.active && p.visible) {context_->Deactivate(p.presentation);context_->Activate(p.presentation,targetPicking()?AIS_Shape::SelectionMode(TopAbs_FACE):0,Standard_False);}

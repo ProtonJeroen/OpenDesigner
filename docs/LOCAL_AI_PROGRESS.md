@@ -1801,3 +1801,278 @@ delivered in this task: the 15/2/1 acceptance row in `docs/ROADMAP.md` release-v
 with neither failure marked passed and D3 still pending, the HiDPI viewport contract in
 `docs/CROSS_SCREEN_HIDPI.md`, and the corrected test counts in `AGENTS.md` / `CLAUDE.md` /
 `docs/LOCAL_AI_HANDOVER.md`.
+
+## 18. PR #85 merged, D2 closed for the validated environment, B5 proposal prepared (2026-11-30)
+
+### Snapshot (state at the time of writing)
+
+- Worktree `/home/Jeroen/OpenDesigner-develop`, branch `docs/v0.5.7-pr85-acceptance`, baseline
+  `23b900f` = `develop` HEAD after the maintainer's merge of PR #85. The delivered fix branch
+  `fix/v0.5.7-hidpi-viewport-framebuffer-size` @ `68d8755` is left intact and checked out nowhere else.
+- Verified by execution: git queries, GitHub API queries, source inspection. **Not executed:** no
+  C++ build and no CTest run — this was a documentation and proposal task.
+- Working tree after the task: only the documentation files listed below are modified. The untracked
+  private `blocks.odc` was not touched. `stash@{0}` ("On docs/synchronize-after-pr-79: rotation-pivot
+  CI onderzoek na PR79") is preserved. Commits are local; **not pushed** (the session prompt does not
+  authorize a push).
+
+### Task objective and completion status
+
+1. Record the PR #85 physical acceptance round and mark **D2 resolved for the validated Fedora
+  KDE/Wayland environment only**, keeping the outstanding platform validations open. **Done.**
+2. Prepare the **B5 (Rotate Face reference axis)** proposal for branch
+  `feature/v0.5.7-rotate-face-reference-axis`. **Delivered as a proposal; no production code
+  changed; awaiting explicit maintainer approval before implementation.**
+
+### Merge and CI verification (measured 2026-11-30)
+
+- PR #85: `merged=true`, `merged_at=2026-11-30T21:43:34Z`, `merge_commit_sha=23b900f7f1fa96480b43eeda978ab0cfb5e47c8e`
+  (squash, single parent `d1f8733`), head `68d87559cff8c85f2e48d9f8dd7bffbc07b433d8`, title
+  "fix(v0.5.7): declare the OCCT viewport window in device pixels (D2 HiDPI blocker)".
+- Check `linux` on head `68d8755`: **success** (run `46362622478`, job `141660986007`).
+- Post-merge run on `23b900f` (run `46519738992`, job `142204940179`) was **in_progress** when
+  checked; it is **not** claimed green here.
+- Local `develop` was fast-forwarded `d1f8733 → 23b900f` with `git fetch origin develop:develop`
+  (`develop` is checked out in no worktree, so the update was safe and non-destructive).
+
+### Physical acceptance round (maintainer, Fedora KDE/Wayland, OCCT 7.9.3, GUI at `68d8755`)
+
+**12 PASS, 0 FAIL, 1 SKIP** — H1.1/H1.2 baseline, H2.1-H2.5 at 200%, H3.1-H3.3 at 125/150/175%,
+H4.1 window resizing, H4.2 dynamic scaling without restart, H4.3 mixed-DPI multi-monitor **SKIP**.
+Full table in `docs/CROSS_SCREEN_HIDPI.md`. **D2 is resolved for that environment.** Not claimed
+as passed: H4.3 (SKIP, no second monitor), SpaceNavigator (SKIP), the opt-in
+`viewport-pixel-scaling-framebuffer` leg (not executed), the Windows `WNT_Window` path and macOS.
+**D3 therefore stays SKIP.**
+
+### New finding: the Rotate Face axis pick is still on the integer aim path
+
+`src/CadViewport.cpp:2817 if(faceAxisPicking_) { pickFaceRotationAxis(e->pos()); return; }` and
+`src/CadViewport.cpp:2818 if(alignFacePickingReference_) { pickAlignReference(e->pos()); return; }`.
+`CadViewport::pickFaceRotationAxis` (`src/FaceOperations.cpp:153`) takes `const QPoint&` and calls
+`pickAt(point,true)`; `pickAt` (`src/CadViewport.cpp:774`) is a thin wrapper over
+`pickAtF(QPointF(point), extend)` (`src/CadViewport.h:285`/`:286`). The D2 fix converted the five
+mouse-driven sites (`src/CadViewport.cpp:2786`, `:2809`, `:2829`, `:2866`, `:3239`) to
+`pickAtF(e->position())`; these two were not converted. At DPR 2 an integer aim sits on a
+`1/ratio` grid and cannot address odd device pixels — the exact class of defect that flipped the
+silhouette pick during the D2 work. B5 must convert the axis pick to the fractional position and
+cover it with a HiDPI leg.
+
+### B5 root cause (re-verified by source inspection on `23b900f`)
+
+Three layers, all pre-existing and untouched by PR #84/#85. **This refines the 2026-11-29
+attribution in section 17**: the `!activeSketchWorkplaneId_.isEmpty()` branch is *not* the
+mechanism for the reported reproduction, because the GUI Rotate Face action
+(`src/SelectionContext.cpp:334` → `CadViewport::rotateFace`) calls `endSketchEditing()`
+(`src/SketchDrawing.cpp:44`), which clears `activeSketchWorkplaneId_` before the axis pick
+starts. The verified layers are:
+1. **Pick set and owner rejection.** `pickFaceRotationAxis` (`src/FaceOperations.cpp:153`)
+   deactivates Parts and activates only `AIS_Shape::SelectionMode(TopAbs_EDGE)`, never touches
+   `sketchPresentations_`/`constructionPresentations_`, and rejects any hit whose
+   `DetectedInteractive() != boxes_[targetIndex].presentation` with "Choose a straight edge on the
+   target face.", then requires the edge to border the selected face and
+   `BRepAdaptor_Curve` type `GeomAbs_Line`, and sets `commandSession_->faceAxis` from
+   `curve.Line().Position()` — **Part-local** coordinates. The command-panel combo offers only
+   "Choose a straight edge…", World X/Y/Z (`src/CadViewport.cpp:152`). A sketch line that *is*
+   pick-active therefore loses to this owner test rather than being considered.
+2. **Event routing for Construction objects.** `CadViewport::constructionMousePress`
+   (`src/ConstructionTools.cpp:509`, called at `src/CadViewport.cpp:2811`) has **no**
+   `commandSession_` guard on its generic path: it calls `pickAt(point,true)` and returns
+   `true` for any hit whose detected interactive is a construction presentation. Construction
+   Lines and Construction Axes are consumed there and never reach `if(faceAxisPicking_)` at
+   `src/CadViewport.cpp:2817`. The six `sketch*Click` branches and `sketchMousePress`
+   (`src/SketchTools.cpp:276`) do **not** intercept, because each requires its own
+   `commandSession_->projection/trim/extend/lineConstruction/overdraw/drawing` substate or
+   returns early when `commandSession_` is set.
+3. **Presentation state is not owned by the axis pick.** `CadViewport::refreshSketchPicking(bool
+   restore3D)` (`src/SketchDrawing.cpp:56`) re-activates pickable sketch presentations and
+   non-Workplane construction presentations even when no Workplane is active, and the Rotate Face
+   axis pick never activates anything deliberately. It already delegates to
+   `configureRevolutionPicking()` when `commandSession_->kind==CommandSession::Kind::Revolve`
+   (`src/SketchDrawing.cpp:58`) — the precedent for the B5 fix.
+4. **Integer aim** (the finding above): the axis pick still uses `e->pos()`/`pickAt`.
+
+Coordinate space: `CommandSession::faceAxis` (`src/CadViewport.h:505`) is **Part-local** — consumed
+by `FaceTransformGeometry::rotate` on `session.faceBefore->shape` and world-projected through
+`.Transformed(part.orientation)` in `updateFaceRotationManipulator`. `Construction::resolve` yields
+**world** coordinates, so B5 must apply `part.orientation.Inverted()`.
+
+Approved constraint (maintainer, 2026-11-29, unchanged): `draft()` in `src/FaceTransformGeometry.cpp`
+refuses unless `|facePlane.Distance(axis.Location())| <= 1.e-5` **and**
+`|axis.Direction().Dot(normal)| <= 1.e-6`. Keep the in-plane restriction, no implicit projection,
+no silent relocation, tolerances unchanged; arbitrary 3D axes, offset axes and two-point axes stay
+roadmap items.
+
+**Existing World X/Y/Z behaviour conflicts with that wording and must be handled explicitly.**
+`chooseFaceRotationAxis(choice)` (`src/FaceOperations.cpp:113`, choices 1-3) already *projects* the
+world direction onto the face plane (`projected -= normal * normal.Dot(projected)`) and *relocates*
+it to the face centre (`gp_Ax1(center, projected)`), refusing only when the world axis is normal to
+the face ("That reference axis is normal to this face."). That is a reference-axis **preset**, not a
+picked object, and its behaviour is documented in `docs/ROTATE_FACE.md` and pinned by existing tests.
+The "no implicit projection" decision applies to newly picked references (Sketch lines, Construction
+Lines, Construction Axes): they must be used as the actual axis, with an explicit refusal when they
+fall outside the in-plane restriction. Changing the World X/Y/Z presets to literal world axes is
+**out of scope for B5** and needs a separate maintainer decision, because it would change existing
+verdicts.
+
+### Files changed in this task and why
+
+- `docs/CROSS_SCREEN_HIDPI.md` — the pending acceptance section now records the completed 12/0/1
+  round, the environment, and the explicit list of validations that did **not** pass.
+- `docs/ROADMAP.md` — new dated section "PR #85 merged and the physical HiDPI acceptance round
+  (2026-11-30)": merge/CI facts, D2 resolved for the validated environment only, the 2026-11-29
+  FAIL row kept as history, B5 still open with the proposal prepared.
+- `docs/LOCAL_AI_HANDOVER.md` — D2 moved from "pending" to resolved-for-validated-environment,
+  B5 marked proposal-prepared, open-item list renumbered, provenance section extended with what
+  the 2026-11-30 session did and did not execute.
+- `AGENTS.md` + `CLAUDE.md` — stale version status (`develop` HEAD `fb370e5`, PR #79) replaced with
+  `23b900f` / PR #85 and the merged PR list #79-#85; both files in the same commit per the standing
+  rule. No version number or release touched.
+
+### Commands and results (executed in this session)
+
+- `git fetch origin develop:develop` → `d1f8733 → 23b900f` (fast-forward, PASS).
+- `git checkout -b docs/v0.5.7-pr85-acceptance 23b900f` → PASS.
+- GitHub API (`curl`) reads of PR #79-#85 merge state, SHAs, titles and check runs → PASS.
+- Source inspection greps of `src/CadViewport.cpp`, `src/FaceOperations.cpp`,
+  `src/SketchDrawing.cpp`, `src/CadViewport.h`, `src/SketchProfileRevolutionTools.cpp` → PASS.
+- **Build: not run. CTest: not run** — no source files changed, so the 172/173-name counts quoted
+  from `AGENTS.md` were not re-measured in this session.
+
+### Remaining problems and next step
+
+B5 is the next development step, gated on maintainer approval of the proposal. D3 (two-screen
+acceptance), the opt-in framebuffer leg, the Windows/macOS paths, P3B sign-off and the functional
+expansion order from section 16 remain open.
+
+## 19. B5 Rotate Face reference-axis selection implemented (2026-12-01, verified locally; pending physical acceptance and maintainer merge)
+
+### Snapshot (state at the time of writing)
+
+- Worktree `/home/Jeroen/OpenDesigner-develop`, branch `feature/v0.5.7-rotate-face-reference-axis`,
+  base `origin/develop` = `23b900f` (post-merge develop after PR #85). The three documentation
+  commits from `docs/v0.5.7-pr85-acceptance` (`9b78bc2`, `5ceb507`, `719806f`) are carried in this
+  branch's history, not duplicated.
+- Verified by execution: full build, targeted CTest groups, complete local CTest suite, and one
+  deliberate mutation of production code to prove the new regression test fails without the fix.
+  Environment: OCCT 7.9.3, Qt 6.11.2, Xvfb (`WAYLAND_DISPLAY` and `XDG_SESSION_TYPE` unset).
+- `stash@{0}` ("On docs/synchronize-after-pr-79: rotation-pivot CI onderzoek na PR79") and the
+  untracked private `blocks.odc` are intact and untouched. No version number changed, no release
+  made, no PR merged.
+
+### Task objective and completion status
+
+Implement the approved B5 proposal: Rotate Face takes its axis from an explicitly selected
+geometric reference - a straight edge of the target face, a straight Sketch line (including one
+on a rotated Workplane), a Construction Line or a Construction Axis - in addition to the existing
+World X/Y/Z presets. **Implemented and green locally.** Not accepted: the physical Fedora
+KDE/Wayland 100%/200% round has not been run, and CI on OCCT 7.6.3 runs on the PR head.
+
+### Root cause and technical decisions
+
+**Why the Sketch line could not be picked (re-verified on `23b900f`).** `pickFaceRotationAxis`
+deactivated the Parts and activated only `AIS_Shape::SelectionMode(TopAbs_EDGE)`, never touched
+`sketchPresentations_`/`constructionPresentations_`, and rejected any hit whose
+`DetectedInteractive()` was not the target Part presentation. The command-panel combo offered only
+index-based presets. So a Sketch or Construction reference was not in the pick set at all, and an
+active Workplane additionally re-armed the default Sketch pick set mid-session.
+
+**Implementation.** One owner of the pick set (`configureFaceAxisPicking`): all Sketch and
+Construction presentations are deactivated, then only axis-capable presentations are activated -
+target-Part edges, straight Sketch lines (`sketchPickable` plus a `GeomAbs_Line`-only test on
+`Segment`/`InfiniteLine`), and selectable `Construction::Kind::Axis` objects. Workplane boundaries
+are deliberately excluded. Guards keep that set stable mid-session: `refreshSketchPicking`
+re-arms the axis set while `faceAxisPicking_` is true, `constructionMousePress` returns false, and
+`mousePressEvent` routes the Rotate Face axis pick before `sketchProjectionClick`, trim/extend,
+Workplane and Construction handling. `closeCommandSession` hands the default pick set back.
+Resolution is not duplicated: every reference goes through `Construction::resolve(...,
+Construction::ReferenceKind::Line)` - Part edge with its instance placement, Sketch shape with
+its Workplane frame, construction frame - and the picked owner is mapped back to its document id
+so a mouse pick and a combo-box choice cannot disagree.
+
+**Semantics kept apart, as decided.** World X/Y/Z remain direction presets (projected direction,
+face-centre position). Explicit references are used exactly as resolved: no projection, no
+relocation. Out-of-plane and offset references are refused with the same in-plane test
+`FaceTransformGeometry::draft` enforces (1.e-5 position, 1.e-6 direction); tolerances unchanged,
+no healing.
+
+**Overlap policy** is explicit, not OCCT presentation order: category (target-face edge, then
+construction axis, then Sketch line), then screen distance from the cursor to the displayed
+geometry via `projectLogical`, then document order. The combo box lists every pickable reference
+by name as the escape hatch.
+
+### Regression found while validating, and its fix
+
+The first full local suite after the implementation was **178/183 PASS, 5 FAIL**: `move-face`,
+`delete-face-session`, `edge-blend-feature-sessions`, `source-independence-primitives` and
+`source-independence-primitives-hidpi`. Single root cause: the World preset path builds an
+**already Part-local** axis (`center`/`normal` from `MoveFaceGeometry::reference(part.shape, ...)`,
+`projected` after `Transform(part.orientation.Inverted())`) and the shared installer applied
+`part.orientation.Inverted()` a **second** time. Identity placements hid it; placed Parts did not.
+Two distinct symptoms: on a translated duplicate box the axis moved *inside* the face plane, so
+the in-plane test still passed and the solid rotated about the wrong line (volume delta -42511.312
+where 0 was expected); on a rotated Part the axis left the plane, the preset was refused, and
+`armFaceAxisPicking()` left `faceAxisPicking_` true, which blocks `previewFaceTransform` and
+therefore suppressed the preview and the `geometryErrorDialog` popup in the other three legs.
+
+Fix: split the installer. `installFaceRotationAxis(localAxis, error)` holds the shared core;
+`setFaceRotationAxis(worldAxis, error)` converts world to Part-local exactly once and delegates.
+Geometric references keep calling the world variant; the presets call the local variant.
+
+**Proof the test pins it:** with `setFaceRotationAxis` restored at the preset call site,
+`rotate-face-placed-part` fails with "the World X preset must be accepted on a placed Part"; with
+the split in place both `rotate-face-placed-part` and `-hidpi` pass. That sub-case was added to
+leg F because leg F previously exercised only a geometric edge reference on a placed Part and so
+did not cover the preset path.
+
+### Files changed and why
+
+- `src/FaceOperations.cpp` (+399/-…): the new reference layer (`configureFaceAxisPicking`,
+  `armFaceAxisPicking`, `populateFaceAxisChoices`, `straightSketchAxisReference`,
+  `faceAxisCandidateRank`, `faceAxisAimDistance`, `faceAxisRefusal`, `chooseFaceRotationAxisId`,
+  `syncFaceAxisChoice`, `chooseFaceRotationAxisOwner`), `pickFaceRotationAxis(const QPointF&)`
+  replacing the `QPoint` version and using `pickAtF`, and the `installFaceRotationAxis` /
+  `setFaceRotationAxis` split.
+- `src/CadViewport.h`: declarations for the new layer.
+- `src/CadViewport.cpp`: combo-box dispatch by associated data (document id vs index preset),
+  `closeCommandSession` restoring the default pick set for Rotate Face, and the axis pick routed
+  ahead of Sketch/Workplane/Construction handling in `mousePressEvent`.
+- `src/ConstructionTools.cpp`: `constructionMousePress` returns false while `faceAxisPicking_`.
+- `src/SketchDrawing.cpp`: `refreshSketchPicking` re-arms the axis set instead of the default set.
+- `CMakeLists.txt` (+24): 12 new `add_test` entries, `TIMEOUT 120` standard / `TIMEOUT 180` +
+  `QT_SCALE_FACTOR=2` + `RUN_SERIAL` for the HiDPI twins.
+- `tests/SelectionContextTest.cpp`: six new `--rotate-face-*` entry points.
+- `tests/RotateFaceReferenceAxisTest.cpp` (new, 741 lines): legs A-F, `friend struct` access.
+- Docs: `docs/ROTATE_FACE.md` (semantics table, coordinate space, overlap policy, routing, coverage),
+  `docs/ROADMAP.md` (dated B5 section, open items retained), `docs/CROSS_SCREEN_HIDPI.md` (B5 picker
+  under the PR #85 contract), `docs/LOCAL_AI_HANDOVER.md` (coordinate-space rule for a fresh session),
+  `AGENTS.md` + `CLAUDE.md` (test counts 184 `add_test(` / 185 names / 183 local / 181 CI, same commit).
+
+### Commands and results (executed in this session, OCCT 7.9.3 / Qt 6.11.2)
+
+- `cmake --build build -j4` → exit 0 (3m36s first, 8s incremental relink).
+- `env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -C Release -R "rotate-face|revolut|construction|workplane|selection|viewport-pixel-scaling|face-transform-geometry|rotation-pivot|reference-geometry" -j2` → **46/46 PASS, 0 failed**, 108.76 s (`/tmp/b5-targeted3.log`).
+- Same invocation with `-R "sketch"` → **48/48 PASS**, 129.56 s (`/tmp/b5-sketch1.log`, earlier window).
+- Same invocation, no `-R` → **183/183 PASS, 0 failed**, 846.54 s (`/tmp/b5-full3.log`).
+- The five regressed legs re-run verbosely after the fix → **5/5 PASS**, 21.32 s (`/tmp/b5-fix-legs1.log`).
+- Mutation check: preset call site reverted to `setFaceRotationAxis` → `rotate-face-placed-part` **FAIL**; restored → both placed-part legs **PASS**.
+- `ctest --test-dir build -C Release -N` → **183** registered locally (185 names in `CMakeLists.txt`).
+- CI on the PR head, observed by execution (`gh run watch 46576710204 --exit-status` exit 0): run
+  `46576710204` on `a930891`, job `linux` `142400901225` in 30m5s, **181/181 PASS, 0 failed**,
+  Total Test time 1284.75 s on OCCT 7.6.3 (apt `7.6.3+dfsg1-7.1build1`); the worst B5 HiDPI leg
+  took 8.05 s against `TIMEOUT 180`.
+- **Not run:** the opt-in `viewport-pixel-scaling-framebuffer` leg, the three CI-gated legs
+  (`command-panel-cross-screen`, `experimental-whole-section-lines`,
+  `move-face-box-shadow-observation`), and any physical desktop acceptance.
+
+### Remaining problems, limitations and next step
+
+Known limitations: in-plane restriction only (offset, out-of-plane and arbitrary 3D axes refused);
+World X/Y/Z keep their projected/face-centre semantics pending a naming review; an edge-derived
+axis direction follows B-Rep edge orientation, so the rotation sign can mirror the edge as drawn;
+Workplane boundaries and curved Sketch entities are not pickable, so their feedback is a refusal
+message rather than a selection.
+
+Next step: run the physical acceptance round (100% and 200% on Fedora KDE/Wayland, plus 125/150/175%)
+against PR #86 and hand the merge to the maintainer; the branch is pushed and CI on OCCT 7.6.3 is
+already green. Do not start P3B sign-off, spline-hole work or v0.5.8.
+

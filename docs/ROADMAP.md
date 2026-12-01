@@ -1247,6 +1247,108 @@ axes and axes defined by two points.
 Delete Face on a hole or bore wall still **fills** it (volume grows by the bore volume) on
 the obround and tube fixtures, asserted as current certified semantics in the matrix.
 
+### PR #85 merged and the physical HiDPI acceptance round (2026-11-30)
+
+PR #85 "fix(v0.5.7): declare the OCCT viewport window in device pixels (D2 HiDPI blocker)"
+was merged **manually by the maintainer** at `23b900f` (squash of head `68d8755`, base
+`d1f8733`). CI on the PR head `68d8755`: **success** (run `46362622478`, job wall 31m37s).
+The post-merge run on `23b900f` was still in progress when this was recorded; it is not
+claimed green here.
+
+Physical acceptance on the maintainer's Fedora KDE/Wayland desktop, OCCT 7.9.3, GUI built
+from `68d8755`: **12 PASS, 0 FAIL, 1 SKIP** — H1.1/H1.2 baseline, H2.1-H2.5 at 200%,
+H3.1-H3.3 at 125/150/175%, H4.1 window resizing, H4.2 dynamic scaling without restart,
+H4.3 mixed-DPI multi-monitor **SKIP** (no second monitor). Full table in
+`docs/CROSS_SCREEN_HIDPI.md`.
+
+**D2 is resolved for the validated Fedora KDE/Wayland environment**: the lower-left-quarter
+viewport defect no longer reproduces at 100%, 125%, 150%, 175% or 200%. The FAIL row in the
+2026-11-29 acceptance table above is kept as history.
+
+Not claimed as passed: mixed-DPI multi-monitor (SKIP), SpaceNavigator (SKIP), the opt-in
+`viewport-pixel-scaling-framebuffer` leg (not executed), the Windows `WNT_Window` path
+(not validated) and macOS (not validated). **D3 therefore stays SKIP** — the multi-monitor
+round has still not been run.
+
+**B5 — was still open at this point.** PR #85 closed the D2 pixel defect; it did not touch Rotate Face axis
+selection. The proposal for B5 (Sketch lines, Construction Lines and Construction Axes as
+rotation references, reusing the Revolve axis-selection infrastructure and
+`Construction::resolve`) is prepared separately and has not been implemented; the
+architectural decision above stands. B5 is implemented on
+`feature/v0.5.7-rotate-face-reference-axis` — see the section below.
+
+### B5 Rotate Face reference-axis selection (2026-12-01, implemented, pending physical acceptance)
+
+**Scope closed.** Rotate Face can now take its axis from an explicitly selected
+geometric reference instead of only a straight edge of the target face or a World
+X/Y/Z preset: a straight edge bordering the target face, a straight Sketch line
+(including one drawn on a rotated Workplane), a Construction Line, and a
+construction Axis, plus the existing World X/Y/Z presets. Implemented on
+`feature/v0.5.7-rotate-face-reference-axis` (base `23b900f`, post-merge develop).
+
+**Two semantics, deliberately kept apart.** The World X/Y/Z presets are *direction*
+presets: their direction is projected onto the target face plane and the axis is
+positioned at the face centre. That is long-standing behaviour, kept unchanged for
+backward compatibility. An explicitly selected geometric reference is used exactly
+as `Construction::resolve` returns it: the reference's own position and direction,
+with no projection, no relocation and no repositioning. A reference that is not
+in the plane of the target face is refused with an actionable message rather than
+repaired, so the in-plane restriction stays and the selected reference remains the
+actual rotation axis.
+
+**Architecture reused, not duplicated.** `Construction::resolve` is the single
+resolver for every geometric reference (Part edge with its instance placement,
+Sketch shape with its Workplane frame, construction frame). The Revolve picker's
+presentation-activation pattern is reused by `configureFaceAxisPicking()`, which
+activates only straight Sketch lines, selectable construction axes and target-Part
+edges, and deliberately excludes Workplane boundaries. Mouse aiming keeps Qt's
+fractional `QPointF` and goes through `pickAtF`, so the PR #85 logical-to-device
+pixel contract holds for the new picker as well. Overlapping candidates are
+resolved by a documented three-level policy (category, then screen distance to the
+displayed geometry, then document order) instead of OCCT's internal presentation
+order; the combo box entries remain the escape hatch when a reference is hidden.
+
+**Regression found while validating.** The shared installer split exposed that the
+preset path had been computing an already Part-local axis and then converting the
+instance placement a second time. Harmless for identity placements, wrong for
+placed Parts: the axis moved inside the face plane and the solid rotated about the
+wrong line (a -42511.312 volume delta on a translated duplicate box), and a refused
+preset left the session in axis-picking state so later commands lost their preview
+and error popup. `installFaceRotationAxis` (Part-local) and `setFaceRotationAxis`
+(world, converts once) now separate the two spaces, and the `rotate-face-placed-part`
+legs pin it: the same leg fails with the double conversion restored.
+
+**Coverage.** 12 new legs, 6 standard + 6 HiDPI at `QT_SCALE_FACTOR=2`:
+`rotate-face-references`, `-refusals`, `-part-edges`, `-sessions`, `-pixel-aim`,
+`-placed-part`. They assert the resolved axis geometry (position on the line plus
+parallel direction, so equivalent references of different types compare equal), the
+certified modelling outcome against a kernel draft for the installed axis with a
+deliberately different rival axis excluded in both directions, atomic refusal with
+no document mutation, re-picking after a refusal without restarting the command,
+Undo/Redo, exactly one Undo step on OK/Enter and none on Cancel/Escape, selection
+mode restoration after commit/cancel/termination, and fractional device-pixel aiming
+at 100% and 200%.
+
+**Validation state.** Targeted groups (rotate-face, Revolve, construction, Workplane,
+selection, viewport pixel scaling, FaceTransformGeometry, rotation pivot, reference
+geometry): **46/46 PASS** in 108.76 s. The five legs that the double conversion broke
+(`move-face`, `delete-face-session`, `edge-blend-feature-sessions`,
+`source-independence-primitives` and its `-hidpi` leg) pass again after the fix.
+Complete local suite on the final tree: **183/183 PASS, 0 failed** in 846.54 s on OCCT 7.9.3 /
+Qt 6.11.2 under Xvfb (185 names register in total; `move-face-box-shadow-observation` and the
+opt-in `viewport-pixel-scaling-framebuffer` leg are not enabled locally). CI on OCCT 7.6.3 is
+**green on PR #86** (run `46576710204`, job `142400901225`, 30m5s wall): **181/181 PASS, 0 failed**
+in 1284.75 s, all 12 `rotate-face-*` legs passing on 7.6.3. Physical manual acceptance at 100% and
+200% on Fedora KDE/Wayland has **not** been run yet, so B5 is implemented but not accepted.
+
+**Still open for v0.5.7.** Arbitrary 3D rotation axes, offset axes and axes defined
+by two points stay roadmap requirements, as does a review of the World X/Y/Z preset
+semantics and naming. Release gates unchanged: mixed-DPI multi-monitor (D3 SKIP),
+SpaceNavigator, the opt-in `viewport-pixel-scaling-framebuffer` leg, Windows
+`WNT_Window` and macOS validation, P3B sign-off, spline extrusions with one and two
+circular through-holes, and the remaining Move/Delete/Rotate functional expansion
+below.
+
 ### Functional expansion of Move / Rotate / Delete Face
 
 

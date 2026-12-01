@@ -11,9 +11,9 @@ Open CASCADE (OCCT), inspired by CoCreate SolidDesigner / OneSpace Modeling.
 Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.md` on `develop`.
 
 ## Version status
-- `develop` HEAD is `fb370e5`: PR #79 "shared reconstruction and F2.9G.5A cylindrical seam unification", squash-merged 2026-11-23. `CMakeLists.txt` declares project version `0.5.6`, which is the last released milestone number.
-- Complete and merged into `develop`: v0.5.0 (#70), v0.5.1 circular Fillets (#71), v0.5.2 conical Fillet & Chamfer (#72), v0.5.3 Workplane and reference foundation (#74), v0.5.4 Show/Hide Workplanes and Move Face by Points (#75), v0.5.5 Advanced Sketch Curves (#76), v0.5.6 Interactive Trim, Extend and Exact Overdraw (#78).
-- v0.5.7 (in progress, unreleased): shared geometry-first B-Rep reconstruction foundation plus F2.9G.5A cylindrical seam unification, merged into `develop` by PR #79. Its remaining acceptance and release gates stay open in `docs/ROADMAP.md`; merged infrastructure is not a v0.5.7 release.
+- `develop` HEAD is `23b900f`: PR #85 "fix(v0.5.7): declare the OCCT viewport window in device pixels (D2 HiDPI blocker)", squash-merged manually by the maintainer on 2026-11-30. `CMakeLists.txt` declares project version `0.5.6`, which is the last released milestone number.
+- Complete and merged into `develop`: v0.5.0 (#70), v0.5.1 circular Fillets (#71), v0.5.2 conical Fillet & Chamfer (#72), v0.5.3 Workplane and reference foundation (#74), v0.5.4 Show/Hide Workplanes and Move Face by Points (#75), v0.5.5 Advanced Sketch Curves (#76), v0.5.6 Interactive Trim, Extend and Exact Overdraw (#78), then the v0.5.7 PRs #79-#85: shared B-Rep reconstruction and F2.9G.5A cylindrical seam unification (#79), documentation synchronisation (#80), rotation-pivot CI budget (#81), legacy `.odc` compatibility for F2.9G.5A (#82), one native-document schema predicate (#83), the source-independence regression matrix (#84), the D2 device-pixel viewport fix (#85).
+- v0.5.7 (in progress, unreleased): shared geometry-first B-Rep reconstruction foundation plus F2.9G.5A cylindrical seam unification. D2 is resolved on the validated Fedora KDE/Wayland environment; D3 (mixed-DPI multi-monitor) and B5 (Rotate Face reference axis) stay open. Its remaining acceptance and release gates stay open in `docs/ROADMAP.md`; merged infrastructure is not a v0.5.7 release.
 - v0.5.8 (planned): advanced Hole Editing. Later: Sweep with 3D spline paths, Loft, broader Align and Assemblies, packaging. Task-specific instructions come from the prompt of each session.
 
 ## Architecture principles (non-negotiable)
@@ -57,11 +57,12 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
   OCCT-version-gated behaviour must be checked on both sides of the gate: `src/BRepReconstruction.cpp`
   merges stacked cylindrical seams only for `OCC_VERSION_HEX >= 0x070900`, so CI exercises the
   split-retaining path while a local OCCT 7.9.x build exercises the merged path.
-- `CMakeLists.txt` has 172 `add_test(` calls but 173 test names (the Fillet/Chamfer loop registers
+- `CMakeLists.txt` has 184 `add_test(` calls but 185 test names (the Fillet/Chamfer loop registers
   two; the source-independence matrix adds 16 scenario legs, 8 standard + 8 HiDPI; the D2 pixel-scaling
-  group adds 9 always-registered legs plus the opt-in `viewport-pixel-scaling-framebuffer`). Locally 171
+  group adds 9 always-registered legs plus the opt-in `viewport-pixel-scaling-framebuffer`; the B5
+  Rotate Face reference-axis group adds 12 legs, 6 standard + 6 HiDPI). Locally 183
   names register because `move-face-box-shadow-observation` is gated off by default and the framebuffer
-  leg needs `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`. CI runs 169 because
+  leg needs `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`. CI runs 181 because
   `command-panel-cross-screen` (Qt >= 6.11),
   `experimental-whole-section-lines` (Boost.Multiprecision headers) and
   `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW`, default `OFF`) are gated
