@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-11-23 | **Baseline:** `develop` `fb370e5` (v0.5.6 released, v0.5.7 merged by PR #79 but unreleased) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-01 | **Baseline:** `develop` `23b900f` (PR #85 merged manually; v0.5.6 released, v0.5.7 merged but unreleased) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -254,16 +254,33 @@ two failures are v0.5.7 release blockers, tracked separately from the merged inf
    100/125/150/175/200% and dynamic scaling transitions. D2 is closed **for that validated
    environment only**; mixed-DPI multi-monitor (H4.3), SpaceNavigator, the opt-in framebuffer
    leg, the Windows `WNT_Window` path and macOS remain unvalidated.
-2. **B5 - Sketch line as Rotate Face axis (blocker; not started).** The maintainer's decision is
-   recorded: do **not** auto-project a selected axis onto the face plane - the reference must be
-   the actual axis. The initial implementation keeps the in-plane restriction and returns an
-   explicit, understandable refusal; arbitrary 3D axes, offset axes and two-point axes are
-   roadmap work. A proposal (reuse of `configureRevolutionPicking`/`Construction::resolve`,
-   event-routing changes, standard + HiDPI legs) has been prepared and awaits maintainer approval;
-   no production code has been changed.
+2. **B5 - Rotate Face reference axis (implemented 2026-12-01, pending physical acceptance and
+   maintainer merge).** Rotate Face now resolves the axis through the shared reference layer
+   (`Construction::resolve`, `Construction::ReferenceKind::Line`) exactly like the Revolve picker:
+   a straight edge of the target face, a straight Sketch line (including one on a rotated
+   Workplane), a Construction Line or a Construction Axis. The maintainer's decision is
+   implemented as written: an explicitly picked reference is used as the **actual** resolved
+   axis - no projection onto the face plane, no relocation to the face centre - and an
+   offset or out-of-plane reference is refused with the same 1.e-5 / 1.e-6 in-plane test
+   `FaceTransformGeometry::draft` uses. The World X/Y/Z entries remain **direction presets**
+   (projected direction, face-centre position) for backward compatibility; that semantic
+   split is documented in `docs/ROTATE_FACE.md` and a preset naming review is a roadmap item.
+   Arbitrary 3D axes, offset axes and two-point axes remain roadmap work. Automated: 12 new
+   legs (6 standard + 6 `QT_SCALE_FACTOR=2`) in `tests/RotateFaceReferenceAxisTest.cpp`, green
+   locally on OCCT 7.9.3; **not** yet accepted on a physical Fedora KDE/Wayland desktop.
+   **Coordinate-space rule a fresh session must keep:** `installFaceRotationAxis` takes an
+   already Part-local axis, `setFaceRotationAxis` takes a world axis and converts it exactly
+   once with `part.orientation.Inverted()`. Geometric references resolve in world space and
+   use the world variant; the World X/Y/Z presets build their centre and direction from the
+   Part-local shape and must use the local variant. Converting twice passes the in-plane
+   test and rotates about a wrong in-plane line, which is what broke `move-face`,
+   `delete-face-session`, `edge-blend-feature-sessions` and both
+   `source-independence-primitives` legs before the split.
 3. **D3 - multi-monitor command panel (SKIP).** Still pending a real two-screen KDE session.
 
-Open items in priority order: (1) **B5** explicit refusal plus regression tests, on its own branch;
+Open items in priority order: (1) **B5** physical 100%/200% acceptance round and maintainer
+merge of its PR, plus the outstanding HiDPI validations (mixed-DPI multi-monitor, SpaceNavigator,
+opt-in framebuffer leg, Windows, macOS);
 (2) **D3** two-screen acceptance; (3) the remaining v0.5.7 acceptance gates - P3B manual sign-off
 of the eight standard scenarios on the merged build and the F2.9G.5A GUI round, both merged
 infrastructure awaiting manual rounds; (4) the **functional expansion of Move / Rotate / Delete
@@ -296,4 +313,12 @@ head `68d8755` (**12 PASS, 0 FAIL, 1 SKIP**, H4.3 mixed-DPI SKIP for want of a s
 which closes the D2 acceptance gate **for that environment only**; PR #85 merge state, merge SHA
 `23b900f` and the CI check on head `68d8755` were read from the GitHub API. **Not re-executed**
 in that session: no build or CTest run, and the post-merge CI run on `23b900f` was still in
-progress when checked, so it is not claimed green.
+progress when checked, so it was not claimed green then. **Resolved 2026-12-01:** the post-merge
+`develop` CI check on `23b900f` is **success** (run `46519738992`, job wall 30m51s); the per-leg
+count is not exposed through the GitHub API, so only the conclusion is claimed. **Executed in the
+2026-12-01 B5 session:** incremental build of `OpenDesignerSelectionContextTests`, the 12 new
+`rotate-face-*` legs, the 46-leg targeted reference/selection/pixel-scaling group, the 48-leg
+`sketch` group and the full local suite, all on OCCT 7.9.3 / Qt 6.11.2 under Xvfb; CI on the
+B5 branch head is pending the PR and runs OCCT 7.6.3 / Qt 6.4.2. **Not executed:** the opt-in
+`viewport-pixel-scaling-framebuffer` leg, the three CI-gated legs, and any physical
+Fedora KDE/Wayland, Windows, macOS, SpaceNavigator or multi-monitor acceptance of B5.

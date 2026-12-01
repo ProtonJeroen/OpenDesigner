@@ -384,3 +384,32 @@ Outstanding validations, explicitly **not** claimed as passed:
 - Windows `WNT_Window` path: not validated.
 - macOS: not validated.
 
+
+## B5 Rotate Face reference-axis picker under the same contract (2026-12-01)
+
+The B5 reference-axis picker was written after the D2 correction, so it inherits
+the coordinate contract instead of re-deriving one:
+
+- `CadViewport::pickFaceRotationAxis` takes a `QPointF` and calls `pickAtF`, so
+  Qt 6's fractional cursor position is preserved until the device-pixel conversion
+  inside the adapter block; no `QPoint` truncation on the axis route.
+- The screen-space tie-break (`CadViewport::faceAxisAimDistance`) measures
+  distances in **logical** pixels via `projectLogical`, the same space the cursor
+  is in, so the tie-break is scale-independent.
+- `configureFaceAxisPicking()` changes only selection *modes*, never the neutral
+  window declaration made by `syncViewportWindow()`.
+
+`tests/RotateFaceReferenceAxisTest.cpp` registers six legs and six
+`QT_SCALE_FACTOR=2` twins (`rotate-face-*` and `rotate-face-*-hidpi`). Each
+mouse aim is swept over the device pixels around the projected reference, using
+fractional logical offsets of `1/devicePixelRatio`, because OCCT edge sensitivity
+at these fixture zooms is a sub-millimetre band that differs between OCCT 7.6.3
+(CI) and OCCT 7.9.3 (local) — the same lesson recorded in
+"The second-order defect the fix exposed on CI". The `-pixel-aim` leg additionally
+aims at odd physical device pixels so a lost half-pixel cannot cancel out.
+
+Measured locally on OCCT 7.9.3 / Qt 6.11.2 under Xvfb: **12/12 PASS**
+(6 standard + 6 HiDPI). CI on OCCT 7.6.3 runs the same 12 legs; the result is
+recorded with the PR, not here. Physical Fedora KDE/Wayland acceptance of
+reference-axis selection at 100% and 200% is **still pending** and is part of the
+B5 acceptance procedure in `docs/ROTATE_FACE.md`.
