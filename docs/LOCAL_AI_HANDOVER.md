@@ -284,11 +284,17 @@ two failures are v0.5.7 release blockers, tracked separately from the merged inf
 Open items in priority order: (1) the outstanding desktop/HiDPI validations (mixed-DPI multi-monitor,
 SpaceNavigator, opt-in framebuffer leg, Windows, macOS) - **D2 and B5 are closed for the validated
 Fedora KDE/Wayland environment only**, so no further Rotate Face work is authorized by this handover;
-(2) **D3** two-screen acceptance; (3) **P3B review and sign-off, which is the next development task** -
-the correspondence-reuse implementation and its focused checks are merged, but the `docs/ROADMAP.md`
-P3B box stays open because the review/sign-off and the manual rounds are pending: the eight standard
-source-independence scenarios on the merged build and the F2.9G.5A GUI round are merged infrastructure
-awaiting manual acceptance, and `docs/P3B_CORRESPONDENCE_REUSE.md` is the evidence file to review;
+(2) **D3** two-screen acceptance; (3) **P3B review and sign-off - automated evidence complete, physical sign-off pending** (see
+   `docs/LOCAL_AI_PROGRESS.md` section 21 and the P3B sign-off record in `docs/ROADMAP.md`). The
+   correspondence-reuse implementation and its focused checks are merged; `test/v0.5.7-p3b-correspondence-signoff`
+   adds the production-route legs `move-face-spline-correspondence-reuse` and
+   `move-face-correspondence-scope`, a reproducible enabled-vs-disabled measurement
+   (18 vs 26 Booleans, 726.737 ms vs 789.131 ms median on OCCT 7.9.3) and a mutation check. The
+   `docs/ROADMAP.md` P3B box stays open until the maintainer completes the physical round (eight
+   scenario families at 100%, the principal spline Move Face scenario at 200%, three preview trials
+   for latency, the F2.9G.5A GUI round) and CI on OCCT 7.6.3 is read back. Reuse stays limited to
+   the spline Move Face route: analytic Move Face and Delete Face keep their table-less coverage path
+   by design, pinned by `move-face-correspondence-scope`;
 (4) the **functional expansion of Move / Rotate / Delete
 Face** listed in `docs/ROADMAP.md`, which the matrix pins as concrete refusal boundaries (cylindrical
 walls carrying circular Fillets, elliptical caps, toroidal blend transitions without a certified

@@ -181,3 +181,163 @@ performance investigation, release validation/CI, or spline one-/two-hole
 implementation needs its own approval. All ten private .odc files, other user data
 and prior uncommitted work remain preserved. No reset, clean, commit, push, PR or
 merge. This assignment stops here.
+
+---
+
+# P3B sign-off acceptance work (2026-12-01)
+
+Branch `test/v0.5.7-p3b-correspondence-signoff`, based on `origin/develop`
+`5ad48c6` (merged PR #86) plus the PR #86 acceptance documentation commit
+`3f884c5`. This step is **test, measurement and documentation only**: no
+production geometry, tolerance, certification or caching behaviour changed, and
+`src/` is byte-identical to `origin/develop` in the delivered commit
+(`md5 da25ecdb8e72694e69f83fd17ad5f7ad` for `src/BRepCertification.cpp`).
+
+## Scope of the sign-off claim
+
+P3B is signed off only for the correspondence-reuse contract:
+
+- ordered, oriented, trimmed Face-pair identity (`IsEqual` on both operands);
+- invocation-local overlap reuse, destroyed on return or refusal;
+- coverage, ambiguity, split/merge, region, owner-count and refusal checks intact;
+- source and result geometry unchanged;
+- atomic refusal and exception handling;
+- demonstrable reuse inside the **actual production spline Move Face route**;
+- no expansion into the analytic Move Face or Delete Face routes.
+
+Nothing here resolves the unrelated v0.5.7 geometry defects listed in
+`docs/ROADMAP.md`; they stay separate functional-expansion and release gates.
+
+## Production-route evidence (measured, OCCT 7.9.3, Release, Xvfb/X11)
+
+`tests/MoveFaceTest.cpp --spline-correspondence-reuse` drives the real command
+session (`CadViewport::updateCommandParameter` → `previewCommand` →
+`previewMoveFace` → `MoveFaceGeometry::move` → `BRepReconstruction::movePlanarLocal`
+→ `splineExtrusion` / `finishLocal` / `splineCoverage` →
+`BRepCertification::correspondImpl` → `coverageImpl` → `regionOverlap`).
+
+| Phase | regionOverlap | reuse hits | correspondImpl | Common | Cut | Fuse | move | receipt |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `spline-preview/1..3` (+15 mm) | 14 | 8 | 13 | 8 | 3 | 1 | 1 | 0 |
+| `spline-confirm` (OK after preview) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| `spline-preview-shorten` (−5 mm, committed cap) | 14 | 8 | 13 | 8 | 4 | 0 | 1 | 0 |
+| `spline-session-preview` / `-confirm` (`--spline` leg, placed Part) | 14 | 8 | 13 | 8 | 3 | 1 | 1 | 0 |
+| `planar-preview` (analytic box) | 6 | 0 | 0 | 8 | 3 | 1 | 1 | 0 |
+| `elliptical-refusal` (policy=Existing) | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+
+The detailed Boolean trace of the principal preview reports
+`events=18 material_common=6`, i.e. the same composition as the historical
+after-state: 8 `BRepAlgoAPI_Common` (6 through `BRepCertification.regionOverlap`,
+2 direct), 3 Cut, 1 Fuse and 6 independent material-equivalence Commons.
+`Boolean.MaterialCommon` is an `Event`, not a `Scope`, so it is counted only in
+the detailed trace; the scope counters above deliberately exclude it.
+
+The counts reproduce the historical P3B after-state exactly (14 queries, 8 reuse
+hits, 8 executed Commons, 18 total Booleans). Two discrepancies were investigated
+rather than accepted:
+
+- A preview issued **after** a commit (`−5 mm` on the committed cap) traces
+  19 Boolean events with 7 material Commons, one more than the principal
+  preview. The extra Common sits in the post-commit normalisation path
+  (`finishLocal > normalize > BRepCertification.equivalent`), not in
+  correspondence, and the reuse counts are unchanged (14/8). The strict
+  18/6 pin is therefore applied to the principal preview only.
+- `spline-confirm` after a preview shows `receipt=1, move=0` (P2 receipt reuse),
+  while the `--spline` leg confirms **without** a preceding preview and so
+  recomputes (`move=1, receipt=0`). Both are existing behaviour; the new
+  assertions state each explicitly instead of assuming one path.
+
+## Reproducible performance measurement
+
+No private `.odc` file is required. Fixture: `SplineFixture::solid()` — a
+spline-profile extrusion, x = 60 mm, y = 20 ± (12t + 6t² − 18t³) mm, cross-section
+area 420 mm², height 20 mm, no inner wires, moved +15 mm along the cap normal.
+Environment: Fedora 45, OCCT 7.9.3, Qt 6.11.2, CMake Release, single Xvfb display
+`1280x1024x24 +extension GLX` with `WAYLAND_DISPLAY` and `XDG_SESSION_TYPE`
+unset, machine otherwise idle.
+
+```bash
+cmake --build build --config Release --target OpenDesignerMoveFaceTests -j4
+env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -a \
+  -s "-screen 0 1280x1024x24 +extension GLX" \
+  ./build/OpenDesignerMoveFaceTests --spline-correspondence-reuse
+```
+
+| Condition | Preview median, ms (3 trials) | Total Booleans | Reuse hits |
+| --- | ---: | ---: | ---: |
+| Correspondence reuse enabled | 726.737 (718.737–729.489) | 18 | 8 |
+| Reuse disabled (temporary mutation, see below) | 789.131 (780.874–794.749) | 26 | 0 |
+
+Measured difference: 8 eliminated `BRepAlgoAPI_Common` calls and −62.4 ms median
+(−7.9%). This is one synthetic fixture on one host, recorded as information.
+It is **not** a performance guarantee and must not be extrapolated to other
+profiles, hole counts, transforms, OCCT versions or platforms.
+
+## Mutation check
+
+The new tests detect disabled reuse. Temporary patch to
+`src/BRepCertification.cpp` inside `regionOverlap`:
+
+```cpp
+const bool p3bMutationDisableReuse=true;
+if(overlaps&&!p3bMutationDisableReuse) for(const auto& entry:overlaps->entries)
+```
+
+Results with the patch applied (both legs exit 1):
+
+- `move-face-spline-correspondence-reuse` → `production spline preview performed
+  no overlap reuse`, counts `regionOverlap=14 reused=0 Common=16`.
+- `invariant-spline-support-correspondence` → `same ordered pair rebuilt more than once`.
+
+The patch was reverted by restoring the pre-patch file byte-for-byte
+(`md5sum` identical, `git status --porcelain src/` empty) and both legs were
+rebuilt and re-run green before committing.
+
+## OCCT version matrix
+
+| Version | Evidence |
+| --- | --- |
+| 7.9.3 (local, Fedora 45) | Measured; exact counts pinned under `OCC_VERSION_HEX >= 0x070900`. |
+| 7.6.3 (CI, Ubuntu 24.04) | Contract assertions always run; exact counts are pinned only after the CI leg prints its measured `P3B …` lines. |
+
+The spline fixture has no cylindrical faces, so the stacked-seam gate at
+`src/BRepReconstruction.cpp:244` (`OCC_VERSION_HEX >= 0x070900`) is not on this
+route; the CI leg confirms that rather than assuming it.
+
+## Scope boundary
+
+`--correspondence-scope` pins the boundary: the analytic planar Move Face route
+still runs `regionOverlap` through the table-less coverage helper
+(`regionOverlap=6, reused=0, correspondImpl=0`) and the elliptical
+policy=Existing refusal stays atomic (`move=1`, zero Booleans, source stamp and
+Undo stack unchanged). Correspondence reuse therefore remains limited to the
+spline Move Face route.
+
+## Historical evidence provenance
+
+`/tmp/opendesigner-p3a-detail.log` and `/tmp/opendesigner-p3b-detail.log` no
+longer exist, so the 26 → 18 Boolean and 1624.373 → 1482.236 ms figures above
+are **historical** records whose per-event detail logs are missing. The
+procedure in this section reproduces the same Boolean composition and the same
+direction and magnitude of the latency change from repository fixtures alone.
+`P3B_PREVIEW_BOOLEAN_OPERATIONS.csv` keeps the 231 historical per-event records
+unchanged; the new evidence is phase-level and is recorded here instead, because
+the new legs do not emit per-event CSV rows.
+
+## Manual acceptance still required
+
+Automated evidence is complete for the contract above. Physical acceptance has
+**not** been performed by this session and must not be claimed:
+
+1. All eight source-independence scenario families at 100% physical display
+   scaling on Fedora KDE/Wayland.
+2. The principal no-hole spline Move Face scenario at 200% scaling.
+3. Additional HiDPI scenarios only where directly relevant to correspondence
+   reuse or to a newly discovered defect.
+4. Three reproducible spline preview trials for informational latency.
+5. The separate F2.9G.5A GUI regression using a temporary copy of the relevant
+   private `.odc` file.
+
+The multi-monitor (D3), SpaceNavigator, opt-in framebuffer, Windows
+`WNT_Window` and macOS gates stay open. **P3B stays unchecked in
+`docs/ROADMAP.md` until the maintainer completes the manual round.**

@@ -1026,12 +1026,16 @@ open wherever their full operation/geometry scope is not yet certified.
   repeated spline Face-pair Commons within correspondence invocations measured
   at 106–121 ms. Independent 3D material certificates must remain.
 - [ ] **P3B optimization and review:** scoped implementation and focused checks
-  completed; review/sign-off remains pending. Each identical **ordered, oriented,
+  completed; **automated sign-off evidence complete, physical sign-off pending** (see
+  the P3B sign-off acceptance record below). Each identical **ordered, oriented,
   trimmed Face pair** is evaluated once per correspondence invocation, retaining
   coverage, region, split/merge, ambiguity and error checks. The synthetic spline
   trace has 26 → 18 Booleans and 8 → 0 within-invocation repeats; observed preview
   medians are 1624 → 1482 ms, not a general speed guarantee. No unrelated ellipse
-  Boolean, tolerance or material-certificate optimization. See
+  Boolean, tolerance or material-certificate optimization. Reuse is now proven on the
+  production spline Move Face route by `move-face-spline-correspondence-reuse`, and
+  its scope boundary — analytic Move Face and Delete Face keep their current, table-less
+  coverage path — by `move-face-correspondence-scope`. See
   [P3B evidence](P3B_CORRESPONDENCE_REUSE.md).
 - [ ] **Spline with one circular through-hole:** next separately approved
   synthetic geometry/eligibility, exact support and material regression stage.
@@ -1102,7 +1106,7 @@ Details: [shared B-Rep architecture](SHARED_BREP_RECONSTRUCTION.md),
   from different creation routes (Sketch Extrude/Remove Material, Booleans,
   imported B-Reps when available), without reliance on feature-history tags.
   Delivered as the `source-independence-*` matrix: 8 scenario legs plus 8 HiDPI
-  legs, 91 pinned cells, 1184 assertions, each cell comparing certified
+  legs, 91 pinned cells, 1244 assertions, each cell comparing certified
   geometric outcomes rather than internal OCCT topology.
 - [ ] Include five synthetic scenario families: (1) six-face box;
   (2) cylinder with/without a hole; (3) elliptical extrusion;
@@ -1134,7 +1138,10 @@ profile extrusions on a rotated Workplane, in-app extrusion versus imported B-Re
 prism/assembled/Boolean, revolved tube versus Boolean tube, `BRepAlgoAPI_Cut`/`Fuse` versus
 direct OCCT, native `.odc` Save/Open, placed/rotated/duplicated Parts, reversed orientation,
 stale references, hidden Parts). 16 registered CTest legs (`source-independence-<leg>` and
-`…-hidpi`), 91 cells, 1184 assertions, 0 failures locally at `QT_SCALE_FACTOR=1` and `2`.
+`…-hidpi`), 91 cells, 1244 assertions (corrected from the 1184 printed here earlier:
+the per-leg sums measured on 2026-12-01 are 230 primitives + 264 extrusions + 154 blends
++ 150 revolutions + 163 booleans + 88 persistence + 136 transforms + 59 refusals = 1244,
+matching `docs/LOCAL_AI_PROGRESS.md` section 16.6), 0 failures locally at `QT_SCALE_FACTOR=1` and `2`.
 Equivalence is asserted through `BRepCertification`/`BRepReconstruction` (validity, 1e-6
 tolerance ceiling, analytic volume, 343-point material occupancy, preserved unaffected face)
 plus byte-exact stamps only for Undo/refusal atomicity. The matrix is evidence for the
@@ -1385,6 +1392,56 @@ unchanged: they record what was observed at the time, not the current state.
 fractional and 200% scaling. SpaceNavigator, mixed-DPI multi-monitor (D3, still SKIP for want of a second
 screen), the opt-in `viewport-pixel-scaling-framebuffer` leg, the Windows `WNT_Window` path and macOS
 remain unvalidated, as do the remaining v0.5.7 gates listed above.
+
+### P3B correspondence-reuse sign-off acceptance (2026-12-01, automated evidence complete; manual round pending)
+
+**What this step is.** Test, measurement and documentation only, on branch
+`test/v0.5.7-p3b-correspondence-signoff` from `origin/develop` `5ad48c6` plus the PR #86
+acceptance record `3f884c5`. No production geometry, tolerance, certification or caching
+behaviour changed: `src/` is byte-identical to `origin/develop` in the delivered commit.
+P3B is signed off **only** for the correspondence-reuse contract (ordered/oriented/trimmed
+Face identity, invocation-local reuse, all coverage/ambiguity/split/merge/region checks,
+source and result preservation, atomic refusal, demonstrable reuse on the production spline
+Move Face route). The unrelated v0.5.7 geometry defects below stay separate gates.
+
+**New regression legs** (`tests/MoveFaceTest.cpp`, registered in `CMakeLists.txt`):
+
+| Leg | Contract |
+| --- | --- |
+| `move-face-spline-correspondence-reuse` | Production spline Move Face preview through `updateCommandParameter`/`previewCommand`: reuse occurs (`regionOverlap=14`, `reused=8`, `correspondImpl=13`), 8 Common + 3 Cut + 1 Fuse, detailed Boolean trace `events=18 material_common=6`, trial-to-trial determinism, source shape unchanged, receipt reuse on OK with exactly one Undo step, a fresh second invocation re-queries (no leak), Undo/Redo. |
+| `move-face-correspondence-scope` | Analytic planar Move Face still runs `regionOverlap` with `reused=0 correspondImpl=0`; the elliptical policy=Existing refusal stays atomic (`move=1`, zero Booleans, source stamp and Undo stack unchanged). |
+| `spline-move-face-session` (extended) | Same counts asserted inside the existing session leg, so the contract is checked on both the dedicated and the session route. |
+
+**Reproducible performance evidence.** Same synthetic fixture (`SplineFixture::solid()`,
+60 mm x 420 mm² profile x 20 mm, no inner wires, +15 mm along the cap normal), same host
+(Fedora 45, OCCT 7.9.3, Qt 6.11.2, Release, single Xvfb display, idle machine), three trials:
+reuse enabled median **726.737 ms** with 18 Booleans; reuse disabled (temporary mutation of
+`BRepCertification::regionOverlap`) median **789.131 ms** with 26 Booleans. 8 eliminated
+Commons, −62.4 ms (−7.9%). The historical 26 → 18 and 1624.373 → 1482.236 ms figures are
+kept as historical: their `/tmp/opendesigner-p3a-detail.log` and
+`/tmp/opendesigner-p3b-detail.log` sources no longer exist. This is information, not a
+performance guarantee.
+
+**Mutation check.** With reuse disabled, `move-face-spline-correspondence-reuse` fails with
+"production spline preview performed no overlap reuse" and
+`invariant-spline-support-correspondence` fails with "same ordered pair rebuilt more than
+once". The patch was reverted byte-for-byte and both legs re-run green before committing.
+
+**Local validation.** Targeted groups 8/8 PASS (20.68 s); source-independence 16/16 PASS
+(69.92 s); complete local suite on the final tree **185/185 PASS, 0 failed, 0 not-run** in
+**1241.46 s** on OCCT 7.9.3 / Qt 6.11.2 under Xvfb (187 names register in `CMakeLists.txt`,
+185 locally; `move-face-box-shadow-observation` and the opt-in
+`viewport-pixel-scaling-framebuffer` leg are not enabled locally). The new legs measured
+`move-face-spline-correspondence-reuse` 5.02 s and `move-face-correspondence-scope` 0.51 s.
+Exact counts are pinned only for `OCC_VERSION_HEX >= 0x070900`; the contract assertions run
+on every version.
+
+**Not yet closed.** CI on OCCT 7.6.3 for this branch, and the physical round: the eight
+scenario families at 100% scaling, the principal no-hole spline Move Face scenario at 200%,
+three spline preview trials for informational latency, and the separate F2.9G.5A GUI
+regression with a temporary copy of the private `.odc` file. **P3B stays unchecked** until
+the maintainer completes that round. D3 mixed-DPI multi-monitor, SpaceNavigator, the opt-in
+framebuffer leg, Windows `WNT_Window` and macOS remain open.
 
 ### Functional expansion of Move / Rotate / Delete Face
 
