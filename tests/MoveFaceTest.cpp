@@ -51,6 +51,7 @@
 #include <BRepBuilderAPI_MakePolygon.hxx>
 #include <BRepBuilderAPI_NurbsConvert.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
+#include <BRepAlgoAPI_Common.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepGProp.hxx>
@@ -91,6 +92,42 @@ TopoDS_Face cap(const TopoDS_Shape& shape,bool top) {
         if ((top && z>best) || (!top && z<best)) {best=z;result=face;}
     }
     require(!result.IsNull(),"planar cap missing"); return result;
+}
+// P3B correspondence instrumentation: one BRepTiming phase per modeling request.
+// Counts are recorded so the same measurement can be asserted in more than one
+// leg without re-running the geometry.
+struct CorrespondencePhase {
+    unsigned regionOverlap=0,reused=0,correspondImpl=0,common=0,cut=0,fuse=0,move=0,receipt=0;
+    double ms=0;
+};
+template<class Action>
+CorrespondencePhase measurePhase(const std::string& label,Action action) {
+    CorrespondencePhase measured;
+    BRepTiming::reset(); BRepTiming::enabled=true;
+    QElapsedTimer timer; timer.start();
+    action();
+    measured.ms=timer.nsecsElapsed()/1.e6;
+    BRepTiming::enabled=false;
+    const auto calls=[](const char* name) {
+        const auto found=BRepTiming::stats.find(name);
+        return found==BRepTiming::stats.end()?0u:found->second.calls;
+    };
+    measured.regionOverlap=calls("BRepCertification.regionOverlap");
+    measured.reused=calls("BRepCertification.overlapReused");
+    measured.correspondImpl=calls("BRepCertification.correspondImpl");
+    measured.common=calls(typeid(BRepAlgoAPI_Common).name());
+    measured.cut=calls(typeid(BRepAlgoAPI_Cut).name());
+    measured.fuse=calls(typeid(BRepAlgoAPI_Fuse).name());
+    measured.move=calls("MoveFaceGeometry.MoveFaceGeometry::move");
+    measured.receipt=calls("MoveFace.certifiedPreviewReused");
+    std::cout<<"P3B "<<label<<" occt="<<OCC_VERSION_COMPLETE
+        <<" ms="<<std::fixed<<std::setprecision(3)<<measured.ms
+        <<" regionOverlap="<<measured.regionOverlap
+        <<" reused="<<measured.reused
+        <<" correspondImpl="<<measured.correspondImpl
+        <<" Common="<<measured.common<<" Cut="<<measured.cut<<" Fuse="<<measured.fuse
+        <<" move="<<measured.move<<" receipt="<<measured.receipt<<'\n';
+    return measured;
 }
 }
 struct MoveFaceTest {
@@ -2461,7 +2498,11 @@ struct MoveFaceTest {
                 &&!v.commandSession_->valid,"oblique spline reference was projected into an accepted edit");
             require(v.setMoveFaceDirection(CadViewport::MoveDirectionSource::Reference,
                 {{References::Kind::Face,original.persistentId,top}},false),"existing Face-normal reference failed");
-            v.dragDimension_->setText("15");require(v.updateCommandParameter(false),"spline preview failed");
+            v.dragDimension_->setText("15");
+            const auto sessionPreview=measurePhase("spline-session-preview",[&]{
+                require(v.updateCommandParameter(false),"spline preview failed");});
+            require(sessionPreview.reused>=1&&sessionPreview.reused<sessionPreview.regionOverlap
+                &&sessionPreview.correspondImpl>=1,"transformed spline preview lost correspondence reuse");
             require(v.commandSession_->valid&&!v.commandSession_->preview.IsNull(),"spline blue preview missing");
             visiblePreview(v);near(BRepCertification::volume(v.commandSession_->candidate),expected,"spline preview volume wrong");
             require(v.boxes_[0].shape.IsSame(original.shape)&&brep(original.shape)==source&&v.undoStack_.size()==undo,"preview mutated source/history");
@@ -2469,7 +2510,10 @@ struct MoveFaceTest {
             near(BRepCertification::volume(preview.parts[0].shape),SplineFixture::area*20,"preview entered saved state");
             v.cancelCommandSession();require(!v.commandSession_&&v.boxes_[0].shape.IsSame(original.shape)&&v.undoStack_.size()==undo,"Cancel changed source/history");
             require(v.startMoveFace(0,top),"spline restart failed");
-            v.dragDimension_->setText("15");v.confirmCommandSession();
+            v.dragDimension_->setText("15");
+            const auto sessionConfirm=measurePhase("spline-session-confirm",[&]{v.confirmCommandSession();});
+            require(sessionConfirm.move==1&&sessionConfirm.reused>=1&&sessionConfirm.reused<sessionConfirm.regionOverlap
+                &&sessionConfirm.correspondImpl>=1,"spline commit lost correspondence reuse on the direct confirm path");
             require(!v.commandSession_&&v.undoStack_.size()==undo+1,"spline commit was not one transaction");
             const auto edited=v.boxes_[0];near(BRepCertification::volume(edited.shape),expected,"spline committed volume wrong");
             require(edited.persistentId==original.persistentId&&edited.name==original.name&&edited.color==original.color
@@ -2490,6 +2534,157 @@ struct MoveFaceTest {
             v.cancelCommandSession();
         }
         std::cout<<"Spline Move Face preview, references, history and native persistence passed\n";
+    }
+    // P3B: correspondence reuse observed through the actual production spline
+    // Move Face route (CadViewport::updateCommandParameter -> MoveFaceGeometry::move
+    // -> BRepReconstruction spline route -> BRepCertification::correspondImpl).
+    static void splineCorrespondenceReuse() {
+        MainWindow window; window.show(); QApplication::processEvents();
+        auto& v=*window.findChild<CadViewport*>();
+        // The version-independent P3B contract on this route: reuse happens inside
+        // a certified production preview, it strictly reduces the work performed,
+        // and the correspondence pass itself is not skipped or weakened.
+        const auto contract=[&](const CorrespondencePhase& p) {
+            require(p.reused>=1,"production spline preview performed no overlap reuse");
+            require(p.reused<p.regionOverlap,"overlap reuse did not reduce the regionOverlap query count");
+            require(p.common+p.reused>=p.regionOverlap,"overlap reuse did not reduce the Common count");
+            require(p.correspondImpl>=1,"production spline preview performed no correspondence pass");
+        };
+        // Exact counts are measured per supported OCCT version: 7.9.3 locally,
+        // 7.6.3 on the CI image. The pin applies once that version is measured.
+        const bool measured793=OCC_VERSION_HEX>=0x070900;
+        const auto pin=[&](const CorrespondencePhase& p,unsigned queries,unsigned hits,unsigned passes,
+                          unsigned commons,unsigned cuts,unsigned fuses,const char* context) {
+            require(p.regionOverlap==queries&&p.reused==hits&&p.correspondImpl==passes
+                &&p.common==commons&&p.cut==cuts&&p.fuse==fuses,context);
+        };
+        v.addBox();
+        auto state=v.boxes_[0];
+        state.shape=SplineFixture::solid();
+        state.geometryKind=CadViewport::CadPart::GeometryKind::GeneralBRep;
+        state.min={0,10,0}; state.max={60,30,20}; state.baseMin=state.min; state.baseMax=state.max;
+        v.applyFaceState(0,state); v.renamePart(0,"P3B spline"); v.setPartColor(0,Qt::red);
+        v.fitAll(); QApplication::processEvents();
+        const auto original=v.boxes_[0]; const auto source=brep(original.shape);
+        const auto top=cap(original.shape,true);
+        const double expected=SplineFixture::area*35;
+        std::vector<double> previewLatency;
+        CorrespondencePhase previous;
+        for(int trial=1;trial<=3;++trial) {
+            selectFace(v,0,top);
+            require(v.startMoveFace(0,top),"spline Move session start failed");
+            v.dragDimension_->setText("15");
+            const auto measured=measurePhase("spline-preview/"+std::to_string(trial),[&]{
+                require(v.updateCommandParameter(false),"spline preview failed");
+                require(v.commandSession_->valid&&!v.commandSession_->preview.IsNull(),"spline blue preview missing");
+            });
+            previewLatency.push_back(measured.ms);
+            contract(measured);
+            if(measured793) pin(measured,14,8,13,8,3,1,"spline preview correspondence counts changed");
+            if(trial>1) require(measured.regionOverlap==previous.regionOverlap&&measured.reused==previous.reused
+                &&measured.correspondImpl==previous.correspondImpl&&measured.common==previous.common
+                &&measured.cut==previous.cut&&measured.fuse==previous.fuse,"spline preview counts differ between trials");
+            previous=measured;
+            near(volume(v.commandSession_->candidate),expected,"spline preview volume wrong");
+            require(v.boxes_[0].shape.IsSame(original.shape)&&brep(original.shape)==source,"preview mutated source");
+            v.cancelCommandSession();
+            require(!v.commandSession_&&v.boxes_[0].shape.IsSame(original.shape),"Cancel changed source");
+        }
+        std::sort(previewLatency.begin(),previewLatency.end());
+        std::cout<<"P3B median_preview_ms="<<std::fixed<<std::setprecision(3)<<previewLatency[previewLatency.size()/2]
+            <<" trials="<<previewLatency.size()<<" occt="<<OCC_VERSION_COMPLETE<<'\n';
+        // Detailed Boolean trace of the principal preview: every Boolean operation
+        // is counted, including the independent material-equivalence Commons that
+        // correspondence reuse must never touch.
+        selectFace(v,0,top);
+        require(v.startMoveFace(0,top),"spline trace session start failed");
+        v.dragDimension_->setText("15");
+        BRepTiming::reset(); BRepTiming::enabled=true; BRepTiming::detailed=true;
+        require(v.updateCommandParameter(false),"spline trace preview failed");
+        BRepTiming::enabled=false; BRepTiming::detailed=false;
+        unsigned booleanEvents=0,materialEvents=0;
+        for(const auto& detail:BRepTiming::details)
+            if(detail.kind.rfind("Boolean.",0)==0) {++booleanEvents;if(detail.kind=="Boolean.MaterialCommon")++materialEvents;}
+        std::cout<<"P3B boolean_trace occt="<<OCC_VERSION_COMPLETE<<" events="<<booleanEvents
+            <<" material_common="<<materialEvents<<'\n';
+        require(booleanEvents==previous.common+previous.cut+previous.fuse+materialEvents&&materialEvents>=1,
+            "Boolean event trace disagrees with the measured Boolean scopes");
+        if(measured793) require(booleanEvents==18&&materialEvents==6,"certified spline preview Boolean composition changed");
+        v.cancelCommandSession();
+        selectFace(v,0,top);
+        require(v.startMoveFace(0,top),"spline commit session start failed");
+        v.dragDimension_->setText("15");
+        measurePhase("spline-preview-commit",[&]{require(v.updateCommandParameter(false),"spline preview failed");});
+        const auto candidate=v.commandSession_->candidate;
+        const auto undo=v.undoStack_.size();
+        const auto confirmed=measurePhase("spline-confirm",[&]{v.confirmCommandSession();});
+        require(!v.commandSession_&&v.undoStack_.size()==undo+1,"spline commit was not one Undo step");
+        require(v.boxes_[0].shape.IsSame(candidate),"commit did not install the certified candidate");
+        require(confirmed.receipt==1&&confirmed.move==0&&confirmed.regionOverlap==0&&confirmed.common==0
+            &&confirmed.reused==0,"commit recomputed geometry or repeated correspondence");
+        const auto committed=v.boxes_[0];
+        // A second invocation on the committed result must build a fresh table:
+        // the same counts, never an accumulated cache.
+        const auto committedTop=cap(committed.shape,true);
+        selectFace(v,0,committedTop);
+        require(v.startMoveFace(0,committedTop),"reopened spline Move start failed");
+        v.dragDimension_->setText("-5");
+        const auto shortened=measurePhase("spline-preview-shorten",[&]{require(v.updateCommandParameter(false),"spline shortening preview failed");});
+        contract(shortened);
+        if(measured793) pin(shortened,14,8,13,8,4,0,"reopened spline correspondence counts changed");
+        near(volume(v.commandSession_->candidate),SplineFixture::area*30,"spline shortening volume wrong");
+        v.cancelCommandSession();
+        v.undoPull();
+        require(v.boxes_[0].shape.IsSame(original.shape)&&brep(v.boxes_[0].shape)==source,"Undo lost source");
+        v.redoPull();
+        require(v.boxes_[0].shape.IsSame(committed.shape),"Redo recalculated the result");
+        std::cout<<"Spline Move Face correspondence reuse, receipt reuse and invocation isolation passed\n";
+    }
+    // P3B scope boundary: the analytic Move Face routes keep their existing
+    // table-less coverage behaviour, and a refusal stays atomic.
+    static void analyticCorrespondenceScope() {
+        MainWindow window; window.show(); QApplication::processEvents();
+        auto& v=*window.findChild<CadViewport*>();
+        v.addBox();
+        auto state=v.boxes_[0];
+        state.shape=SplineFixture::solid();
+        state.geometryKind=CadViewport::CadPart::GeometryKind::GeneralBRep;
+        state.min={0,10,0}; state.max={60,30,20}; state.baseMin=state.min; state.baseMax=state.max;
+        v.applyFaceState(0,state);
+        v.fitAll(); QApplication::processEvents();
+        const auto original=v.boxes_[0];
+        // Analytic planar control: regionOverlap runs through the table-less
+        // coverage helper, so no overlap may be reused.
+        auto planar=original;
+        planar.shape=BRepPrimAPI_MakeBox(60.,30.,20.).Shape();
+        v.applyFaceState(0,planar);
+        const auto planarTop=cap(planar.shape,true);
+        selectFace(v,0,planarTop);
+        require(v.startMoveFace(0,planarTop),"planar Move session start failed");
+        v.dragDimension_->setText("12");
+        const auto planarMeasured=measurePhase("planar-preview",[&]{require(v.updateCommandParameter(false),"planar preview failed");});
+        near(volume(v.commandSession_->candidate),60.*30.*32.,"planar preview volume wrong");
+        require(planarMeasured.regionOverlap>0&&planarMeasured.reused==0&&planarMeasured.correspondImpl==0
+            ,"overlap reuse or spline correspondence leaked into the analytic Move Face route");
+        v.cancelCommandSession();
+        require(!v.commandSession_&&v.boxes_[0].shape.IsSame(planar.shape),"Cancel changed the analytic source");
+        // Analytic elliptical control with the invariant-cap policy disabled:
+        // refused atomically, before any Boolean or overlap table.
+        auto elliptical=original;
+        elliptical.shape=EllipticalFixture::prism(20);
+        v.applyFaceState(0,elliptical);
+        const auto ellipticalTop=cap(elliptical.shape,true);
+        const auto ellipticalUndo=v.undoStack_.size();
+        require(v.startMoveFace(0,ellipticalTop,false),"elliptical policy=Existing session start failed");
+        v.dragDimension_->setText("5");
+        const auto refused=measurePhase("elliptical-refusal",[&]{require(!v.updateCommandParameter(false),"elliptical policy=Existing preview accepted");});
+        require(refused.move==1&&refused.common==0&&refused.cut==0&&refused.fuse==0
+            &&refused.reused==0&&refused.regionOverlap==0,"refusal performed geometry work it should not have");
+        require(v.boxes_[0].shape.IsSame(elliptical.shape)&&brep(v.boxes_[0].shape)==brep(elliptical.shape),"refusal mutated source");
+        require(v.undoStack_.size()==ellipticalUndo,"refusal changed history");
+        v.cancelCommandSession();
+        require(!v.commandSession_&&v.boxes_[0].shape.IsSame(elliptical.shape),"Cancel after refusal changed source");
+        std::cout<<"Analytic Move Face correspondence scope and atomic refusal passed\n";
     }
     static void ui() {
         MainWindow window; window.show(); QApplication::processEvents();
@@ -2822,6 +3017,8 @@ int main(int argc,char** argv) {
         else if(app.arguments().contains("--preview-reuse")) MoveFaceTest::previewReuse();
         else if(app.arguments().contains("--startup-validation")) MoveFaceTest::startupValidation();
         else if(app.arguments().contains("--startup-timings")) MoveFaceTest::startupTimings();
+        else if(app.arguments().contains("--spline-correspondence-reuse")) MoveFaceTest::splineCorrespondenceReuse();
+        else if(app.arguments().contains("--correspondence-scope")) MoveFaceTest::analyticCorrespondenceScope();
         else if(app.arguments().contains("--spline")) MoveFaceTest::splineSession();
         else if(app.arguments().contains("--obround")) MoveFaceTest::obroundSession();
         else if(app.arguments().contains("--elliptical")) MoveFaceTest::ellipticalSession();
