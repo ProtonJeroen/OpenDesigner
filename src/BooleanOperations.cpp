@@ -48,6 +48,14 @@ bool CadViewport::isPartActive(size_t index) const {
 QString CadViewport::partName(size_t index) const {
     return isPartActive(index) ? boxes_[index].name : QString();
 }
+QString CadViewport::booleanActivePartAfter(const BooleanChange& change) const {
+    if(change.activePartBefore.isEmpty())return {}; // Never introduce an unsolicited Active Part.
+    const auto index=partIndexForId(change.activePartBefore);
+    if(!index)return {}; // The recorded identity no longer exists; inventing one would be unsafe.
+    if(std::find(change.sources.begin(),change.sources.end(),*index)==change.sources.end())
+        return change.activePartBefore; // The Active Part survives the operation untouched.
+    return change.createsResult ? change.resultState.persistentId : QString();
+}
 void CadViewport::renamePart(size_t index, const QString& name) {
     if (!isPartActive(index) || name.trimmed().isEmpty()) return;
     boxes_[index].name = name.trimmed();
@@ -195,6 +203,11 @@ bool CadViewport::previewBooleanSession() {
     view_->Redraw(); return true;
 }
 void CadViewport::commitBooleanChange(const std::shared_ptr<BooleanChange>& command) {
+    // The transaction records the Active Part as it stands at the moment the
+    // document is actually mutated, so a preview that sat idle while the user
+    // changed the Active Part still undoes to the correct identity.
+    command->activePartBefore = activePartId_;
+    command->activePartAfter = booleanActivePartAfter(*command);
     if(command->createsResult) {
         command->resultIndex=boxes_.size();
         boxes_.push_back(command->resultState); ++partCount_;
@@ -221,6 +234,9 @@ bool CadViewport::applyBoolean(BooleanOperation operation, const std::vector<siz
 bool CadViewport::calculateBoolean(BooleanOperation operation, const std::vector<size_t>& parts,
                                std::optional<size_t> target, bool keepTools, bool previewOnly) {
     if(!previewOnly) cancelCommandSession();
+    // Captured before any mutation so a geometry failure and its rollback
+    // leave the Active Part exactly as it was.
+    const QString activePartBefore = activePartId_;
     const QString name = operation == BooleanOperation::Unite ? tr("Unite")
         : operation == BooleanOperation::Subtract ? tr("Subtract") : tr("Intersect");
     bool geometryPhase=false;
@@ -290,6 +306,11 @@ bool CadViewport::calculateBoolean(BooleanOperation operation, const std::vector
         bounds.Get(xmin,ymin,zmin,xmax,ymax,zmax);
         CadPart result;
         result.geometryKind = CadPart::GeometryKind::GeneralBRep;
+        // The persistent identity is minted once, here, and travels with the
+        // authoritative command state. announcePartCreated() only fills an
+        // empty id, so restoring the recorded state through Undo/Redo, Save
+        // and Open keeps this UUID instead of wiping or regenerating it.
+        result.persistentId = QUuid::createUuid().toString(QUuid::WithoutBraces);
         result.shape = shape;
         result.min = result.baseMin = {xmin,ymin,zmin};
         result.max = result.baseMax = {xmax,ymax,zmax};
@@ -301,12 +322,15 @@ bool CadViewport::calculateBoolean(BooleanOperation operation, const std::vector
         auto command = std::make_shared<BooleanChange>();
         QJsonArray debugOperands;for(auto operand:operands) debugOperands.append(QString::number(operand));
         command->debugOperation=QJsonObject{{"available",true},{"name",name},{"operandPartIds",debugOperands},
-            {"keepTools",keepTools},{"targetPartId",target?QJsonValue(QString::number(*target)):QJsonValue(QJsonValue::Null)}};
+            {"keepTools",keepTools},{"targetPartId",target?QJsonValue(QString::number(*target)):QJsonValue(QJsonValue::Null)},
+            {"resultPersistentPartId",result.persistentId}};
         command->sources = keepTools ? std::vector<size_t>{operands.front()} : operands;
         for (const auto index : command->sources) command->sourceStates.push_back(boxes_[index]);
         command->beforeSelection = selectedBooleanParts();
         command->resultIndex = boxes_.size();
         command->resultState = result;
+        command->activePartBefore = activePartBefore;
+        command->activePartAfter = booleanActivePartAfter(*command);
         // A validated candidate is shared by interactive preview and direct callers.
         if(previewOnly) {
             command->beforeSelection=commandSession_->initialParts;
@@ -360,6 +384,11 @@ void CadViewport::restoreBooleanChange(const BooleanChange& change, bool after) 
         for (size_t i = 0; i < change.sources.size(); ++i) restore(change.sources[i],change.sourceStates[i]);
     }
     emit partsChanged();
+    // partsChanged() drops an Active Part whose identity disappeared with the
+    // operands. Reinstate the identity approved for this direction of the
+    // transaction: the recorded post-operation Part for Redo/commit, the exact
+    // pre-operation Part for Undo and rollback.
+    setActivePart(after ? change.activePartAfter : change.activePartBefore);
     selectParts(after ? (change.createsResult?std::vector<size_t>{change.resultIndex}:std::vector<size_t>{}) : change.beforeSelection);
 }
 

@@ -158,3 +158,57 @@ without seams, four hole/boss rims, and omission of a sewn coplanar tangent join
 No full suite or stress tests were run. The referenced CoCreate screenshot was
 not attached to this request; visual matching and Fedora KDE acceptance remain
 pending manual review.
+
+## Boolean operations and Active Part (implemented 2026-12-02)
+
+### Persistent identity of the result Part
+
+Every Boolean result Part now carries a persistent UUID minted once in
+`CadViewport::calculateBoolean` (`QUuid::createUuid()`) and stored in the
+authoritative `BooleanChange::resultState`. The same UUID therefore survives Undo,
+Redo, Save and Open, and the debug payload exposes it as
+`resultPersistentPartId`.
+
+Before the correction, `announcePartCreated()` minted a UUID on the freshly
+appended slot and `restoreBooleanChange()` immediately overwrote that slot with
+the recorded `resultState`, whose `persistentId` was empty. Identity was wiped at
+commit time, and `exportDocumentSnapshot` then fell back to the index-derived
+`slot-%1` identifier, so a Boolean result's saved identity depended on its
+position in the document.
+
+### Approved Active Part policy for Booleans
+
+`CadViewport::booleanActivePartAfter()` implements one rule set, evaluated
+against the Active Part recorded at the moment the document is mutated:
+
+| Situation | Active Part after the operation |
+| --- | --- |
+| No Active Part before the operation | Still none; a Boolean never introduces an unsolicited Active Part. |
+| Active Part is an unrelated Part that survives | Unchanged. |
+| Active Part is an operand that survives (for example a kept tool) | Unchanged. |
+| Active Part is the consumed target | Transferred to the resulting Part. |
+| Active Part is a consumed tool | Transferred to the resulting Part. |
+| Active Part is consumed and no result Part is created | Cleared; the identity it referred to no longer exists. |
+| Recorded Active Part id no longer resolves | Cleared rather than guessed. |
+
+`commitBooleanChange()` re-captures `activePartBefore` at mutation time, so a
+preview that sat idle while the user changed the Active Part still undoes to the
+correct identity. `restoreBooleanChange()` re-applies the recorded identity after
+`partsChanged()` (which clears an Active Part whose Part disappeared): the
+post-operation Part for commit and Redo, the exact pre-operation Part for Undo
+and rollback. Cancelled and refused operations never reach this path, so they
+cannot change the Active Part. The structure browser row and the viewport
+presentation follow the same Part identity.
+
+### Automated evidence
+
+`tests/BooleanOperationsTest.cpp` `identityAndActivePart()` covers, with fresh
+fixtures per scenario: non-empty result UUID, identity stable across three
+Undo/Redo cycles, uniqueness against the operands, Save/Open round trip through
+`exportDocumentSnapshot`/`importDocumentSnapshot`, consumed Active target,
+consumed Active tool, kept-tool survivor staying active, an unrelated bystander
+never being hijacked, the no-active-part case, a refused disjoint Subtract and a
+cancelled interactive session leaving both geometry and Active Part untouched.
+The `source-independence-booleans` leg additionally asserts a non-empty result
+UUID and identity equality after Redo. On the pre-fix tree the same fixture fails
+with "Boolean result has no persistent UUID".

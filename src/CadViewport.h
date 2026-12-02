@@ -359,6 +359,11 @@ private:
         size_t resultIndex = 0;
         CadPart resultState;
         std::vector<size_t> beforeSelection;
+        // Active Part is part of the transaction: Undo restores the exact
+        // identity that was active before the operation was applied, Redo
+        // restores the approved post-operation one.
+        QString activePartBefore;
+        QString activePartAfter;
         QJsonObject debugOperation;
     };
     struct FaceChange { CadPart before, after; };
@@ -799,6 +804,10 @@ private:
     void announcePartCreated(const QString& name);
     std::vector<size_t> selectedBooleanParts() const;
     void restoreBooleanChange(const BooleanChange& change, bool after);
+    // Approved Boolean Active Part policy: a consumed Active Part transfers to
+    // the Boolean result, a surviving Active Part stays, and no Active Part is
+    // ever introduced when none was active.
+    QString booleanActivePartAfter(const BooleanChange& change) const;
     void finishModelingInteraction();
     void resetModelingTools();
     void beginPullSession();

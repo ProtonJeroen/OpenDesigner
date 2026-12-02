@@ -414,9 +414,113 @@ struct BooleanOperationsTest {
             v.cancelCommandSession(); require(v.redoStack_.size()==redo,"invalid preview/Cancel cleared Redo");
         }
     }
+    // P3B.2.4: a Boolean result is a persistent Part. Its UUID is minted once
+    // with the validated candidate and travels inside the command state, so
+    // Undo, Redo, Save and Open keep one identity, and the Active Part follows
+    // the approved Boolean policy instead of being dropped with its operand.
+    static void identityAndActivePart() {
+        {
+            // Result identity survives three Undo/Redo cycles and Save/Open.
+            Fixture f; auto& v=*f.viewport; overlap(f);
+            require(v.applyBoolean(Op::Unite,{0,1}),"Unite for the identity fixture failed");
+            const auto resultId=v.boxes_[2].persistentId;
+            require(!resultId.isEmpty(),"Boolean result has no persistent UUID");
+            require(v.partId(2)==resultId,"live Boolean result lost its recorded UUID");
+            for(int cycle=0;cycle<3;++cycle) {
+                v.undoPull();
+                require(v.boxes_[2].persistentId==resultId,"Boolean Undo discarded the result identity");
+                v.redoPull();
+                require(v.partId(2)==resultId,"Boolean Redo regenerated a different result UUID");
+            }
+            for(size_t i=0;i<v.boxes_.size();++i) if(v.isPartActive(i)&&i!=2)
+                require(v.boxes_[i].persistentId!=resultId,"Boolean result duplicates an operand identity");
+            require(v.setActivePart(resultId),"Boolean result cannot become the Active Part");
+            NativeDocumentSnapshot snapshot;
+            require(v.exportDocumentSnapshot(snapshot),"Boolean identity snapshot failed");
+            require(snapshot.parts.size()==1 && snapshot.parts.front().id==resultId,
+                    "Save replaced the Boolean UUID with a slot id");
+            require(snapshot.activePartId==resultId,"Save lost the Active Part of the Boolean result");
+            QString error;
+            require(v.importDocumentSnapshot(snapshot,error),"reopening the Boolean snapshot failed");
+            require(v.partId(0)==resultId,"Open changed the Boolean result identity");
+            require(v.activePartId()==resultId,"Open lost the Active Part of the Boolean result");
+            require(active(v)==1,"Open restored a consumed operand");
+        }
+        {
+            // Consumed Active target transfers to the result.
+            Fixture f; auto& v=*f.viewport; overlap(f);
+            const auto targetId=v.partId(0);
+            require(v.setActivePart(targetId),"Active target fixture failed");
+            require(v.applyBoolean(Op::Subtract,{0,1},0),"Subtract fixture failed");
+            const auto resultId=v.partId(2);
+            require(v.activePartId()==resultId,"consumed Active target did not transfer to the result");
+            require(f.row(2) && !f.row(2)->isHidden() && f.row(0)->isHidden() && f.row(1)->isHidden(),
+                    "browser did not follow the Active result");
+            v.undoPull();
+            require(v.activePartId()==targetId,"Boolean Undo did not restore the exact previous Active Part");
+            require(!v.isPartActive(2)&&v.partId(0)==targetId,"Boolean Undo did not restore the target identity");
+            v.redoPull();
+            require(v.activePartId()==resultId,"Boolean Redo did not restore the post-operation Active Part");
+            require(v.partId(2)==resultId,"Boolean Redo lost the result identity");
+        }
+        {
+            // Consumed Active tool transfers to the result.
+            Fixture f; auto& v=*f.viewport; overlap(f);
+            require(v.setActivePart(v.partId(1)),"Active tool fixture failed");
+            require(v.applyBoolean(Op::Subtract,{0,1},0),"Subtract fixture failed");
+            require(v.activePartId()==v.partId(2),"consumed Active tool did not transfer to the result");
+        }
+        {
+            // Keep Tools: the Active tool survives and stays the Active Part.
+            Fixture f; auto& v=*f.viewport; overlap(f);
+            const auto toolId=v.partId(1);
+            require(v.setActivePart(toolId),"Keep Tools fixture failed");
+            require(v.applyBoolean(Op::Unite,{0,1},std::nullopt,true),"Keep Tools Unite failed");
+            require(v.isPartActive(1)&&v.partId(1)==toolId,"Keep Tools consumed the tool");
+            require(v.activePartId()==toolId,"Keep Tools hijacked the surviving Active Part");
+            v.undoPull();
+            require(v.activePartId()==toolId&&v.partId(1)==toolId,"Keep Tools Undo changed the Active Part");
+        }
+        {
+            // An unrelated surviving Active Part is never replaced.
+            Fixture f; auto& v=*f.viewport; overlap(f);
+            v.addBox(); v.applyBoxBounds(2,{500,500,500},{600,600,600});
+            const auto bystander=v.partId(2);
+            require(v.setActivePart(bystander),"bystander fixture failed");
+            require(v.applyBoolean(Op::Unite,{0,1}),"Unite with a bystander failed");
+            require(v.activePartId()==bystander,"Boolean replaced an unrelated Active Part");
+            require(v.isPartActive(2)&&v.partId(2)==bystander,"bystander identity changed");
+            v.undoPull();
+            require(v.activePartId()==bystander,"Boolean Undo lost the unrelated Active Part");
+        }
+        {
+            // No Active Part before the operation: none is introduced.
+            Fixture f; auto& v=*f.viewport; overlap(f);
+            require(v.activePartId().isEmpty(),"fixture started with an Active Part");
+            require(v.applyBoolean(Op::Unite,{0,1}),"Unite fixture failed");
+            require(v.activePartId().isEmpty(),"Boolean introduced an unsolicited Active Part");
+        }
+        {
+            // Refused and cancelled Booleans leave Active Part and document alone.
+            Fixture f; auto& v=*f.viewport; overlap(f);
+            v.addBox(); v.applyBoxBounds(2,{500,500,500},{600,600,600});
+            const auto targetId=v.partId(0);
+            require(v.setActivePart(targetId),"refusal fixture failed");
+            require(!v.applyBoolean(Op::Subtract,{0,2},0),"disjoint Subtract was accepted");
+            require(v.activePartId()==targetId,"refused Boolean changed the Active Part");
+            require(active(v)==3&&v.undoStack_.empty(),"refused Boolean mutated the document");
+            v.selectParts({0,1}); v.uniteSelectedParts();
+            require(v.previewBooleanSession(),"interactive preview failed");
+            require(v.setActivePart(v.partId(1)),"mid-session Active Part change failed");
+            const auto previewActive=v.activePartId();
+            v.cancelCommandSession();
+            require(v.activePartId()==previewActive,"cancelled Boolean changed the Active Part");
+            require(active(v)==3&&v.undoStack_.empty(),"cancelled Boolean mutated the document");
+        }
+    }
     static void run() {
         uniteSeams(); cavityResult(); booleanSessions(); basicOperations(); selectionAndDialog(); transformedOperands(); allPrimitives();
-        failuresAndHistory(); generalBRepOperands(); hiddenAndMixedUndo(); sessionBrowserAndBoolean();
+        failuresAndHistory(); generalBRepOperands(); hiddenAndMixedUndo(); sessionBrowserAndBoolean(); identityAndActivePart();
     }
 };
 
