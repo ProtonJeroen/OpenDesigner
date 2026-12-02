@@ -295,6 +295,14 @@ Fedora KDE/Wayland environment only**, so no further Rotate Face work is authori
    for latency, the F2.9G.5A GUI round) and CI on OCCT 7.6.3 is read back. Reuse stays limited to
    the spline Move Face route: analytic Move Face and Delete Face keep their table-less coverage path
    by design, pinned by `move-face-correspondence-scope`;
+(3b) **P3B.2.4 source-independent corrective implementation** on branch
+`fix/v0.5.7-p3b24-source-independent-reconstruction` from `39702ce`: shared
+`planarParametricNormal`, `planarMaterialSide` and `canonicalizeCylindricalCarriers` in
+`src/BRepReconstruction.h`/`.cpp`, widened `stackedCylindricalSeams`, Boolean result UUID and
+Active Part policy in `src/BooleanOperations.cpp` and `CadViewport.h`, three new
+`move-face-*` legs plus extended `boolean-operations` coverage. Local suite 188/188 on OCCT
+7.9.3; CI on OCCT 7.6.3 and the physical round are pending, so **P3B.2.4 and P3B stay unchecked**
+(see `docs/LOCAL_AI_PROGRESS.md` section 23 and the P3B.2.4 record in `docs/ROADMAP.md`);
 (4) the **functional expansion of Move / Rotate / Delete
 Face** listed in `docs/ROADMAP.md`, which the matrix pins as concrete refusal boundaries (cylindrical
 walls carrying circular Fillets, elliptical caps, toroidal blend transitions without a certified

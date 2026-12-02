@@ -2363,3 +2363,297 @@ the same branch pinning those measured counts (and documenting them in
 the P3B box be checked. Do not start spline-hole implementation, unrelated geometry fixes or
 v0.5.8 work.
 
+## 22. PR #87 P3B.2.4 Revolutions investigation (2026-12-02, investigation only; no production change)
+
+Snapshot: worktree `/home/Jeroen/OpenDesigner-develop`, branch `test/v0.5.7-p3b-correspondence-signoff`,
+HEAD `39702ce`, `origin/develop` tip `5ad48c6`. OCCT 7.9.3 / Qt 6.11.2 / Fedora 45. Every claim below
+was produced by executing the recorded commands in this session; nothing was inferred from a handover.
+No production file, test, `CMakeLists.txt` or private `.odc` was modified (`git status --porcelain src/
+tests/ CMakeLists.txt` empty; `revolveFail.odc` untouched, sha256 `21517e7f…` identical to the copy
+`/tmp/p3b24/revolveFail-copy.odc`).
+
+### 22.1 Task objective and completion status
+
+Manual acceptance of PR #87 failed at P3B.2.4 (Revolutions). Two geometrically equivalent tubes
+(outer dia 60, inner dia 40, height 30, Move Face +10): the Boolean tube moves correctly, the
+Revolve-360° tube refuses one planar end cap and shows a circumferential edge on the wall after a
+Move Face. The maintainer also rediscovered the Active Part defect during Booleans. This task was
+investigation only: root causes, affected files, coverage gaps, proposed fixes and implementation
+order, with the Active Part track kept separate. **Complete as an investigation; no fix applied; the
+proposed fixes await explicit user approval.**
+
+### 22.2 Q1 — why one planar end cap cannot be moved (root cause, confirmed)
+
+The codebase derives a signed planar normal as `BRepAdaptor_Surface(face).Plane().Axis().Direction()`,
+reversed when the face is `TopAbs_REVERSED`. That ignores the planar support frame's handedness.
+`BRepPrimAPI_MakeRevol` emits one cap with a **left-handed `gp_Pln` frame** (`Direct()==0`, xDir negated),
+so the parametrisation normal (du×dv) is the negative of the support axis
+(`paramNormalDotSupportAxis=-1.000`) and the derived normal points **into the material**.
+
+Evidence (harness `/tmp/p3b24/diag`, output `/tmp/p3b24/synth.txt` and `/tmp/p3b24/doc.txt`):
+- Synthetic A (revolve tube r 20–30, z 0–30, expected volume 47123.889804): bottom cap z=0
+  `direct=0 xDir=(-1,0,0) ori=FWD` → code normal +Z (inward) → `movePlanarLocal` refuses
+  "Local planar reconstruction refused: the sweep meets other material or crosses a material
+  boundary; contact-changing edits need a separate certificate."; `movePlanarPreservingExterior`
+  status=1 code=5 "Current rim supports do not bound the cylindrical void in both axial
+  directions."; `MoveFaceGeometry::move` refuses "Reconstruction lost an original support or
+  introduced an unintended transition surface…". The top cap z=30 (`direct=1`) is accepted and
+  yields a clean 4-face result (height 40, single bore band).
+- Document child 1 "Revolve 1": face 5 (Plane y=63) `direct=0 xDir=(-1,0,0) ori=REV` → identical
+  refusal; face 2 (Plane y=−107.75) `direct=1 ori=REV` → accepted (5 faces, height 180.75, bore
+  unified into one band, outer wall still split).
+- Corrected orientation audit: **every** face of synthetic A, B, C, D and both document parts is
+  OUTWARD-CONSISTENT when the normal is taken from du×dv plus the orientation flag. The earlier
+  "INCONSISTENT" readings were an artifact of the codebase-style normal computation, not a real
+  orientation defect. Cylinders are already immune: `cylinderMaterialSide`
+  (`src/BRepReconstruction.cpp:250-256`) uses du×dv + orientation (F2.9G.5A).
+
+Flawed signed-planar-normal sites: `src/MoveFaceGeometry.cpp:92-93` (`planarReference`, feeds the
+whole command/preview/commit pipeline), `src/BRepReconstruction.cpp:279-280` (`planPlanarSweep` →
+sweep delta), `src/BRepReconstruction.cpp:189-190` (`preflightPlanarSpline` → `splineExtrusion`),
+`src/BRepInvariantExtrusion.cpp:33-35` (elliptical-cap route). Sign-insensitive:
+`src/BRepReconstruction.cpp:895-896`, `:84,:93,:291,:292`, `src/CylindricalMoveGeometry.cpp:135,:231,:433`.
+Unchecked presentation/selection sites: `src/CadViewport.cpp:1185,1342,1903,2067,2110,3158`.
+
+### 22.3 Q2 — the circumferential edge: real topology, two independent blockers
+
+Document child 1 "Revolve 1" (marker `OpenDesigner.PartId.v1:9dceb8e8-48ca-4ef7-be96-de38db8ff0af`):
+1 solid / 1 shell / **5 faces** / 8 edges, `BRepCheck` valid, all tolerances 1.000e-07,
+`withinTolerance(1e-6)` yes, singleSolid/closedShells/manifold yes, volume 964130.877867, area
+109673.596439. Faces 3 and 4 are **stacked bands on one analytic cylinder** (r=55.65, collinear axes,
+opposite axis directions, locations y=−29.75 and y=63) sharing circular edge 6 at y=−29.75 = the
+revolve axis origin. So: split cylindrical faces — not overlapping faces, not duplicate solids, not
+invalid topology, not a presentation defect. `src/CadViewport.cpp:3360` deliberately draws generic
+face boundaries including seams and tangent joins, so the edge is shown as-is.
+
+Origin of the split: `src/SketchProfileRevolution.cpp:82` sweeps one profile face with
+`BRepPrimAPI_MakeRevol(face, axis, angle, true)`; a vertex on the profile's axial edge yields one
+swept band per segment. Synthetic D (profile with a vertex on the outer axial edge) reproduces it:
+5 faces, two r=30 bands sharing a circle at z=15, and Move Face on the top cap grows only the upper
+band (area 2827.433 → 4712.389) while the seam survives — exactly the maintainer's symptom.
+
+Two blockers keep the seam alive, proven separately:
+- **Scoping.** `stackedCylinderSeams` (`src/BRepReconstruction.cpp:438-473`) only releases a seam
+  lying in the moved face's original plane (`plane.Distance(circle.Location())>1.e-6` → continue),
+  and `finishLocal` line 423 returns `certify(nullptr)` when the detector is empty. A pre-existing
+  same-carrier seam elsewhere on the wall is therefore never merged. The `unifyProbe` on the synthetic
+  D result shows the merge is available but never attempted: with no pins at all
+  `ShapeUpgrade_UnifySameDomain` takes faces 5 → 4, cylindrical 3 → 2, volume equivalent.
+- **Carrier convention.** `/tmp/p3b24/unify2` (standalone OCCT 7.9.3 experiment): same axis direction
+  with different locations → cylindrical 2 → 1 (merged); identical carrier → 2 → 1 (merged);
+  **opposite axis directions → 2 → 2 (not merged)**, even with zero pins and both `SafeInputMode`
+  settings. The document's bands are exactly the opposite-axis convention, so F2.9G.5's
+  `normalize` (`src/BRepReconstruction.cpp:475-525`) silently falls back to the split-retaining copy
+  at lines 515-525. Synthetic B's Boolean tube shows the same end state (2 bore bands, r=20, axes
+  +Z at z=0 and −Z at z=30) with the detector verdict RELEASED, confirming the unifier — not the
+  detector — is the failing stage there.
+
+### 22.4 Q3 — why Revolve and Boolean tubes behave differently
+
+Geometry is equivalent: both 1 solid / 1 shell / 4 faces / 6 edges, identical volume, area and
+occupancy probes, `BOPAlgo_ArgumentAnalyzer` HasErrors=0 HasFaulty=0, all tolerances 1e-7. Only the
+carrier conventions differ: Revolve emits left-handed plane frames and axis-flipped cylinder carriers
+(bore axis −Z at z=30, both caps FORWARD); Boolean plus `normalizeBooleanResult` emits +Z carriers with
+REVERSED flags. The planar-normal idiom is correct for the Boolean convention and wrong for the
+Revolve convention.
+
+### 22.5 Q4 — coverage gaps in the source-independence matrix
+
+`tests/SourceIndependenceTest.cpp:1092-1168` (leg 4 "revolutions", 9 cells / 9 accept / 0 refuse /
+150 checks) builds a 4-edge rectangular profile revolved 360° about a sketch `InfiniteLine`, then
+`compare()`s it against a Boolean tube and moves **only** `extremeFace(shape, gp_Dir(0,1,0))` — one
+cap. Not covered: (a) a profile with a vertex on the axial edge, so no stacked same-carrier wall
+seam is ever produced; (b) the other end cap, so the left-handed-frame refusal is never exercised;
+(c) any assertion on planar frame handedness or normal-vs-occupancy agreement; (d) any wall-band
+census forbidding a surviving same-carrier seam; (e) Move Face directions that push a band across an
+existing seam. `tests/ActivePartSessionTest.cpp` has **no Boolean coverage at all**, and
+`docs/ACTIVE_PART.md` never mentions Boolean.
+
+### 22.6 Q5 — the defects pre-date PR #87
+
+`git diff --stat origin/develop -- src/ CMakeLists.txt tests/` → only `CMakeLists.txt` (+4) and
+`tests/MoveFaceTest.cpp` (+201); **`src/` is byte-identical to `5ad48c6`**. All defects above exist on
+`origin/develop` and are not regressions introduced by PR #87.
+
+### 22.7 Q6 — relation to the F2.9G.5 cylindrical seam work
+
+Same defect family as F2.9G.5/F2.9G.5A (stacked cylindrical seams on one analytic carrier), but the
+merge is scoped to the moved face's plane and depends on an OCCT unifier that cannot merge opposite-handed
+carriers. The cap refusal is a **new, separate** defect (planar frame handedness) not covered by the
+cylindrical `cylinderMaterialSide` fix.
+
+### 22.8 Q7 — Active Part during Boolean operations (separate track, reproduced)
+
+Reproduction `/tmp/p3b24/activepart_repro.cpp` (friend-name trick, linked against the existing
+`OpenDesignerSelectionContextTests` object set), run with `QT_QPA_PLATFORM=xcb DISPLAY=:0`:
+
+```
+after Boolean (target active) active='' changes=4 rawIds: 0=-/id 1=-/id 2=A/id 3=A/NOID
+setActivePart(original target id) -> 0
+result slot id='' setActivePart(result) -> 1        (trivially true: empty id == empty activePartId_)
+after Undo of Boolean        active='' changes=4 rawIds: 0=A/id 1=A/id 2=A/id 3=-/NOID
+slot0 id after undo='44be0f09-…' same=1
+```
+
+1. **The Boolean result part has no persistent identity.** `commitBooleanChange`
+   (`src/BooleanOperations.cpp:197-206`) pushes `command->resultState`, then
+   `announcePartCreated` (`src/BooleanOperations.cpp:36-42`) assigns a fresh UUID to `boxes_.back()`,
+   and `restoreBooleanChange(*command,true)` → `restore()` (`src/BooleanOperations.cpp:337-341`)
+   executes `boxes_[index] = state;` with the **unchanged** `change.resultState`, wiping that UUID.
+   Consequences: `partId(index)` returns empty, `setActivePart()` can never activate the result, and
+   identity-keyed persistence/selection cannot address it (Save/Open consequence read from
+   `src/BooleanOperations.cpp:399-402`, not executed here).
+2. **The Active Part is silently cleared by any Boolean that consumes it.** `restoreBooleanChange`
+   sets `boxes_[source].active=false` (`src/BooleanOperations.cpp:332-334`), `emit partsChanged()`
+   reaches `refreshActivePart()` (`src/CadViewport.cpp:228`), `partIndexForId` matches only active
+   slots (`src/CadViewport.cpp:3308-3312`) and `refreshActivePart` clears `activePartId_`
+   (`src/CadViewport.cpp:3338-3341`). No replacement Active Part is chosen.
+3. **Undo restores geometry, slots and UUIDs but not the Active Part** (`active=''` after
+   `undoPull()` while `slot0 id … same=1`).
+
+The "unrelated active part" leg of the repro returned `ok=0` because the earlier Boolean had already
+consumed slots 0 and 1 — correct behaviour, that leg proves nothing.
+
+### 22.9 Commands run in this session
+
+Diagnostic builds/runs (scratch only, `/tmp/p3b24`): the `g++ … diag.cpp` command recorded in
+`docs/LOCAL_AI_PROGRESS.md` §21-era notes, run as `SKIP_DOC=1 timeout 300 ./diag > synth.txt 2>&1`
+(synthetic A/B/C/D) and without `SKIP_DOC` (adds the ODC copy dump, `/tmp/p3b24/doc.txt`);
+`g++ … unify2.cpp` + `timeout 120 ./unify2`; `bash compile_repro.sh` + `bash link_repro.sh` +
+`QT_QPA_PLATFORM=xcb DISPLAY=:0 timeout 180 ./activepart_repro`. Timed re-runs at end of task: repro
+compile 2.279 s, repro link 0.419 s, diag compile 2.338 s (total 5.036 s). No repo build was needed
+(`src/` unchanged). **No CTest leg was run in this session** — nothing was claimed from CTest.
+
+### 22.10 Synthetic regression fixtures planned (no private document needed)
+
+1. `revolve-tube-vs-boolean-tube` (extend the revolutions leg): profile **with** a vertex on the axial
+   edge (synthetic D shape) plus the plain profile (synthetic A), each compared against the Boolean
+   tube; assert face count, wall-band census (no two cylindrical faces may share one analytic carrier
+   after any Move Face) and volume/area equivalence.
+2. **Both caps, both directions**: move each end cap +10 and −10 on each route; the current leg only
+   moves `extremeFace(...gp_Dir(0,1,0))`.
+3. `planar-frame-handedness`: assert for every planar face that the normal used by the code equals the
+   occupancy-outward normal (du×dv + orientation flag), and record `direct=`/`paramNormalDotSupportAxis=`
+   for the fixture so a left-handed frame cannot regress.
+4. `active-part-boolean-identity`: Boolean with the target active, with the tool active, with an
+   unrelated part active, plus Undo/Redo — assert the result part has a non-empty persistent id, that
+   the Active Part is either transferred to the result or explicitly re-activatable, and that Undo
+   restores the previous Active Part.
+
+### 22.11 Proposed fixes and recommended implementation order (awaiting approval)
+
+1. **P1, smallest blast radius:** make the planar normal occupancy-verified. Add a
+   `planarMaterialSide`-style helper next to `cylinderMaterialSide` in
+   `src/BRepReconstruction.cpp` (du×dv + orientation flag, cross-checked against
+   `BRepCertification::occupancy`), and route `src/MoveFaceGeometry.cpp:92-93`,
+   `src/BRepReconstruction.cpp:279-280`, `src/BRepReconstruction.cpp:189-190` and
+   `src/BRepInvariantExtrusion.cpp:33-35` through it. Fixes Q1 for both caps and both routes.
+2. **P1:** rebuild stacked cylindrical bands on a canonical carrier before unifying (same axis
+   direction and location), so `ShapeUpgrade_UnifySameDomain` can merge them; keep the existing
+   `validSolid && equivalent` gate and the split-retaining fallback. Fixes Q2 for the document's
+   opposite-axis convention.
+3. **P2:** widen `stackedCylinderSeams` scope from "seam in the moved face's plane" to "any seam on
+   the same analytic carrier that the edit does not move", so pre-existing wall seams are merged
+   instead of inherited. Land only after 2, and re-check the F2.9G.5 refusal boundaries.
+4. **P1 (separate track, independent of geometry):** stop wiping the result UUID — assign the UUID
+   into `command->resultState` before `restoreBooleanChange`, or re-apply it after the slot assignment
+   in `src/BooleanOperations.cpp`.
+5. **P2 (separate track):** decide and implement the Active Part policy for Booleans — transfer the
+   Active Part to the result when the consumed source was active, and restore it on Undo — then add
+   fixture 4.
+6. Only after 1-5 are accepted: extend the matrix legs, then re-run P3B.2.4 physical acceptance.
+
+Tolerances stay at 1e-6 / 1e-7 / 1e-8 / 1e-12; no test is weakened; PR #87 stays unmerged and P3B
+stays unchecked.
+
+### 22.12 Exact next recommended development step
+
+Ask the maintainer to approve fixes 1 and 4 first (they are the two that unblock P3B.2.4), then
+implement fix 1 on a fresh branch from `origin/develop` together with fixtures 2 and 3, run
+`ctest --test-dir build -R 'source-independence|move-face' -j2`, and implement fix 4 with fixture 4 on
+a separate branch so the Active Part change never mixes with geometry changes.
+
+
+---
+
+## 23. P3B.2.4 corrective implementation (2026-12-02, implemented and validated locally; physical acceptance pending)
+
+Snapshot: 2026-12-02, worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`fix/v0.5.7-p3b24-source-independent-reconstruction`, baseline commit `39702ce`
+(`origin/develop` = `5ad48c6`, PR #87 = `53eccb6` + `3f884c5`, unmerged). Sections 1-22 are
+preserved; this section records the corrective work that follows investigation section 22.
+Every command below was executed in this session and its output was read.
+
+### 23.1 Task objective and completion status
+
+All five corrective actions approved after the P3B.2.4 investigation are implemented and
+validated by automated tests: P1 planar material-side normals, P1 canonical cylindrical carrier
+reconstruction, P2 widened stacked-seam detection, P1 Boolean result persistent UUID, P2 Boolean
+Active Part policy. Implementation and automated validation: complete. Physical acceptance on
+Fedora KDE/Wayland: not performed, so P3B.2.4 stays unchecked and P3B is not complete.
+
+### 23.2 Root causes and corrections
+
+| Action | Root cause | Correction |
+| --- | --- | --- |
+| P1 planar normal | `face.normalFromParameter(0.5,0.5)` returns the support-frame normal, which is the negation of the parametrisation normal `du x dv` for a left-handed `gp_Pln`; four sites used it as a material-side direction | `BRepReconstruction::planarParametricNormal` (du x dv + `TopAbs_REVERSED`) and `planarMaterialSide` (occupancy cross-check through `BRepCertification::occupancy`, refuses when the two disagree); routed through `MoveFaceGeometry::planarReference`, `planPlanarSweep`, `preflightPlanarSpline`, `BRepInvariantExtrusion::normal` |
+| P1 stacked bands | `ShapeUpgrade_UnifySameDomain` cannot merge two `BRepBuilderAPI_MakeFace(gp_Cylinder,...)` bands whose axes are antiparallel, so a revolved wall stays split and the split is inherited by every later reconstruction | `BRepReconstruction::canonicalizeCylindricalCarriers`: certified union-find of abutting bands on one analytic carrier, rebuilt as one `gp_Cylinder` face per band, sewn at 1e-7, `MakeSolid` + `OrientClosedSolid`, then the existing unifier |
+| P2 seam scope | `stackedCylindricalSeams` only released seams at the moved face's own axial height, so a pre-existing wall seam was inherited | the predicate now releases any seam on a carrier parallel to the plane and at any axial height, still restricted to the reconstruction neighbourhood |
+| P1 Boolean UUID | `restoreBooleanChange` overwrote the UUID that `announcePartCreated` had minted with the empty-id `resultState`, so `exportDocumentSnapshot` fell back to `slot-%1` | `calculateBoolean` mints the result UUID into the authoritative command state; `restoreBooleanChange` installs it |
+| P2 Active Part | Booleans never touched `activePartId_`, so an active operand lost its identity and the result was never active | `BooleanChange` carries `activePartBefore`/`activePartAfter`; `CadViewport::booleanActivePartAfter` implements the policy; `commitBooleanChange` captures the pre-mutation id; `restoreBooleanChange` restores after/before after `partsChanged()` |
+
+### 23.3 Files changed
+
+- `src/BRepReconstruction.h` / `.cpp` - three new shared helpers, canonicalisation stage in
+  `normalize`, widened seam predicate.
+- `src/MoveFaceGeometry.cpp`, `src/BRepInvariantExtrusion.cpp` - signed-normal call sites.
+- `src/BooleanOperations.cpp`, `src/CadViewport.h` - result UUID and Active Part policy.
+- `tests/MoveFaceTest.cpp`, `tests/BooleanOperationsTest.cpp`, `tests/SourceIndependenceTest.cpp`,
+  `CMakeLists.txt` - three new test legs plus Boolean identity coverage.
+- `docs/SHARED_BREP_RECONSTRUCTION.md`, `docs/ACTIVE_PART.md`, `docs/FAST_DIRECT_MODELING.md`,
+  `docs/ROADMAP.md`, `AGENTS.md`, `CLAUDE.md`, this file, `docs/LOCAL_AI_TASK_TIMES.csv`.
+
+### 23.4 Commands and results (all executed)
+
+```
+cmake --build build -j4                                  # 202 s, exit 0, 145/145 targets
+xvfb-run -a ./build/OpenDesignerMoveFaceTests --revolve-tube-source-independence   # PASS 4.675 s
+xvfb-run -a ./build/OpenDesignerMoveFaceTests --planar-frame-handedness            # PASS 3.142 s
+xvfb-run -a ./build/OpenDesignerMoveFaceTests --stacked-cylindrical-carrier        # PASS 3.337 s
+xvfb-run -a ./build/OpenDesignerSourceIndependenceTests --si-revolutions           # exit 0, 10.382 s, 0 FAIL
+xvfb-run -a ./build/OpenDesignerBooleanOperationsTests                          # exit 0, 16.987 s
+xvfb-run -a ./build/OpenDesignerSelectionContextTests --active-part              # exit 0
+xvfb-run -a ctest --test-dir build -j2                   # 188/188 passed, 136.9 s, 0 failures
+```
+
+Baseline proof, obtained by restoring `git show HEAD:` copies of the four reconstruction files
+(and separately of `BooleanOperations.cpp` + `CadViewport.h`) into a scratch worktree state and
+rebuilding: the matrix leg fails with 7 FAILs including
+`Revolve Move Face -axis cap -10 mm ... preview` and
+`unnecessary stacked cylindrical band survives Move Face reconstruction`, and
+`OpenDesignerBooleanOperationsTests` fails with `Boolean result has no persistent UUID`.
+The fixed tree passes both. The private `revolveFail.odc` was never opened by a test and never
+entered Git.
+
+### 23.5 Remaining problems and known limitations
+
+1. The canonical carrier rebuild has only been executed on OCCT 7.9.3. CI (OCCT 7.6.3) has not
+   run this branch. The 7.6.3 `IntUnifyFaces` hang gate still protects the unifier, and the
+   canonicaliser is certified (validSolid, single solid, manifold, 1e-6 deviation, 1e-8 area,
+   `equivalent`, strict face-count reduction) with the input untouched on refusal, but a 7.6.3
+   refusal would leave the band split and must be reported, not hidden.
+2. `CadViewport.cpp` keeps its own planar normal calculations. The selection/preview sites were
+   audited and left alone; the `:1005`/`:1041`/`:1077` extrusion-direction sites were not proven
+   wrong and were not changed.
+3. Revolve creation still produces the stacked bands; only the shared reconstruction normalises
+   them. A creation-time normalisation is a possible follow-up, not a substitute.
+4. D3 (mixed-DPI multi-monitor) and the pre-existing malformed CSV row are out of scope.
+5. Physical acceptance (Fedora KDE/Wayland, HiDPI, Save/Open round trip in the GUI) is not done.
+
+### 23.6 Exact next recommended development step
+
+Push `fix/v0.5.7-p3b24-source-independent-reconstruction` only after the maintainer has read the
+implementation report, open the PR against `develop`, and let CI prove the canonicaliser on OCCT
+7.6.3. In parallel, run the P3B.2.4 physical acceptance checklist on DellJV against the built
+binary. If CI shows a 7.6.3 refusal, gate the canonicaliser on the version and record the
+limitation instead of relaxing any tolerance.

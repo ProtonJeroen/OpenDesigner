@@ -1443,6 +1443,68 @@ regression with a temporary copy of the private `.odc` file. **P3B stays uncheck
 the maintainer completes that round. D3 mixed-DPI multi-monitor, SpaceNavigator, the opt-in
 framebuffer leg, Windows `WNT_Window` and macOS remain open.
 
+### P3B.2.4 corrective implementation (2026-12-02, implemented and locally validated; physical acceptance pending)
+
+**What this step is.** Corrective implementation of the five actions approved after the
+PR #87 P3B.2.4 Revolutions investigation, on branch
+`fix/v0.5.7-p3b24-source-independent-reconstruction` from `39702ce` (`origin/develop`
+`5ad48c6`). PR #87 `53eccb6` stays unmerged, no PR was created, and **P3B stays unchecked**:
+this record closes no acceptance gate, it only records that the reported defects have
+automated evidence of correction.
+
+**Root causes corrected.** (1) `BRepPrimAPI_MakeRevol` emits one planar cap with a
+left-handed `gp_Pln` frame, so the `Plane().Axis().Direction()` idiom returns the negation
+of the parametrisation normal `du x dv`; Move Face then read an inward material side and
+refused that cap. (2) A revolved wall can be two stacked cylindrical bands on one analytic
+carrier with antiparallel axes, and `ShapeUpgrade_UnifySameDomain` cannot merge them, so the
+unnecessary circumferential edge survived every later reconstruction. (3) `stackedCylindricalSeams`
+only released seams at the moved face's own axial height. (4) `restoreBooleanChange` overwrote
+the UUID that `announcePartCreated` had minted, so the Boolean result part persisted as
+`slot-%1`. (5) Booleans never touched `activePartId_`.
+
+**Shared mechanisms added** (`src/BRepReconstruction.h`/`.cpp`, no Revolve-specific path):
+`planarParametricNormal` (du x dv plus `TopAbs_REVERSED`), `planarMaterialSide` (occupancy
+cross-check through `BRepCertification::occupancy`, refuses when frame and occupancy disagree)
+and `canonicalizeCylindricalCarriers` (certified union-find of abutting bands on one
+`gp_Cylinder`, rebuilt band by band, sewn at 1e-7, `MakeSolid` + `OrientClosedSolid`, then the
+existing unifier; refuses and leaves the input untouched unless validSolid, single solid,
+manifold, 1e-6 deviation, 1e-8 area, `equivalent` and a strict face-count reduction all hold).
+Call sites corrected: `MoveFaceGeometry::planarReference`, `planPlanarSweep`,
+`preflightPlanarSpline`, `BRepInvariantExtrusion::normal`. The canonicalisation stage runs
+ungated in `normalize`; the `stackedCylinderSeams` release stays gated at
+`OCC_VERSION_HEX >= 0x070900`, and the 7.6.3 `IntUnifyFaces` hang gate still protects the
+unifier rather than the certified rebuild. Boolean identity and Active Part policy live in
+`src/BooleanOperations.cpp` and `CadViewport::booleanActivePartAfter`, on a separate track.
+
+**New regression legs** (`tests/MoveFaceTest.cpp`, `tests/SourceIndependenceTest.cpp`,
+`tests/BooleanOperationsTest.cpp`, registered in `CMakeLists.txt`):
+
+| Leg | Contract |
+| --- | --- |
+| `move-face-revolve-tube-source-independence` | Revolve-360 tube and Boolean-cut tube of identical dimensions: both planar caps, +10 and -10 mm, translated and rotated placements, material-side direction proven by occupancy, and a third revolve route whose premise is two 60 mm cylindrical bands and whose conclusion is one outer plus one inner band after Move Face. |
+| `move-face-planar-frame-handedness` | Right-handed and left-handed `gp_Pln` frames agree on one parametrisation normal and one certified material side, on inner and outer boundaries, with `paramNormalDotSupportAxis` recorded. |
+| `move-face-stacked-cylindrical-carrier` | Same-direction, opposite-direction and different-origin bands merge; seams outside the moved-face plane release; holes, multiple bands and the F2.9G.5 obround reach the expected continuous band count; different radii, non-collinear axes and disconnected bands stay refused. |
+| `boolean-operations` (extended) | Result part carries a non-empty persistent UUID that survives three Undo/Redo cycles and Save/Open, and the Active Part policy holds for consumed target, consumed tool, retained operand, unrelated bystander, no active part, refused and cancelled sessions. |
+
+**Local validation.** Full build 145/145 targets (202 s, exit 0) and complete local suite
+**188/188 PASS, 0 failed, 0 skipped** in **136.9 s** on OCCT 7.9.3 / Qt 6.11.2 under Xvfb
+(190 names register in `CMakeLists.txt`, 188 locally). Baseline proof by restoring
+`git show HEAD:` copies of the changed sources and rebuilding: the revolutions matrix leg
+failed with 7 FAILs including the revolve cap refusal and "unnecessary stacked cylindrical
+band survives Move Face reconstruction", and `OpenDesignerBooleanOperationsTests` failed with
+"Boolean result has no persistent UUID"; both pass on the fixed tree. Tolerances stay at
+1e-6 / 1e-7 / 1e-8 / 1e-12, no assertion was weakened, and no seam is hidden by rendering,
+selection or display filtering.
+
+**Not yet closed.** CI on OCCT 7.6.3 has not run this branch, so the canonical carrier
+rebuild is unverified there and a 7.6.3 refusal would have to be reported rather than
+hidden. The physical round is not done: Revolve tube both caps, Move Face +10 and -10 mm,
+the F2.9G.5 obround with two holes, removal of the circumferential edge, Boolean-created
+equivalents, Boolean Active Part, Undo/Redo, Save/Open, normal and HiDPI scaling, preview
+versus committed geometry. **P3B.2.4 stays unchecked and P3B stays unchecked** until the
+maintainer completes that round. D3 mixed-DPI multi-monitor, SpaceNavigator, the opt-in
+framebuffer leg, Windows `WNT_Window` and macOS remain open.
+
 ### Functional expansion of Move / Rotate / Delete Face
 
 
