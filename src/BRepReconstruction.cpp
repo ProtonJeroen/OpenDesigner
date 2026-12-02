@@ -21,11 +21,17 @@
 #include <Bnd_Box.hxx>
 #include <BRepTools.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
+#include <BRepBuilderAPI_Sewing.hxx>
+#include <BRepBuilderAPI_MakeSolid.hxx>
+#include <BRepClass_FaceClassifier.hxx>
+#include <BRepLib.hxx>
+#include <TopTools_ListIteratorOfListOfShape.hxx>
 #include <BRepGProp.hxx>
 #include <BRep_Tool.hxx>
 #include <TopExp.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
+#include <TopTools_ListOfShape.hxx>
 #include <BRepTools_History.hxx>
 #include <GProp_GProps.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
@@ -41,6 +47,10 @@
 #include <BRepAdaptor_Curve.hxx>
 #include <gp_Lin.hxx>
 #include <cmath>
+#include <functional>
+#include <map>
+#include <numeric>
+#include <numbers>
 
 namespace {
 TopTools_ListOfShape singleton(const TopoDS_Shape& shape) {
@@ -187,8 +197,8 @@ bool BRepReconstruction::preflightPlanarSpline(const TopoDS_Shape& source,const 
         if(BRepAdaptor_Surface(local.target).GetType()!=GeomAbs_Plane) {
             error=QStringLiteral("Spline Move requires a planar cap.");return false;
         }
-        auto normal=BRepAdaptor_Surface(local.target).Plane().Axis().Direction();
-        if(local.target.Orientation()==TopAbs_REVERSED)normal.Reverse();
+        gp_Dir normal;
+        if(!planarMaterialSide(local.target,local.solid,normal,error))return false;
         splineExtrusion(local,normal,false);return true;
     } catch(const Standard_Failure& failure) {error=QString::fromUtf8(failure.GetMessageString());return false;}
 }
@@ -257,6 +267,253 @@ double cylinderMaterialSide(const TopoDS_Face& face) {
 }
 QString planarRefusal(const QString& reason) {return QStringLiteral("Local planar reconstruction refused: ")+reason;}
 }
+
+// P3B.2.4: the parametrisation normal of a planar Face. A left-handed gp_Pln
+// support frame (Revolve caps) has Axis() pointing the other way, so du x dv
+// is the only source-independent derivation.
+gp_Dir BRepReconstruction::planarParametricNormal(const TopoDS_Face& face) {
+    const BRepAdaptor_Surface surface(face);
+    gp_Pnt point; gp_Vec du, dv;
+    surface.D1((surface.FirstUParameter()+surface.LastUParameter())/2.,
+               (surface.FirstVParameter()+surface.LastVParameter())/2., point, du, dv);
+    gp_Vec normal=du.Crossed(dv);
+    if(face.Orientation()==TopAbs_REVERSED) normal.Reverse();
+    if(normal.SquareMagnitude()<=1.e-24) {
+        // Degenerate derivatives: fall back to the support frame, which is the
+        // only remaining evidence of the surface normal.
+        gp_Dir fallback=surface.Plane().Axis().Direction();
+        if(face.Orientation()==TopAbs_REVERSED) fallback.Reverse();
+        return fallback;
+    }
+    return gp_Dir(normal);
+}
+bool BRepReconstruction::planarMaterialSide(const TopoDS_Face& face,const TopoDS_Shape& solid,
+                                            gp_Dir& normal,QString& error) {
+    error.clear();
+    if(face.IsNull()||solid.IsNull()||BRepAdaptor_Surface(face).GetType()!=GeomAbs_Plane) {
+        error=planarRefusal(QStringLiteral("Planar material side needs one planar face of the solid."));return false;
+    }
+    const gp_Dir derived=planarParametricNormal(face);
+    normal=derived;
+    // Occupancy cross-check. The sample must lie strictly inside the TRIMMED
+    // region: the face centroid of an annulus lies in its hole, and a point on
+    // the support surface outside the wires gives no material evidence, so the
+    // UV grid is scanned and each candidate is accepted only when both probes
+    // agree (OUT beyond the material, IN inside it).
+    const BRepAdaptor_Surface surface(face);
+    const double u0=surface.FirstUParameter(),u1=surface.LastUParameter();
+    const double v0=surface.FirstVParameter(),v1=surface.LastVParameter();
+    Bnd_Box bounds; BRepBndLib::Add(solid,bounds);
+    double xmin=0,ymin=0,zmin=0,xmax=0,ymax=0,zmax=0;
+    bounds.Get(xmin,ymin,zmin,xmax,ymax,zmax);
+    const double diagonal=std::sqrt(std::pow(xmax-xmin,2)+std::pow(ymax-ymin,2)
+                                    +std::pow(zmax-zmin,2));
+    const double delta=std::max(1.e-9,1.e-6*diagonal);
+    auto votesFor=[&](const gp_Dir& direction) {
+        for(int i=1;i<=9;++i) for(int j=1;j<=9;++j) {
+            const auto point=surface.Value(u0+(u1-u0)*i/10.,v0+(v1-v0)*j/10.);
+            const auto plus=BRepCertification::occupancy(solid,point.Translated(gp_Vec(direction)*delta),1.e-9);
+            const auto minus=BRepCertification::occupancy(solid,point.Translated(-gp_Vec(direction)*delta),1.e-9);
+            if(plus==TopAbs_OUT&&minus==TopAbs_IN) return true;
+        }
+        return false;
+    };
+    if(votesFor(derived)) return true;
+    if(votesFor(derived.Reversed())) {
+        error=planarRefusal(QStringLiteral("the selected planar face orientation contradicts the solid material side."));
+        return false;
+    }
+    error=planarRefusal(QStringLiteral("the selected planar face could not be probed on its material side."));
+    return false;
+}
+namespace {
+// Angle of a point about the canonical carrier's axis, measured from its XAxis.
+double carrierAngle(const gp_Cylinder& carrier,const gp_Pnt& point) {
+    const gp_Vec radial(point.XYZ()-carrier.Location().XYZ());
+    const gp_Vec axis(carrier.Axis().Direction());
+    const gp_Vec perpendicular=radial-axis*radial.Dot(axis);
+    return std::atan2(perpendicular.Dot(gp_Vec(carrier.YAxis().Direction())),
+                      perpendicular.Dot(gp_Vec(carrier.XAxis().Direction())));
+}
+// Own-surface point at (u,v): gp_Cylinder is a primitive without Value(u,v).
+gp_Pnt carrierPoint(const gp_Cylinder& carrier,double u,double v) {
+    const gp_XYZ xyz=carrier.Location().XYZ()
+        +(v*gp_Vec(carrier.Axis().Direction())).XYZ()
+        +(carrier.Radius()*(std::cos(u)*gp_Vec(carrier.XAxis().Direction())
+                           +std::sin(u)*gp_Vec(carrier.YAxis().Direction()))).XYZ();
+    return gp_Pnt(xyz);
+}
+}
+// P3B.2.4 canonical cylindrical carriers, see the header for the policy.
+bool BRepReconstruction::canonicalizeCylindricalCarriers(const TopoDS_Shape& shape,
+                                                        TopoDS_Shape& canonical) {
+    canonical=shape;
+    if(shape.IsNull()) return false;
+    struct Band { TopoDS_Face face; gp_Cylinder carrier; double u0,u1,v0,v1,side; };
+    std::vector<Band> bands;
+    for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
+        const auto face=TopoDS::Face(it.Current());
+        const BRepAdaptor_Surface surface(face);
+        if(surface.GetType()!=GeomAbs_Cylinder) continue;
+        double u0,u1,v0,v1; BRepTools::UVBounds(face,u0,u1,v0,v1);
+        if(!(std::isfinite(u0)&&std::isfinite(u1)&&std::isfinite(v0)&&std::isfinite(v1))) continue;
+        bands.push_back({face,surface.Cylinder(),u0,u1,v0,v1,cylinderMaterialSide(face)});
+    }
+    if(bands.size()<2) return false;
+    // One analytic carrier: equal radius, parallel or antiparallel axes, collinear
+    // origins. Axis SIGN is ignored on purpose (F2.9G.5A, Revolve, Fuse).
+    const auto sameCarrier=[&](const Band& a,const Band& b) {
+        const double scale=std::max({1.,std::abs(a.carrier.Radius()),std::abs(b.carrier.Radius()),
+            std::abs(a.carrier.Location().X()),std::abs(a.carrier.Location().Y()),std::abs(a.carrier.Location().Z()),
+            std::abs(b.carrier.Location().X()),std::abs(b.carrier.Location().Y()),std::abs(b.carrier.Location().Z())});
+        const gp_Vec da(a.carrier.Axis().Direction()),db(b.carrier.Axis().Direction());
+        if(std::abs(std::abs(da.Dot(db))-1.)>1.e-9) return false;
+        if(gp_Vec(b.carrier.Location().XYZ()-a.carrier.Location().XYZ()).Crossed(da).Magnitude()>1.e-7*scale) return false;
+        return std::abs(a.carrier.Radius()-b.carrier.Radius())<=1.e-7*scale;
+    };
+    TopTools_IndexedDataMapOfShapeListOfShape owners;
+    TopExp::MapShapesAndAncestors(shape,TopAbs_EDGE,TopAbs_FACE,owners);
+    const auto sharedEdge=[&](const Band& a,const Band& b) {
+        for(int i=1;i<=owners.Extent();++i) {
+            const auto& faces=owners(i);
+            bool ea=false,eb=false;
+            for(TopTools_ListIteratorOfListOfShape it(faces);it.More();it.Next()) {
+                if(it.Value().IsSame(a.face)) ea=true;
+                if(it.Value().IsSame(b.face)) eb=true;
+            }
+            if(ea&&eb) return true;
+        }
+        return false;
+    };
+    // Bands merge only on one carrier, on the SAME material side, and only when
+    // they are topologically adjacent; disconnected patches of one carrier stay
+    // separate faces.
+    std::vector<int> parent(bands.size());
+    std::iota(parent.begin(),parent.end(),0);
+    std::function<int(int)> root=[&](int i){return parent[i]==i?i:parent[i]=root(parent[i]);};
+    for(size_t i=0;i<bands.size();++i) for(size_t j=i+1;j<bands.size();++j)
+        if(sameCarrier(bands[i],bands[j])&&bands[i].side*bands[j].side>0&&sharedEdge(bands[i],bands[j]))
+            parent[root(int(i))]=root(int(j));
+    std::map<int,std::vector<int>> groups;
+    for(size_t i=0;i<bands.size();++i) groups[root(int(i))].push_back(int(i));
+    // Canonical UV mapping: sigma flips the axial coordinate when the axes are
+    // opposite, and the angular offset comes from the two frames' XAxis pair.
+    const auto sigmaOf=[&](const Band& own,const Band& canon) {
+        return gp_Vec(own.carrier.Axis().Direction()).Dot(gp_Vec(canon.carrier.Axis().Direction()));
+    };
+    const auto axialBounds=[&](const Band& own,const Band& canon) {
+        const double sigma=sigmaOf(own,canon);
+        const gp_Vec shift(canon.carrier.Location().XYZ()-own.carrier.Location().XYZ());
+        const gp_Vec axis(canon.carrier.Axis().Direction());
+        const double a=sigma*own.v0-shift.Dot(axis),b=sigma*own.v1-shift.Dot(axis);
+        return std::make_pair(std::min(a,b),std::max(a,b));
+    };
+    const auto angularBounds=[&](const Band& own,const Band& canon) {
+        const double sigma=sigmaOf(own,canon);
+        const double uMid=.5*(own.u0+own.u1),vMid=.5*(own.v0+own.v1);
+        const double offset=carrierAngle(canon.carrier,carrierPoint(own.carrier,uMid,vMid))-sigma*uMid;
+        const double a=sigma*own.u0+offset,b=sigma*own.u1+offset;
+        return std::make_pair(std::min(a,b),std::max(a,b));
+    };
+    const auto wrap=[](double a){while(a<0)a+=2*std::numbers::pi;while(a>=2*std::numbers::pi)a-=2*std::numbers::pi;return a;};
+    const auto period=2*std::numbers::pi;
+    std::vector<std::vector<int>> accepted;
+    for(const auto& [groupRoot,members]:groups) {
+        if(members.size()<2) continue;
+        const Band& canon=bands[members.front()];
+        const auto base=angularBounds(canon,canon);
+        bool usable=true;
+        for(const int index:members) {
+            const auto mapped=angularBounds(bands[index],canon);
+            // Identical angular coverage: equal width, and either a full period
+            // (any seam position) or the same seam position.
+            if(std::abs((mapped.second-mapped.first)-(base.second-base.first))>1.e-9) {usable=false;break;}
+            const bool full=std::abs((mapped.second-mapped.first)-period)<=1.e-9
+                          &&std::abs((base.second-base.first)-period)<=1.e-9;
+            if(!full&&std::abs(wrap(mapped.first)-wrap(base.first))>1.e-9) {usable=false;break;}
+        }
+        if(!usable) continue;
+        std::vector<std::pair<std::pair<double,double>,int>> chain;
+        for(const int index:members) chain.push_back({axialBounds(bands[index],canon),index});
+        std::sort(chain.begin(),chain.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+        for(size_t k=1;k<chain.size()&&usable;++k) {
+            if(chain[k].first.first>chain[k-1].first.second+1.e-7) {usable=false;break;} // gap
+            if(chain[k].first.first<chain[k-1].first.second-1.e-7) {usable=false;break;} // overlap
+            // The boundary must be a real abutment: a shared circle of the carrier
+            // radius at that axial height, not two bands meeting at a vertex.
+            const auto& a=bands[chain[k-1].second],& b=bands[chain[k].second];
+            // The abutment height is where the two bands meet, i.e. the top of
+            // the lower band (== the bottom of the upper one, within 1e-7).
+            const double height=chain[k-1].first.second;
+            bool abuts=false;
+            for(int i=1;i<=owners.Extent()&&!abuts;++i) {
+                const auto& faces=owners(i);
+                if(faces.Extent()!=2) continue;
+                const auto& first=TopoDS::Face(faces.First()),& second=TopoDS::Face(faces.Last());
+                if(!(first.IsSame(a.face)&&second.IsSame(b.face))&&!(first.IsSame(b.face)&&second.IsSame(a.face))) continue;
+                const BRepAdaptor_Curve curve(TopoDS::Edge(owners.FindKey(i)));
+                if(curve.GetType()!=GeomAbs_Circle) continue;
+                const auto circle=curve.Circle();
+                if(!circle.Axis().Direction().IsParallel(canon.carrier.Axis().Direction(),1.e-7)) continue;
+                if(std::abs(circle.Radius()-canon.carrier.Radius())>1.e-6) continue;
+                if(std::abs(gp_Vec(circle.Location().XYZ()-canon.carrier.Location().XYZ()).Dot(gp_Vec(canon.carrier.Axis().Direction()))-height)>1.e-6) continue;
+                abuts=true;
+            }
+            if(!abuts) {usable=false;break;}
+        }
+        if(!usable) continue;
+        accepted.push_back(members);
+    }
+    if(accepted.empty()) return false;
+    std::vector<TopoDS_Face> mergedFaces;
+    std::vector<TopoDS_Face> consumed;
+    for(const auto& members:accepted) {
+        const Band& canon=bands[members.front()];
+        const auto base=angularBounds(canon,canon);
+        double vMin=std::numeric_limits<double>::infinity(),vMax=-vMin;
+        for(const int index:members) {
+            const auto mapped=axialBounds(bands[index],canon);
+            vMin=std::min(vMin,mapped.first);vMax=std::max(vMax,mapped.second);
+            consumed.push_back(bands[index].face);
+        }
+        if(!(std::isfinite(vMin)&&std::isfinite(vMax))||vMax-vMin<=1.e-7) continue;
+        // Parametric bounds, not a wire: MakeFace on a non-planar carrier only
+        // reproduces the band exactly when the region is given in UV space.
+        BRepBuilderAPI_MakeFace maker(canon.carrier,base.first,base.second,vMin,vMax);
+        if(!maker.IsDone()) {mergedFaces.clear();consumed.clear();break;}
+        TopoDS_Face merged=TopoDS::Face(maker.Shape());
+        // A cylinder's du x dv is radially outward for either axis sign, so the
+        // canonical band's own orientation flag carries the material side.
+        if(canon.face.Orientation()==TopAbs_REVERSED) merged.Reverse();
+        mergedFaces.push_back(merged);
+    }
+    if(mergedFaces.empty()) return false;
+    try {
+        BRepBuilderAPI_Sewing sewing(1.e-7);
+        for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
+            const auto face=TopoDS::Face(it.Current());
+            if(std::any_of(consumed.begin(),consumed.end(),[&](const auto& c){return c.IsSame(face);})) continue;
+            sewing.Add(face);
+        }
+        for(const auto& face:mergedFaces) sewing.Add(face);
+        sewing.Perform();
+        TopTools_IndexedMapOfShape sewedShells;
+        TopExp::MapShapes(sewing.SewedShape(),TopAbs_SHELL,sewedShells);
+        if(sewedShells.Extent()!=1) return false;
+        BRepBuilderAPI_MakeSolid maker(TopoDS::Shell(sewedShells(1)));
+        if(!maker.IsDone()) return false;
+        auto built=maker.Solid();
+        BRepLib::OrientClosedSolid(built);
+        double volume=0;
+        if(!validSolid(built,volume)||!BRepCertification::singleSolid(built,volume)
+           ||!BRepCertification::manifold(built)||!BRepCertification::withinTolerance(built,1.e-6)) return false;
+        if(count(built,TopAbs_FACE)>=count(shape,TopAbs_FACE)) return false;
+        if(!BRepCertification::areaMatches(BRepCertification::area(shape),BRepCertification::area(built),1.e-8)
+           ||!BRepCertification::areaMatches(BRepCertification::volume(shape),volume,1.e-8)
+           ||!BRepCertification::equivalent(shape,built)) return false;
+        canonical=built;return true;
+    } catch(const Standard_Failure&) {canonical=shape;return false;}
+}
 // F2.9E.3: stages extracted verbatim from movePlanarLocal. Raw geometry only;
 // Standard_Failure propagates to the caller exactly as the inline code did.
 BRepReconstruction::SourceAdmission::SourceAdmission(const TopoDS_Shape& source,const TopoDS_Face& face)
@@ -276,8 +533,11 @@ bool BRepReconstruction::planPlanarSweep(const TopoDS_Shape& source,const TopoDS
     if(reuse) local.certifiedVolume=admitted->volume();
     if(BRepAdaptor_Surface(local.target).GetType()!=GeomAbs_Plane)
         return fail(QStringLiteral("requires a connected planar support patch."));
-    auto normal=BRepAdaptor_Surface(local.target).Plane().Axis().Direction();
-    if(local.target.Orientation()==TopAbs_REVERSED) normal.Reverse();
+    // P3B.2.4: the support axis is not the parametrisation normal on a left-
+    // handed planar frame, which flips the sweep direction (Revolve end caps).
+    gp_Dir normal;
+    if(!planarMaterialSide(local.target,local.solid,normal,error))
+        return fail(QStringLiteral("the selected planar support has no certifiable material side."));
     plan.normal=normal;
     plan.splineEdit=allowSpline&&std::any_of(local.neighbors.begin(),local.neighbors.end(),[](const auto& face){
         const auto type=BRepAdaptor_Surface(face).GetType();return type==GeomAbs_SurfaceOfExtrusion||type==GeomAbs_BSplineSurface;
@@ -428,11 +688,12 @@ bool BRepReconstruction::movePlanarLocal(const TopoDS_Shape& source,const TopoDS
 }
 
 namespace {
-// F2.9G.5 stacked cylindrical band seams in `plane`: an edge shared by exactly two
+// F2.9G.5 / P3B.2.4 stacked cylindrical band seams: an edge shared by exactly two
 // distinct cylindrical Faces of one solid with geometrically identical carriers
 // (sameCarrier both ways; axis/radius identical to 64 ulp), the same material side,
 // whose shared edge is a circle perpendicular to and centred on the axis (one
-// axial height) lying in `plane` (1e-6), and which spans each Face's full
+// axial height) at any height on a carrier parallel to `plane` (P3B.2.4: no longer
+// restricted to the moved Face's own plane), and which spans each Face's full
 // angular range (the Faces abut along their whole width). Returns those seams
 // plus the periodic seam edges of full (2 pi) bands. Topology/geometry only.
 std::vector<TopoDS_Edge> stackedCylinderSeams(const TopoDS_Shape& shape,const gp_Pln& plane) {
@@ -460,7 +721,11 @@ std::vector<TopoDS_Edge> stackedCylinderSeams(const TopoDS_Shape& shape,const gp
         const auto circle=curve.Circle();
         if(!circle.Axis().Direction().IsParallel(ca.Axis().Direction(),1.e-7)||axis.Distance(circle.Location())>1.e-6
            ||std::abs(circle.Radius()-ca.Radius())>1.e-6) continue;                         // one axial height
-        if(!plane.Axis().Direction().IsParallel(ca.Axis().Direction(),1.e-7)||plane.Distance(circle.Location())>1.e-6) continue;
+        // P3B.2.4: the seam does not have to lie in the moved Face's original
+        // plane. A model can already carry stacked bands of one carrier at other
+        // axial heights and those seams are just as unnecessary; the plane still
+        // scopes the release to carriers stacked ALONG the moved Face's normal.
+        if(!plane.Axis().Direction().IsParallel(ca.Axis().Direction(),1.e-7)) continue;
         const double arc=curve.LastParameter()-curve.FirstParameter();
         if(std::abs(span(a)-arc)>1.e-9||std::abs(span(b)-arc)>1.e-9) continue;              // abut along the whole width
         result.push_back(edge);
@@ -487,6 +752,25 @@ bool BRepReconstruction::normalize(const TopoDS_Shape& candidate,TopoDS_Shape& r
             auto cleaned=isolated.Shape();
             {BRepTiming::Event removal("Normalize.RemoveInternals",cleaned);
              BRepTools::RemoveInternals(cleaned,false);removal.finish(cleaned);BRepTiming::forgetCopy(cleaned);}
+            // P3B.2.4: rebuild stacked bands of one analytic carrier into one
+            // face BEFORE unification. The unifier cannot merge opposite axis
+            // directions (F2.9G.5, F2.9G.5A, Revolve) and the pinned-edge policy
+            // that keeps it safe would otherwise retain the circumferential seam
+            // forever. Refusal leaves `cleaned` untouched.
+            // This stage is deliberately NOT gated on stackedCylinderMergeSupported:
+            // that gate exists because releasing stacked seams makes
+            // ShapeUpgrade_UnifySameDomain::IntUnifyFaces loop on OCCT 7.6.3, while
+            // this stage only rebuilds the band with BRepBuilderAPI_MakeFace, sewing
+            // and its own 1e-6/1e-8 certification. After it succeeds there is no
+            // stacked seam left for the unifier to merge, so the 7.6.3 hang path
+            // stays closed; if the rebuild is refused the split-retaining fallback
+            // applies exactly as before.
+            TopoDS_Shape canonicalized;
+            if(canonicalizeCylindricalCarriers(cleaned,canonicalized)) {
+                BRepTiming::Event carrierEvent("Normalize.CanonicalCarriers",cleaned);
+                cleaned=canonicalized;
+                carrierEvent.finish(cleaned);
+            }
             ShapeUpgrade_UnifySameDomain unify(cleaned,true,true,false);
             if(allowValidSplits) {
                 // Preserve cylindrical trims during optional cleanup. Merging

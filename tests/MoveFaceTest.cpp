@@ -17,6 +17,8 @@
 #include "ObroundExtrusionFixture.h"
 #include "SplineExtrusionFixture.h"
 #include "BRepCertification.h"
+#include "BRepReconstruction.h"
+#include "SketchProfileRevolution.h"
 #include "BRepProvisionalProviders.h"
 #include "experimental/BoxProvisionalPreview.h"
 #include "experimental/BoxProvisionalSession.h"
@@ -42,6 +44,7 @@
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepPrimAPI_MakeCone.hxx>
 #include <BRepPrimAPI_MakeSphere.hxx>
+#include <BRepPrimAPI_MakeRevol.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <Standard_Version.hxx>
 #include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
@@ -1123,6 +1126,21 @@ struct MoveFaceTest {
         return face.Face();
     }
     static int cylinderFaces(const TopoDS_Shape& s){int n=0;for(TopExp_Explorer f(s,TopAbs_FACE);f.More();f.Next())n+=BRepAdaptor_Surface(TopoDS::Face(f.Current())).GetType()==GeomAbs_Cylinder;return n;}
+    // Diagnostic census of every cylindrical face: analytic carrier identity only.
+    static void describeCylinders(const TopoDS_Shape& s,const char* label) {
+        std::cout<<label<<":";int n=0;
+        for(TopExp_Explorer f(s,TopAbs_FACE);f.More();f.Next()) {
+            const auto face=TopoDS::Face(f.Current());const BRepAdaptor_Surface a(face);
+            if(a.GetType()!=GeomAbs_Cylinder) continue;
+            const auto c=a.Cylinder();
+            std::cout<<' '<<++n<<"{r="<<c.Radius()<<" axis=("<<c.Axis().Direction().X()<<","<<c.Axis().Direction().Y()
+                     <<","<<c.Axis().Direction().Z()<<") loc=("<<c.Location().X()<<","<<c.Location().Y()<<","<<c.Location().Z()
+                     <<") u=["<<a.FirstUParameter()<<","<<a.LastUParameter()<<"] v=["<<a.FirstVParameter()<<","<<a.LastVParameter()
+                     <<"] orient="<<(face.Orientation()==TopAbs_FORWARD?"F":"R")
+                     <<" direct="<<(c.Direct()?"right":"left")<<'}';
+        }
+        std::cout<<'\n';
+    }
     // Same-carrier cylinder seams; `plane` restricts to seams whose circle lies in it.
     static int cylinderSeams(const TopoDS_Shape& s,const gp_Pln* plane=nullptr) {
         TopTools_IndexedDataMapOfShapeListOfShape owners;TopExp::MapShapesAndAncestors(s,TopAbs_EDGE,TopAbs_FACE,owners);int n=0;
@@ -1132,6 +1150,18 @@ struct MoveFaceTest {
             const BRepAdaptor_Curve c(TopoDS::Edge(owners.FindKey(i)));
             if(plane&&(c.GetType()!=GeomAbs_Circle||plane->Distance(c.Circle().Location())>1.e-6))continue;++n;}
         return n;
+    }
+    // P3B.2.4: a planar Face's material side is du x dv, not the support frame
+    // axis. A left-handed frame (Revolve caps) points the axis into the material.
+    static TopoDS_Face planarCap(const TopoDS_Shape& shape,const gp_Dir& axis,bool positive) {
+        TopoDS_Face best; double extreme=positive?-1.e30:1.e30;
+        for(TopExp_Explorer f(shape,TopAbs_FACE);f.More();f.Next()) {
+            const auto face=TopoDS::Face(f.Current());const BRepAdaptor_Surface s(face);
+            if(s.GetType()!=GeomAbs_Plane||!s.Plane().Axis().Direction().IsParallel(axis,1.e-9)) continue;
+            const double along=gp_Vec(gp_Pnt(0,0,0),s.Plane().Location()).Dot(gp_Vec(axis));
+            if((positive&&along>extreme)||(!positive&&along<extreme)) {extreme=along;best=face;}
+        }
+        require(!best.IsNull(),"planar cap missing"); return best;
     }
     static void stackedCylinderUnification() {
         using Policy=MoveFaceGeometry::ReconstructionPolicy;
@@ -1169,14 +1199,21 @@ struct MoveFaceTest {
             const auto result=MoveFaceGeometry::move(rotated,rotatedCap,10,error,Policy::AxialInvariantCap);
             require(!result.IsNull()&&cylinderFaces(result)==unifiedCylinders&&cylinderSeams(result)==unifiedSeams,"rotated planar Face band result wrong");
             require(BRepCertification::equivalent(result,BRepBuilderAPI_Transform(prism(profile,30),r,true).Shape()),"rotated material");}
-        // 3. Pre-existing unrelated splits (all walls split at z=10) must stay.
+        // 3. Pre-existing unrelated splits (all walls split at z=10). F2.9G.5 required
+        // them to survive; P3B.2.4 supersedes that expectation: bands on one analytic
+        // carrier joined by a real circular abutment edge are redundant construction
+        // artifacts of the Fuse, and the canonical carrier reconstruction removes them.
+        // Genuine boundaries (different radius, non-collinear axes, partial-height
+        // notch) are still preserved - see case 4 and the negative cases of
+        // stackedCylindricalCarrier().
         {   const auto split=BRepAlgoAPI_Fuse(prism(profile,10),BRepPrimAPI_MakePrism(obroundTwoHolesProfile(10),gp_Vec(0,0,10),true,true).Shape()).Shape();
             const gp_Pln old10(gp_Pnt(0,0,10),gp_Dir(0,0,1)),old20(gp_Pnt(0,0,20),gp_Dir(0,0,1));
             require(cylinderSeams(split,&old10)==4,"split fixture");
             const auto result=MoveFaceGeometry::move(split,capOf(split),10,error,Policy::AxialInvariantCap);
             require(!result.IsNull()&&BRepCertification::equivalent(result,prism(profile,30)),"pre-split move");
             std::cout<<"STACKED pre-split: seams_at_z10="<<cylinderSeams(result,&old10)<<" seams_at_z20="<<cylinderSeams(result,&old20)<<" cylinders="<<cylinderFaces(result)<<'\n';
-            require(cylinderSeams(result,&old10)==4&&cylinderSeams(result,&old20)==unifiedSeams,"unrelated pre-existing split merged, or new seam wrong");}
+            require(cylinderSeams(result,&old10)==(merges?0:4)&&cylinderSeams(result,&old20)==(merges?0:4)
+                    &&cylinderFaces(result)==(merges?4:8),"pre-existing same-carrier split not canonicalised, or new seam wrong");}
         // 4. Different axial extents: the wall's top is partly at the cap (z=20)
         //    and partly at a notch (z=15); its seam spans only part of the wall.
         {   const auto stepped=BRepAlgoAPI_Cut(BRepPrimAPI_MakeCylinder(20,20).Shape(),BRepPrimAPI_MakeBox(gp_Pnt(10,-30,15),gp_Pnt(30,30,25)).Shape()).Shape();
@@ -1412,12 +1449,14 @@ struct MoveFaceTest {
             std::cout<<"STACKED COMPATIBILITY legacy: faces="<<countType(committed,TopAbs_FACE)<<" cylinders="<<cylinderFaces(committed)
                      <<" seams_at_z10="<<cylinderSeams(committed,&old10)<<" seams_at_z20="<<cylinderSeams(committed,&old20)<<'\n';
             require(BRepCertification::equivalent(committed,unified),"legacy Move Face material changed");
-            require(cylinderSeams(committed,&old10)==4&&cylinderSeams(committed,&old20)==(merges?0:4),"legacy seam rule wrong for this OCCT");
+            // P3B.2.4: a legacy document carrying the F2.9G.5 stacked bands is
+            // canonicalised on the first Move Face, so both seam planes clear on OCCT >= 7.9.
+            require(cylinderSeams(committed,&old10)==(merges?0:4)&&cylinderSeams(committed,&old20)==(merges?0:4),"legacy seam rule wrong for this OCCT");
             require(BRepCertification::singleSolid(committed,committedVolume)&&BRepCertification::withinTolerance(committed,1.e-6),"legacy result invalid");
             {   NativeDocumentSnapshot captured,restored;QString e;
                 require(v.exportDocumentSnapshot(captured)&&NativeDocumentStorage::save(directory.filePath("stacked-reopened.odc"),captured,e)
                     &&NativeDocumentStorage::load(directory.filePath("stacked-reopened.odc"),restored,e)&&v.importDocumentSnapshot(restored,e),"Save/Open of the legacy result");
-                require(cylinderSeams(v.boxes_[0].shape,&old10)==4&&cylinderSeams(v.boxes_[0].shape,&old20)==(merges?0:4)
+                require(cylinderSeams(v.boxes_[0].shape,&old10)==(merges?0:4)&&cylinderSeams(v.boxes_[0].shape,&old20)==(merges?0:4)
                     &&BRepCertification::equivalent(v.boxes_[0].shape,committed),"Save/Open changed the seam state");}
             // 3. The import-side contract: the same content ladder re-checked
             //    through CadViewport::importDocumentSnapshot, whose three gates
@@ -2956,6 +2995,268 @@ struct MoveFaceTest {
         v.undoPull();require(v.boxes_[exactIndex].shape.IsSame(exactState.shape)&&brep(v.boxes_[exactIndex].shape)==exactStamp,"exact oblique Undo did not restore supplied B-Rep");
         v.redoPull();require(v.boxes_[exactIndex].shape.IsSame(exactEdited),"exact oblique Redo did not restore cached result");RotateMoveFixture::verify(v.boxes_[exactIndex].shape);
     }
+    // P3B.2.4 fixture B: planar frame handedness. Both gp_Pln handednesses are
+    // built explicitly, and the derived material side is certified against solid
+    // occupancy on both sides of the Face.
+    // P3B.2.4: the production Revolve route (Sketch profile -> 360 degree
+    // revolution) for a rectangular tube profile. `split` adds one collinear
+    // vertex on the outer meridian, which is what leaves stacked cylindrical
+    // bands on the wall.
+    static TopoDS_Shape productionRevolveTube(bool split) {
+        using namespace Sketch;
+        const auto entity=[](QString id,Geometry g){Entity x;x.id=id;x.workplaneId="wp";x.geometry=g;return x;};
+        std::vector<Entity> e{entity("r1",Segment{{40,0},{60,0}})};
+        if(split) {e.push_back(entity("r2",Segment{{60,0},{60,15}}));e.push_back(entity("r3",Segment{{60,15},{60,30}}));}
+        else e.push_back(entity("r2",Segment{{60,0},{60,30}}));
+        e.push_back(entity("r4",Segment{{60,30},{40,30}}));e.push_back(entity("r5",Segment{{40,30},{40,0}}));
+        const auto built=SketchProfileBuilder::build(SketchProfileValidation::validate(e,"wp"),gp_Ax3());
+        require(built.success,"tube profile construction failed");
+        const auto result=SketchProfileRevolution::revolve(built,gp_Ax1(gp_Pnt(),gp_Dir(0,1,0)),360.);
+        require(result.success,"production Revolve refused the tube profile");
+        return result.shape;
+    }
+    static void planarFrameHandedness() {
+        auto supportAxis=[](const TopoDS_Face& f){return BRepAdaptor_Surface(f).Plane().Axis().Direction();};
+        auto parametricNormal=[](const TopoDS_Face& f) {
+            const BRepAdaptor_Surface s(f);
+            gp_Pnt point; gp_Vec du,dv;
+            s.D1(.5*(s.FirstUParameter()+s.LastUParameter()),.5*(s.FirstVParameter()+s.LastVParameter()),point,du,dv);
+            gp_Vec normal=du.Crossed(dv);
+            if(f.Orientation()==TopAbs_REVERSED) normal.Reverse();
+            return gp_Dir(normal);
+        };
+        auto rawParametricNormal=[](const TopoDS_Face& f) {
+            const BRepAdaptor_Surface s(f);
+            gp_Pnt point; gp_Vec du,dv;
+            s.D1(.5*(s.FirstUParameter()+s.LastUParameter()),.5*(s.FirstVParameter()+s.LastVParameter()),point,du,dv);
+            return gp_Dir(du.Crossed(dv));
+        };
+        auto solidOf=[](const gp_Ax3& frame) {
+            BRepBuilderAPI_MakeFace maker(gp_Pln(frame),0.,10.,0.,10.);
+            require(maker.IsDone(),"planar fixture face failed");
+            return BRepPrimAPI_MakePrism(maker.Face(),gp_Vec(0,0,10.),true,true).Shape();
+        };
+        int legacyFailures=0;
+        for(const bool rightHanded:{true,false}) {
+            gp_Ax3 frame(gp_Pnt(0,0,0),gp_Dir(0,0,1),gp_Dir(1,0,0));
+            if(!rightHanded) frame.XReverse();
+            require(frame.Direct()==rightHanded,"frame handedness fixture");
+            const auto solid=solidOf(frame);
+            double volume=0; require(BRepReconstruction::validSolid(solid,volume),"fixture solid invalid");
+            for(const bool top:{true,false}) {
+                const auto face=planarCap(solid,gp_Dir(0,0,1),top);
+                const gp_Dir expected=top?gp_Dir(0,0,1):gp_Dir(0,0,-1);
+                const auto axis=supportAxis(face),parametric=parametricNormal(face),rawCross=rawParametricNormal(face);
+                QString error; gp_Dir normal;
+                require(BRepReconstruction::planarMaterialSide(face,solid,normal,error),"planar material side refused");
+                require(normal.Dot(expected)>0.999,"material-side normal points into the material");
+                require(parametric.Dot(expected)>0.999,"du x dv disagrees with the certified side");
+                require(std::abs(normal.Dot(parametric)-1.)<=1.e-9,"certificate and du x dv differ");
+                // The legacy support-axis idiom is only accidentally right: it
+                // coincides with the face's effective normal exactly when the
+                // frame handedness and the face orientation agree.
+                const double legacy=axis.Dot(expected);
+                if(legacy<0.) ++legacyFailures;
+                require(std::abs(legacy-(rawCross.Dot(axis)*(face.Orientation()==TopAbs_FORWARD?1.:-1)))<=1.e-9,
+                        "legacy support-axis expectation wrong");
+                const auto probe=BRepAdaptor_Surface(face).Value(5.,5.);
+                require(BRepCertification::occupancy(solid,probe.Translated(gp_Vec(normal)*1.e-3),1.e-9)==TopAbs_OUT,"occupancy outside probe not OUT");
+                require(BRepCertification::occupancy(solid,probe.Translated(-gp_Vec(normal)*1.e-3),1.e-9)==TopAbs_IN,"occupancy inside probe not IN");
+                std::cout<<"PLANAR handed="<<(rightHanded?"right":"left")<<" cap="<<(top?"top":"bottom")
+                         <<" param_normal_dot_support_axis="<<parametric.Dot(axis)
+                         <<" certified_dot_expected="<<normal.Dot(expected)
+                         <<" legacy_support_axis_dot_expected="<<legacy<<'\n';
+            }
+        }
+        require(legacyFailures>=2,"the fixture must exercise frames where the legacy support axis points into the material");
+        // The reported defect shape: a Revolve tube has two planar caps that share
+        // ONE analytic planar support (identical support axis) but sit on opposite
+        // material boundaries. The support axis cannot tell them apart; du x dv
+        // plus the face orientation can.
+        {
+            const auto tube=productionRevolveTube(false);
+            double volume=0; require(BRepReconstruction::validSolid(tube,volume),"revolve fixture solid invalid");
+            gp_Dir firstAxis,secondAxis,firstSide,secondSide;
+            for(const bool positive:{true,false}) {
+                const auto face=planarCap(tube,gp_Dir(0,1,0),positive);
+                require(!face.IsNull(),"revolve cap missing");
+                QString error; gp_Dir normal;
+                require(BRepReconstruction::planarMaterialSide(face,tube,normal,error),"revolve cap material side refused");
+                if(positive){firstAxis=BRepAdaptor_Surface(face).Plane().Axis().Direction();firstSide=normal;}
+                else{secondAxis=BRepAdaptor_Surface(face).Plane().Axis().Direction();secondSide=normal;}
+            }
+            require(firstAxis.IsParallel(secondAxis,1.e-9),"revolve caps must share one planar support");
+            require(firstSide.Dot(secondSide)<-0.999,"revolve caps must sit on opposite material sides");
+            std::cout<<"PLANAR shared-support caps support_axis_dot="<<firstAxis.Dot(secondAxis)
+                     <<" certified_side_dot="<<firstSide.Dot(secondSide)<<'\n';
+        }
+        std::cout<<"Planar frame handedness: right- and left-handed frames certified against occupancy passed\n";
+    }
+    // P3B.2.4 fixture A: a Revolve tube and a Boolean tube of identical geometry
+    // must model identically on BOTH planar caps and in BOTH directions. The
+    // Revolve route is the production Sketch pipeline; the second variant adds a
+    // collinear vertex on the outer meridian, which is what splits the wall into
+    // stacked bands.
+    static void revolveTubeSourceIndependence() {
+        using namespace Sketch;
+        using Policy=MoveFaceGeometry::ReconstructionPolicy;
+        const bool merges=OCC_VERSION_HEX>=0x070900;
+        const auto entity=[](QString id,Geometry g){Entity x;x.id=id;x.workplaneId="wp";x.geometry=g;return x;};
+        auto revolve=[&](bool split){return productionRevolveTube(split);};
+        auto tube=[&](double y0,double y1){
+            const gp_Ax2 base(gp_Pnt(0,y0,0),gp_Dir(0,1,0));
+            return BRepAlgoAPI_Cut(BRepPrimAPI_MakeCylinder(base,60.,y1-y0).Shape(),
+                                   BRepPrimAPI_MakeCylinder(base,40.,y1-y0).Shape()).Shape();
+        };
+        const double annulus=std::numbers::pi*(3600.-1600.);
+        struct Move {bool positive; double distance,y0,y1;};
+        const std::vector<Move> moves{{true,10.,0.,40.},{true,-10.,0.,20.},{false,10.,-10.,30.},{false,-10.,10.,30.}};
+        const auto sources=[&]{return std::array<TopoDS_Shape,3>{revolve(false),revolve(true),tube(0.,30.)};};
+        {const auto census=sources();
+         require(countType(census[0],TopAbs_FACE)==4&&cylinderFaces(census[0])==2,"revolve tube fixture");
+         require(countType(census[1],TopAbs_FACE)==5&&cylinderFaces(census[1])==3,"revolve tube with a collinear meridian vertex fixture");
+         require(countType(census[2],TopAbs_FACE)==4&&cylinderFaces(census[2])==2,"boolean tube fixture");
+         for(size_t i=0;i<3;++i) std::cout<<"REVOLVE SOURCE "<<i<<" faces="<<countType(census[i],TopAbs_FACE)
+            <<" cylinders="<<cylinderFaces(census[i])<<" seams="<<cylinderSeams(census[i])<<'\n';}
+        for(size_t route=0;route<3;++route) for(const auto& m:moves) {
+            const auto source=sources()[route];
+            const auto face=planarCap(source,gp_Dir(0,1,0),m.positive);
+            QString error;
+            const auto result=MoveFaceGeometry::move(source,face,m.distance,error,Policy::AxialInvariantCap);
+            const auto reference=tube(m.y0,m.y1);
+            const std::string stage="route "+std::to_string(route)+" cap "+(m.positive?"+Y":"-Y")+" distance "+std::to_string(m.distance);
+            require(!result.IsNull(),(stage+": Move Face refused: "+error.toStdString()).c_str());
+            double volume=0;
+            require(BRepCertification::singleSolid(result,volume)&&BRepCheck_Analyzer(result).IsValid(),(stage+": result is not one valid solid").c_str());
+            require(BRepCertification::withinTolerance(result,1.e-6)&&BRepCertification::manifold(result),(stage+": tolerance or manifold").c_str());
+            require(BRepCertification::equivalent(result,reference),(stage+": material differs from the Boolean reference").c_str());
+            require(std::abs(volume-annulus*(m.y1-m.y0))<=1.e-8*annulus*(m.y1-m.y0),(stage+": volume changed").c_str());
+            std::cout<<"REVOLVE MOVE route="<<route<<" cap="<<(m.positive?"+Y":"-Y")<<" distance="<<m.distance
+                     <<" faces="<<countType(result,TopAbs_FACE)<<" cylinders="<<cylinderFaces(result)
+                     <<" seams="<<cylinderSeams(result)<<" volume="<<volume<<'\n';
+            if(merges&&!(cylinderFaces(result)==2&&cylinderSeams(result)==0&&countType(result,TopAbs_FACE)==4))
+                describeCylinders(result,"REVOLVE MOVE unexpected carriers");
+            if(merges) {require(cylinderFaces(result)==2&&cylinderSeams(result)==0&&countType(result,TopAbs_FACE)==4,
+                (stage+": unnecessary stacked cylindrical band retained").c_str());}
+        }
+        // Translated and rotated placement: the same Move Face on the same tube
+        // placed away from the origin and rotated about an arbitrary axis.
+        {   gp_Trsf rotation,translation;
+            rotation.SetRotation(gp_Ax1(gp_Pnt(3,-2,1),gp_Dir(1,2,3)),0.4);
+            translation.SetTranslation(gp_Vec(11.,-7.,5.));
+            const gp_Trsf placement=translation*rotation;
+            for(size_t route=0;route<3;++route) {
+                const auto unplaced=sources()[route];
+                BRepBuilderAPI_Transform transform(unplaced,placement,true);
+                const auto placed=transform.Shape();
+                const auto capFace=TopoDS::Face(transform.ModifiedShape(planarCap(unplaced,gp_Dir(0,1,0),true)));
+                require(!capFace.IsNull(),"placed cap mapping failed");
+                QString error;
+                const auto result=MoveFaceGeometry::move(placed,capFace,10,error,Policy::AxialInvariantCap);
+                BRepBuilderAPI_Transform expected(tube(0.,40.),placement,true);
+                require(!result.IsNull(),(QString("placed Move Face refused: ")+error).toUtf8().constData());
+                require(BRepCertification::equivalent(result,expected.Shape()),"placed material differs");
+                if(merges) require(cylinderFaces(result)==2&&cylinderSeams(result)==0,"placed band retained");
+                std::cout<<"REVOLVE PLACED route="<<route<<" faces="<<countType(result,TopAbs_FACE)
+                         <<" cylinders="<<cylinderFaces(result)<<" seams="<<cylinderSeams(result)<<'\n';
+            }
+        }
+        // Command session on the split-band Revolve tube: one Undo step, preview
+        // and committed geometry agree, the circumferential edge is gone.
+        qunsetenv("OPENDESIGNER_ENABLE_PROVISIONAL_BOX_PREVIEW");qputenv("OPENDESIGNER_BOX_SHADOW","0");
+        {   const auto source=revolve(true);
+            MainWindow window;window.resize(1200,900);window.show();QApplication::processEvents();
+            auto& v=*window.findChild<CadViewport*>();v.initializeViewer();v.addBox();auto part=v.boxes_[0];
+            part.shape=source;part.geometryKind=CadViewport::CadPart::GeometryKind::GeneralBRep;part.blends={};part.orientation=gp_Trsf();
+            part.cylinderPrimitive=part.spherePrimitive=part.conePrimitive=false;
+            {Bnd_Box b;BRepBndLib::AddOptimal(source,b,false,false);b.Get(part.min[0],part.min[1],part.min[2],part.max[0],part.max[1],part.max[2]);part.baseMin=part.min;part.baseMax=part.max;}
+            v.applyFaceState(0,part);
+            const auto before=v.boxes_[0].shape;const auto top=planarCap(before,gp_Dir(0,1,0),true);
+            selectFace(v,0,top);require(v.startMoveFace(0,top),"session start");
+            v.stopMoveNumericPreview();{const QSignalBlocker block(v.dragDimension_);v.dragDimension_->setText(QLocale().toString(10.,'g',17));}
+            require(v.updateCommandParameter(false)&&v.commandSession_->valid,"certified preview");
+            const auto preview=v.commandSession_->candidate;
+            require(preview.IsNull()||BRepCertification::equivalent(preview,tube(0.,40.)),"preview material differs");
+            const auto undo=v.undoStack_.size();v.commandButtons_->button(QDialogButtonBox::Ok)->click();
+            require(!v.commandSession_&&v.undoStack_.size()==undo+1,"OK did not commit once");
+            const auto committed=v.boxes_[0].shape;
+            std::cout<<"REVOLVE SESSION faces="<<countType(committed,TopAbs_FACE)<<" cylinders="<<cylinderFaces(committed)
+                     <<" seams="<<cylinderSeams(committed)<<'\n';
+            require(BRepCertification::equivalent(committed,tube(0.,40.)),"session material differs");
+            if(merges) require(cylinderFaces(committed)==2&&cylinderSeams(committed)==0&&countType(committed,TopAbs_FACE)==4,"session band retained");
+            v.undoPull();require(v.boxes_[0].shape.IsEqual(before),"Undo");
+            v.redoPull();require(v.boxes_[0].shape.IsEqual(committed),"Redo");
+        }
+        qunsetenv("OPENDESIGNER_BOX_SHADOW");
+        std::cout<<"Revolve versus Boolean tube: both caps, both directions, three sources, placements and session passed\n";
+    }
+    // P3B.2.4 fixture C: canonical cylindrical carrier reconstruction, in isolation
+    // from the Move Face route. Positive and negative carrier equivalence cases.
+    static void stackedCylindricalCarrier() {
+        const bool merges=OCC_VERSION_HEX>=0x070900;
+        std::cout<<"CARRIER OCCT "<<OCC_VERSION_COMPLETE<<" canonical_merge_enabled="<<merges<<'\n';
+        auto revolveTube=[](int splits) {
+            BRepBuilderAPI_MakePolygon outline;
+            outline.Add(gp_Pnt(40,0,0));outline.Add(gp_Pnt(60,0,0));
+            for(int i=1;i<=splits;++i) outline.Add(gp_Pnt(60,30.*i/(splits+1),0));
+            outline.Add(gp_Pnt(60,30,0));outline.Add(gp_Pnt(40,30,0));outline.Close();
+            BRepPrimAPI_MakeRevol sweep(BRepBuilderAPI_MakeFace(outline.Wire()).Face(),gp_Ax1(gp_Pnt(),gp_Dir(0,1,0)),2*std::numbers::pi,true);
+            require(sweep.IsDone(),"revolve fixture failed");return sweep.Shape();
+        };
+        auto canonical=[](const TopoDS_Shape& source,TopoDS_Shape& out){return BRepReconstruction::canonicalizeCylindricalCarriers(source,out);};
+        auto census=[](const TopoDS_Shape& s){return std::array<int,3>{countType(s,TopAbs_FACE),cylinderFaces(s),cylinderSeams(s)};};
+        auto check=[&](const TopoDS_Shape& source,const TopoDS_Shape& out,int faces,int cylinders) {
+            double volume=0;
+            require(BRepReconstruction::validSolid(out,volume)&&BRepCertification::singleSolid(out,volume),"canonical result invalid");
+            require(BRepCertification::manifold(out)&&BRepCertification::withinTolerance(out,1.e-6),"canonical result not certified");
+            require(BRepCertification::equivalent(source,out),"canonical result changed material");
+            require(std::abs(BRepCertification::area(source)-BRepCertification::area(out))<=1.e-8*std::max(1.,BRepCertification::area(source)),"area changed");
+            require(countType(out,TopAbs_FACE)==faces&&cylinderFaces(out)==cylinders,"canonical topology wrong");
+        };
+        // 1. One carrier, OPPOSITE axis directions and different axial origins.
+        {   const auto source=BRepAlgoAPI_Fuse(BRepPrimAPI_MakeCylinder(30.,15.).Shape(),
+                BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0,0,30),gp_Dir(0,0,-1)),30.,15.).Shape()).Shape();
+            std::cout<<"CARRIER opposite-axis faces="<<countType(source,TopAbs_FACE)<<" cylinders="<<cylinderFaces(source)<<" seams="<<cylinderSeams(source)<<'\n';
+            require(cylinderFaces(source)==2,"opposite-axis fixture");
+            TopoDS_Shape out;const bool done=canonical(source,out);
+            require(done==merges,"opposite-axis merge availability");
+            if(done) check(source,out,3,1);
+        }
+        // 2. One carrier, SAME axis direction, different axial origins (Revolve).
+        for(const int splits:{1,2}) {
+            const auto source=revolveTube(splits);
+            std::cout<<"CARRIER revolve splits="<<splits<<" faces="<<countType(source,TopAbs_FACE)<<" cylinders="<<cylinderFaces(source)<<" seams="<<cylinderSeams(source)<<'\n';
+            require(cylinderFaces(source)==2+splits,"revolve band fixture");
+            TopoDS_Shape out;const bool done=canonical(source,out);
+            require(done==merges,"revolve band merge availability");
+            if(done) check(source,out,4,2);
+        }
+        // 3. Negative: different radii, non-collinear axes, disconnected bands.
+        {   const auto differentRadius=BRepAlgoAPI_Fuse(BRepPrimAPI_MakeCylinder(30.,10.).Shape(),
+                BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0,0,10),gp_Dir(0,0,1)),20.,10.).Shape()).Shape();
+            TopoDS_Shape out;
+            require(!canonical(differentRadius,out)&&out.IsSame(differentRadius),"different radii merged");
+            const auto nonCollinear=BRepAlgoAPI_Fuse(BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0,0,0),gp_Dir(0,0,1)),10.,10.).Shape(),
+                BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(50,0,0),gp_Dir(0,0,1)),10.,10.).Shape()).Shape();
+            require(!canonical(nonCollinear,out)&&out.IsSame(nonCollinear),"non-collinear axes merged");
+            const auto disconnected=BRepAlgoAPI_Fuse(BRepPrimAPI_MakeCylinder(10.,10.).Shape(),
+                BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0,0,20),gp_Dir(0,0,1)),10.,10.).Shape()).Shape();
+            require(!canonical(disconnected,out)&&out.IsSame(disconnected),"disconnected bands on one carrier merged");
+            std::cout<<"CARRIER negative cases refused\n";
+        }
+        // 4. Inner hole and outer surface of the F2.9G.5 obround: Move Face +10
+        //    must leave four continuous cylindrical faces, not eight split ones.
+        {   const auto profile=obroundTwoHolesProfile();
+            const auto source=BRepPrimAPI_MakePrism(profile,gp_Vec(0,0,20),true,true).Shape();
+            QString error;
+            const auto moved=MoveFaceGeometry::move(source,cap(source,true),10,error,MoveFaceGeometry::ReconstructionPolicy::AxialInvariantCap);
+            require(!moved.IsNull(),(QString("obround Move Face refused: ")+error).toUtf8().constData());
+            std::cout<<"CARRIER obround faces="<<countType(moved,TopAbs_FACE)<<" cylinders="<<cylinderFaces(moved)<<" seams="<<cylinderSeams(moved)<<'\n';
+            if(merges) require(cylinderFaces(moved)==4&&cylinderSeams(moved)==0,"obround bands retained");
+            require(BRepCertification::equivalent(moved,BRepPrimAPI_MakePrism(profile,gp_Vec(0,0,30),true,true).Shape()),"obround material changed");
+        }
+        std::cout<<"Canonical cylindrical carrier reconstruction passed\n";
+    }
 };
 void runCylindricalMoveFaceSessionTests();
 void runCylindricalMoveDocumentTest(const QString& path);
@@ -3013,6 +3314,9 @@ int main(int argc,char** argv) {
         else if(app.arguments().contains("--provisional-placement")) MoveFaceTest::provisionalPlacement();
         else if(app.arguments().contains("--clear-sweep-provisional")) MoveFaceTest::clearSweepSession();
         else if(app.arguments().contains("--stacked-cylinder-unification")) {MoveFaceTest::stackedCylinderUnification();MoveFaceTest::stackedCylinderConstructionMethods();}
+        else if(app.arguments().contains("--revolve-tube-source-independence")) MoveFaceTest::revolveTubeSourceIndependence();
+        else if(app.arguments().contains("--planar-frame-handedness")) MoveFaceTest::planarFrameHandedness();
+        else if(app.arguments().contains("--stacked-cylindrical-carrier")) MoveFaceTest::stackedCylindricalCarrier();
         else if(app.arguments().contains("--stacked-cylinder-compatibility")) MoveFaceTest::stackedCylinderCompatibility();
         else if(app.arguments().contains("--preview-reuse")) MoveFaceTest::previewReuse();
         else if(app.arguments().contains("--startup-validation")) MoveFaceTest::startupValidation();

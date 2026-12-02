@@ -126,13 +126,39 @@ bool equivalent(const TopoDS_Shape& a, const TopoDS_Shape& b);
 bool prepare(const TopoDS_Shape& source, const TopoDS_Face& target,
              Prepared& result, QString& error);
 bool validSolid(const TopoDS_Shape& shape, double& volume);
+// P3B.2.4 planar material side. gp_Pln::Axis() is the parametrisation normal
+// only for right-handed support frames (gp_Ax3::Direct); a Revolve cap can carry
+// a left-handed frame whose support axis points INTO the material, so the legacy
+// `Plane().Axis().Direction()` idiom yields an inward normal and the command
+// sweeps material the wrong way. The parametrisation normal is du x dv with the
+// Face orientation flag applied; the material side is that normal verified against
+// the solid's occupancy at a point strictly inside the trimmed region. A
+// contradictory face is refused, never guessed.
+gp_Dir planarParametricNormal(const TopoDS_Face& face);
+bool planarMaterialSide(const TopoDS_Face& face, const TopoDS_Shape& solid,
+                        gp_Dir& normal, QString& error);
+// P3B.2.4 canonical cylindrical carriers. Adjacent bands trimmed from ONE
+// analytic cylinder (same radius, collinear axes, axis SIGN ignored) that abut
+// along a full-width circle and tile a rectangular UV region are rebuilt as ONE
+// parametric Face on the canonical carrier BEFORE unification. ShapeUpgrade_UnifySameDomain
+// cannot merge carriers whose axis directions are opposite (F2.9G.5, F2.9G.5A,
+// Revolve tubes), so the unnecessary circumferential seam is removed here, on
+// every supported OCCT version. The result is certified against the input (valid
+// single solid, manifold, 1e-6 tolerance, volume/area/material equivalence);
+// any refusal leaves the input untouched so the split-retaining fallback still
+// applies. Different radii, non-collinear axes, partial angular coverage,
+// opposite material sides and non-tiling bands are never merged.
+bool canonicalizeCylindricalCarriers(const TopoDS_Shape& shape, TopoDS_Shape& canonical);
 // Common final cleanup; callers still enforce their operation's material policy.
 // Local reconstruction may retain certified split faces if optional same-domain
 // merging fails. The unmerged result must pass the SAME solid/material checks.
-// F2.9G.5: stackedCylinderSeamPlane (opt-in, planar Move Face only) unpins ONLY
-// the shared circular seam between two stacked bands of one cylinder that lies
-// in that plane (the moved Face's original plane), plus their periodic seams;
-// every other cylindrical edge stays pinned as before. nullptr = unchanged.
+// F2.9G.5 / P3B.2.4: stackedCylinderSeamPlane (opt-in, planar Move Face only)
+// unpins the shared circular seam between two stacked bands of one cylinder at
+// any axial height on a carrier parallel to that plane, plus their periodic
+// seams; every other cylindrical edge stays pinned as before. nullptr = unchanged.
+// Canonical carrier reconstruction (canonicalizeCylindricalCarriers) already
+// merges the supported cases before this stage, so this release is the fallback
+// for groups the canonicalizer refused.
 bool normalize(const TopoDS_Shape& candidate, TopoDS_Shape& result, QString& error,
                bool allowValidSplits = false, const gp_Pln* stackedCylinderSeamPlane = nullptr);
 bool sameAnalyticSupport(const TopoDS_Face& a, const TopoDS_Face& b);

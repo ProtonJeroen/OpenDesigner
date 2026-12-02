@@ -93,8 +93,13 @@ static bool planarReference(const TopoDS_Shape& solid, const TopoDS_Face& face,
         BRepTiming::Event centroidEvent("Integrate.Area.ReferenceCentroid",face);
         BRepGProp::SurfaceProperties(face,props);centroidEvent.finish({},props.Mass());
         center=props.CentreOfMass();
-        outward=BRepAdaptor_Surface(face).Plane().Axis().Direction();
-        if (face.Orientation()==TopAbs_REVERSED) outward.Reverse();
+        // P3B.2.4: the support axis is the parametrisation normal only for a
+        // right-handed planar frame; a Revolve cap's axis points into the material
+        // and the command would sweep the cap through the solid.
+        if (!BRepReconstruction::planarMaterialSide(face,solid,outward,error)) {
+            qWarning().noquote()<<"Move Face unsupported target:"<<error<<topologyDetails(solid,face);
+            return false;
+        }
         return true;
     } catch (const Standard_Failure&) {
         error=QStringLiteral("Open CASCADE could not analyze this face safely."); return false;
