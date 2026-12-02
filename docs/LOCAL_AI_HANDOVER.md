@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-01 | **Baseline:** `develop` `23b900f` (PR #85 merged manually; v0.5.6 released, v0.5.7 merged but unreleased) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-01 | **Baseline:** `develop` `5ad48c6` (PR #86 merged manually; v0.5.6 released, v0.5.7 merged but unreleased) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -254,8 +254,8 @@ two failures are v0.5.7 release blockers, tracked separately from the merged inf
    100/125/150/175/200% and dynamic scaling transitions. D2 is closed **for that validated
    environment only**; mixed-DPI multi-monitor (H4.3), SpaceNavigator, the opt-in framebuffer
    leg, the Windows `WNT_Window` path and macOS remain unvalidated.
-2. **B5 - Rotate Face reference axis (implemented 2026-12-01, pending physical acceptance and
-   maintainer merge).** Rotate Face now resolves the axis through the shared reference layer
+2. **B5 - Rotate Face reference axis (implemented and accepted 2026-12-01; merged as PR #86 at
+   `5ad48c6`).** Rotate Face now resolves the axis through the shared reference layer
    (`Construction::resolve`, `Construction::ReferenceKind::Line`) exactly like the Revolve picker:
    a straight edge of the target face, a straight Sketch line (including one on a rotated
    Workplane), a Construction Line or a Construction Axis. The maintainer's decision is
@@ -267,7 +267,10 @@ two failures are v0.5.7 release blockers, tracked separately from the merged inf
    split is documented in `docs/ROTATE_FACE.md` and a preset naming review is a roadmap item.
    Arbitrary 3D axes, offset axes and two-point axes remain roadmap work. Automated: 12 new
    legs (6 standard + 6 `QT_SCALE_FACTOR=2`) in `tests/RotateFaceReferenceAxisTest.cpp`, green
-   locally on OCCT 7.9.3; **not** yet accepted on a physical Fedora KDE/Wayland desktop.
+   locally on OCCT 7.9.3 and on CI OCCT 7.6.3; **accepted** on a physical Fedora KDE/Wayland desktop
+   by the maintainer at GUI commit `2b8f56d` with **19 PASS, 0 FAIL, 0 SKIP** across 125/150/175/200%
+   scaling, and PR #86 was merged manually at `5ad48c6`. The offset / out-of-plane refusal was
+   accepted as correct intentional behaviour, so the in-plane restriction stays.
    **Coordinate-space rule a fresh session must keep:** `installFaceRotationAxis` takes an
    already Part-local axis, `setFaceRotationAxis` takes a world axis and converts it exactly
    once with `part.orientation.Inverted()`. Geometric references resolve in world space and
@@ -278,12 +281,21 @@ two failures are v0.5.7 release blockers, tracked separately from the merged inf
    `source-independence-primitives` legs before the split.
 3. **D3 - multi-monitor command panel (SKIP).** Still pending a real two-screen KDE session.
 
-Open items in priority order: (1) **B5** physical 100%/200% acceptance round and maintainer
-merge of its PR, plus the outstanding HiDPI validations (mixed-DPI multi-monitor, SpaceNavigator,
-opt-in framebuffer leg, Windows, macOS);
-(2) **D3** two-screen acceptance; (3) the remaining v0.5.7 acceptance gates - P3B manual sign-off
-of the eight standard scenarios on the merged build and the F2.9G.5A GUI round, both merged
-infrastructure awaiting manual rounds; (4) the **functional expansion of Move / Rotate / Delete
+Open items in priority order: (1) the outstanding desktop/HiDPI validations (mixed-DPI multi-monitor,
+SpaceNavigator, opt-in framebuffer leg, Windows, macOS) - **D2 and B5 are closed for the validated
+Fedora KDE/Wayland environment only**, so no further Rotate Face work is authorized by this handover;
+(2) **D3** two-screen acceptance; (3) **P3B review and sign-off - automated evidence complete, physical sign-off pending** (see
+   `docs/LOCAL_AI_PROGRESS.md` section 21 and the P3B sign-off record in `docs/ROADMAP.md`). The
+   correspondence-reuse implementation and its focused checks are merged; `test/v0.5.7-p3b-correspondence-signoff`
+   adds the production-route legs `move-face-spline-correspondence-reuse` and
+   `move-face-correspondence-scope`, a reproducible enabled-vs-disabled measurement
+   (18 vs 26 Booleans, 726.737 ms vs 789.131 ms median on OCCT 7.9.3) and a mutation check. The
+   `docs/ROADMAP.md` P3B box stays open until the maintainer completes the physical round (eight
+   scenario families at 100%, the principal spline Move Face scenario at 200%, three preview trials
+   for latency, the F2.9G.5A GUI round) and CI on OCCT 7.6.3 is read back. Reuse stays limited to
+   the spline Move Face route: analytic Move Face and Delete Face keep their table-less coverage path
+   by design, pinned by `move-face-correspondence-scope`;
+(4) the **functional expansion of Move / Rotate / Delete
 Face** listed in `docs/ROADMAP.md`, which the matrix pins as concrete refusal boundaries (cylindrical
 walls carrying circular Fillets, elliptical caps, toroidal blend transitions without a certified
 recipe, the tangent-Fuse Boolean at 3.688e-05 source tolerance, reversed-orientation solids, silent
@@ -321,6 +333,16 @@ count is not exposed through the GitHub API, so only the conclusion is claimed. 
 `sketch` group and the full local suite, all on OCCT 7.9.3 / Qt 6.11.2 under Xvfb; CI on the
 B5 branch head is **green on PR #86** (run `46576710204`, job `142400901225`, 30m5s wall):
 **181/181 PASS, 0 failed** in 1284.75 s on OCCT 7.6.3, including all 12 `rotate-face-*` legs.
-**Not executed:** the opt-in
-`viewport-pixel-scaling-framebuffer` leg, the three CI-gated legs, and any physical
-Fedora KDE/Wayland, Windows, macOS, SpaceNavigator or multi-monitor acceptance of B5.
+**Not executed in that session:** the opt-in
+`viewport-pixel-scaling-framebuffer` leg, the three CI-gated legs, and Windows, macOS, SpaceNavigator
+or multi-monitor acceptance of B5.
+**Executed in the 2026-12-01 PR #86 acceptance session:** `gh pr view 86`, `gh pr checks 86` and
+`gh run view 46580974185` (merge `5ad48c6`, merged at `2026-12-01T17:01:11Z`, post-merge `develop`
+run **181/181 PASS, 0 failed** in 1310.31 s on OCCT 7.6.3), `git diff --stat 2b8f56d 5ad48c6` empty,
+a no-op incremental build (`ninja: no work to do`, 0.077 s) proving the accepted GUI tree equals
+current `develop`, the six correspondence/certification/spline legs (**6/6 PASS**, 15.86 s) and the
+sixteen source-independence legs (**16/16 PASS**, 67.97 s) on OCCT 7.9.3 / Qt 6.11.2 under Xvfb.
+**Reported by the maintainer, not re-executed here:** the physical Fedora KDE/Wayland round at GUI
+commit `2b8f56d` - **19 PASS, 0 FAIL, 0 SKIP**, which closes B5 for that environment.
+**Still not executed:** the opt-in framebuffer leg, the three CI-gated legs, the F2.9G.5A GUI round,
+and any Windows, macOS, SpaceNavigator or mixed-DPI multi-monitor acceptance.

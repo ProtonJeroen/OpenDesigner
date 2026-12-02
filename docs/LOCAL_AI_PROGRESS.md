@@ -2076,3 +2076,290 @@ Next step: run the physical acceptance round (100% and 200% on Fedora KDE/Waylan
 against PR #86 and hand the merge to the maintainer; the branch is pushed and CI on OCCT 7.6.3 is
 already green. Do not start P3B sign-off, spline-hole work or v0.5.8.
 
+## 20. PR #86 merged, B5 closed for the validated environment, P3B review and proposal prepared (2026-12-01)
+
+**Snapshot:** 2026-12-01 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:**
+`docs/v0.5.7-pr86-acceptance` @ baseline `5ad48c6` (`origin/develop` tip, the manual squash-merge of
+PR #86) | **Verified by execution in this session:** sections 20.3 and 20.5.
+
+### 20.1 Task objective and completion status
+
+Two-part task. (A) Record the maintainer's completed physical acceptance of PR #86, mark **B5**
+resolved for the validated environment, and synchronize the local `develop` worktree — **complete**.
+(B) Review P3B (correspondence reuse) against its requirements and evidence and deliver a
+completion proposal — **delivered as a proposal, awaiting explicit user approval**. No production
+code was changed, no P3B work was started, no spline-hole work, no version change, no release, no
+PR merge.
+
+### 20.2 Baseline and branch (verified)
+
+- `gh pr view 86`: state **MERGED**, merge commit `5ad48c6104f7eef495eac2e4b55834303bb45dd1`,
+  `mergedAt 2026-12-01T17:01:11Z`, base `develop`, head `feature/v0.5.7-rotate-face-reference-axis`,
+  +1802/−86 over 16 files. `gh pr checks 86`: check `linux` **pass**, 30m45s.
+- Post-merge `develop` CI run `46580974185`: **100% tests passed, 0 tests failed out of 181**,
+  Total Test time **1310.31 s** on OCCT 7.6.3 / Qt 6.4.2; all 12 `rotate-face-*` legs green
+  (standard 4.78 / 0.72 / 0.95 / 2.11 / 0.80 / 1.48 s, HiDPI 8.13 / 1.17 / 1.71 / 3.86 / 1.33 / 3.07 s).
+- Local `develop` fast-forwarded `23b900f → 5ad48c6` with `git fetch origin develop:develop`;
+  `stash@{0}` (rotation-pivot CI investigation) and untracked private `blocks.odc` preserved.
+- `git diff --stat 2b8f56d 5ad48c6` is **empty**: the merged tree is byte-identical to the GUI commit
+  the maintainer tested, so the existing `build/` directory is valid for the accepted code.
+- New branch `docs/v0.5.7-pr86-acceptance` created from `5ad48c6`; the old feature branch
+  `feature/v0.5.7-rotate-face-reference-axis` @ `2b8f56d` left in place, untouched.
+
+### 20.3 Technical decisions
+
+- **B5 is marked resolved for the validated environment only**, mirroring the D2 wording: the
+  maintainer's round covered one Fedora KDE/Wayland desktop at 125/150/175/200% scaling. D3,
+  SpaceNavigator, the opt-in framebuffer leg, Windows `WNT_Window` and macOS stay open.
+- **Historical failure records are preserved.** The 2026-11-29 PR #84 acceptance row (15 PASS, 2 FAIL,
+  1 SKIP with D2 and B5 failing) is untouched; the B5 section's "pending physical acceptance" wording
+  was rewritten to past tense with a pointer to the new acceptance subsection rather than deleted.
+- **The offset / out-of-plane axis refusal is recorded as accepted intentional behaviour**, not as a
+  limitation to be worked around: the 1.e-5 position / 1.e-6 direction in-plane test in
+  `src/FaceTransformGeometry.cpp` stays, with no implicit projection and no tolerance change.
+- `AGENTS.md` and `CLAUDE.md` version status updated **in the same commit** (standing rule):
+  `develop` HEAD `5ad48c6`, PRs #79-#86, "D2 and B5 are resolved on the validated Fedora KDE/Wayland
+  environment; D3 stays open".
+
+### 20.4 Files changed and why
+
+- `docs/ROADMAP.md` — B5 heading re-tensed, the "not yet accepted" sentence rewritten to past tense, and
+  a new subsection **"PR #86 merged and the B5 physical acceptance round (2026-12-01, accepted)"** with
+  merge facts, tree equivalence, the 19 PASS / 0 FAIL / 0 SKIP report (R1-R4) and the still-open gates.
+- `docs/LOCAL_AI_HANDOVER.md` — snapshot baseline `23b900f → 5ad48c6`; §12 item 2 re-tensed to accepted/merged;
+  the priority list now makes **P3B review and sign-off the next development task** instead of B5; §13
+  provenance records what this session executed versus what the maintainer reported.
+- `AGENTS.md`, `CLAUDE.md` — version status (identical paragraphs, one commit).
+- `docs/LOCAL_AI_PROGRESS.md` — this section.
+- `docs/LOCAL_AI_TASK_TIMES.csv` — one appended row.
+
+### 20.5 Commands and results (executed in this session)
+
+| Command | Result |
+| --- | --- |
+| `cmake --build build -j4` (after the docs edits) | `ninja: no work to do`, 0.036 s — PASS |
+| `env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -C Release -R "invariant-spline-support-correspondence\|brep-certification-correspondence\|spline-move-face-geometry\|spline-move-face-session\|move-face-preview-reuse\|spline-geometric-certification" -j2` | **6/6 PASS, 0 failed**, 15.84 s |
+| same wrapper, `-R "source-independence" -j2` | **16/16 PASS, 0 failed**, 67.97 s |
+| same wrapper, `-R "^source-independence-extrusions$" -V` | `MATRIX;extrusions;spline cap Move Face +5;accept;delta=2100.000 volume=10500.000 faces=4`, `LEG;extrusions;checks=264 failures=0` |
+| `gh pr view 86`, `gh pr checks 86`, `gh run view 46580974185` | as recorded in 20.2 |
+
+**Not run:** the opt-in `viewport-pixel-scaling-framebuffer` leg, the three CI-gated legs
+(`command-panel-cross-screen`, `experimental-whole-section-lines`, `move-face-box-shadow-observation`),
+the full suite (no compiled source changed), CI, and any physical desktop round.
+
+### 20.6 P3B review findings (read-only, no code changed)
+
+**Implemented.** `src/BRepCertification.cpp` owns a private `OverlapTable` (line 277) on the stack of
+one `correspondImpl` invocation (line 355/366). `regionOverlap` (279-299) reuses only on
+`entry.first.IsEqual(a) && entry.second.IsEqual(b)` — ordered, oriented TShape + Location + Orientation —
+publishes an entry only after the Boolean and the `BRepMeasurement` area both succeed, and isolates both
+operands with `BRepBuilderAPI_Copy` when `matcher.allowSpline`. One table serves both
+`requireUnambiguous` scans (367), `coverageImpl` (373) and `sameRegion` (388). Standalone
+`coverage()` (327) and `sameTrimmedRegion()` (337) pass no table, so their behaviour is unchanged.
+
+**Production reach is narrower than the tests suggest.** The analytic `correspond()` is called only from
+tests. Production reaches the table only through `correspondInvariantSpline` at
+`src/BRepReconstruction.cpp:62` (`splineCoverage`, invoked **once per result face**, so a fresh table
+each time and cross-invocation repeats remain) and `:382` (`sameBoundary` for spline edits). Analytic
+Move Face coverage goes through `BRepReconstruction.cpp:225` → `BRepCertification::coverage` and
+`src/DeleteFaceGeometry.cpp:218` → `coverage`, neither of which has a table. This matches the docs'
+statement that the other three Move Face routes do not use this correspondence path.
+
+**Evidence gap.** The only automated assertion that reuse fires is unit-level:
+`tests/InvariantSplineSupportTest.cpp:152` and `:159` assert `BRepTiming::stats["BRepCertification.overlapReused"].calls`
+(2 and 6) plus `BRepAlgoAPI_Common` counts (1, 4, 6, 3, 1) and source/result byte stability. `orderedOverlapReuse()`
+(139-180) also covers zero-area contact, A/B versus B/A, `Reversed()` orientations, the same TShape at
+distinct locations, a 1e-4 positive overlap, and an atomic ambiguity refusal followed by a clean invocation.
+**No end-to-end Move Face leg asserts `overlapReused`** — `tests/MoveFaceTest.cpp` asserts only
+`MoveFace.certifiedPreviewReused` and `MoveFaceGeometry::move` counts. `BRepTiming` is opt-in
+(`thread_local bool enabled=false`), so such a leg is feasible.
+
+**Reproducible versus not.** `docs/P3B_PREVIEW_BOOLEAN_OPERATIONS.csv` is checked in (231 records: Box 45,
+Ellipse 75, Obround-hole 57, Spline 54 = 3 trials x 18) and independently confirms the spline after-state
+(3 Cut, 1 Fuse, 8 `BRepAlgoAPI_Common`, 6 `MaterialCommon`). The before/after detail logs
+`/tmp/opendesigner-p3a-detail.log` and `/tmp/opendesigner-p3b-detail.log` **no longer exist**, so the
+26→18 Boolean and 1624→1482 ms comparisons are not reproducible from the repository.
+
+**Known defects that must keep P3B from being called "complete".** Delete Face on a hole/bore wall
+**fills** it (obround +6283.185, tube +100530.965, asserted as current semantics); the tangent-Fuse obround
+Boolean's own source tolerance 3.68799870785743e-05 exceeds the 1e-6 ceiling; hidden-Part face edits refuse
+**silently**; reversed-orientation solids are refused rather than normalised; cylindrical walls carrying
+circular Fillets refuse; elliptical cap Pull refuses ("adjacent support changes cross section"); a toroidal
+transition without a certified Fillet recipe refuses; Pull on a wall left seam-split by the OCCT 7.6.3
+reconstruction path refuses on CI's OCCT version.
+
+**Spline + circular through-holes: not ready, and the correspondence layer is not the blocker.**
+Eligibility refuses holes at `src/BRepReconstruction.cpp:77` ("Spline Move requires one complete cap
+without holes or split patches.") and `:85` ("Spline Move requires exactly two complete planar caps
+without holes."). `TopologyIndex` already retains every wire with a `bool outer` flag
+(`src/BRepTopology.h:56-58`) and `InvariantSplineSupport` records rectangular trims with neighbours,
+`planarCaps` and `axialContinuation`; a hole adds an inner cap wire plus a cylindrical wall and leaves the
+side-face U/V trims intact, so the support/correspondence layer is compatible. The missing work is cap
+inner-wire eligibility, hole-wall preservation during cap translation, and material certification —
+precedent exists only for analytic profiles (elliptical central cylindrical through-hole, obround with two
+holes reaching 8 Faces / 4 cylinders / 0 seams).
+
+**Documentation discrepancy to resolve during the P3B docs step (not silently fixed here).**
+`docs/ROADMAP.md:1105` and `:1137` state **1184** matrix assertions; `docs/LOCAL_AI_PROGRESS.md:1243`,
+`:1316` and `:1336` state **1244**, and the per-leg table in 16.6 sums to 1244
+(230+264+154+150+163+88+136+59). The 1244 figure is the one backed by the `LEG;` output lines.
+
+### 20.7 Remaining problems and limitations
+
+The P3B proposal in the session report is a **proposal**: nothing in it is authorized until the user
+approves it. The P3B checkbox at `docs/ROADMAP.md:1028` stays unchecked. The eight standard
+source-independence scenarios and the F2.9G.5A GUI round remain merged infrastructure awaiting manual
+rounds. No claim is made that P3B is complete.
+
+### 20.8 Exact next recommended development step
+
+Wait for explicit approval of the P3B completion proposal. On approval, the first step is the
+**automated** part on a new branch (`test/v0.5.7-p3b-correspondence-signoff`): add an end-to-end leg that
+asserts `BRepCertification.overlapReused` fires inside a real certified spline Move Face preview
+(`tests/MoveFaceTest.cpp --spline` route), pin the `BRepAlgoAPI_Common` count so a regression that
+re-introduces the eight redundant Commons is visible, and add the cross-invocation-repeat assertion that
+matches the documented "2 repeats remain deliberately" state. Then the docs step (P3B checkbox wording,
+the 1184/1244 correction, evidence-file provenance note that the `/tmp` detail logs are gone), then the
+physical Fedora KDE/Wayland round of the eight standard scenarios at 100/125/150/175/200%. Only after
+both automated and manual evidence exists may the P3B box be checked. Do not start spline-hole implementation
+or v0.5.8 work.
+
+---
+
+## 21. P3B correspondence-reuse acceptance and regression task (2026-12-01, implemented; local suite green; CI and physical round pending)
+
+Snapshot: worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`test/v0.5.7-p3b-correspondence-signoff`, baseline `5ad48c6` (origin/develop with merged PR #86)
+plus the acceptance-documentation commit `3f884c5`. Task start `2026-12-01T17:53:45.710Z`.
+Everything below was verified by execution in this session unless marked otherwise.
+
+### 21.1 Objective and completion status
+
+Turn the P3B sign-off proposal into executable evidence: automated regression tests proving
+correspondence reuse fires on the **production spline Move Face route**, a reproducible
+performance measurement replacing the missing `/tmp` detail logs, a mutation check proving the
+tests detect disabled reuse, and documentation. Delivered. **Not** signed off: the physical
+Fedora KDE/Wayland round and CI on OCCT 7.6.3 are still open, so the P3B box in
+`docs/ROADMAP.md` stays unchecked.
+
+### 21.2 Root cause and technical decisions
+
+- The P3B contract was only unit-tested (`tests/InvariantSplineSupportTest.cpp:152/:159`); no leg
+  exercised `BRepCertification.overlapReused` through a real command session. Decision: instrument
+  the existing `tests/MoveFaceTest.cpp` spline fixture with `BRepTiming` rather than adding a new
+  engine or fixture.
+- `BRepTiming` (already in `src/`, used by `tests/PreviewReuseTest.cpp`) is the measurement
+  mechanism: `reset()`, `enabled`, `detailed`, `stats` (Scope counters) and `details` (Event trace).
+  `Boolean.MaterialCommon` is an **Event**, not a Scope (`src/BRepCertification.cpp:197`), so the
+  scope counters exclude the six material-equivalence Commons and only the detailed trace sees
+  them. Decision: assert scope counters and the detailed trace separately rather than merging
+  them.
+- Receipt reuse (`MoveFace.certifiedPreviewReused`) only fires when a confirm follows a preview;
+  the `--spline` leg confirms without a preceding preview and recomputes. Decision: assert each
+  path explicitly (`receipt=1 move=0` after a preview, `move=1 receipt=0` for a direct confirm)
+  instead of assuming one behaviour.
+- Exact counts are pinned only under `OCC_VERSION_HEX >= 0x070900` (local OCCT 7.9.3). The
+  contract assertions (`reused>=1 && reused<regionOverlap`, `correspondImpl>=1`, source
+  unchanged, refusal atomicity) run on every version, so OCCT 7.6.3 CI validates the contract
+  while the exact pins await the CI-measured numbers.
+
+### 21.3 Measured evidence (OCCT 7.9.3, Qt 6.11.2, Fedora 45, Release, Xvfb X11)
+
+| Phase | regionOverlap | reused | correspondImpl | Common | Cut | Fuse | move | receipt |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `spline-preview/1..3` (+15 mm) | 14 | 8 | 13 | 8 | 3 | 1 | 1 | 0 |
+| `spline-confirm` (OK after preview) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| `spline-preview-shorten` (-5 mm, committed cap) | 14 | 8 | 13 | 8 | 4 | 0 | 1 | 0 |
+| `spline-session-preview` / `-confirm` (`--spline` leg) | 14 | 8 | 13 | 8 | 3 | 1 | 1 | 0 |
+| `planar-preview` (analytic box) | 6 | 0 | 0 | 8 | 3 | 1 | 1 | 0 |
+| `elliptical-refusal` (policy=Existing) | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+
+Detailed Boolean trace of the principal preview: `events=18 material_common=6` — the same
+composition as the historical P3B after-state (8 Common of which 6 through
+`regionOverlap`, 3 Cut, 1 Fuse, plus 6 independent material Commons).
+
+Performance, three trials, idle machine, same fixture and command:
+enabled median **726.737 ms** (718.737-729.489) with 18 Booleans; reuse disabled median
+**789.131 ms** (780.874-794.749) with 26 Booleans. Delta -62.4 ms (-7.9%). The historical
+1624.373 -> 1482.236 ms and 26 -> 18 figures stay historical (their logs are gone).
+
+Discrepancies investigated, not accepted: a preview issued **after** a commit traces 19
+events / 7 material Commons — the extra Common is in
+`finishLocal > normalize > BRepCertification.equivalent`, outside correspondence, and the
+reuse counts are unchanged (14/8). The strict 18/6 pin therefore applies to the principal
+preview only.
+
+### 21.4 Files changed and why
+
+- `tests/MoveFaceTest.cpp` — `measurePhase()` helper plus `CorrespondencePhase` (anonymous
+  namespace, after `cap()`); T1 assertions inside `splineSession()`; T2
+  `splineCorrespondenceReuse()` (`--spline-correspondence-reuse`); T3
+  `analyticCorrespondenceScope()` (`--correspondence-scope`); two `main()` dispatch entries;
+  `#include <BRepAlgoAPI_Common.hxx>` for the Boolean counters.
+- `CMakeLists.txt` — `move-face-spline-correspondence-reuse` and
+  `move-face-correspondence-scope` legs (`TIMEOUT 120 RUN_SERIAL TRUE`). 186 `add_test(` calls,
+  187 names, 185 registered locally.
+- `AGENTS.md`, `CLAUDE.md` — test-count sentence updated identically (186/187/185, CI 183).
+- `docs/P3B_CORRESPONDENCE_REUSE.md` — new "P3B sign-off acceptance work (2026-12-01)" section:
+  scope of the claim, production-route evidence table, reproducible measurement procedure,
+  enabled-vs-disabled table, mutation check, OCCT matrix, scope boundary, historical-log
+  provenance, manual acceptance checklist.
+- `docs/ROADMAP.md` — P3B checkbox wording (automated evidence complete, physical pending, still
+  unchecked); matrix assertion count corrected 1184 -> 1244 in both places with the per-leg sums;
+  new dated record section.
+- `docs/P3B_PREVIEW_BOOLEAN_OPERATIONS.csv` — **unchanged** on purpose: its 231 per-event records
+  are historical; the new evidence is phase-level and lives in the MD.
+
+### 21.5 Commands and results
+
+```bash
+cmake --build build --config Release --target OpenDesignerMoveFaceTests -j4   # 14.3 s incremental
+cmake --build build --config Release -j4                                      # clean
+env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -a \
+  -s "-screen 0 1280x1024x24 +extension GLX" \
+  ctest --test-dir build -j2 -R '^(invariant-spline-support-correspondence|spline-geometric-certification|brep-certification-correspondence|spline-move-face-geometry|move-face-preview-reuse|spline-move-face-session|move-face-spline-correspondence-reuse|move-face-correspondence-scope)$'
+# 8/8 PASS, 0 failed, 20.68 s
+env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -a \
+  -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -j2 -R '^source-independence-'
+# 16/16 PASS, 0 failed, 69.92 s
+env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -a \
+  -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -j2   # full suite, see 21.6
+ctest --test-dir build -N   # 185 registered names
+```
+
+Mutation check (temporary, reverted): `src/BRepCertification.cpp` `regionOverlap` patched with
+`const bool p3bMutationDisableReuse=true; if(overlaps&&!p3bMutationDisableReuse) for(...)`.
+`move-face-spline-correspondence-reuse` exited 1 with "production spline preview performed no
+overlap reuse" (`regionOverlap=14 reused=0 Common=16`); `invariant-spline-support-correspondence`
+exited 1 with "same ordered pair rebuilt more than once". Restored from
+`/tmp/BRepCertification.cpp.p3b-backup`; `md5sum src/BRepCertification.cpp` =
+`da25ecdb8e72694e69f83fd17ad5f7ad`, `git status --porcelain src/` empty. **Caution: `sed -i`
+mangled that file once because `&` in the replacement expands to the match — use the `edit`
+tool for this file.**
+
+### 21.6 Remaining problems and known limitations
+
+- Full local CTest on the final tree: **185/185 PASS, 0 failed, 0 not-run**, Total Test time
+  (real) **1241.46 s**, exit 0, log `/tmp/p3b-full-ctest-final.log`. New legs inside that run:
+  `move-face-spline-correspondence-reuse` 5.02 s, `move-face-correspondence-scope` 0.51 s.
+- CI on OCCT 7.6.3 for this branch: not yet observed. The exact-count pins for 7.6.3 must come
+  from the CI `P3B ...` lines, not from guesses.
+- Physical acceptance not performed by this session: eight scenario families at 100%, the
+  principal spline Move Face scenario at 200%, three informational preview trials, and the
+  F2.9G.5A GUI regression with a temporary copy of the private `.odc` file.
+- Correspondence reuse remains limited to the spline Move Face route; analytic Move Face and
+  Delete Face are unchanged by design.
+- Unrelated v0.5.7 defects stay open (Delete Face filling bores, tangent-Fuse source tolerance,
+  silent hidden-Part refusals, reversed-orientation solids, cylindrical walls with circular
+  Fillets, elliptical cap Pull, toroidal transitions, OCCT 7.6.3 seam-split wall Pull) and the
+  D3 / SpaceNavigator / framebuffer / Windows / macOS gates.
+
+### 21.7 Exact next recommended development step
+
+Read back the full-suite log, commit and push `test/v0.5.7-p3b-correspondence-signoff`, open the
+PR against `develop`, then read the CI `P3B ...` lines on OCCT 7.6.3 and land a follow-up commit on
+the same branch pinning those measured counts (and documenting them in
+`docs/P3B_CORRESPONDENCE_REUSE.md`). Only after the maintainer completes the physical round may
+the P3B box be checked. Do not start spline-hole implementation, unrelated geometry fixes or
+v0.5.8 work.
+
