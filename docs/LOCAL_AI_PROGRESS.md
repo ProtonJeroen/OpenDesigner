@@ -2911,3 +2911,75 @@ angular extent) of the pre-split Fuse fixture under both develop and PR #88's pl
 and decide whether the planar material-side normal choice should be kernel-bounded the same way
 the carrier merge now is. Then certify the 7.6.3 band counts for the revolutions leg and make
 those two `SI_CHECK`s kernel-aware. Do not merge PR #88 while any of these three legs fails.
+
+## 26. OCCT 7.9.3 minimum and reference kernel migration (2026-12-03, implemented and validated natively and in the container reference environment; CI pending at commit time)
+
+### Snapshot
+
+- Worktree `/home/Jeroen/OpenDesigner-develop`, branch `fix/v0.5.7-p3b24-source-independent-reconstruction` (PR #88 → `develop`).
+- Baseline at task start: `4456685bdda65045989f04fc8d52c1e810f3352f` for both local and `origin` branch HEAD; `origin/develop` = `864531dfb58f0ca0bbb6f5e4adaab426b07f03cd`.
+- Task start `2026-12-03T20:22:18.875Z`.
+- Every result below was produced by a command executed in this session; nothing is reconstructed from the previous session's claims.
+
+### Objective and completion status
+
+Implement the maintainer-approved kernel policy: **OCCT 7.9.3 is the minimum supported and the pinned reference geometry kernel**; older kernels are rejected by CMake with an actionable message, newer kernels configure with an explicit "newer than the reference kernel" warning, OCCT 8.x stays a roadmap evaluation. Retire the compatibility gates for kernels below 7.9.3, modernize GitHub Actions and a reproducible local container environment to the same kernel, and update PR #88. Delivered as seven commits on the PR branch. PR #88 was not merged, branch protection untouched, P3B and P3B.2.4 physical acceptance still unchecked.
+
+### Root cause and technical decisions
+
+- Section 25's two remaining CI failures were kernel-scope failures, not defects: they demanded 7.9.x topology from a 7.6.3 kernel. Under the new policy that kernel is unsupported, so the failures are **out of scope, not repaired**. No assertion was weakened to make them disappear; the expectations were made unconditional because the only supported kernel now produces that topology.
+- `src/BRepReconstruction.cpp` gated the canonical cylindrical carrier merge behind `canonicalCarrierMergeSupported = OCC_VERSION_HEX >= 0x070900`. With 7.9.3 as the floor the gate is dead code, so the merge and the expanded stacked-seam detection are now unconditional. The geometric safety conditions were kept verbatim: same analytic carrier within `1.e-7*scale`, same material side, topological adjacency through a shared edge, single-family correspondence proof, and `BRepCertification::equivalent` before the rebuild is accepted.
+- CMake resolves the kernel through `find_package(OpenCASCADE CONFIG)`, compares the package version against 7.9.3, and cross-checks it against `OCC_VERSION_COMPLETE` from `Standard_Version.hxx`, so a stale or mixed installation cannot be accepted silently. No mandatory system-wide install path is imposed: `CMAKE_PREFIX_PATH` remains the normal mechanism.
+- CI installs the kernel from the pinned, sha256-verified source archive via `ci/occt-dependency.sh` into `/opt/occt-7.9.3`, and installs **no** `libocct-*-dev` package, so `find_package` cannot fall back to Ubuntu's 7.6.3. A CI step asserts with `ldd` that every resolved `libTK*` lives under the pinned prefix.
+- `ci/Containerfile` plus `ci/local-ci.sh` reproduce the same kernel locally under rootless Podman, sharing the dependency definition with the workflow to prevent drift. Podman mounts only 63 MB of `/dev/shm` by default, which is tight for Xvfb plus hardware OpenGL, so the container gets `--shm-size=1g`.
+
+### Files changed
+
+- `CMakeLists.txt` — kernel minimum/reference block, FATAL_ERROR below 7.9.3, WARNING above 7.9.3, package/header cross-check.
+- `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/OCCT_KERNEL_POLICY.md` — dependency policy, redistribution and OCCT Public License note, procedure for validating future kernels.
+- `.github/workflows/build.yml` — 7.9.3 install, cache keys (kernel version + OS + compiler + hash of `ci/occt-dependency.sh`), version reporting, `ldd` link assertion.
+- `ci/occt-dependency.sh`, `ci/Containerfile`, `ci/local-ci.sh`, `docs/LOCAL_CI.md` — shared dependency definition and local reference environment.
+- `src/BRepReconstruction.cpp`, `src/BRepReconstruction.h` — version gates retired, carrier merge unconditional.
+- `tests/MoveFaceTest.cpp`, `tests/SourceIndependenceTest.cpp`, `tests/RotateFaceReferenceAxisTest.cpp` — merged topology expectations unconditional; the obround fixture now prints its pre-operation census.
+- `docs/ROADMAP.md`, `docs/SHARED_BREP_RECONSTRUCTION.md`, `docs/P3B_CORRESPONDENCE_REUSE.md` — kernel scope, plus the OCCT 8.x evaluation and Code Quality & Architecture Audit milestones.
+
+### Commands and results
+
+Native Fedora (g++ 16.2.1, CMake 4.3.0, Qt 6.11.2, OCCT 7.9.3 from `/usr/lib64/cmake/opencascade`):
+
+- `cmake --build build -j4` → PASS, exit 0 (twice: full, then incremental after the test print change).
+- `env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -C Release --output-on-failure -j2 -R "(move-face|source-independence|boolean-operations|active-part-sessions|delete-part-sessions|face-history-persistence|obround)"` → **50/50 PASS, 446.14 s** (post-change).
+- Same wrapper without `-R` → **188/188 PASS, 0 failed, 1014.33 s** (pre-change; the changed file is a test fixture print).
+
+Container reference (`ci/local-ci.sh`, Ubuntu 24.04, g++ 13.3.0, CMake 3.28.3, Qt 6.4.2, OCCT 7.9.3 at `/opt/occt-7.9.3`):
+
+- `ci/local-ci.sh versions` → `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3/lib/cmake/opencascade`, `system occt packages: 0`.
+- `ctest -N` → **186 registered legs** (188 minus `command-panel-cross-screen`, which needs Qt ≥ 6.11, and `experimental-whole-section-lines`, which needs Boost.Multiprecision headers).
+- Full suite → **186/186 PASS, 0 failed, 835.61 s**.
+- Targeted subset after the test print change → **50/50 PASS, 372.22 s**.
+- `ldd /build/OpenDesigner` → every `libTK*.so.7.9` resolves under `/opt/occt-7.9.3/lib`, none outside the prefix.
+
+CMake enforcement probes (fixture packages in `/tmp/occt-763-probe`): a package reporting 7.6.3 → FATAL_ERROR `OpenDesigner requires Open CASCADE Technology 7.9.3 or newer. Detected version: 7.6.3`; package/header mismatch → FATAL_ERROR; 8.0.0 → WARNING plus STATUS line, configure continues.
+
+### Topology acceptance on OCCT 7.9.3 (identical in both environments)
+
+- `STACKED pre-split: seams_at_z10=0 seams_at_z20=0 cylinders=4` — the 7.6.3 CI run reported `seams_at_z10=4 seams_at_z20=4 cylinders=12` for the same fixture.
+- `STACKED sketch profile: faces=8 cylinders=4 seams=0` and `STACKED separate Cut: faces=8 cylinders=4 seams=0` — the sketch-profile and separate-Cut routes agree, which is the source-independence requirement.
+- Revolve tube: source `CARRIER revolve splits=1 faces=5 cylinders=3 seams=1`; every `REVOLVE MOVE/PLACED/SESSION` result `faces=4 cylinders=2 seams=0` with volumes 251327 (+10 mm) and 125664 (−10 mm) for both caps, both routes and placed parts.
+- Obround with two holes: `CARRIER obround source faces=8 cylinders=4 seams=0` → `CARRIER obround faces=8 cylinders=4 seams=0`, with `BRepCertification::equivalent` against the +30 mm prism. **Important finding:** the synthetic obround prism is already canonical before Move Face, so the eight-split-band state of the user's F2.9G.5 document is not reproduced by this fixture; the split-band state is reproduced by the stacked-cylinder fixtures (12 cylinders on 7.6.3 versus 4 on 7.9.3). A document-derived fixture would be needed to reproduce the eight-band state.
+- Certification gates unchanged: valid single solid, closed shells, manifold, `withinTolerance(1e-6)`, material equivalence, area within 1e-8 relative, atomic refusal of non-collinear and disconnected carriers (`CARRIER negative cases refused`).
+
+### Boolean and Active Part corrections
+
+Retained from `bd1741d` and re-validated by the `boolean-operations`, `active-part-sessions`, `face-history-persistence` and `delete-part-sessions` legs in both environments (UUID persistence, Undo/Redo identity, Active Part transfer, Delete Part semantics from `14d4bb3`).
+
+### Remaining problems and limitations
+
+- GitHub Actions for the new head had not run when this section was written; the CI result is recorded in section 27.
+- Windows and macOS have no workflow in this repository, so they are **not validated**; the policy documents them as future packaging targets that ship the pinned OCCT runtime.
+- Readability observation for the planned audit: `BRepReconstruction::canonicalizeCylindricalCarriers` spans lines 353-521 (~170 lines) and mixes band recognition, union-find grouping, UV canonicalisation and rebuild. Splitting it is a Code Quality & Architecture Audit item, not done here.
+- P3B and P3B.2.4 physical acceptance remain unchecked; no Fedora KDE/Wayland or HiDPI manual round was performed in this session.
+
+### Next recommended step
+
+Read the CI result for the pushed head, then run the manual GUI acceptance round on the native build (`cmake --build build -j4 && ./build/OpenDesigner`) against `revolveFail.odc` and the F2.9G.5 obround document, and only then consider merging PR #88.

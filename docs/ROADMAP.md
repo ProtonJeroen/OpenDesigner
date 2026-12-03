@@ -943,9 +943,10 @@ Delivered with the merge:
   `cylinderMaterialSide` instead of raw `TopoDS_Face` orientation, full-width abutment
   and a circular seam on the axis inside the moved Face's original plane. The obround
   with two holes reaches 8 Faces / 4 cylinders / 0 seams whether the holes are in the
-  extruded profile or added by a separate Cut. Gated by `stackedCylinderMergeSupported`
-  (`OCC_VERSION_HEX >= 0x070900`): OCCT 7.6.3 keeps the previous guarded normalization
-  because `ShapeUpgrade_UnifySameDomain::IntUnifyFaces` loops there. Manual DellJV
+  extruded profile or added by a separate Cut. Originally gated by `stackedCylinderMergeSupported`
+  (`OCC_VERSION_HEX >= 0x070900`) because `ShapeUpgrade_UnifySameDomain::IntUnifyFaces` loops on
+  OCCT 7.6.3; that gate was retired with the OCCT 7.9.3 minimum kernel policy below, so the merge
+  now runs on every supported kernel. Manual DellJV
   Fedora KDE acceptance **PASS** for newly constructed obround models; legacy `.odc`
   compatibility **not tested**.
 - [x] **Test-harness repairs.** The four Move Face failures recorded in
@@ -1505,6 +1506,43 @@ versus committed geometry. **P3B.2.4 stays unchecked and P3B stays unchecked** u
 maintainer completes that round. D3 mixed-DPI multi-monitor, SpaceNavigator, the opt-in
 framebuffer leg, Windows `WNT_Window` and macOS remain open.
 
+### OCCT 7.9.3 minimum kernel policy (2026-12-03, implemented; physical acceptance pending)
+
+**Decision (approved by the maintainer).** Open CASCADE Technology **7.9.3** is both the
+minimum supported and the pinned reference geometry kernel. Versions below 7.9.3 are
+unsupported and `CMakeLists.txt` refuses them with an actionable error; newer versions
+configure with a warning until they have been validated; OCCT 8.x is roadmap-only. C++20
+and Qt 6 remain unchanged. Full record: [kernel policy](OCCT_KERNEL_POLICY.md).
+
+**Consequences implemented on PR #88.**
+
+- [x] CMake dependency check: package metadata cross-checked against
+  `OCC_VERSION_COMPLETE` in `Standard_Version.hxx`, `FATAL_ERROR` below 7.9.3,
+  `WARNING` above 7.9.3.
+- [x] GitHub Actions builds OCCT 7.9.3 from the pinned upstream tag with a verified
+  source archive, caches the archive and the installed kernel, and fails if the built
+  binary links any `libTK*.so` outside the pinned prefix. Ubuntu's
+  `libocct-*-dev` (7.6.3) is no longer installed.
+- [x] Reproducible local reference environment: `ci/Containerfile` plus
+  `ci/local-ci.sh` (rootless Podman, separate build tree, private `.odc` files never
+  staged), documented in [local CI](LOCAL_CI.md).
+- [x] Obsolete kernel gates removed: `stackedCylinderMergeSupported` and
+  `canonicalCarrierMergeSupported` are gone, so the canonical cylindrical carrier
+  merge and the stacked-seam release run on every supported kernel, and the
+  version-split expectations in `tests/MoveFaceTest.cpp` and the split-retaining
+  refusal branch in `tests/SourceIndependenceTest.cpp` are now unconditional.
+- [x] Kept safety controls: `SetSafeInputMode(true)`, the pinned-edge policy, the
+  cylindrical-trim `allowValidSplits` guard, the scoping of `stackedCylinderSeams`
+  and every certification gate at 1e-6 / 1e-7 / 1e-8 / 1e-12.
+
+**Reporting rule.** The three PR #88 CI legs that failed on OCCT 7.6.3 are **out of the
+supported kernel scope**, not repaired. They must not be described as fixed, and no
+tolerance, assertion or mandatory test was changed to obtain green CI.
+
+**Not yet closed.** The physical acceptance round for P3B.2.4 is unchanged and stays
+unchecked; the container reference environment and GitHub CI results for this policy
+are recorded in `docs/LOCAL_AI_PROGRESS.md`.
+
 ### Functional expansion of Move / Rotate / Delete Face
 
 
@@ -1859,6 +1897,19 @@ new version/priority allocation explicitly (see scheduling boundaries above).
   library integration with Assemblies and Materials & Colors.
 - [ ] **Platform-independent Touch Mode** in Settings for desktop and future
   iPadOS/Android tablet targets; keep conventional desktop controls available.
+- [ ] **OCCT 8.x kernel evaluation**: after 7.9.3 is the settled reference, build and
+  run the full registered suite against 8.x in a dedicated branch, record the
+  reconstruction, certification and topology-count differences, and only then raise
+  the minimum/reference version. See the validation procedure in
+  [the kernel policy](OCCT_KERNEL_POLICY.md).
+- [ ] **Code Quality & Architecture Audit** (next development phase, not started):
+  official `CODING_STANDARDS.md`, architecture and dependency review, function and
+  file complexity assessment, code-duplication assessment, clang-format and
+  clang-tidy integration with automated quality gates, maintainability-focused
+  refactoring, and permanent code-review requirements for AI-assisted development.
+  `BRepReconstruction.cpp` now carries carrier recognition, reconstruction and
+  certification responsibilities that should be separated; record it as audit input
+  rather than refactoring it during a feature task.
 - [ ] **3D copilot/local AI** as a later, separately scoped milestone.
 
 ## Planned — Platform builds, packaging and tablet validation
@@ -1867,7 +1918,11 @@ Agreed targets (2026-11-11); these are planned deliverables, not certified build
 
 - [ ] Use shared CMake presets and pinned compatible Qt/OCCT dependencies for
   Linux x86_64, Windows x64 and macOS Apple Silicon ARM64 (local Mac M1).
-  Establish native build/test workflows and automated platform artifacts.
+  Establish native build/test workflows and automated platform artifacts. The
+  pinned kernel is OCCT 7.9.3 (see [the kernel policy](OCCT_KERNEL_POLICY.md)):
+  packages ship their own OCCT runtime, so the user's installed system OCCT must
+  not decide whether a packaged OpenDesigner runs, and OCCT's Public License
+  redistribution terms must be complied with.
 - [ ] Package Linux AppImage, Windows portable ZIP and macOS app/DMG with
   required libraries/plugins/resources. Select an older supported Linux build
   baseline and publish tested distro/graphics/runtime requirements; do not

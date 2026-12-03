@@ -293,16 +293,18 @@ The patch was reverted by restoring the pre-patch file byte-for-byte
 (`md5sum` identical, `git status --porcelain src/` empty) and both legs were
 rebuilt and re-run green before committing.
 
-## OCCT version matrix
+## Kernel scope
 
-| Version | Evidence |
+| Kernel | Evidence |
 | --- | --- |
-| 7.9.3 (local, Fedora 45) | Measured; exact counts pinned under `OCC_VERSION_HEX >= 0x070900`. |
-| 7.6.3 (CI, Ubuntu 24.04) | Contract assertions always run; exact counts are pinned only after the CI leg prints its measured `P3B …` lines. |
+| 7.9.3 (GitHub CI reference kernel and native Fedora 45) | Measured; exact counts pinned unconditionally. |
 
-The spline fixture has no cylindrical faces, so the stacked-seam gate at
-`src/BRepReconstruction.cpp:244` (`OCC_VERSION_HEX >= 0x070900`) is not on this
-route; the CI leg confirms that rather than assuming it.
+OpenDesigner's minimum supported kernel is OCCT 7.9.3 (see
+`docs/OCCT_KERNEL_POLICY.md`), so the exact-count pins above are unconditional and the
+earlier `OCC_VERSION_HEX >= 0x070900` split that let an older kernel measure without
+pinning has been retired. The spline fixture has no cylindrical faces, so the stacked-seam
+release path in `src/BRepReconstruction.cpp` is not on this route; the CI leg confirms
+that rather than assuming it.
 
 ## Scope boundary
 

@@ -571,7 +571,7 @@ Multiple holes require separate evidence before broadening eligibility.
 2. A profile vertex on the axial edge of a revolve leaves two stacked bands on
    one analytic cylinder. `ShapeUpgrade_UnifySameDomain` cannot merge carriers
    whose axis directions are opposite, and the pinned-edge policy that keeps
-   unification safe on OCCT 7.6.3 retains every other cylindrical edge, so the
+   unification safe on the supported kernel retains every other cylindrical edge, so the
    circumferential seam survived as real topology rather than a presentation
    artefact.
 
@@ -596,17 +596,19 @@ split-retaining fallback still applies. Different radii, non-collinear axes,
 partial angular coverage, opposite material sides, disconnected patches and
 non-tiling bands are never merged.
 
-### OCCT version behaviour
+### Kernel scope (P3B.2.4 corrective)
 
-`canonicalizeCylindricalCarriers` is deliberately **not** gated on
-`stackedCylinderMergeSupported`. That gate exists because releasing stacked
-seams can make `ShapeUpgrade_UnifySameDomain::IntUnifyFaces` loop on OCCT 7.6.3,
-whereas the canonicalizer only uses `BRepBuilderAPI_MakeFace`, `BRepBuilderAPI_Sewing`,
-`BRepBuilderAPI_MakeSolid` and `BRepLib::OrientClosedSolid` under its own
-certification. After it succeeds there is no stacked seam left for the unifier to
-merge, so the 7.6.3 hang path stays closed. The opt-in `stackedCylinderSeams`
-release stays version-gated and is now the fallback for groups the canonicalizer
-refused. Verified on OCCT 7.9.3; OCCT 7.6.3 (CI) has not been exercised locally.
+Both mechanisms run on every officially supported kernel. OpenDesigner requires
+OCCT 7.9.3 as its minimum and reference version (see
+`docs/OCCT_KERNEL_POLICY.md`), so the `OCC_VERSION_HEX >= 0x070900` gates that
+used to keep `stackedCylinderSeams` closed on OCCT 7.6.3 have been retired: the
+unifier hang that motivated them is a limitation of a kernel that CMake now
+rejects. `canonicalizeCylindricalCarriers` was never version-gated, and its
+certification (validity, single solid, manifold, 1e-6 / 1e-8 matching,
+`BRepCertification::equivalent`, strict Face-count reduction) is what keeps
+merging safe. The safety controls that protect unification on the supported
+kernel stay in place: `SetSafeInputMode(true)`, the pinned-edge policy, the
+cylindrical-trim `allowValidSplits` guard and the scoping of `stackedCylinderSeams`.
 
 ### Widened seam scoping (P2)
 
