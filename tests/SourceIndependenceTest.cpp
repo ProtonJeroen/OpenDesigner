@@ -1188,8 +1188,14 @@ void SourceIndependenceTest::legRevolutions() {
                 {"+axis cap",gp_Dir(0,1,0)},{"-axis cap",gp_Dir(0,-1,0)}}) {
             for(const double value:{10.0,-10.0}) {
                 importShape(v,route.second,"si-tube","Tube");
+                // Qt 6.4.2 has no QString::arg(double,int,int) overload, so the
+                // three-argument call is ambiguous against the integer overloads there.
+                // QString::number is explicit about the double and compiles on both
+                // Qt 6.4.2 (CI) and Qt 6.11.2 (local Fedora).
                 const auto cell=QString("%1 Move Face %2 %3 mm")
-                                    .arg(route.first).arg(cap.first).arg(value,0,0);
+                                    .arg(route.first)
+                                    .arg(cap.first)
+                                    .arg(QString::number(value,'f',0));
                 moveTubeFace(cell,extremeFace(v.boxes_[0].shape,cap.second),value);
             }
         }
