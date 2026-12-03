@@ -142,8 +142,11 @@ bool planarMaterialSide(const TopoDS_Face& face, const TopoDS_Shape& solid,
 // along a full-width circle and tile a rectangular UV region are rebuilt as ONE
 // parametric Face on the canonical carrier BEFORE unification. ShapeUpgrade_UnifySameDomain
 // cannot merge carriers whose axis directions are opposite (F2.9G.5, F2.9G.5A,
-// Revolve tubes), so the unnecessary circumferential seam is removed here, on
-// every supported OCCT version. The result is certified against the input (valid
+// Revolve tubes), so the unnecessary circumferential seam is removed here. The
+// stage is bounded by canonicalCarrierMergeSupported (OCCT >= 7.9.0): on older
+// kernels the certified F2.9G.5A contract keeps stacked splits exactly, so the
+// function reports "not applied" and returns the input unchanged. The result is
+// certified against the input (valid
 // single solid, manifold, 1e-6 tolerance, volume/area/material equivalence);
 // any refusal leaves the input untouched so the split-retaining fallback still
 // applies. Different radii, non-collinear axes, partial angular coverage,

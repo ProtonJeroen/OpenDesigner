@@ -252,6 +252,13 @@ namespace {
 // on OCCT versions where it was validated (7.9.x); older kernels keep the
 // original guarded normalization exactly (the split is retained).
 constexpr bool stackedCylinderMergeSupported=OCC_VERSION_HEX>=0x070900;
+// P3B.2.4: the canonical carrier stage is certified only on the kernels it was
+// validated on (7.9.x). On OCCT 7.6.3 the F2.9G.5A contract keeps stacked
+// cylindrical splits exactly, and CI proved the ungated stage changed certified
+// stacked-cylinder and cylindrical Pull results there (run 47162494031 against
+// develop run 46991271608). Older kernels therefore keep the split-retaining
+// normalisation untouched.
+constexpr bool canonicalCarrierMergeSupported=OCC_VERSION_HEX>=0x070900;
 std::vector<TopoDS_Edge> stackedCylinderSeams(const TopoDS_Shape& shape,const gp_Pln& plane); // F2.9G.5, defined before normalize
 // Material side of a cylindrical Face: the sign of its outward normal (Face
 // orientation applied) along the radial direction; > 0 when material lies
@@ -349,6 +356,10 @@ bool BRepReconstruction::canonicalizeCylindricalCarriers(const TopoDS_Shape& sha
                                                         TopoDS_Shape& canonical) {
     canonical=shape;
     if(shape.IsNull()) return false;
+    // Version boundary: on OCCT < 7.9.0 the certified behaviour is to retain
+    // stacked splits, so the stage reports "not applied" and leaves the input
+    // shape in `canonical` for the split-retaining fallback.
+    if(!canonicalCarrierMergeSupported) return false;
     struct Band { TopoDS_Face face; gp_Cylinder carrier; double u0,u1,v0,v1,side; };
     std::vector<Band> bands;
     for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
@@ -757,14 +768,13 @@ bool BRepReconstruction::normalize(const TopoDS_Shape& candidate,TopoDS_Shape& r
             // directions (F2.9G.5, F2.9G.5A, Revolve) and the pinned-edge policy
             // that keeps it safe would otherwise retain the circumferential seam
             // forever. Refusal leaves `cleaned` untouched.
-            // This stage is deliberately NOT gated on stackedCylinderMergeSupported:
-            // that gate exists because releasing stacked seams makes
-            // ShapeUpgrade_UnifySameDomain::IntUnifyFaces loop on OCCT 7.6.3, while
-            // this stage only rebuilds the band with BRepBuilderAPI_MakeFace, sewing
-            // and its own 1e-6/1e-8 certification. After it succeeds there is no
-            // stacked seam left for the unifier to merge, so the 7.6.3 hang path
-            // stays closed; if the rebuild is refused the split-retaining fallback
-            // applies exactly as before.
+            // The stage carries its own version boundary (canonicalCarrierMergeSupported)
+            // for a different reason than stackedCylinderMergeSupported: the unifier gate
+            // exists because releasing stacked seams makes IntUnifyFaces loop on OCCT 7.6.3,
+            // while this stage is bounded because the certified 7.6.3 contract keeps
+            // stacked splits exactly. Below that boundary the stage reports "not applied",
+            // `cleaned` stays as built, and the split-retaining fallback applies exactly
+            // as before; on 7.9.x the rebuild runs with its own 1e-6/1e-8 certification.
             TopoDS_Shape canonicalized;
             if(canonicalizeCylindricalCarriers(cleaned,canonicalized)) {
                 BRepTiming::Event carrierEvent("Normalize.CanonicalCarriers",cleaned);
