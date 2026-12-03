@@ -35,8 +35,12 @@ stage_source() {
 }
 
 container() {
+    # --shm-size: Podman gives a container only 63 MB of /dev/shm by default,
+    # which is tight for Xvfb plus the hardware OpenGL pipelines that the GUI
+    # tests drive. 1 GB keeps the headless runs well inside the budget.
     podman run --rm --name opendesigner-ci \
         --userns=keep-id \
+        --shm-size=1g \
         -v "${stage_dir}:/work:z" \
         -v "${build_dir}:/build:z" \
         -w /work \
@@ -73,10 +77,10 @@ versions() {
     container bash -c '
         echo "compiler: $(g++ --version | head -1)"
         echo "cmake:    $(cmake --version | head -1)"
-        echo "qt:       $(cmake -find-package -DNAME=Qt6 -VERSION 2>/dev/null | head -1)"
+        echo "qt:       $(qmake6 -query QT_VERSION) (qmake $(qmake6 -version | head -1))"
         echo "occt config: $(ls /opt/occt-7.9.3/lib/cmake/opencascade/OpenCASCADEConfig.cmake)"
-        grep -m3 -E "OpenCASCADE_(MAJOR|MINOR|MAINTENANCE)_VERSION" \
-            /opt/occt-7.9.3/lib/cmake/opencascade/OpenCASCADEConfig.cmake
+        grep -m1 "define OCC_VERSION_COMPLETE" /opt/occt-7.9.3/include/opencascade/Standard_Version.hxx
+        ls /opt/occt-7.9.3/lib/libTKernel.so.* | head -1
         echo "system occt packages: $(dpkg -l | grep -c occt || true)"
     '
 }
