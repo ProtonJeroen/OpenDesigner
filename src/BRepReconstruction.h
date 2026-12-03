@@ -143,10 +143,10 @@ bool planarMaterialSide(const TopoDS_Face& face, const TopoDS_Shape& solid,
 // parametric Face on the canonical carrier BEFORE unification. ShapeUpgrade_UnifySameDomain
 // cannot merge carriers whose axis directions are opposite (F2.9G.5, F2.9G.5A,
 // Revolve tubes), so the unnecessary circumferential seam is removed here. The
-// stage is bounded by canonicalCarrierMergeSupported (OCCT >= 7.9.0): on older
-// kernels the certified F2.9G.5A contract keeps stacked splits exactly, so the
-// function reports "not applied" and returns the input unchanged. The result is
-// certified against the input (valid
+// stage runs on every supported kernel (Open CASCADE 7.9.3 and newer, see
+// docs/OCCT_KERNEL_POLICY.md); it used to be bounded by a version gate because
+// the certified OCCT 7.6.3 contract kept stacked splits exactly, and that kernel
+// is out of scope now. The result is certified against the input (valid
 // single solid, manifold, 1e-6 tolerance, volume/area/material equivalence);
 // any refusal leaves the input untouched so the split-retaining fallback still
 // applies. Different radii, non-collinear axes, partial angular coverage,
