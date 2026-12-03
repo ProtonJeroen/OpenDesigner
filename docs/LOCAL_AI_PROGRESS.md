@@ -2871,6 +2871,10 @@ CI (`Build` workflow, `linux` job):
   seams_at_z10=0 seams_at_z20=0`).
 - run `47174357976` (`fd82c84`, canonicaliser gated): build success, **183/186**, 1452.18 s.
   Every Qt, Delete Part, primitives, compatibility and carrier-merge failure is gone.
+- run `47183381099` (`5a65b11`, handover and timing row only): build success, **183/186**,
+  1761.75 s, identical diagnostics. `The following tests FAILED: 147 source-independence-revolutions,
+  148 source-independence-revolutions-hidpi, 184 move-face-stacked-cylinder-unification`. This
+  confirms the PR head itself, not an intermediate commit.
 
 ### Remaining OCCT 7.6.3 limitation (unresolved, reported as-is)
 
