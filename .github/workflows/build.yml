@@ -8,16 +8,70 @@ on:
 jobs:
   linux:
     runs-on: ubuntu-24.04
+    env:
+      # Reference geometry kernel (docs/OCCT_KERNEL_POLICY.md): Open CASCADE
+      # 7.9.3, installed from the pinned source archive under /opt. Ubuntu 24.04
+      # ships OCCT 7.6.3, which OpenDesigner's CMake dependency check rejects,
+      # so no libocct-*-dev package is installed anywhere in this workflow.
+      OCCT_VERSION: 7.9.3
+      OCCT_INSTALL_PREFIX: /opt/occt-7.9.3
+      OCCT_ARCHIVE_DIR: /home/runner/occt-cache
+      CMAKE_PREFIX_PATH: /opt/occt-7.9.3
+      LD_LIBRARY_PATH: /opt/occt-7.9.3/lib
     steps:
       - uses: actions/checkout@v4
-      - name: Dependencies
+      - name: Toolchain and Qt at the Ubuntu 24.04 reference versions
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++ libarchive-dev libtbb-dev libfontconfig1-dev tcl-dev tk-dev qt6-base-dev libocct-foundation-dev libocct-modeling-data-dev libocct-modeling-algorithms-dev libocct-visualization-dev libocct-data-exchange-dev libocct-ocaf-dev libocct-draw-dev xvfb xauth libgl1-mesa-dri fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ pkg-config curl ca-certificates procps \
+            libfreetype-dev libtbb-dev libfontconfig1-dev libx11-dev libxext-dev \
+            libxrender-dev libglvnd-dev libglew-dev tcl-dev tk-dev libarchive-dev \
+            qt6-base-dev libgl1-mesa-dri libglx-mesa0 libgl1 xauth xvfb fonts-dejavu-core
+      - name: Report compiler, CMake and Qt versions
+        run: |
+          echo "compiler: $(g++ --version | head -1)"
+          echo "cmake:    $(cmake --version | head -1)"
+          echo "qt:       $(dpkg-query -W -f='${Version}' qt6-base-dev)"
+          echo "system occt packages: $(dpkg -l 'libocct-*' 2>/dev/null | grep -c '^ii' || true)"
+          # Cache key identity: kernel version + OS + compiler + the dependency
+          # definition (module set, exception policy, pinned archive checksum).
+          echo "occt_build_key=occt-${OCCT_VERSION}-ubuntu-24.04-gcc$(g++ -dumpversion)-$(sha256sum ci/occt-dependency.sh | cut -c1-12)" >> "$GITHUB_ENV"
+      - name: Prepare the kernel install directory
+        run: sudo mkdir -p "$OCCT_INSTALL_PREFIX" && sudo chown -R "$USER" "$OCCT_INSTALL_PREFIX"
+      - name: Cache the pinned OCCT source archive
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/occt-cache
+          key: occt-archive-${{ env.OCCT_VERSION }}-${{ hashFiles('ci/occt-dependency.sh') }}
+      - name: Cache the built OCCT ${{ env.OCCT_VERSION }} kernel
+        uses: actions/cache@v4
+        with:
+          path: /opt/occt-7.9.3
+          key: ${{ env.occt_build_key }}
+          restore-keys: occt-${{ env.OCCT_VERSION }}-ubuntu-24.04-
+      - name: Install Open CASCADE 7.9.3
+        # ci/occt-dependency.sh is the single dependency definition shared with
+        # the local CI container (ci/Containerfile): same version, same commit,
+        # same sha256, same module set, same exception policy.
+        run: |
+          mkdir -p "$OCCT_ARCHIVE_DIR"
+          OCCT_BUILD_JOBS=4 ci/occt-dependency.sh "$OCCT_INSTALL_PREFIX" /tmp/occt-build
+          grep -m3 -E "OpenCASCADE_(MAJOR|MINOR|MAINTENANCE)_VERSION" \
+            "$OCCT_INSTALL_PREFIX/lib/cmake/opencascade/OpenCASCADEConfig.cmake"
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON
       - name: Build
         run: cmake --build build -j4
+      - name: Verify the linked Open CASCADE libraries
+        # Guards against an accidental fallback to distribution OCCT: every OCCT
+        # toolkit the executable resolves must come from the pinned prefix.
+        run: |
+          ldd build/OpenDesigner | tee /tmp/ldd.txt
+          echo "occt toolkits resolved: $(grep -cE 'libTK[A-Za-z0-9]+\.so' /tmp/ldd.txt || true)"
+          if grep -E 'libTK[A-Za-z0-9]+\.so' /tmp/ldd.txt | grep -v "$OCCT_INSTALL_PREFIX"; then
+            echo "OpenDesigner linked an OCCT toolkit outside $OCCT_INSTALL_PREFIX"; exit 1
+          fi
       - name: CTests (X11 and software OpenGL)
         env:
           QT_QPA_PLATFORM: xcb
@@ -28,11 +82,12 @@ jobs:
           mkdir -p dist/OpenDesigner
           cp build/OpenDesigner dist/OpenDesigner/
           cat > dist/OpenDesigner/README.txt <<'EOF'
-          OpenDesigner v0.5.6 Interactive Trim, Extend and Exact Overdraw Linux prototype
+          OpenDesigner v0.5.7 prototype, Linux x86_64
           This is an unbundled executable, NOT a standalone AppImage.
-          Requires compatible Qt 6, Open CASCADE and graphics runtime libraries.
-          On Ubuntu 24.04 the build dependencies from .github/workflows/build.yml
-          provide the required development/runtime libraries.
+          It requires the Qt 6.4.2 and Open CASCADE 7.9.3 runtime libraries it
+          was built against (see docs/OCCT_KERNEL_POLICY.md for the dependency
+          policy); set LD_LIBRARY_PATH to the Open CASCADE installation, for
+          example /opt/occt-7.9.3/lib.
           Run: ./OpenDesigner
           EOF
       - name: Upload Linux artifact
