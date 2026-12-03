@@ -361,9 +361,13 @@ private:
         std::vector<size_t> beforeSelection;
         // Active Part is part of the transaction: Undo restores the exact
         // identity that was active before the operation was applied, Redo
-        // restores the approved post-operation one.
+        // restores the approved post-operation one. A Delete Part transaction
+        // does not restore it: removing a Part clears the reference at the
+        // partsChanged boundary, and restoring the Part must not reactivate
+        // it, so such a transaction sets tracksActivePart to false.
         QString activePartBefore;
         QString activePartAfter;
+        bool tracksActivePart = true;
         QJsonObject debugOperation;
     };
     struct FaceChange { CadPart before, after; };

@@ -385,10 +385,13 @@ void CadViewport::restoreBooleanChange(const BooleanChange& change, bool after) 
     }
     emit partsChanged();
     // partsChanged() drops an Active Part whose identity disappeared with the
-    // operands. Reinstate the identity approved for this direction of the
-    // transaction: the recorded post-operation Part for Redo/commit, the exact
-    // pre-operation Part for Undo and rollback.
-    setActivePart(after ? change.activePartAfter : change.activePartBefore);
+    // operands. A Boolean then reinstates the identity approved for this
+    // direction of the transaction: the recorded post-operation Part for
+    // Redo/commit, the exact pre-operation Part for Undo and rollback. A
+    // Delete Part transaction leaves the reference to the partsChanged
+    // boundary, so Undo does not silently reactivate a deleted Part.
+    if(change.tracksActivePart)
+        setActivePart(after ? change.activePartAfter : change.activePartBefore);
     selectParts(after ? (change.createsResult?std::vector<size_t>{change.resultIndex}:std::vector<size_t>{}) : change.beforeSelection);
 }
 
@@ -417,6 +420,9 @@ bool CadViewport::deleteSelectedParts() {return deleteParts(partsForDeletion());
 bool CadViewport::deleteParts(const std::vector<size_t>& indices) {
     if(!canDeleteParts() || indices.empty())return false;
     auto change=std::make_shared<BooleanChange>();change->createsResult=false;
+    // Deletion removes the Active Part instead of replacing it with a result,
+    // so the transaction must not reinstate the pre-deletion identity.
+    change->tracksActivePart=false;
     for(const auto index:indices) {
         if(!isPartActive(index))return false; // Validate the whole request before mutating anything.
         if(std::find(change->sources.begin(),change->sources.end(),index)==change->sources.end()) {
