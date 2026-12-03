@@ -2657,3 +2657,253 @@ implementation report, open the PR against `develop`, and let CI prove the canon
 7.6.3. In parallel, run the P3B.2.4 physical acceptance checklist on DellJV against the built
 binary. If CI shows a 7.6.3 refusal, gate the canonicaliser on the version and record the
 limitation instead of relaxing any tolerance.
+
+## 24. P3B.2.4 corrective delivery: push, PR #88 and CI (2026-12-02, delivered)
+
+Snapshot: 2026-12-02, worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`fix/v0.5.7-p3b24-source-independent-reconstruction`, delivered HEAD
+`9f828a9acc205ef58ab8aa53d034e82389d5a39e`. Sections 1-23 are preserved. This section records
+the delivery step that section 23.6 recommended. Every command below was executed in this
+session and its output was read.
+
+### 24.1 Task objective and completion status
+
+Push the corrective branch, open a PR against `develop` explaining the relationship to PR #87,
+and let GitHub CI run the branch. No source code was changed in this session. Delivery: complete.
+CI: **red** - the Build step fails on the Qt 6.4.2 half of the CI toolchain, so CTests were
+skipped. See 24.5.
+
+### 24.2 Verified pre-push state
+
+- Branch `fix/v0.5.7-p3b24-source-independent-reconstruction`, HEAD `9f828a9`, no upstream
+  configured, so the push was a first push (`* [new branch]`), not a force push.
+- Tracked tree clean. Only untracked private files present: `blocks.odc`, `revolveFail.odc`.
+  Both stayed untracked and were never added to Git.
+- `stash@{0}: On docs/synchronize-after-pr-79: rotation-pivot CI onderzoek na PR79` preserved
+  untouched.
+- Six commits ahead of `origin/develop` (`5ad48c6`), 20 files, +2208/-59.
+
+### 24.3 Relationship between PR #87 and PR #88 (verified, not inferred)
+
+`gh pr view 87 --json headRefOid` returns `39702ce321d9258942eb080dd64ae69a4221a035`, the
+direct parent of the first corrective commit `74d1399`. PR #88 is therefore **stacked on PR
+#87**: it contains #87's three commits (`3f884c5`, `53eccb6`, `39702ce`) plus the three
+corrective commits (`74d1399`, `bd1741d`, `9f828a9`). The diff against `develop` currently
+shows both sets; if #87 merges first, #88's diff reduces to the corrective three. #87 is
+evidence and sign-off review for P3B with no production change; #88 is the corrective
+implementation that the P3B.2.4 investigation of #87's Revolutions failures produced.
+
+### 24.4 Commands and results (all executed)
+
+```
+git push --set-upstream -u origin fix/v0.5.7-p3b24-source-independent-reconstruction
+  # * [new branch] pushed, upstream tracking set
+gh pr create --base develop --head fix/v0.5.7-p3b24-source-independent-reconstruction
+  # https://github.com/ProtonJeroen/OpenDesigner/pull/88
+gh run list --branch fix/v0.5.7-p3b24-source-independent-reconstruction
+  # run 46990278344, event pull_request, headSha 9f828a9, status in_progress
+gh run watch 46990278344 --exit-status --interval 30   # result in 24.5
+```
+
+No PR was merged, no branch protection was touched, no roadmap box was checked.
+
+### 24.5 CI result on the CI toolchain: BUILD FAILURE, CTests never ran
+
+Run `46990278344` (workflow `Build`, single job `linux`, `headSha 9f828a9`, event
+`pull_request`, 2026-12-02T22:58:54Z to 23:05:40Z, 6 m 44 s): `conclusion=failure`.
+Steps: Set up job / checkout / Dependencies / Configure **success**, **Build failure**,
+CTests + Stage + Upload **skipped**.
+
+The only compile error, from `gh run view 46990278344 --log-failed`:
+
+```
+tests/SourceIndependenceTest.cpp:1192:73: error: call of overloaded 'arg(const double&, int, int)' is ambiguous
+  1192 |  .arg(route.first).arg(cap.first).arg(value,0,0);
+qstring.h:498: note: candidate: 'QString QString::arg(qlonglong, int, int, QChar) const'
+qstring.h:500: note: candidate: 'QString QString::arg(qulonglong, int, int, QChar) const'
+```
+
+Root cause is the **Qt** half of the CI toolchain, not OCCT: `value` is `const double`
+(`for(const double value:{10.0,-10.0})` at `tests/SourceIndependenceTest.cpp:1188`), and Qt
+6.4.2 has no `arg(double, int, int)` overload, so the call resolves ambiguously against the
+`qlonglong`/`qulonglong` overloads. Qt 6.11.2 on the local Fedora 45 machine does have it,
+which is why the leg compiled and passed locally. The offending line is in the new
+`--si-revolutions` fixture added by corrective commit `74d1399`.
+
+Minimal remedy for the maintainer (not applied here, source changes were out of scope for
+this session): `.arg(QString::number(value,'f',0))`, or `.arg(value).arg(...)`, either of
+which compiles on both Qt versions.
+
+**Consequence:** the OCCT 7.6.3 question from section 23.5 item 1 - whether
+`canonicalizeCylindricalCarriers` is accepted by the certified checks on 7.6.3 rather than
+refused - is **still unanswered**, because the CTest step never ran. Do not read this failure
+as evidence about the canonicaliser.
+
+### 24.6 Remaining problems and exact next step
+
+1. **CI is red on `9f828a9`** from the Qt 6.4.2 `QString::arg(double,int,int)` ambiguity at
+   `tests/SourceIndependenceTest.cpp:1192`. Fix that one line, push to the same branch, and
+   let CI reach the CTest step. That is the exact next development step.
+2. Only after CI reaches CTest can the OCCT 7.6.3 behaviour of
+   `canonicalizeCylindricalCarriers` be judged; if 7.6.3 refuses, gate the canonicaliser on
+   `OCC_VERSION_HEX` and record the limitation instead of relaxing any tolerance.
+3. Physical P3B.2.4 acceptance on Fedora KDE/Wayland (DellJV) against the built binary is still
+   not done, so P3B.2.4 and P3B stay unchecked.
+4. Do not merge #87 or #88 from this session.
+
+### 24.7 Post-delivery findings (verified by execution, not inferred)
+
+Two things changed on the remote after the push, neither caused by this session:
+
+1. **PR #87 was merged by the maintainer at `2026-12-02T23:05:01Z`** as squash commit
+   `864531dfb58f0ca0bbb6f5e4adaab426b07f03cd` ("test(v0.5.7): P3B correspondence-reuse
+   acceptance evidence (tests, measurement, docs) (#87)"). `origin/develop` moved
+   `5ad48c6` -> `864531d`. This session ran no `gh pr merge` and touched no branch protection.
+2. **PR #88 is therefore now `mergeable=CONFLICTING`.** Because #87 landed as a squash commit
+   while this branch still carries #87's three individual commits, `git merge-base
+   origin/develop HEAD` stays `5ad48c6` and `git merge-tree --write-tree --name-only
+   origin/develop HEAD` reports content conflicts in exactly seven files:
+   `AGENTS.md`, `CLAUDE.md`, `CMakeLists.txt`, `docs/LOCAL_AI_HANDOVER.md`,
+   `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv`, `docs/ROADMAP.md`.
+   All are documentation or test-registration files that #87 also edited; the production
+   sources and test bodies merge cleanly.
+
+Revised next step: rebase the three corrective commits (`74d1399`, `bd1741d`, `9f828a9`) onto
+`origin/develop` `864531d`, resolving the seven documentation conflicts in favour of the
+corrective content, and fix the Qt 6.4.2 `arg` line in the same pass. That rewrites the pushed
+branch, so it needs a `--force-with-lease` push and explicit maintainer authorisation - it was
+not done here.
+
+## 25. PR #88 integration, Qt 6.4.2 compile fix, Delete Part regression, OCCT kernel gate (2026-12-03)
+
+Snapshot: worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`fix/v0.5.7-p3b24-source-independent-reconstruction`, baseline `9f828a9`, rebased onto
+`origin/develop` `864531d` (PR #87 squash, verified green on CI run `46991271608`).
+All build and test numbers below were executed in this session on the local Fedora 45 kernel
+(Qt 6.11.2, OCCT 7.9.3); CI numbers come from GitHub Actions on Ubuntu 24.04 (Qt 6.4.2, OCCT
+7.6.3) and are quoted from the workflow annotations, not inferred.
+
+### Rebase result: the seven reported conflicts did not exist
+
+`git rebase --onto origin/develop 39702ce` replayed the three corrective commits with **no
+conflicts at all**. Two diffs prove the replay is lossless:
+
+- `git diff 39702ce 864531d` is empty - the PR #87 squash commit is content-identical to the
+  tip the three corrective commits were built on.
+- `git diff 9f828a9 HEAD` is empty - the rebased tree is byte-identical to the pre-rebase tree.
+
+So the `mergeable=CONFLICTING` state and the seven-file conflict list were a squash-mechanics
+artefact: `git merge-base origin/develop HEAD` was still `5ad48c6`, so `git merge-tree` re-applied
+#87's individual edits on top of the squash. After the rebase the merge base is `864531d` and
+`git diff origin/develop HEAD` is exactly the corrective change: 19 files, +1413/-32. No
+documentation section, timing row or CTest registration was duplicated, and no production
+geometry change was lost. Backup branch: `backup/fix-v0.5.7-p3b24-pre-rebase-9f828a9`.
+
+New SHAs: `50fb94e` (shared B-Rep reconstruction, was `74d1399`), `d65f03e` (Boolean identity
+and Active Part, was `bd1741d`), `0a4799f` (handover, was `9f828a9`), `f1a400c` (Qt fix),
+`14d4bb3` (Delete Part fix), `fd82c84` (kernel gate).
+
+### Qt 6.4.2 compile error (`f1a400c`)
+
+`tests/SourceIndependenceTest.cpp:1192` used `.arg(value,0,0)`. Qt 6.4.2 has no
+`arg(double,int,int)` overload, and Qt 6.11.2 binds the third argument to `char format`, so the
+same source silently means different things on the two kernels. Replaced with
+`.arg(QString::number(value, 'f', 0))`, which is valid on both. A repo-wide scan for the
+incompatible overload found one other three-argument `arg` chain, `src/MoveFaceGeometry.cpp:256`
+`.arg(offsetError,localError,error)`, which compiles on both kernels and was left untouched.
+
+### Delete Part regression introduced by the Active Part bookkeeping (`14d4bb3`)
+
+The first CI run failed `delete-part-sessions` with `Undo silently reactivated deleted Part`
+(`tests/DeletePartSessionTest.cpp:102`). Reproduced locally, and proven branch-caused by building
+`origin/develop` `864531d` in a separate worktree (`/home/Jeroen/p3b24-baseline-develop`, now
+removed): that baseline passes the same test.
+
+Root cause: Delete Part reuses the `BooleanChange` record, so the Active Part bookkeeping added
+by `bd1741d` ran on the delete path. Undo then reinstated the Active Part reference that the
+delete had legitimately cleared. Fix is a policy flag on the record, not a special case in the
+undo path:
+
+- `src/CadViewport.h` - `BooleanChange` gains `bool tracksActivePart = true;`.
+- `src/BooleanOperations.cpp` - `deleteParts` sets `change->tracksActivePart = false;`.
+- `src/CadViewport.cpp` - `restoreBooleanChange` only calls `setActivePart` when
+  `change.tracksActivePart`; the reference is still cleared through `partsChanged()` ->
+  `refreshActivePart()`.
+
+The Boolean policy assertion stays enforced on both kernels: `tests/BooleanOperationsTest.cpp:456`
+("Boolean Undo did not restore the exact previous Active Part") passes locally and on CI.
+
+### Canonical carrier merge is now kernel-bounded (`fd82c84`)
+
+`canonicalizeCylindricalCarriers` was deliberately ungated, on the assumption that removing a
+redundant seam is safe on every kernel. CI disproved that: on OCCT 7.6.3 the canonicaliser
+returned success where the compatibility legs assert the merge is *unavailable*, and it left a
+12-cylinder topology where 8 was certified. `src/BRepReconstruction.cpp` now declares
+`canonicalCarrierMergeSupported = OCC_VERSION_HEX >= 0x070900` next to
+`stackedCylinderMergeSupported` and `canonicalizeCylindricalCarriers` returns false below that
+version, so OCCT 7.6.3 keeps the split-retaining behaviour that develop certified. Comments in
+`src/BRepReconstruction.h` and at the `normalize` call site were corrected: they previously
+claimed the canonicaliser ran on every supported OCCT version.
+
+### Measured results
+
+Local (Qt 6.11.2 / OCCT 7.9.3, `xvfb-run -s "-screen 0 1280x1024x24 +extension GLX" ctest
+--test-dir build -j2`):
+
+| stage | build | targeted | full suite |
+| --- | --- | --- | --- |
+| rebased tree | 267 s, 363 targets, 0 warnings | 11 legs, 1137.78 s | 187/188, 1022.92 s |
+| after Qt + Delete Part fix | 279 s, 215 targets | 11/11, 35.57 s | 188/188, 797.16 s |
+| after kernel gate | 135 s, 167 targets, 0 warnings | 7/7, 24.32 s | 188/188, 778.24 s |
+
+The single local failure in the first full run was `delete-part-sessions`, fixed in the second
+stage. `move-face-box-shadow-observation` and the HiDPI framebuffer leg stay gated off locally,
+which is why 188 names register rather than 190.
+
+CI (`Build` workflow, `linux` job):
+
+- run `47162494031` (`f1a400c`, canonicaliser ungated): build success, **179/186**, 1129.05 s.
+  Failures: `delete-part-sessions`, `source-independence-primitives` + `-hidpi`
+  (`FAIL line 717: cylinder wall Pull must stay refused on OCCT < 7.9.0`),
+  `move-face-stacked-cylindrical-carrier` (`require(done==merges, "opposite-axis merge
+  availability")`), `move-face-stacked-cylinder-unification`,
+  `move-face-stacked-cylinder-compatibility` + `-hidpi` (`legacy: faces=8 cylinders=4
+  seams_at_z10=0 seams_at_z20=0`).
+- run `47174357976` (`fd82c84`, canonicaliser gated): build success, **183/186**, 1452.18 s.
+  Every Qt, Delete Part, primitives, compatibility and carrier-merge failure is gone.
+
+### Remaining OCCT 7.6.3 limitation (unresolved, reported as-is)
+
+Three legs still fail on OCCT 7.6.3 and pass on OCCT 7.9.3:
+
+1. `source-independence-revolutions` and `-hidpi` - `FAIL line 1264: unnecessary stacked
+   cylindrical band survives Move Face reconstruction` and `FAIL line 1266: inner carrier
+   split during Move Face reconstruction`. These two `SI_CHECK`s in
+   `tests/SourceIndependenceTest.cpp` assert canonical carrier removal **unconditionally**, with
+   no kernel gate, so they now demand 7.9.x behaviour from a 7.6.3 kernel. The correct fix is to
+   make the expected band count kernel-aware in the same style as the sibling legs
+   (`const bool merges = OCC_VERSION_HEX >= 0x070900;` at `tests/MoveFaceTest.cpp:715`), but the
+   certified 7.6.3 band counts are not known yet - the CI log does not print them. Not done in
+   this session: guessing a count would be an unverified expectation, and relaxing the assertion
+   is forbidden.
+2. `move-face-stacked-cylinder-unification` - `STACKED pre-split: seams_at_z10=4
+   seams_at_z20=4 cylinders=12` then `FAIL line 1216: pre-existing same-carrier split not
+   canonicalised, or new seam wrong`. Case 3's Fuse-built fixture yields 12 cylindrical faces on
+   7.6.3 where develop certified 8. The canonicaliser is off on that kernel, so the proliferation
+   comes from PR #88's planar material-side routing in `MoveFaceGeometry`, not from
+   `BRepReconstruction`. This is a genuine geometric difference between the kernels and is **not
+   reproducible on the local OCCT 7.9.3 build**; each probe costs a ~25 minute CI run.
+
+PR #88 is `mergeable=MERGEABLE`, `mergeStateStatus=BLOCKED` (branch protection), head `fd82c84`.
+It was not merged and branch protection was not touched. P3B and P3B.2.4 physical acceptance
+remain unchecked.
+
+### Next recommended step
+
+Reproduce the two remaining 7.6.3 failures in an Ubuntu 24.04 container with
+`libocct-*-dev` 7.6.3 - the local kernel cannot observe them. Start with
+`move-face-stacked-cylinder-unification` case 3: dump the 12 cylindrical faces (axis, radius,
+angular extent) of the pre-split Fuse fixture under both develop and PR #88's planar routing,
+and decide whether the planar material-side normal choice should be kernel-bounded the same way
+the carrier merge now is. Then certify the 7.6.3 band counts for the revolutions leg and make
+those two `SI_CHECK`s kernel-aware. Do not merge PR #88 while any of these three legs fails.
