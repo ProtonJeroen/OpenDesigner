@@ -53,10 +53,19 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
   technically necessary.
 - CTest maximum `-j2`. Run only directly relevant tests locally; no full CTest suite locally.
 - Do not rerun passing tests unless relevant sources changed.
-- CI (Ubuntu 24.04) uses OCCT 7.6.3 and Qt 6.4.2. Newer APIs need version guards or a fallback.
-  OCCT-version-gated behaviour must be checked on both sides of the gate: `src/BRepReconstruction.cpp`
-  merges stacked cylindrical seams only for `OCC_VERSION_HEX >= 0x070900`, so CI exercises the
-  split-retaining path while a local OCCT 7.9.x build exercises the merged path.
+- Supported geometry kernel: Open CASCADE **7.9.3 or newer**, pinned reference
+  **7.9.3** (see `docs/OCCT_KERNEL_POLICY.md`). CMake rejects older kernels with an
+  actionable error, and CI installs 7.9.3 from the pinned source archive via
+  `ci/occt-dependency.sh` instead of Ubuntu 24.04's 7.6.3 `libocct-*-dev` packages.
+  Qt 6.4.2 and the apt compiler stay at the Ubuntu reference versions. Do not add
+  `OCC_VERSION_HEX` gates for kernels below the minimum: they are out of scope and
+  were removed from `src/BRepReconstruction.cpp` and the tests. Keep kernel safety
+  controls that still apply to 7.9.3 (`SetSafeInputMode(true)`, the pinned-edge
+  policy in the unifier, the certification gates). A newer kernel must be validated
+  by the procedure in that document before the minimum is raised.
+- Reproducible reference environment: `ci/Containerfile` + `ci/local-ci.sh`
+  (rootless Podman, Ubuntu 24.04, Qt 6.4.2, OCCT 7.9.3). See `docs/LOCAL_CI.md`.
+  Private `*.odc` files are excluded from the container by design.
 - `CMakeLists.txt` has 189 `add_test(` calls but 190 test names (the Fillet/Chamfer loop registers
   two; the source-independence matrix adds 16 scenario legs, 8 standard + 8 HiDPI; the D2 pixel-scaling
   group adds 9 always-registered legs plus the opt-in `viewport-pixel-scaling-framebuffer`; the B5

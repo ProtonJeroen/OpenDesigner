@@ -13,8 +13,9 @@ The v0.5.7 work puts one geometry-first reconstruction engine behind Move Face, 
 Pull/Resize and Delete Face: `BRepReconstruction` plus the shared `BRepTopology`,
 `BRepCertification`, `BRepMeasurement` and invariant-support modules, with no parallel command
 engine. F2.9G.5A unifies stacked cylindrical wall seams after a certified planar Move Face,
-independently of how the solid was built; it is enabled only on OCCT >= 7.9, so CI's OCCT 7.6.3
-keeps the split. See [shared B-Rep reconstruction](docs/SHARED_BREP_RECONSTRUCTION.md) and the
+independently of how the solid was built; it runs on every supported kernel, which is
+Open CASCADE 7.9.3 or newer (see [the kernel policy](docs/OCCT_KERNEL_POLICY.md)). See
+[shared B-Rep reconstruction](docs/SHARED_BREP_RECONSTRUCTION.md) and the
 [F2.9G.5A record](docs/FAST_DIRECT_MODELING_CERTIFICATION.md).
 
 Move supported cylindrical holes and bosses from their current B-Rep, with explicit
@@ -114,7 +115,12 @@ Construction sources, and does not validate closed/extrudable profiles.
   round-trips, Part metadata, placements and saved camera state
 
 ## Build (Linux)
-Requires CMake 3.21+, a C++20 compiler, Qt 6.4+ Widgets and Open CASCADE visualization, modeling, OCAF and data-exchange development libraries (including TKBO/TKBool/TKFeat and TKLCAF/TKXCAF/TKBinXCAF), plus libarchive development headers.
+Requires CMake 3.21+, a C++20 compiler, Qt 6.4+ Widgets and Open CASCADE **7.9.3 or
+newer** (visualization, modeling, OCAF and data-exchange libraries, including TKBO/TKBool/TKFeat
+and TKLCAF/TKXCAF/TKBinXCAF), plus libarchive development headers. Kernels below 7.9.3
+are rejected by the CMake dependency check; Ubuntu 24.04's `libocct-*-dev` packages are
+7.6.3 and cannot be used. See [the kernel policy](docs/OCCT_KERNEL_POLICY.md) and, for a
+ready-made reference environment, [the local CI container](docs/LOCAL_CI.md).
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
