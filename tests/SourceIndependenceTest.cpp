@@ -701,36 +701,28 @@ void SourceIndependenceTest::legPrimitives() {
     }
     // Cylinder wall Pull: the radial arrow is the supported route for a cylindrical
     // wall, and the dimension editor carries the absolute diameter. The Move Face
-    // cap commit above leaves one merged cylindrical wall only on OCCT >= 7.9.0;
-    // the split-retaining path below that gate (src/BRepReconstruction.cpp:244)
-    // leaves a half-wall face that recognizePullPrimitive does not accept, so the
-    // boss probe in startPrimitivePull refuses it. Both sides of the gate are
-    // asserted strictly: accept with the exact volume delta, or the exact refusal
-    // with the byte-identical source retained.
+    // cap commit above leaves one merged cylindrical wall because the canonical
+    // carrier reconstruction runs on every supported kernel (Open CASCADE 7.9.3
+    // and newer); on the retired split-retaining OCCT 7.6.3 path it left a half-wall
+    // face that recognizePullPrimitive does not accept, which is why this leg used
+    // to branch on the kernel version.
     {
         Capture capture(v);
         const auto before=beforeOf(v,1);
         const auto wall=cylindricalFaceAtRadius(v.boxes_[1].shape,40.0);
         chooseFace(v,1,wall);
-        const bool merges=OCC_VERSION_HEX>=0x070900;
-        if(!merges) {
-            SI_CHECK(!startPull(v),"cylinder wall Pull must stay refused on OCCT < 7.9.0");
-            verdict(v,1,before,capture,leg,"cylinder Pull radius +5","refuse",0.0,1e-6,false,
-                    "Removing the current boss did not recover a certified support solid.");
-        } else {
-            SI_CHECK(startPull(v),"cylinder wall offers Pull / Resize");
-            SI_CHECK(v.arrowVisible_&&v.arrowPartIndex_==1,"cylinder Pull arrow created");
-            const auto& part=v.boxes_[v.arrowPartIndex_];
-            const auto grab=project(v,v.primitiveArrowOrigin_.Translated(
-                gp_Vec(v.primitiveArrowDirection_)*15.0).Transformed(part.orientation));
-            SI_CHECK(v.beginArrowDrag(grab),"cylinder Pull arrow grabbed");
-            const auto start=v.primitivePullStartDimension();
-            SI_CHECK(std::abs(start-80.0)<1e-9,"cylinder Pull start dimension is the diameter");
-            const auto height=v.boxes_[1].max[2]-v.boxes_[1].min[2];
-            commitPullDimension(v,start+10.0);
-            verdict(v,1,before,capture,leg,"cylinder Pull radius +5","accept",
-                    std::numbers::pi*(45.0*45.0-40.0*40.0)*height);
-        }
+        SI_CHECK(startPull(v),"cylinder wall offers Pull / Resize");
+        SI_CHECK(v.arrowVisible_&&v.arrowPartIndex_==1,"cylinder Pull arrow created");
+        const auto& part=v.boxes_[v.arrowPartIndex_];
+        const auto grab=project(v,v.primitiveArrowOrigin_.Translated(
+            gp_Vec(v.primitiveArrowDirection_)*15.0).Transformed(part.orientation));
+        SI_CHECK(v.beginArrowDrag(grab),"cylinder Pull arrow grabbed");
+        const auto start=v.primitivePullStartDimension();
+        SI_CHECK(std::abs(start-80.0)<1e-9,"cylinder Pull start dimension is the diameter");
+        const auto height=v.boxes_[1].max[2]-v.boxes_[1].min[2];
+        commitPullDimension(v,start+10.0);
+        verdict(v,1,before,capture,leg,"cylinder Pull radius +5","accept",
+                std::numbers::pi*(45.0*45.0-40.0*40.0)*height);
     }
     // Sphere Pull follows the same radial rule on a different primitive source.
     {

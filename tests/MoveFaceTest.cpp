@@ -1165,11 +1165,11 @@ struct MoveFaceTest {
     }
     static void stackedCylinderUnification() {
         using Policy=MoveFaceGeometry::ReconstructionPolicy;
-        // F2.9G.5 merging is enabled only on validated OCCT (>= 7.9); older
-        // kernels must keep the original guarded result (split retained).
-        const bool merges=OCC_VERSION_HEX>=0x070900;
-        const int unifiedCylinders=merges?4:8,unifiedSeams=merges?0:4;
-        std::cout<<"STACKED OCCT "<<OCC_VERSION_COMPLETE<<" merge_enabled="<<merges<<'\n';
+        // F2.9G.5 stacked-band merging runs on every supported kernel (Open
+        // CASCADE 7.9.3 and newer, see docs/OCCT_KERNEL_POLICY.md), so the
+        // merged expectations below are unconditional.
+        std::cout<<"STACKED OCCT "<<OCC_VERSION_COMPLETE<<'\n';
+        const int unifiedCylinders=4,unifiedSeams=0;
         const auto profile=obroundTwoHolesProfile();
         auto prism=[](const TopoDS_Face& f,double h){return BRepPrimAPI_MakePrism(f,gp_Vec(0,0,h),true,true).Shape();};
         const auto source=prism(profile,20);const double area=BRepCertification::area(profile);
@@ -1181,14 +1181,14 @@ struct MoveFaceTest {
         const auto moved=MoveFaceGeometry::move(source,capOf(source),10,error,Policy::AxialInvariantCap);
         require(!moved.IsNull(),"outward planar Move Face refused");double mass=0;
         require(BRepCertification::singleSolid(moved,mass)&&BRepCertification::withinTolerance(moved,1.e-6),"result invalid or out of tolerance");
-        require(cylinderFaces(moved)==unifiedCylinders&&cylinderSeams(moved)==unifiedSeams&&countType(moved,TopAbs_FACE)==(merges?8:12),"stacked cylindrical band result wrong for this OCCT");
+        require(cylinderFaces(moved)==unifiedCylinders&&cylinderSeams(moved)==unifiedSeams&&countType(moved,TopAbs_FACE)==8,"stacked cylindrical band result wrong");
         require(BRepCertification::equivalent(moved,prism(profile,30))&&std::abs(mass-area*30)<=1.e-8*area*30,"material/volume changed");
         {int holes=0;for(TopExp_Explorer f(moved,TopAbs_FACE);f.More();f.Next()){const BRepAdaptor_Surface a(TopoDS::Face(f.Current()));
             holes+=a.GetType()==GeomAbs_Cylinder&&std::abs(a.Cylinder().Radius()-6)<1.e-9;}
          TopTools_IndexedMapOfShape wires;TopExp::MapShapes(capOf(moved),TopAbs_WIRE,wires);
-         require(holes==(merges?2:4)&&wires.Extent()==3,"holes not preserved");}  // unmerged: each hole wall stays split in two
+         require(holes==2&&wires.Extent()==3,"holes not preserved");}
         const auto again=MoveFaceGeometry::move(moved,capOf(moved),3,error,Policy::AxialInvariantCap);
-        require(!again.IsNull()&&(!merges||cylinderFaces(again)==4)&&BRepCertification::equivalent(again,prism(profile,33)),"second Move Face on the result");
+        require(!again.IsNull()&&cylinderFaces(again)==4&&BRepCertification::equivalent(again,prism(profile,33)),"second Move Face on the result");
         // Inward moves create no seams; unchanged.
         const auto inward=MoveFaceGeometry::move(source,capOf(source),-5,error,Policy::AxialInvariantCap);
         require(!inward.IsNull()&&cylinderFaces(inward)==4&&BRepCertification::equivalent(inward,prism(profile,15)),"inward move");
@@ -1212,8 +1212,8 @@ struct MoveFaceTest {
             const auto result=MoveFaceGeometry::move(split,capOf(split),10,error,Policy::AxialInvariantCap);
             require(!result.IsNull()&&BRepCertification::equivalent(result,prism(profile,30)),"pre-split move");
             std::cout<<"STACKED pre-split: seams_at_z10="<<cylinderSeams(result,&old10)<<" seams_at_z20="<<cylinderSeams(result,&old20)<<" cylinders="<<cylinderFaces(result)<<'\n';
-            require(cylinderSeams(result,&old10)==(merges?0:4)&&cylinderSeams(result,&old20)==(merges?0:4)
-                    &&cylinderFaces(result)==(merges?4:8),"pre-existing same-carrier split not canonicalised, or new seam wrong");}
+            require(cylinderSeams(result,&old10)==0&&cylinderSeams(result,&old20)==0
+                    &&cylinderFaces(result)==4,"pre-existing same-carrier split not canonicalised, or new seam wrong");}
         // 4. Different axial extents: the wall's top is partly at the cap (z=20)
         //    and partly at a notch (z=15); its seam spans only part of the wall.
         {   const auto stepped=BRepAlgoAPI_Cut(BRepPrimAPI_MakeCylinder(20,20).Shape(),BRepPrimAPI_MakeBox(gp_Pnt(10,-30,15),gp_Pnt(30,30,25)).Shape()).Shape();
@@ -1246,7 +1246,7 @@ struct MoveFaceTest {
             require(v.exportDocumentSnapshot(snapshot)&&NativeDocumentStorage::save(directory.filePath("stacked.odc"),snapshot,e)
                 &&NativeDocumentStorage::load(directory.filePath("stacked.odc"),loaded,e)&&v.importDocumentSnapshot(loaded,e),"Save/Open");
             require(cylinderFaces(v.boxes_[0].shape)==unifiedCylinders&&cylinderSeams(v.boxes_[0].shape)==unifiedSeams&&BRepCertification::equivalent(v.boxes_[0].shape,committed),"Save/Open changed the solid");}
-        commit(3);require((!merges||cylinderFaces(v.boxes_[0].shape)==4)&&BRepCertification::equivalent(v.boxes_[0].shape,prism(profile,33)),"second session Move Face");
+        commit(3);require(cylinderFaces(v.boxes_[0].shape)==4&&BRepCertification::equivalent(v.boxes_[0].shape,prism(profile,33)),"second session Move Face");
         // No window.close(): the edited document would open the modal Unsaved
         // changes prompt; the window is destroyed at scope exit without it.
         qunsetenv("OPENDESIGNER_BOX_SHADOW");
@@ -1259,8 +1259,9 @@ struct MoveFaceTest {
     // orientation, same material side); both must unify identically.
     static void stackedCylinderConstructionMethods() {
         using namespace Sketch;
-        const bool merges=OCC_VERSION_HEX>=0x070900;
-        const int faces=merges?8:12,cylinders=merges?4:8,seams=merges?0:4,holeFaces=merges?2:4;
+        // Merged expectations are unconditional: every supported kernel (Open
+        // CASCADE 7.9.3 and newer) runs the stacked-band merge.
+        const int faces=8,cylinders=4,seams=0,holeFaces=2;
         auto entity=[](QString id,Geometry g){Entity x;x.id=id;x.workplaneId="wp";x.geometry=g;return x;};
         const double pi=std::numbers::pi;
         const std::vector<Entity> outline{entity("a",Segment{{-30,-20},{30,-20}}),entity("r",Arc{{30,0},20,-pi/2,pi}),
@@ -1334,8 +1335,7 @@ struct MoveFaceTest {
     // input: same topology census, same certified Move Face seam behaviour.
     // Fixtures are synthetic; no private .odc is read or written.
     static void stackedCylinderCompatibility() {
-        const bool merges=OCC_VERSION_HEX>=0x070900;
-        std::cout<<"STACKED COMPATIBILITY OCCT "<<OCC_VERSION_COMPLETE<<" merge_enabled="<<merges<<'\n';
+        std::cout<<"STACKED COMPATIBILITY OCCT "<<OCC_VERSION_COMPLETE<<'\n';
         const auto profile=obroundTwoHolesProfile();
         auto prism=[](const TopoDS_Face& f,double h){return BRepPrimAPI_MakePrism(f,gp_Vec(0,0,h),true,true).Shape();};
         const auto unified=prism(profile,30);
@@ -1450,13 +1450,13 @@ struct MoveFaceTest {
                      <<" seams_at_z10="<<cylinderSeams(committed,&old10)<<" seams_at_z20="<<cylinderSeams(committed,&old20)<<'\n';
             require(BRepCertification::equivalent(committed,unified),"legacy Move Face material changed");
             // P3B.2.4: a legacy document carrying the F2.9G.5 stacked bands is
-            // canonicalised on the first Move Face, so both seam planes clear on OCCT >= 7.9.
-            require(cylinderSeams(committed,&old10)==(merges?0:4)&&cylinderSeams(committed,&old20)==(merges?0:4),"legacy seam rule wrong for this OCCT");
+            // canonicalised on the first Move Face, so both seam planes clear.
+            require(cylinderSeams(committed,&old10)==0&&cylinderSeams(committed,&old20)==0,"legacy seam rule wrong");
             require(BRepCertification::singleSolid(committed,committedVolume)&&BRepCertification::withinTolerance(committed,1.e-6),"legacy result invalid");
             {   NativeDocumentSnapshot captured,restored;QString e;
                 require(v.exportDocumentSnapshot(captured)&&NativeDocumentStorage::save(directory.filePath("stacked-reopened.odc"),captured,e)
                     &&NativeDocumentStorage::load(directory.filePath("stacked-reopened.odc"),restored,e)&&v.importDocumentSnapshot(restored,e),"Save/Open of the legacy result");
-                require(cylinderSeams(v.boxes_[0].shape,&old10)==(merges?0:4)&&cylinderSeams(v.boxes_[0].shape,&old20)==(merges?0:4)
+                require(cylinderSeams(v.boxes_[0].shape,&old10)==0&&cylinderSeams(v.boxes_[0].shape,&old20)==0
                     &&BRepCertification::equivalent(v.boxes_[0].shape,committed),"Save/Open changed the seam state");}
             // 3. The import-side contract: the same content ladder re-checked
             //    through CadViewport::importDocumentSnapshot, whose three gates
@@ -2589,9 +2589,8 @@ struct MoveFaceTest {
             require(p.common+p.reused>=p.regionOverlap,"overlap reuse did not reduce the Common count");
             require(p.correspondImpl>=1,"production spline preview performed no correspondence pass");
         };
-        // Exact counts are measured per supported OCCT version: 7.9.3 locally,
-        // 7.6.3 on the CI image. The pin applies once that version is measured.
-        const bool measured793=OCC_VERSION_HEX>=0x070900;
+        // Exact counts are pinned to the reference kernel (Open CASCADE 7.9.3);
+        // a newer kernel that changes them must be re-validated explicitly.
         const auto pin=[&](const CorrespondencePhase& p,unsigned queries,unsigned hits,unsigned passes,
                           unsigned commons,unsigned cuts,unsigned fuses,const char* context) {
             require(p.regionOverlap==queries&&p.reused==hits&&p.correspondImpl==passes
@@ -2619,7 +2618,7 @@ struct MoveFaceTest {
             });
             previewLatency.push_back(measured.ms);
             contract(measured);
-            if(measured793) pin(measured,14,8,13,8,3,1,"spline preview correspondence counts changed");
+            pin(measured,14,8,13,8,3,1,"spline preview correspondence counts changed");
             if(trial>1) require(measured.regionOverlap==previous.regionOverlap&&measured.reused==previous.reused
                 &&measured.correspondImpl==previous.correspondImpl&&measured.common==previous.common
                 &&measured.cut==previous.cut&&measured.fuse==previous.fuse,"spline preview counts differ between trials");
@@ -2648,7 +2647,7 @@ struct MoveFaceTest {
             <<" material_common="<<materialEvents<<'\n';
         require(booleanEvents==previous.common+previous.cut+previous.fuse+materialEvents&&materialEvents>=1,
             "Boolean event trace disagrees with the measured Boolean scopes");
-        if(measured793) require(booleanEvents==18&&materialEvents==6,"certified spline preview Boolean composition changed");
+        require(booleanEvents==18&&materialEvents==6,"certified spline preview Boolean composition changed");
         v.cancelCommandSession();
         selectFace(v,0,top);
         require(v.startMoveFace(0,top),"spline commit session start failed");
@@ -2670,7 +2669,7 @@ struct MoveFaceTest {
         v.dragDimension_->setText("-5");
         const auto shortened=measurePhase("spline-preview-shorten",[&]{require(v.updateCommandParameter(false),"spline shortening preview failed");});
         contract(shortened);
-        if(measured793) pin(shortened,14,8,13,8,4,0,"reopened spline correspondence counts changed");
+        pin(shortened,14,8,13,8,4,0,"reopened spline correspondence counts changed");
         near(volume(v.commandSession_->candidate),SplineFixture::area*30,"spline shortening volume wrong");
         v.cancelCommandSession();
         v.undoPull();
@@ -3100,7 +3099,6 @@ struct MoveFaceTest {
     static void revolveTubeSourceIndependence() {
         using namespace Sketch;
         using Policy=MoveFaceGeometry::ReconstructionPolicy;
-        const bool merges=OCC_VERSION_HEX>=0x070900;
         const auto entity=[](QString id,Geometry g){Entity x;x.id=id;x.workplaneId="wp";x.geometry=g;return x;};
         auto revolve=[&](bool split){return productionRevolveTube(split);};
         auto tube=[&](double y0,double y1){
@@ -3134,10 +3132,10 @@ struct MoveFaceTest {
             std::cout<<"REVOLVE MOVE route="<<route<<" cap="<<(m.positive?"+Y":"-Y")<<" distance="<<m.distance
                      <<" faces="<<countType(result,TopAbs_FACE)<<" cylinders="<<cylinderFaces(result)
                      <<" seams="<<cylinderSeams(result)<<" volume="<<volume<<'\n';
-            if(merges&&!(cylinderFaces(result)==2&&cylinderSeams(result)==0&&countType(result,TopAbs_FACE)==4))
+            if(!(cylinderFaces(result)==2&&cylinderSeams(result)==0&&countType(result,TopAbs_FACE)==4))
                 describeCylinders(result,"REVOLVE MOVE unexpected carriers");
-            if(merges) {require(cylinderFaces(result)==2&&cylinderSeams(result)==0&&countType(result,TopAbs_FACE)==4,
-                (stage+": unnecessary stacked cylindrical band retained").c_str());}
+            require(cylinderFaces(result)==2&&cylinderSeams(result)==0&&countType(result,TopAbs_FACE)==4,
+                (stage+": unnecessary stacked cylindrical band retained").c_str());
         }
         // Translated and rotated placement: the same Move Face on the same tube
         // placed away from the origin and rotated about an arbitrary axis.
@@ -3156,7 +3154,7 @@ struct MoveFaceTest {
                 BRepBuilderAPI_Transform expected(tube(0.,40.),placement,true);
                 require(!result.IsNull(),(QString("placed Move Face refused: ")+error).toUtf8().constData());
                 require(BRepCertification::equivalent(result,expected.Shape()),"placed material differs");
-                if(merges) require(cylinderFaces(result)==2&&cylinderSeams(result)==0,"placed band retained");
+                require(cylinderFaces(result)==2&&cylinderSeams(result)==0,"placed band retained");
                 std::cout<<"REVOLVE PLACED route="<<route<<" faces="<<countType(result,TopAbs_FACE)
                          <<" cylinders="<<cylinderFaces(result)<<" seams="<<cylinderSeams(result)<<'\n';
             }
@@ -3183,7 +3181,7 @@ struct MoveFaceTest {
             std::cout<<"REVOLVE SESSION faces="<<countType(committed,TopAbs_FACE)<<" cylinders="<<cylinderFaces(committed)
                      <<" seams="<<cylinderSeams(committed)<<'\n';
             require(BRepCertification::equivalent(committed,tube(0.,40.)),"session material differs");
-            if(merges) require(cylinderFaces(committed)==2&&cylinderSeams(committed)==0&&countType(committed,TopAbs_FACE)==4,"session band retained");
+            require(cylinderFaces(committed)==2&&cylinderSeams(committed)==0&&countType(committed,TopAbs_FACE)==4,"session band retained");
             v.undoPull();require(v.boxes_[0].shape.IsEqual(before),"Undo");
             v.redoPull();require(v.boxes_[0].shape.IsEqual(committed),"Redo");
         }
@@ -3193,8 +3191,7 @@ struct MoveFaceTest {
     // P3B.2.4 fixture C: canonical cylindrical carrier reconstruction, in isolation
     // from the Move Face route. Positive and negative carrier equivalence cases.
     static void stackedCylindricalCarrier() {
-        const bool merges=OCC_VERSION_HEX>=0x070900;
-        std::cout<<"CARRIER OCCT "<<OCC_VERSION_COMPLETE<<" canonical_merge_enabled="<<merges<<'\n';
+        std::cout<<"CARRIER OCCT "<<OCC_VERSION_COMPLETE<<'\n';
         auto revolveTube=[](int splits) {
             BRepBuilderAPI_MakePolygon outline;
             outline.Add(gp_Pnt(40,0,0));outline.Add(gp_Pnt(60,0,0));
@@ -3219,8 +3216,8 @@ struct MoveFaceTest {
             std::cout<<"CARRIER opposite-axis faces="<<countType(source,TopAbs_FACE)<<" cylinders="<<cylinderFaces(source)<<" seams="<<cylinderSeams(source)<<'\n';
             require(cylinderFaces(source)==2,"opposite-axis fixture");
             TopoDS_Shape out;const bool done=canonical(source,out);
-            require(done==merges,"opposite-axis merge availability");
-            if(done) check(source,out,3,1);
+            require(done,"opposite-axis carrier bands not merged");
+            check(source,out,3,1);
         }
         // 2. One carrier, SAME axis direction, different axial origins (Revolve).
         for(const int splits:{1,2}) {
@@ -3228,8 +3225,8 @@ struct MoveFaceTest {
             std::cout<<"CARRIER revolve splits="<<splits<<" faces="<<countType(source,TopAbs_FACE)<<" cylinders="<<cylinderFaces(source)<<" seams="<<cylinderSeams(source)<<'\n';
             require(cylinderFaces(source)==2+splits,"revolve band fixture");
             TopoDS_Shape out;const bool done=canonical(source,out);
-            require(done==merges,"revolve band merge availability");
-            if(done) check(source,out,4,2);
+            require(done,"revolve band merge not applied");
+            check(source,out,4,2);
         }
         // 3. Negative: different radii, non-collinear axes, disconnected bands.
         {   const auto differentRadius=BRepAlgoAPI_Fuse(BRepPrimAPI_MakeCylinder(30.,10.).Shape(),
@@ -3252,7 +3249,7 @@ struct MoveFaceTest {
             const auto moved=MoveFaceGeometry::move(source,cap(source,true),10,error,MoveFaceGeometry::ReconstructionPolicy::AxialInvariantCap);
             require(!moved.IsNull(),(QString("obround Move Face refused: ")+error).toUtf8().constData());
             std::cout<<"CARRIER obround faces="<<countType(moved,TopAbs_FACE)<<" cylinders="<<cylinderFaces(moved)<<" seams="<<cylinderSeams(moved)<<'\n';
-            if(merges) require(cylinderFaces(moved)==4&&cylinderSeams(moved)==0,"obround bands retained");
+            require(cylinderFaces(moved)==4&&cylinderSeams(moved)==0,"obround bands retained");
             require(BRepCertification::equivalent(moved,BRepPrimAPI_MakePrism(profile,gp_Vec(0,0,30),true,true).Shape()),"obround material changed");
         }
         std::cout<<"Canonical cylindrical carrier reconstruction passed\n";
