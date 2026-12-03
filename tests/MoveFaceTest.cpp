@@ -3245,6 +3245,8 @@ struct MoveFaceTest {
         //    must leave four continuous cylindrical faces, not eight split ones.
         {   const auto profile=obroundTwoHolesProfile();
             const auto source=BRepPrimAPI_MakePrism(profile,gp_Vec(0,0,20),true,true).Shape();
+            std::cout<<"CARRIER obround source faces="<<countType(source,TopAbs_FACE)
+                     <<" cylinders="<<cylinderFaces(source)<<" seams="<<cylinderSeams(source)<<'\n';
             QString error;
             const auto moved=MoveFaceGeometry::move(source,cap(source,true),10,error,MoveFaceGeometry::ReconstructionPolicy::AxialInvariantCap);
             require(!moved.IsNull(),(QString("obround Move Face refused: ")+error).toUtf8().constData());
