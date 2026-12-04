@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-04 | **Baseline:** `develop` `b8d7a50` (PR #88 merged as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Code Quality & Architecture Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `audit/v0.5.7-a2-architecture-analysis` (Code Quality & Architecture Audit phase A2, read-only analysis, documentation only; A1 and A2 complete, A3 not started) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-04 | **Baseline:** `develop` `24ec77a` (PR #88 merged as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Code Quality & Architecture Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `audit/v0.5.7-a3-static-analysis-baseline` (Code Quality & Architecture Audit phase A3, measurement and documentation only; A1, A2 and A3 complete, A4 not started) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -20,7 +20,11 @@ OpenDesigner is an open-source cross-platform **history-independent, direct-mode
    the reproducible measurement methodology and the measured tool inventory). The A2
    output is `docs/ARCHITECTURE_AUDIT.md`: the layer model, module inventory, dependency
    diagrams and the stable finding IDs A2-F001…A2-F019, hypotheses A2-H001…A2-H004,
-   risks R1…R7 and open questions Q1…Q7. Read all three before proposing any refactoring.
+   risks R1…R7 and open questions Q1…Q7. The A3 output is
+   `docs/CODE_QUALITY_BASELINE.md`: the measured complexity, duplication, warning,
+   clang-tidy, formatting-drift, sanitizer and coverage baseline, the coupling
+   classification, and the stable finding IDs A3-F001…A3-F020 with hypotheses
+   A3-H001…A3-H005. Read all four before proposing any refactoring.
 4. `docs/SHARED_BREP_RECONSTRUCTION.md` — the v0.5.7 shared B-Rep architecture: module
    ownership, certification pipeline, provisional pipeline, F2.9G.5A seam rule.
 5. `CMakeLists.txt` — exact build targets, dependencies and test registration.
@@ -213,19 +217,28 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 
 ## 12. Immediate next investigation
 
-**As of 2026-12-04 the next step is A3 — Static Analysis and Complexity Baseline**, on
-maintainer approval. A1 is merged (PR #89) and A2 is delivered on
-`audit/v0.5.7-a2-architecture-analysis` as `docs/ARCHITECTURE_AUDIT.md`. The confirmed
-architectural result to carry into A3: the layering in `AGENTS.md` is real and the `src/`
-include graph is acyclic (207 edges, no SCC larger than one), but **21 command-layer source
-files include `CadViewport.h`** (line numbers recorded in the audit document, finding A2-F003),
-so the boundary is a convention rather than a constraint. `CadViewport` is the single hub:
-943-line header, 76 public signatures, 325 method definitions across 22 translation units,
-in-degree 23, 34 `friend struct …Test` fixtures, and `src/CadViewport.cpp` itself 3,437 lines.
-The kernel layer is Qt-free (A2-F015), so the coupling sits in the command layer, not in the
-geometry algorithms. A3 measures complexity,
-duplication and memory safety; A4 prioritises; A5 refactors. Nothing outside `docs/` changes
-until A5. The paragraphs below are the older history, kept for context.
+**As of 2026-12-04 the next step is A4 — Findings, Priorities and Refactoring Roadmap**, on
+maintainer approval of the A3 pull request. A1 is merged (PR #89), A2 is merged (PR #90,
+`24ec77a`) and A3 is delivered on `audit/v0.5.7-a3-static-analysis-baseline` as
+`docs/CODE_QUALITY_BASELINE.md`. The measured baseline to carry into A4: 198 files, 2,084
+functions (954 production, 1,130 test), 251 classes; production median 9 lines / CCN 3 /
+depth 2, with a tail of **47 functions > 80 lines, 87 with CCN > 15, 105 with depth > 6,
+27 with > 5 parameters** and 3 files > 1,000 lines (`CadViewport.cpp` 3,437,
+`CylindricalMoveGeometry.cpp` 1,727, `BRepReconstruction.cpp` 1,189). Duplication under the
+approved metric is 15 windows / 348 lines, 94 % of it the shared `friend struct …Test;`
+block — the named algorithm hotspots are structural echoes, not copy-paste. Warnings:
+**172 unique GCC / 21 clang, zero correctness-class** (A1-W1 answered). clang-tidy: 11,139
+unique findings, of which 8,262 are pure convention conflicts and the correctness-looking
+checks are OCCT false positives. Sanitizers: **188 registered, 186 passed, 0 ASan/UBSan
+reports** (A1-S1: the GCC link failure persists, Clang is the working route); the 2 failures
+reproduce without sanitizers and in the pre-existing `build/` tree (A3-F007, environmental).
+Coverage: production `src/` **line 93.82 %, branch 77.63 %** — not proof of geometric
+correctness. A2-F001 is **reframed, not closed**: 21 of the 23 `CadViewport.h` includers are
+out-of-class member-definition files, only `src/MainWindow.cpp` is a consumer, and the graph
+stays acyclic. A4 prioritises and proposes the permanent quality-gate policy; A5 is the first
+phase allowed to touch production sources, and only under the existing certification gates.
+Nothing outside `docs/` changes until A5. The paragraphs below are the older history, kept
+for context.
 
 `docs/LOCAL_AI_PROGRESS.md` is the current snapshot; read its last section first. As of 2026-11-29
 `origin/develop` HEAD is **`d1f8733`** — the maintainer's manual squash-merge of **PR #84**, the
@@ -399,6 +412,15 @@ link on this Fedora host, clang++ sanitizers do). **Not executed in that session
 no build and no CTest command, so no test result is claimed there, and the
 complexity, duplication, warning, coverage and clang-tidy figures deliberately stay
 **unmeasured** until phase A3.
+**Executed in the 2026-12-04 audit A3 session:** the libclang 23.1.6 complexity engine over
+all 198 `src/` and `tests/` files, three isolated analysis builds (`build-audit` with
+`-Wall -Wextra -Wpedantic`, `build-san` with `-fsanitize=address,undefined`, `build-cov`
+with coverage instrumentation, all `-j2`), two full CTest runs (188 registered, 186 passed,
+2 failed each) plus two 2-test control runs in the pre-existing `build/` tree, clang-tidy
+over the 60 production translation units, `clang-format --dry-run` over the tracked
+`src/` files, and the `llvm-profdata`/`llvm-cov` report. **Not executed there:** `cppcheck`,
+`lizard`, `doxygen` and gcovr (absent from the host), the opt-in framebuffer leg and the
+three CI-gated legs, and any GUI or physical Fedora KDE/Wayland acceptance.
 **Reported by the maintainer, not re-executed here:** the physical Fedora KDE/Wayland round at GUI
 commit `2b8f56d` - **19 PASS, 0 FAIL, 0 SKIP**, which closes B5 for that environment.
 **Still not executed:** the opt-in framebuffer leg, the three CI-gated legs, the F2.9G.5A GUI round,

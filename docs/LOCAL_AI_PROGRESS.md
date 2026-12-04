@@ -3370,3 +3370,139 @@ On maintainer approval, start **A3 — static analysis and complexity baseline**
 complexity and duplication baseline, and the memory-safety pass, using the methodology already
 written into that document. A3 changes no file outside `docs/` and installs nothing without
 approval.
+
+*(Done — A3 was executed on 2026-12-04 on branch
+`audit/v0.5.7-a3-static-analysis-baseline`; see section 31.)*
+
+## 31. Code Quality & Architecture Audit — Phase A3 (2026-12-04, measurement and documentation only)
+
+### Snapshot
+
+- Worktree: `/home/Jeroen/OpenDesigner-develop` (git worktree of
+  `/home/Jeroen/OpenDesigner/.git/worktrees/OpenDesigner-develop`).
+- Branch: `audit/v0.5.7-a3-static-analysis-baseline`, baseline `24ec77a` — the merge commit of
+  PR #90 (Phase A2), verified merged at `2026-12-04T13:58:41Z` and equal to `origin/develop`
+  at session start.
+- Task start `2026-12-04T14:00:24.413Z`; end recorded in `docs/LOCAL_AI_TASK_TIMES.csv`.
+- Untracked private fixtures `blocks.odc` and `revolveFail.odc` preserved untouched and never
+  staged; `stash@{0}` untouched.
+- Environment: Fedora 45, GCC 16.2.1, clang++ / clang-tidy / clang-format / llvm-cov 23.1.6,
+  CMake 4.3.0, Qt 6.11.2, OCCT 7.9.3. `cppcheck`, `lizard`, `doxygen` and `llvm-cxxfilt` are
+  absent; nothing was installed.
+- Three isolated analysis build trees were created and left untracked: `build-audit/`
+  (warnings), `build-san/` (ASan + UBSan), `build-cov/` (coverage instrumentation). The
+  pre-existing `build/` tree was not reconfigured.
+
+### Objective and status
+
+Deliver A3 — the quantitative baseline — as `docs/CODE_QUALITY_BASELINE.md`, with the audit
+plan, coding standards, roadmap, progress, handover and task-time records updated. **Complete**
+against all seven approved A3 acceptance criteria (A3.1–A3.7). A4 was not started.
+
+### Root cause and technical decisions
+
+A3's purpose is to make A4's prioritisation evidence-based, so every number in the baseline
+document is the output of a command recorded in it. Three decisions shaped the measurement:
+
+1. **Production and test code are never merged into one statistic.** 110 `src/` files
+   (24,898 physical / 22,993 code lines, 954 functions) and 88 `tests/` files
+   (27,343 / 25,582, 1,130 functions) are reported separately, because a 1,000-line test
+   fixture and a 1,000-line geometry kernel mean different things.
+2. **The coding standards from A1 are the yardstick, not arbitrary thresholds.** The
+   distributions show the median production function already satisfies the §11 thresholds
+   (9 lines, CCN 3, depth 2, 1 parameter); the audit question is therefore the 47–105-function
+   tail, not the corpus. Necessary mathematical complexity (`canonicalizeCylindricalCarriers`,
+   `SketchProfileValidation::validate`, `moveFeature`) is separated from avoidable
+   implementation complexity (`MainWindow::MainWindow`, `CadViewport::mousePressEvent`,
+   `readSketches`).
+3. **Raw analyzer counts are deduplicated before being reported.** GCC multiplies diagnostics
+   by translation-unit inclusion (963 raw → 172 unique, ratio 5.506) and clang-tidy does the
+   same (24,552 → 11,139, ratio 2.205). Reporting raw counts would have overstated the
+   baseline by a factor of five.
+
+A2-F001 was **reframed rather than closed**: 21 of the 23 files that include
+`src/CadViewport.h` are out-of-class `CadViewport::` member-definition files (232 definitions
+across 21 files), and only `src/MainWindow.cpp` is a real consumer (5 references). The include
+graph stays acyclic (207 edges, 91 nodes), so the hub is a definition-organisation pattern,
+not a coupling defect of the kind A2 suspected. Candidate extraction boundaries are listed;
+**none was implemented**.
+
+### Files changed
+
+- `docs/CODE_QUALITY_BASELINE.md` — new, the A3 deliverable: methodology and tool versions,
+  corpus and size baseline, complexity distributions and rankings (top 30 CCN, top 30 length,
+  top 20 files, test heads, largest classes, >5-parameter functions), duplication, warning
+  baseline, clang-tidy baseline with a false-positive review, formatting drift, sanitizer
+  feasibility, coverage, coupling classification, six deep dives, local-AI maintainability,
+  findings A3-F001…A3-F020 and hypotheses A3-H001…A3-H005, the A3.1–A3.7 compliance table,
+  verification, the A4 question list and the carry-forward register.
+- `docs/CODE_QUALITY_AUDIT.md` — status line to "A1 complete … A2 complete … A3 complete";
+  A3 branch and baseline recorded; §3 tool inventory re-confirmed with used/not-used states;
+  §4.3–§4.5 recipes corrected against what actually runs; A3 phase table gained a **Result**
+  row; §7 risks annotated with A3 status; new section 9 "Phase A3 record".
+- `docs/CODING_STANDARDS.md` — §11 annotated with the measured distributions and breach counts;
+  §13 verification command corrected to a working `clang-format --dry-run` invocation with the
+  measured drift figures.
+- `docs/ROADMAP.md` — A3 checkbox marked, an A3 record section added, the planned-phase bullet
+  updated to "A1 merged as PR #89, A2 merged as PR #90, A3 delivered", and the
+  `BRepReconstruction.cpp` carrier sentence corrected to name both files.
+- `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_HANDOVER.md`, `docs/LOCAL_AI_TASK_TIMES.csv` —
+  this section, the snapshot refresh, and one timed row.
+
+### Commands actually run
+
+- `git fetch origin && git rev-parse origin/develop` → `24ec77a`;
+  `gh pr view 90 --json state,mergedAt,mergeCommit` → `MERGED`, `2026-12-04T13:58:41Z`,
+  `24ec77a…`; then `git checkout -b audit/v0.5.7-a3-static-analysis-baseline 24ec77a`.
+- Complexity engine (libclang 23.1.6, `--extra-arg=-I` for the Qt/OCCT include roots) over
+  all 198 files; the JSON output is the source of every complexity table.
+- `build-audit`: `cmake -DCMAKE_CXX_FLAGS='-Wall -Wextra -Wpedantic'` +
+  `cmake --build build-audit -j2` → 903.6 s, rc=0; warnings deduplicated to 172 GCC / 21 clang.
+- `build-san`: `-fsanitize=address,undefined` build → 816.6 s, rc=0;
+  `LC_ALL=C timeout 1800 xvfb-run -a --server-args="-screen 0 1600x1200x24" ctest -j2 --output-on-failure`
+  → 1,502.7 s, **188 registered, 186 passed, 2 failed**, zero ASan/UBSan/LeakSanitizer reports.
+- `build-cov`: clang coverage instrumentation build → 479.8 s, rc=0; the same full CTest run
+  → 800.1 s, same 186/2 result; `llvm-profdata merge` + `llvm-cov` produced the coverage tables.
+- Control runs proving no existing test result changed:
+  `cd build && LC_ALL=C timeout 200 xvfb-run -a --server-args="-screen 0 1600x1200x24" ctest -R
+  'command-panel-positioning' --output-on-failure` → tests 29/30 both **failed** (0.66 s each)
+  in the pre-existing `build/` tree, and the same two failed in `build-audit` without sanitizers.
+- clang-tidy 23.1.6 over the 60 production translation units via the compilation database
+  (`-p`), and `clang-format --dry-run` over `git ls-files 'src/*.h' 'src/*.cpp'` (68,409 drift
+  lines of 69,895).
+- `git diff --name-only 24ec77a..HEAD | grep -v '^docs/'` → empty (verified after commit).
+- **Deviation from the planned `-j4`:** all builds and CTest runs used `-j2` because host
+  memory was tight; recorded in the baseline document and the audit plan. It affects durations
+  only, not results.
+
+### Remaining problems and limitations
+
+- `cppcheck`, `lizard` and `doxygen` remain unavailable, so the A1 methodology's
+  cppcheck/lizard legs are unmeasured; the libclang engine stands in for both and the gap is
+  recorded rather than papered over.
+- The Fedora GCC `libasan.so.8.0.0` link failure (A1-S1) persists; the Clang route is the
+  working memory-safety path on this host.
+- `command-panel-positioning` and `command-panel-positioning-hidpi` fail in every environment
+  tested here (A3-F007). They pass in the reference CI container, so the cause is host-specific
+  (HiDPI/Wayland focus behaviour), not a product defect — but that is an inference from
+  reproduction, not a root-caused fix.
+- Coverage is measured for lines and branches only; gcovr line coverage was not attempted
+  (gcov is present but the clang profile route was used). Coverage is explicitly **not**
+  evidence of geometric correctness.
+- The 8,262 convention-conflict clang-tidy findings are a policy question for A4, not defects;
+  the 166 `bugprone-unchecked-optional-access` findings are structural false positives that
+  nonetheless evidence the implicit `commandSession_` engagement invariant.
+- `docs/LOCAL_AI_TASK_TIMES.csv` line 24 still parses as 34 fields; the append-only rule
+  forbids rewriting it.
+- The machine-readable metric JSON stays in the session scratchpad, not in the repository,
+  so a future A4 before/after comparison must re-run the engine (the command is recorded).
+
+### Next recommended step
+
+On maintainer approval of the A3 pull request, start **A4 — findings, priorities and
+refactoring roadmap**: rank A3-F001…A3-F020 and the carried A2 findings by risk and by
+local-AI maintainability impact, decide which of the listed extraction boundaries (if any)
+are worth taking, and set the permanent quality-gate policy (which clang-tidy checks, which
+warning flags, which format gate) as an explicit proposal for A5. A4 changes no file outside
+`docs/`; A5 is the first phase allowed to touch production sources, and only under the
+existing certification gates.
