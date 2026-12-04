@@ -1,9 +1,14 @@
 # Code Quality & Architecture Audit — plan, methodology and acceptance criteria
 
-Status: **A1 complete (this document and `docs/CODING_STANDARDS.md`). A2 not started.**
-Phase A2 begins only on explicit maintainer approval.
+Status: **A1 complete (this document and `docs/CODING_STANDARDS.md`). A2 complete
+(`docs/ARCHITECTURE_AUDIT.md`). A3 not started.**
+Phase A3 begins only on explicit maintainer approval.
 
 - Branch: `audit/v0.5.7-a1-coding-standards`, baseline `develop` @ `2198cc7` (PR #88 merged).
+- A2 branch: `audit/v0.5.7-a2-architecture-analysis`, baseline `develop` @ `b8d7a50` (PR #89
+  merged). A2 deliverable is `docs/ARCHITECTURE_AUDIT.md`; the plan originally named it
+  `docs/CODE_QUALITY_ARCHITECTURE.md`. The delivered name is authoritative — see the
+  Phase A2 record in section 8.
 - A1 is documentation-only: no source file, no `CMakeLists.txt`, no test, no tolerance and
   no certification gate was touched.
 - Every tool state below was measured in this session on the Fedora 45 host. Nothing was
@@ -185,7 +190,7 @@ maintainer approves it.
 | Item | Detail |
 |---|---|
 | Scope | Read-only. No file in `src/`, `tests/` or `CMakeLists.txt` is modified. |
-| Deliverables | `docs/CODE_QUALITY_ARCHITECTURE.md`: module map, include graph summary, responsibility survey of the 110 `src/` files, layering verdict |
+| Deliverables | `docs/ARCHITECTURE_AUDIT.md` (delivered name; the plan first proposed `docs/CODE_QUALITY_ARCHITECTURE.md`): module map, include graph summary, responsibility survey of the 110 `src/` files, layering verdict |
 | Method | Section 4.2 metrics that need no new tool: include graph, coupling counts, geometry→UI edge count, file/function length survey, public-surface survey |
 | Acceptance criteria | **A2.1** Every `src/` file classified into exactly one layer: UI, command, document model, geometry kernel adapter, geometry. **A2.2** The count of edges from geometry to UI is reported; the target is zero, and each non-zero edge is named with file and line. **A2.3** Include graph is acyclic or each cycle is listed. **A2.4** Top 10 files by coupling and by length are tabulated. **A2.5** `git diff --name-only` shows only `docs/` changes. **A2.6** No build or test run is required; if one is run, it is reported. |
 | Explicit non-goal | No renaming, no moving, no splitting in A2 |
@@ -248,3 +253,54 @@ maintainer approves it.
    most expensive A5 package; it is deliberately scheduled last.
 7. **Warning-free build is unknown.** With zero `target_compile_options` in the build, the
    true warning count is unmeasured until A3.
+
+## 8. Phase A2 record (2026-12-04)
+
+**Branch** `audit/v0.5.7-a2-architecture-analysis`, baseline `develop` @ `b8d7a50`
+(PR #89, A1 merge). Deliverable: `docs/ARCHITECTURE_AUDIT.md` (573 lines at delivery, 15
+sections plus an appendix, three Mermaid diagrams).
+
+**Layering verdict (A2.1).** The 110 `src/` files partition cleanly: L5 UI shell 17,
+L4 command/session 24, L3 document model 3, L2 kernel adapter 17, L1 geometry kernel
+49. Assignment is mutually exclusive and total.
+
+**Geometry → UI edges (A2.2).** Zero edges from L1/L2 to UI: no Qt-free kernel file
+includes a Qt widget header or names a UI class. The 21 non-zero edges to
+`CadViewport.h` all originate in L4 command files, which are themselves
+`CadViewport::` method files (`BooleanOperations.cpp:1`, `ConstructionTools.cpp:1`,
+`DebugExport.cpp:1`, `DeleteFace.cpp:1`, `EdgeBlendOperations.cpp:1`,
+`FaceOperations.cpp:1`, `ModelingErrors.cpp:1`, `MoveFace.cpp:9`,
+`ReferencePicking.cpp:5`, `SelectionContext.cpp:2`, `SketchConstructionTools.cpp:1`,
+`SketchCurveEditor.cpp:1`, `SketchDrawing.cpp:1`, `SketchEllipseDrawing.cpp:1`,
+`SketchExtendTools.cpp:1`, `SketchOverdrawTools.cpp:1`,
+`SketchProfileExtrusionTools.cpp:1`, `SketchProfileRevolutionTools.cpp:1`,
+`SketchProjectionTools.cpp:1`, `SketchTools.cpp:1`, `SketchTrimTools.cpp:1`).
+The audit therefore reframes A2.2's "target is zero": the kernel target is met,
+and the coupling that exists is command-layer → hub, recorded as A2-F003.
+
+**Include graph (A2.3).** 207 project-header edges, **acyclic** — zero strongly
+connected components of size > 1. No circular dependency exists in `src/`.
+
+**Coupling and length (A2.4).** Both tables are in `docs/ARCHITECTURE_AUDIT.md`
+section 2. Highest coupling: `CadViewport.h` (943 lines, in 23, out 13). Most
+recompiled: `NativeDocument.cpp` (14 targets), `BRepReconstruction.cpp` (12).
+
+**Findings.** 14 confirmed structural findings (A2-F001…A2-F014), 5 confirmed
+strengths (A2-F015…A2-F019), 4 hypotheses (A2-H001…A2-H004), 7 risks (R1…R7),
+7 questions carried to A3/A4 (Q1…Q7). A1 items A1-W1, A1-S1, A1-L1, the CSV
+field-count defect and the stale `AGENTS.md` HEAD line are carried forward
+unchanged.
+
+**Deliverable name deviation.** The session prompt asked for
+`docs/ARCHITECTURE_AUDIT.md`; the A2 plan row proposed
+`docs/CODE_QUALITY_ARCHITECTURE.md`. The delivered name is used and the plan row
+was updated rather than a second file created.
+
+**Compliance.** No `src/`, `tests/` or `CMakeLists.txt` file was modified; no
+formatting, refactoring, installation, tolerance, gate, kernel-policy, version or
+P3B change; no merge, no force-push, no branch-protection change. No build and no
+CTest run was executed in A2 (A2.6), so `build_seconds` and `test_seconds` are
+`not measured` in the task-time row.
+
+**Next step.** A3 (static analysis and complexity baseline) on explicit
+maintainer approval of the A2 pull request.
