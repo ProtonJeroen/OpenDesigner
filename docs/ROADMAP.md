@@ -1692,9 +1692,11 @@ evidence **and** the maintainer approves it.
 - [x] **A1 — Coding Standards and Audit Preparation** (this record).
 - [x] **A2 — Read-only Architecture and Source Code Analysis** (this record).
 - [x] **A3 — Static Analysis and Complexity Baseline** (this record).
-- [ ] **A4 — Findings, Priorities and Refactoring Roadmap.**
-- [ ] **A5 — Controlled Behaviour-Preserving Refactoring.**
-- [ ] **A6 — Regression Testing and Certification.**
+- [x] **A4 — Findings, Priorities and Refactoring Roadmap** (this record).
+- [ ] **A5 — Controlled Behaviour-Preserving Refactoring.** Work packages B0–B10 are
+  specified in `docs/REFACTORING_PLAN.md` §14; none is started.
+- [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
+  package B10 (final measurement) are the planned A6 deliverables.
 
 ### A1 — Coding Standards and Audit Preparation (2026-12-04)
 
@@ -1892,8 +1894,70 @@ and `test_seconds` are recorded as `not measured`.
   `revolveFail.odc` untouched and untracked; `stash@{0}` untouched; no merge, no
   force-push, no branch-protection change; no P3B requirement closed.
 
-**Next step.** A4 (findings, priorities and refactoring roadmap) on maintainer approval
-of the A3 pull request. A4 inputs are `docs/CODE_QUALITY_BASELINE.md` §18.
+**Next step.** Superseded below: A4 is delivered. B0 begins on maintainer approval of the
+A4 pull request.
+
+### A4 — Findings, Priorities and Refactoring Roadmap (2026-12-04)
+
+**Branch** `audit/v0.5.7-a4-prioritisation-plan`, baseline `develop` @ `ce756f4` (PR #91,
+A3 merge). **Deliverable** `docs/REFACTORING_PLAN.md` (935 lines, 19 sections). A4 is
+planning only: **no build and no CTest command was executed in the A4 session**, so every
+number in the plan is cited from an A3 executed run and labelled as such.
+
+**Naming.** The audit plan's A4 row named `docs/CODE_QUALITY_FINDINGS.md`; the delivered
+name is `docs/REFACTORING_PLAN.md` and the plan row was updated rather than a second file
+created (same convention as A2). The implementation packages are named **B0–B10** and sit
+inside the audit plan's A5 (controlled refactoring) and A6 (regression testing and
+certification) phases: B0–B8 are A5 work, B9 is A6 work, B10 closes both by re-measurement.
+
+**Prioritisation rule (A4.2).** Risk to geometry semantics descending, then maintainability
+gain, with validation reliability promoted above both because it gates the measurement of
+everything else. Consequence: A3-F007 is **P0** and the `CadViewport` split is **P3**.
+
+**Headline conclusions.**
+
+- **No correctness defect was found by the audit.** 172 unique GCC + 21 unique clang
+  diagnostics contain zero correctness-class findings; the clang ASan+UBSan+Leak run over
+  188 registered tests produced zero sanitizer reports; the include graph is acyclic; the
+  geometry kernel is Qt-free. The programme's purpose is maintainability and validation
+  reliability.
+- **One open validation defect blocks confidence**: `command-panel-positioning` and
+  `command-panel-positioning-hidpi` fail with `numeric input did not acquire focus` in four
+  environments (A3-F007). A4 could not establish the root cause either; it recorded an
+  eight-candidate discrimination matrix (C1–C8) and a decision rule separating product
+  defect, harness defect and environment limit. D3 stays open.
+- **The dominant maintainability cost is one class, not many modules.** A2-F001 is
+  reframed by A3-F013: 21 of 23 includers of `src/CadViewport.h` are out-of-class
+  definition files, so the remedy is collaborator extraction (B8), not module decoupling.
+- **The biggest measurable gap is branch coverage: 77.63 %** (4,406 uncovered production
+  branches) against 93.82 % line coverage. Those branches are the refusal and fallback
+  paths the architecture principles require, so B9's refusal-path tests are worth more
+  than any complexity reduction.
+- **Quality gates are incremental, never blanket**: a no-new-regressions policy with a
+  shrinking committed baseline, four clang-tidy checks disabled by documented convention
+  conflict, no `-Werror`, no bulk reformat (68,409-line drift), and a separate quality
+  CI job off the critical path of normal builds.
+
+**Refactoring designs delivered** (planning only, none implemented): command-session
+invariants (B2), `BRepReconstruction::finishLocal` 10-parameter request struct (B3),
+`canonicalizeCylindricalCarriers` responsibility boundaries (B5), `reconstructPlanarRimHole`
+refusal-predicate extraction (B4), `moveFeature` shared validation (B6), `MainWindow`
+initialisation split (B7), `CadViewport` extraction ladder E1→E2→E4→E5→E3 (B8), test
+architecture and friend policy (B9).
+
+**Decisions reserved for the maintainer** (plan §17, D1–D10): A3-F007 route, sanitizer
+environment of authority, clang-format adoption, friend-declaration policy, branch-coverage
+floor, command-session failure policy, how far the `CadViewport` split goes, whether
+`PartStore` lands at all, documentation/licence wording, whether the quality job blocks
+merges.
+
+**Restrictions honoured.** No production source, test or `CMakeLists.txt` change; no
+formatting or clang-tidy fix; no tolerance, certification-gate, kernel-policy or version
+change; no new functionality; no permanent warning flags or quality gates; no software
+installed; no refactoring implemented; `git diff --name-only ce756f4..HEAD | grep -v
+'^docs/'` is empty; `blocks.odc` and `revolveFail.odc` untouched and untracked;
+`stash@{0}` untouched; no merge, no force-push, no branch-protection change; no P3B or
+D3 requirement closed; no B-phase started.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
@@ -2207,7 +2271,7 @@ new version/priority allocation explicitly (see scheduling boundaries above).
   [the kernel policy](OCCT_KERNEL_POLICY.md).
 - [ ] **Code Quality & Architecture Audit** — **the next planned development phase**,
   approved to follow PR #88 (recorded 2026-12-04; A1 merged as PR #89, A2 merged as PR
-  #90, A3 delivered). Scope: official
+  #90, A3 merged as PR #91, A4 delivered as the prioritisation plan). Scope: official
   `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
   separation and dependency review, static analysis (clang-tidy) and formatting
   (clang-format) integrated as automated quality gates, function and file
@@ -2217,7 +2281,10 @@ new version/priority allocation explicitly (see scheduling boundaries above).
   tolerances untouched, plus permanent code-review requirements for AI-assisted
   development. `BRepReconstruction.cpp` now carries carrier recognition,
   reconstruction and certification responsibilities that should be separated; record
-  it as audit input rather than refactoring it during a feature task.
+  it as audit input rather than refactoring it during a feature task. A4 does record it —
+  as design B, package B5 — and implements nothing: the audit's next action is package
+  **B0**, the reliable validation environment, because A3-F007 currently makes every
+  headless full-suite run carry two permanent failures.
 - [ ] **3D copilot/local AI** as a later, separately scoped milestone.
 
 ## Planned — Platform builds, packaging and tablet validation

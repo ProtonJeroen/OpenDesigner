@@ -1,0 +1,935 @@
+# Code Quality Refactoring Plan — Phase A4 prioritisation and controlled implementation roadmap
+
+Status: **A4 planning deliverable. No production source, test, `CMakeLists.txt`,
+formatting, tidy-fix, quality-gate, tolerance, certification-gate, kernel-policy, version or
+P3B change was made in this phase.** Every statement below is either a measurement recorded in
+`docs/CODE_QUALITY_BASELINE.md` (A3), a source reference read in the A4 session, or a proposal
+explicitly labelled as such.
+
+- Branch: `audit/v0.5.7-a4-prioritisation-plan`, baseline `develop` @ `ce756f4` (PR #91, A3
+  merge, 2026-12-04T19:06:25Z).
+- Deliverable name deviation: the audit plan's A4 row named `docs/CODE_QUALITY_FINDINGS.md`;
+  the A4 brief asked for `docs/REFACTORING_PLAN.md`. Following the A2 precedent, the delivered
+  name is authoritative and the plan row is updated in `docs/CODE_QUALITY_AUDIT.md` §5.
+- Inputs: `docs/CODING_STANDARDS.md` (A1), `docs/ARCHITECTURE_AUDIT.md` (A2),
+  `docs/CODE_QUALITY_BASELINE.md` (A3, especially §18), `docs/CODE_QUALITY_AUDIT.md`.
+
+---
+
+## 1. Executive summary
+
+1. **The audit found no correctness defect.** 172 unique GCC + 21 unique clang diagnostics
+   contain zero correctness-class findings; the clang ASan+UBSan+Leak run over 188 registered
+   tests produced **zero sanitizer reports**; the include graph is acyclic; the geometry kernel
+   is Qt-free. The programme's purpose is maintainability and validation reliability, not
+   bug-hunting.
+2. **One open validation defect blocks confidence**: `command-panel-positioning` and
+   `command-panel-positioning-hidpi` fail with `numeric input did not acquire focus` in four
+   independent environments (A3-F007). Until its root cause is known, every future headless
+   full-suite run carries two permanent failures, and the open D3 mixed-DPI item cannot be
+   separated from it (A3-H004). This is **P0**.
+3. **The dominant maintainability cost is one class, not many modules.** `CadViewport` holds
+   model state, history, session state, selection state, renderer handles and Qt widgets in
+   one widget class (A2-F002), defined across 22 translation units (A3-F013). A2-F001 is
+   reframed: 21 of 23 includers of `src/CadViewport.h` are out-of-class definition files, so
+   this is a single-class-split problem, not a module-coupling problem.
+4. **Complexity is concentrated and mostly justified.** Median production function: 9 lines,
+   CCN 3, depth 2. 47 functions exceed 80 lines, 87 exceed CCN 15, 105 exceed depth 6. A3 §4.9
+   separates necessary mathematical complexity from avoidable implementation complexity; A4
+   acts only on the latter, and only where a named regression test already guards the behaviour.
+5. **The biggest measurable gap is branch coverage: 77.63 %** (4,406 uncovered production
+   branches) against 93.82 % line coverage. Those branches are the refusal and fallback paths
+   the architecture principles require. Raising them is worth more than any complexity
+   reduction.
+6. **Quality gates must be incremental, not blanket.** 11,139 unique clang-tidy findings of
+   which 8,262 come from four checks that conflict with project convention, and 68,409 lines of
+   clang-format drift over 143 of 198 files, mean a whole-tree gate would be noise. The policy
+   is **no new regressions** plus a shrinking explicit baseline, never blanket `-Werror` and
+   never a bulk reformat.
+7. **Implementation is a sequence of 11 small, independently revertable packages (B0–B10)**,
+   each with its own acceptance criteria, guarding tests, rollback and re-measurement. B0 is
+   the validation environment; the `CadViewport` split is last and is never a rewrite.
+
+---
+
+## 2. How to read this document
+
+| Section | Content |
+|---|---|
+| 3 | Consolidated findings register with dispositions |
+| 4 | Prioritisation rationale and the do-not-touch list |
+| 5 | P0: validation environment (A3-F007 investigation matrix, libasan resolution) |
+| 6 | P1: permanent quality controls (gate tiers, baselining, changed-code-only) |
+| 7 | Reproducible metrics mechanism |
+| 8–12 | Refactoring designs: session invariants, geometry, MainWindow, CadViewport, tests |
+| 13 | Local AI maintainability |
+| 14 | Implementation phases B0–B10 with dependency graph |
+| 15 | Definition of Done and proportional validation |
+| 16 | Answers to the A3 and A2 question lists |
+| 17 | Decisions requiring maintainer approval |
+| 18–19 | Preserved constraints, limitations of this plan |
+
+Every finding keeps its original ID (A1-…, A2-F…/H…/R…/Q…, A3-F…/H…). No ID is renumbered
+and no finding is silently closed.
+
+---
+
+## 3. Consolidated findings register
+
+Dispositions used: **P0** fix before anything else · **P1** implement during the programme ·
+**P2** readability work in the programme · **P3** deferred but scheduled · **incr** address
+during future feature work · **mon** monitor only · **acc** accept with documented justification
+· **inv** investigate further · **env** environmental, not a code defect.
+
+### 3.1 Validation and environment (highest priority)
+
+| ID | Evidence | Risk | Disposition |
+|---|---|---|---|
+| A3-F007 | `command-panel-positioning` + `-hidpi` fail with `numeric input did not acquire focus` in `build-san` (clang, sanitizers on), `build-audit` (GCC, none), `build-cov`, and the pre-existing `build/` tree — four environments, identical message | Every headless full-suite run carries 2 permanent failures; masks D3 (A3-H004); erodes "the suite is green" as a release signal | **P0**, root cause first (§5) |
+| A1-S1 / A3-F009 | `g++ -fsanitize=address\|undefined` fails to link on Fedora 45 (`ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`); the clang route works and is clean | The GCC sanitizer path is unavailable on the host, so sanitizer coverage depends on one compiler | **P0** resolution by decision, not by host surgery (§5.4) |
+| A3-F003…F006 | Methodology corrections: `--compile-commands-dir` rejected, `run-clang-tidy --header-filter` rejected, `clang-format --dry-run -W` rejected, no-database tidy runs produce artefacts, TU multiplication inflates counts 5.5×/2.2×, `SpaceAroundOperators` key invalid | Wrong recipes produce wrong baselines | **acc** — already recorded; encoded in the B1 measurement script |
+| A1-CSV | `docs/LOCAL_AI_TASK_TIMES.csv` line 24 parses as 34 fields (unquoted commas) | Append-only rule forbids rewriting history; a naive parser mis-reads one historical row | **acc** with documented justification; new rows quote correctly |
+| A1-DOC | `AGENTS.md` still states `develop` HEAD is `5ad48c6` | Stale fact in the file every agent reads first | **incr** — correct in the next commit that touches `AGENTS.md` for another reason |
+| A1-L1 | `docs/OCCT_KERNEL_POLICY.md` says "Open CASCADE Public License" while upstream ships `LICENSE_LGPL_21.txt` + `OCCT_LGPL_EXCEPTION.txt` | Legal wording, not behaviour | **inv** — maintainer decision on wording; kernel policy itself frozen |
+| D3 | Mixed-DPI multi-monitor remains open; A3-H004 hypothesises a shared root cause with A3-F007 | Physical acceptance gap | **inv** — needs Fedora KDE/Wayland with real HiDPI; not closable headlessly |
+
+### 3.2 Architecture
+
+| ID | Evidence | Correctness risk | Maintainability impact | Disposition |
+|---|---|---|---|---|
+| A2-F001 → A3-F013 | 943-line header, 76 public signatures, 232 `CadViewport::` definitions across 22 files; include fan-in 23; `src/MainWindow.cpp` is the only consumer (5 refs) | None observed | Every private-layout change recompiles 7 binaries and invalidates 34 friend fixtures (R1) | **P3**, incremental extraction only (§11) |
+| A2-F002 | Model state (`CadViewport.h:897`), history (`:909/:910`), session (`:683`), OCCT handles (`:872-875`), Qt widgets (`:702-790`) co-located in one widget class | None observed | Dominant context cost for interactive work; the reason session tests are expensive | **P3**, and the reason B2 (session) precedes B8 |
+| A2-F003 | 21 non-UI files include `src/CadViewport.h` — all of them out-of-class definition files | None | Change locality: a hub edit touches 22 files | **P3** with A2-F001 |
+| A2-F004 / A3-F014 | 34 `friend struct …Test;` in `src/CadViewport.h:220-253`; 24 of them duplicated verbatim in `src/MainWindow.h` | None | 94 % of the measured duplication; production headers carry test policy | **P2** policy decision (§12) |
+| A2-F005 / R2 | Geometry regressions reachable only through a Qt harness: `tests/MoveFaceTest.cpp:137-143` `pump()`/`awaitNumeric()` busy-wait on `QApplication::processEvents()` with a 60 s cap and read `v.pendingMoveNumeric_`, `v.commandSession_->valid` | Flakiness risk — same class of failure as A3-F007 | Kernel regressions cannot be isolated from the event loop | **P1** — the strongest argument for a Qt-free kernel test seam |
+| A2-F009 / R4 | Two Part representations: `CadViewport::CadPart` (`CadViewport.h:325`) and `NativePartState` (`NativeDocument.h:22-42`), bridged by `exportDocumentSnapshot`/`importDocumentSnapshot` (`CadViewport.cpp`, 153 lines) | **Real**: a field added to one and not the other silently loses persistence across a save/load round-trip | Drift risk grows with every feature that adds a Part field | **incr** with a named guard test — highest-value small change in the register |
+| A2-F006 / A2-F012 / A2-H003 | 23 command/UI sources compiled into 7 targets (161 compilations); `NativeDocument.cpp` in 14 targets, `BRepReconstruction.cpp` in 12; no standalone reconstruction library target | None | Rebuild cost; A3 measured 417 TU instances for 198 files but did **not** measure seconds | **inv** — needs a build-time measurement before any CMake change |
+| A2-F007 / A2-F008 / R5 | `OpenDesignerSelectionContextTests` hosts 37 sources and ≥6 scenario groups; 28 of 74 test files have no own `main`; `struct MoveFaceTest` spans `tests/MoveFaceTest.cpp:136-3258` with 44 static members and 735 assertions | None | Contributors add scenarios in the wrong place; targeted regression addition is ambiguous | **P2** (§12) |
+| A2-F010 | Long functions: `MainWindow::MainWindow` 542, `CadViewport::mousePressEvent` 209, `updateSelectedFaceArrow` 181, `previewMoveFace` 171, `importDocumentSnapshot` 153, `SourceIndependenceTest::legRevolutions` 210 | None | Change risk concentration | **P2/P3** per function (§9, §10) |
+| A2-F011 / R6 | `docs/FAST_DIRECT_MODELING_CERTIFICATION.md` 9,003 lines, `ROADMAP.md` 2,195, `LOCAL_AI_PROGRESS.md` 3,282, 45 docs | None | An agent may read a partial view of a contract and assume wrong tolerances or gates | **P1** documentation-only (§13) |
+| A2-F013 | `SketchSpline.cpp` has no matching header; its types live in `SketchGeometry.h:34-51` | None | Navigation friction | **incr** |
+| A2-F014 / R3 | Platform behaviour concentrated in 3 blocks: `main.cpp:7` (`Q_OS_LINUX` Wayland/X11), `CadViewport.cpp:28`, `CadViewport.cpp:847` (`Q_OS_WIN`) | None observed | Windows/macOS regressions require reasoning about the whole viewport file | **inv** — A2-Q6 asks whether the `Q_OS_WIN` blocks are still needed under OCCT 7.9.3; needs a Windows run |
+
+### 3.3 Geometry and code quality
+
+| ID | Evidence | Classification | Disposition |
+|---|---|---|---|
+| A3-F012 | `commandSession_` engagement is an implicit invariant: 433 textual references in 22 `src/` files (measured by `grep -c` in the A4 session), 166 of them flagged `bugprone-unchecked-optional-access` across 23 TUs | Confirmed structural finding, **not** a confirmed defect: the A4 read of `src/CadViewport.cpp:438-477` shows all 5 `closeCommandSession(...)` call sites sit inside a branch that already established engagement, while `closeCommandSession` itself dereferences at `:482`, `:485`, `:488` without a check | **P1** — make the invariant explicit (§8) |
+| A3-F018 | `BRepReconstruction::finishLocal` takes 10 parameters (`src/BRepReconstruction.cpp:206-247`), 5 call sites (`src/CylindricalMoveGeometry.cpp:790/:961/:1016`, `src/BRepInvariantExtrusion.cpp:180`, `src/BRepReconstruction.cpp:640`) | Strongest parameter-struct candidate | **P2** design A (§9.1) |
+| A3 metrics | `canonicalizeCylindricalCarriers` `src/BRepReconstruction.cpp:353-521`: 169 lines, CCN 30, depth 7, 2 params | Mixed: band-adjacency and UV canonicalisation are mathematical; group construction is bookkeeping | **P2** design B (§9.2) |
+| A3 metrics | `reconstructPlanarRimHole` `src/CylindricalMoveGeometry.cpp:818-982`: 165 lines, CCN 58, depth 9, 8 params | Mostly necessary: refusal lattice + certification | **P2** design C (§9.3) |
+| A3 metrics | `moveFeature` `src/CylindricalMoveGeometry.cpp:70` (291 lines, CCN 73, depth 11); `moveWithExterior` 152/59, `moveSelected` 167/61, `moveLocalNotch` 145/43, `moveBoundaryBoss` 115/33/7 params, `moveLocalBoss` 117/30, `resizeRadiusCertified` 114/47 | Validation-heavy: the CCN is refusal coverage | **P2** design D (§9.4), lowest urgency of the four |
+| A3-F011 | `certifyFillet` (`src/EdgeBlendFeatures.cpp:275-295`) and `certifyChamfer` (`:299-318`) are 8-parameter near-mirrors | The only genuine copy-paste candidate found in the whole corpus | **P2** small, isolated |
+| A3-F010 | Verbatim duplication: 15 cross-file windows / 348 lines of 52,241; 94 % is the friend block and test `#include` blocks | Measurement artefact of the approved metric, not an algorithmic smell | **acc** for the metric; the friend part is handled as A3-F014 |
+| A3-F015 | Branch coverage 77.63 % (4,406 uncovered of 19,698); least-covered `FaceTransformGeometry.cpp` 71.60 %, `BRepSweepClearance.h` 77.94 %, `ChamferGeometry.cpp` 80.95 %, `FilletGeometry.cpp` 82.46 %, `CadViewport.cpp` 88.19 % (374 lines) | The honest weak number, concentrated in the small geometry-helper layer | **P1** — the largest expected benefit of the whole programme |
+| A3-F008 / A1-W1 | No `target_compile_options` in `CMakeLists.txt`; 172 unique GCC (129 tests / 40 `src/` / 3 `tools/`) + 21 clang, zero correctness-class; flag mix: `missing-field-initializers` 105, `misleading-indentation` 55, `unused-*` 10, `range-loop-construct` 2 | Confirmed gap, low severity | **P1** (§6) |
+| A3-F016 | clang-format drift 68,409 lines over 143 of 198 files (config A); 69,895 / 146 (config B); config C invalid | Confirmed; whole-tree reformat is a 68k-line diff | **inv** — decision only in B1 (§6.5) |
+| A3-F002 / A3-F005 | 11,139 unique tidy findings, 40 checks, 8,262 from four convention-conflict checks (`braces-around-statements` 3,605, `identifier-length` 2,200, `trailing-return-type` 1,451, `magic-numbers` 1,006); `bugprone-std-exception-baseclass` 67 false positives | Mostly convention conflict, not defects | **acc** + gate design (§6.2) |
+| A3-F017 | `tests/MoveFaceTest.cpp` 3,340 lines with 3 comment lines and no scenario index, vs `tests/SourceIndependenceTest.cpp` 1,734 lines documented and leg-structured | Documentation gap, not structural | **P1** documentation-only |
+| A3-F019 | Include graph 207 edges / 91 nodes, acyclic; fan-in leaders `CadViewport.h` 23, `BRepReconstruction.h` 16, `BRepTiming.h` 14, `BRepCertification.h` 13 | **Strength** | preserve (§4.3) |
+| A3-H001…H005 | Uncovered branches are refusal paths; session extraction would clear the 166 findings; the validate→build→certify→commit skeleton is factorable; A3-F007 shares D3's root cause; a tidy gate minus four checks leaves ~1,000 findings | Hypotheses | each tested in the phase that can test it (§14) |
+
+### 3.4 Strengths that must survive the programme
+
+| ID | Strength | How the plan protects it |
+|---|---|---|
+| A2-F015 | The geometry kernel layer is Qt-free (no L1/L2 file includes a Qt widget header) | No B-phase may add a Qt include to a kernel file; B1 gate can assert it mechanically |
+| A2-F016 / A3-F019 | The `src/` include graph is acyclic (207 edges, 91 nodes) | B1 gate re-computes the graph and fails on a new cycle |
+| A2-F017 | One history owner and one session record with explicit preview/commit/cancel (`docs/COMMAND_SESSIONS.md:61-117`) | B2 keeps the single record; it does not add a second session type |
+| A2-F018 | Reuse contracts state explicit non-ownership in kernels | B3–B6 keep kernels free of Part/session/presentation/history ownership |
+| A2-F019 | Reference resolution is history-independent (`References::Model` is a value snapshot) | Every geometry package must keep the source-independence legs green unchanged |
+| A2-F001…F014 reframing | The hub is a visibility hub, not a dependency hub | B8 is a class split, not a decoupling programme; no generic managers |
+
+---
+
+## 4. Prioritisation rationale
+
+Ranking rule (from the A4 brief and A4.2): **(risk to geometry semantics ↓, maintainability
+gain ↓)**, with validation reliability promoted above both because it gates measurement of
+everything else.
+
+| Priority | Why here |
+|---|---|
+| **P0** validation environment | Without a trustworthy green baseline, no later package can prove A5.2 ("same PASS count"). A3-F007 also blocks the D3 question. |
+| **P1** permanent controls + metrics | Cheap, zero geometry blast radius, and it makes every later package measurable. Must precede refactoring so "before" and "after" use the same instrument. |
+| **P1** command-session invariants | Largest single class of analyzer findings that reflects a real implicit invariant (166 findings, 433 references, 22 files). Fixing it changes only the UI layer, never geometry. |
+| **P1** branch-coverage of refusal paths | Directly serves the architecture principle "uncertain or unsupported cases are refused specifically and atomically". A refusal path with no test is an unenforced principle. |
+| **P2** geometry readability (finishLocal → canonicalise → rim hole → moveFeature) | Ordered by (avoidable-complexity share × test protection already present). `finishLocal` first: 10 parameters, 5 call sites, no geometry change needed to improve it. |
+| **P3** MainWindow, then CadViewport | Big line counts, but the measured risk is rebuild noise and context cost, not correctness. Both are UI-layer, both need physical acceptance, so they go last and stay incremental. |
+
+### 4.1 Explicit do-not-touch list (A4.3)
+
+| Item | Where | Why frozen |
+|---|---|---|
+| Geometric tolerances | 1e-6 reconstruction/topology ceiling, 1e-7 sketch geometry, 1e-8 coverage, 1e-12 adaptive integration precision, plus the 1e-9/1e-7/1e-6/1e-8 constants inside `canonicalizeCylindricalCarriers` | Recorded in `docs/ROADMAP.md` and `docs/SHARED_BREP_RECONSTRUCTION.md`; relaxing one is a semantic change |
+| Certification gates | `BRepCertification`, `BRepInvariantSupport`/`BRepInvariantExtrusion`, `forceCertifiedMovePreview_` paths | They are the product's correctness contract |
+| OCCT kernel policy | Minimum and pinned reference 7.9.3, `SetSafeInputMode(true)`, pinned-edge policy, no `OCC_VERSION_HEX` gates below the minimum | `docs/OCCT_KERNEL_POLICY.md`; see `ci/occt-dependency.sh` |
+| OCCT and Qt naming conventions | `TopoDS_*`, `gp_*`, `BRep*` handles keep upstream naming even where `docs/CODING_STANDARDS.md` would otherwise say otherwise | Renaming upstream types is not ours to do |
+| Test assertions and PASS counts | No weakening, disabling or removal in any phase | A5.3, A6.2 |
+| P3B requirements and D3 | Remain in their true state | The audit closes none of them |
+| Private `*.odc` documents | `blocks.odc`, `revolveFail.odc` and any other | Never read, staged or committed; tests use synthetic fixtures |
+
+### 4.2 What is explicitly *not* a defect
+
+- The 47/87/105 threshold breaches are **candidates**, not defects. A3 §4.9 established that
+  refusal lattices and analytic-geometry case splits carry legitimate CCN. A4 acts on 6
+  functions, not 105.
+- The 8,262 convention-conflict tidy findings are a **conflict between tools and project
+  convention**, to be resolved by configuration, not by rewriting 8,262 sites.
+- The 348 duplicated lines are 94 % friend declarations and test include blocks; the metric
+  measures text, not algorithms.
+- File length alone is never a justification (A2 brief rule, restated here).
+
+---
+
+## 5. P0 — Reliable validation environment
+
+### 5.1 What is established
+
+| Environment | Compiler | Sanitizer | Result |
+|---|---|---|---|
+| `build-san` | clang | address,undefined | 186/188 passed; both legs failed, `numeric input did not acquire focus` |
+| `build-audit` | GCC 16.2.1 | none | both failed, same message, 4.4 s, rc=8 |
+| `build-cov` | coverage build | none | both failed |
+| pre-existing `build/` (predates A3) | GCC 16.2.1 | none | both failed, 0.66 s each, `0% tests passed, 2 tests failed out of 2` |
+
+The failing assertion is one specific line of `tests/CommandPanelPositionerTest.cpp`:
+
+```cpp
+panel.activateWindow(); edit->setFocus();
+for(int i=0;i<50 && QApplication::focusWidget()!=edit;++i) { … 10 ms … }
+auto* focus=QApplication::focusWidget(); check(focus==edit, "numeric input did not acquire focus");
+```
+
+So the failure is **keyboard-focus acquisition of a `QLineEdit` inside a
+`QWidget(panel, Qt::Tool|Qt::FramelessWindowHint)` child of the viewport**, after a 500 ms
+retry budget. The test is registered `RUN_SERIAL TRUE` with the comment "These tests assert
+native keyboard focus. Other GUI processes on the same desktop can steal it and delay WM
+placement; isolate that shared resource" (`CMakeLists.txt:279-281`).
+
+The same file contains three further environment-sensitive assertion families that did **not**
+fail and must not be conflated with the focus failure:
+
+| Line | Assertion | Environment dependency |
+|---|---|---|
+| 46 | `viewport->devicePixelRatioF()>=1.9` under `QT_SCALE_FACTOR=2` | Platform backend honouring the scale factor |
+| 30 / 105 / 112 (`anchored()`) | exact `+12 logical pixel` viewport anchor | Window-manager decoration geometry and initial-configure timing |
+| 118-121, 130 | `inside()` under a 210×150 parent with 350 px content | Whether the WM caps a top-level size request |
+
+### 5.2 Investigation matrix
+
+Each row is a candidate root cause with a discriminating experiment that can be run without
+changing production code. The plan is to run these in B0 and record the outcome, not to guess.
+
+| # | Candidate | Discriminating experiment | Signature that would confirm it |
+|---|---|---|---|
+| C1 | No window manager under `xvfb-run`: `activateWindow()` is a no-op, so the Tool window never becomes active and `focusWidget()` stays null | Run the same binary under a real WM (the Fedora KDE/Wayland session) and under `xvfb-run` with `-ac` vs default | Passes with a WM, fails under Xvfb, and `QApplication::focusWidget()` is `nullptr` rather than a different widget |
+| C2 | `Qt::Tool` + `Qt::FramelessWindowHint` child windows are not focusable in X11 without a WM policy | Same binary, panel created with `Qt::Widget` (no `Qt::Tool`) in a scratch copy of the test in scratchpad only | Focus lands; the Tool-window flag is the discriminator |
+| C3 | Focus is stolen by another GUI process on the same desktop despite `RUN_SERIAL` | `DISPLAY` isolation: run with a dedicated `xvfb-run -a` display and `ps` snapshot of other X clients; log `focusWidget()` each retry iteration | Focus lands on a different widget, or changes between iterations |
+| C4 | The 500 ms retry budget is too short for the WM's asynchronous initial configure (the file's own comment at lines 96-97 admits this for the second fixture) | Raise the budget to 5 s in a scratch copy and time it | Passes with a longer budget; failure becomes timing-dependent |
+| C5 | Qt platform backend mismatch (`x11` vs `wayland` vs `offscreen`) selects different focus semantics | Run with `QT_FORCE_PLATFORM_BACKEND` / `-platform` variants, and Qt 6.11 offscreen backend where available (`CMakeLists.txt:283` already gates `command-panel-cross-screen` on Qt ≥ 6.11) | Failure tracks the backend, not the WM |
+| C6 | DPI/scaling interaction specific to the `-hidpi` leg (`QT_SCALE_FACTOR=2`, `CMakeLists.txt:277`) | Run the standard leg with `QT_SCALE_FACTOR=2` and the HiDPI leg with `QT_SCALE_FACTOR=1` | Only one leg fails ⇒ scaling is causal; both fail identically ⇒ it is not |
+| C7 | Test-harness defect: the test asserts a *native* capability (keyboard focus of a Tool window) that the harness cannot provide, and therefore has no valid headless oracle | Inspect whether any headless configuration has ever passed this leg in CI history | Never passed headlessly ⇒ harness/environment, not product |
+| C8 | Product defect: the panel's focusability regressed with the D2 device-pixel viewport work (PR #85) or the command-panel work | `git log -L` on `src/CommandPanelPositioner.cpp` (339 lines) and bisect the first bad commit against the pre-A3 `build/` tree | A bisect identifies a commit; failures then correlate with a code change rather than an environment |
+
+**Decision rule.** A3-F007 may be labelled environmental only when C1/C5/C7 are confirmed **and**
+C8's bisect finds no candidate commit. Until then it stays an open defect of unknown class, as
+the A3 record states. The evidence available in A4 (identical failure in a `build/` tree that
+predates A3, and the test's own `RUN_SERIAL` comment about focus stealing) makes C1/C3/C7 the
+leading candidates but proves none of them.
+
+**Acceptance for B0 (P0).** One of:
+- (a) the legs pass in the reference container with a documented display configuration, or
+- (b) the failure is reclassified with a written root cause naming which candidate(s) were
+  confirmed, plus a **narrow, documented** test change that preserves the assertion's intent
+  (for example asserting focus through an API that has a valid headless oracle, or gating the
+  focus assertion behind an explicit WM-availability probe registered as a separate leg).
+  Weakening, deleting or `SKIP`-ing the assertion without a probe is **not** acceptable.
+- Whichever route is taken, the CI job must then report a stable, explainable PASS/FAIL count.
+
+### 5.3 Distinguishing product defect / harness defect / environment limit
+
+| Class | Test of the distinction | Action if confirmed |
+|---|---|---|
+| Product defect | A real WM shows the same failure, or a bisect names a commit | Fix in `src/CommandPanelPositioner.cpp` / `CadViewport` panel creation, guarded by this test |
+| Harness defect | The assertion has no valid oracle in the harness (no WM, no focusable Tool window) | Add a capability probe and an explicit, separately reported leg; keep the strong assertion where the capability exists |
+| Environment limit | Passes on Fedora KDE/Wayland, fails only under Xvfb, no commit correlation | Document as an environment limit with the reproduction commands; keep the leg informational in the quality job and blocking only where a WM exists |
+
+### 5.4 libasan resolution (A1-S1)
+
+Do not touch the host toolchain and do not install packages without approval. Ranked options:
+
+| Option | Assessment | Recommendation |
+|---|---|---|
+| O1 Clang route on the host (`-fsanitize=address,undefined`) | Proven working and clean in A3 (186/188, 0 reports, 1,502.7 s) | **Primary local route.** Record the exact command in the B1 script |
+| O2 Reference container `ci/Containerfile` + `ci/local-ci.sh` (Ubuntu 24.04, Qt 6.4.2, OCCT 7.9.3 from `ci/occt-dependency.sh`) | Reproducible, pinned, and the same image CI uses; GCC there is the Ubuntu reference compiler, not Fedora 45's | **Primary CI route** for sanitizers; verify the link works in that image before claiming it |
+| O3 Repair the Fedora GCC link (install `gcc-sanitizer`/`libasan` package) | Requires host package installation | **Blocked** without explicit maintainer approval; if approved, record the package name and version |
+| O4 Abandon GCC sanitizers | Leaves one compiler route unmeasured | Acceptable only if O2 runs in CI, because then the pinned environment is the authority |
+
+Recommended steady state: **O1 locally, O2 in a separate CI quality job**, with A1-S1 reclassified
+as "environment-specific host limitation, worked around by two supported routes" once O2 is
+demonstrated.
+
+---
+
+## 6. P1 — Permanent code-quality controls
+
+Design principle: **no new regressions**, with an explicit, shrinking baseline of existing
+findings. No blanket `-Werror`. No bulk reformat. No gate on the critical path of every
+developer build unless it is cheap.
+
+### 6.1 Gate tiers
+
+| Tier | Check | Basis | Where enforced |
+|---|---|---|---|
+| **M — mandatory now** | Configure/build succeeds; registered CTest set passes with the recorded PASS count | Existing project rule | Existing CI job |
+| **M** | Include graph stays acyclic (207 edges / 91 nodes baseline) and no Qt widget header appears in a kernel-layer file | A2-F015, A2-F016, A3-F019 — cheap, mechanical, protects a strength | New quality job, seconds to run |
+| **M** | Tolerance and certification-gate files unchanged (`git diff` filter on the paths in §4.1) | A5.3 | CI check, per PR |
+| **M** | No new compiler warnings in **changed lines** (see §6.3) | A3-F008 baseline: 172 GCC + 21 clang, 0 correctness-class | New quality job |
+| **M** | clang-tidy correctness subset clean on **changed lines**: `bugprone-*` minus the false-positive set, `null-dereference`, `uninitialized-*`, `use-after-move`, `gsl-*` narrow subset | A3-F002/A3-F005: 11,139 findings, 8,262 from four convention conflicts, 67 `std-exception-baseclass` false positives | New quality job |
+| **I — informational** | Full clang-tidy count per check; complexity histogram; duplication windows; coverage percentages | A3 numbers as the reference | Quality job as a report, non-blocking, with deltas |
+| **I** | clang-format drift count | A3-F016: 68,409 lines / 143 files | Report only until a reformat decision is approved |
+| **D — disabled** | The four convention-conflict checks: `readability-braces-around-statements` (3,605), `readability-identifier-length` (2,200), `readability-trailing-return-type` (1,451), `readability-magic-numbers` (1,006) | Direct conflict with `docs/CODING_STANDARDS.md` conventions C1–C10 | Excluded in the shared config, with the conflict recorded in the config file's comments |
+| **D** | `bugprone-std-exception-baseclass` | 67 findings, all false positives under OCCT/Qt exception usage | Excluded, with the reason recorded |
+| **D** | `-Werror` | Would convert 172 known diagnostics into a build break | Not enabled anywhere |
+| **D** | Repository-wide `clang-format` enforcement | 68k-line drift | Not enabled until §6.5 decision |
+
+### 6.2 Baselining existing findings
+
+- The A3 numbers become a **committed, compact baseline** (see §7): per-check tidy counts, per-file
+  warning counts, complexity histogram, duplication windows, coverage percentages.
+- A gate compares *current* against *baseline* and fails only on a regression in a
+  changed file or on a new finding in a changed line.
+- Technical debt is tracked as **counts, not TODO comments**: the baseline file is the debt ledger.
+- The ledger shrinks deliberately: each B-phase that removes findings updates the baseline in
+  the same commit, so the delta is reviewable.
+
+### 6.3 Changed-code-only enforcement (reliable implementation)
+
+1. In CI, compute the merge base with `develop` and take `git diff -U0 <base> HEAD -- src tests`
+   to obtain the set of added line numbers per file.
+2. Run the analyzer over the whole tree **once** (compilation database from
+   `build-audit/compile_commands.json`, `-p` per A3-F001) and write findings to a machine-readable
+   file.
+3. Filter findings to the changed-line set. Report: new findings, findings removed, and the
+   unchanged-baseline count.
+4. Fail the job only on new findings in the correctness subset (§6.1).
+
+This is reliable because it needs no per-file suppression comments, survives renames (line
+numbers come from the diff, file identity from the path), and cannot be defeated by adding
+`// NOLINT` to a line the PR did not touch.
+
+### 6.4 Separate quality job
+
+A dedicated job (container-based, §5.4 O2) runs: configure with `-Wall -Wextra -Wpedantic` in an
+isolated tree → build → changed-line warning filter → tidy correctness subset → include-graph
+check → complexity/duplication report → sanitizer suite → coverage report. The normal build/test
+job stays as it is, so developer iteration speed is unchanged. Sanitizer and coverage runs
+(1,502.7 s measured for the sanitizer suite) belong in the quality job, not in every PR's
+critical path.
+
+### 6.5 Incremental tightening schedule
+
+| Step | Condition to advance |
+|---|---|
+| S1 | Tiers as in §6.1; baseline committed | B1 |
+| S2 | Fix the 129 test-side `-Wmissing-field-initializers` and 55 `misleading-indentation` findings as one low-risk commit, then raise those two flags to blocking for all files | B1 or B9, whichever lands first |
+| S3 | Correctness-subset tidy findings in `src/` reduced to zero; then enable that subset for all files, not just changed lines | after B2 |
+| S4 | Branch-coverage floor raised from 77.63 % to an agreed number (e.g. 85 %) and enforced as a floor, not a target | after the refusal-path tests land |
+| S5 | clang-format whole-tree adoption, **only if** the maintainer approves it, as one isolated commit with config A or B chosen by measurement (A: 68,409/143, B: 69,895/146), followed by a `.clang-format` file and a formatting check in the quality job | explicit approval, then B9/B10 |
+
+### 6.6 Complexity and duplication gates
+
+Complexity metrics stay **informational** with a hard rule: a package may not increase the
+production totals (functions > 80 lines, CCN > 15, depth > 6, > 5 parameters) beyond the
+baseline counts 47 / 87 / 105 / 27. This blocks the "split into more functions to flatter the
+metric" failure mode without pretending CCN is a quality measure by itself.
+
+---
+
+## 7. Reproducible metrics mechanism
+
+The A3 machine-readable data lives in session scratch storage and is therefore not reproducible.
+B1 makes it a repository asset.
+
+| Aspect | Decision |
+|---|---|
+| Engine | The A3 implementation: a **libclang AST walk** (CCN, depth, parameters, function length) plus the documented Python fallbacks for duplication. Lizard and cppcheck remain absent unless installed with approval, in which case both numbers are recorded side by side (A3 §7.1 rule) |
+| Asset | `tools/quality/metrics.py` (or `.sh`) + `docs/quality-baseline/metrics.json` + `docs/quality-baseline/README.md` documenting the tool versions (clang 23.1.6 tooling, GCC 16.2.1, llvm-profdata/llvm-cov) |
+| Corpus | The A3 §3 classification: 198 files = 110 production (`src/`) + 88 test (`tests/`) + tools; generated code (`*_autogen.cpp`, moc output) and third-party excluded explicitly |
+| Production/test split | Path-based: `src/` → production, `tests/` → test, `tools/` → tool. Recorded in the output schema so a later run is comparable |
+| Function identity | `file + qualified name + signature hash`. A renamed or extracted function is tracked by an explicit `renames` map in the baseline file, so a split does not look like a disappearance |
+| Complexity rules | CCN = 1 + decision points (AST: `if`, `for`, `while`, `case`, `&&`, `\|\|`, `?:`, `catch`), nesting depth = max AST depth, parameters = AST count. Thresholds from `docs/CODING_STANDARDS.md` §11: 80 lines, CCN 15, depth 6, 5 parameters |
+| Duplication rules | The approved A1 §4.2 metric (normalized line windows, cross-file), reported with its known bias (94 % friend block) so it is never read as an algorithmic measure |
+| Output schema | JSON: `tool_versions`, `corpus`, `totals`, `histograms`, `top_functions[]`, `top_files[]`, `duplication_windows[]`, `warnings_by_flag[]`, `tidy_by_check[]`, `coverage{line,branch,function}` — line and branch coverage always separate fields |
+| Comparison | `metrics.py --compare docs/quality-baseline/metrics.json` prints deltas and exits non-zero on a regression in a gated metric |
+| Prohibited | Analyzer dumps, `.profraw`, build trees, per-line coverage exports. Only the compact JSON (target < 200 KB) is committed |
+
+---
+
+## 8. P1 — Command-session invariants
+
+### 8.1 Current state (measured)
+
+- One session record: `std::optional<CommandSession> commandSession_` (`src/CadViewport.h:683`),
+  with `struct CommandSession` at `src/CadViewport.h:484` and `struct ConstructionSessionState`
+  at `:456`.
+- Lifecycle API: `beginCommandSession(kind, indices, direction, pivot)` (`src/CadViewport.cpp:299`),
+  `confirmCommandSession()` (`:420`), `cancelCommandSession()` (`:468`),
+  `closeCommandSession(bool confirm)` (`:480`).
+- `beginCommandSession` **does** establish the invariant: `if(commandSession_) cancelCommandSession();`
+  then `commandSession_.emplace()` (`:304-306`).
+- `closeCommandSession` **assumes** it: unqualified `commandSession_->` at `:482`, `:485`, `:488`.
+  All 5 call sites (`:440`, `:444`, `:450`, `:463`, `:477`) sit inside a branch that already
+  tested engagement, so the code is correct — but the guarantee is invisible at the definition.
+- 433 textual references to `commandSession_` across 22 `src/` files; 166 flagged
+  `bugprone-unchecked-optional-access` across 23 TUs (A3-F012).
+- Kind-specific behaviour is encoded as `kind==Kind::MoveFace/Boolean/Sketch/Construction/…`
+  branches inside the lifecycle functions, and `movePreviewPhase` / `provisionalPreviewEnabled` /
+  `valid` / `changed` / `provisionalCandidate()` form a secondary state machine inside the record.
+
+### 8.2 Proposed package (B2), UI-layer only
+
+Design goal: **one explicit invariant, not 166 defensive checks.**
+
+1. **Access through a named accessor with a precondition.** Add
+   `CommandSession& CadViewport::requireActiveSession(const char* site)` returning
+   `*commandSession_` after a single documented precondition check, and
+   `bool CadViewport::hasActiveSession() const`. Replace the unguarded dereferences in
+   `closeCommandSession` with the accessor. This is the only place a failure policy is decided.
+2. **Failure policy, chosen deliberately.** The project refuses uncertain cases
+   *specifically and atomically without model mutation*. A disengaged session at commit time is
+   a programming error, not a user input error, so the accessor must not throw a user-facing
+   error and must not mutate the model: it logs a specific diagnostic, resets nothing, and
+   returns without committing. No new exception type, no `assert`-only path in release builds.
+3. **Make `closeCommandSession` total.** Take the engagement decision at the top
+   (`if(!commandSession_) return;`) so the function has one precondition instead of three
+   implicit ones.
+4. **Name the secondary state machine.** Extract the MoveFace preview phase transitions
+   (`MovePreviewPhase::Certifying/Cancelled`, `provisionalPreviewEnabled`,
+   `provisionalCandidate()`) into small named member functions on the session record
+   (`bool movePreviewMayCommit() const`, `void beginCertification()`), so the four conditions at
+   `:482-484` read as one rule.
+5. **Do not** introduce a second session type, a session base class, or a
+   `SessionManager`. A2-F017 (one history owner, one session record) is a strength.
+
+### 8.3 Contract, ownership, tests, rollback
+
+| Aspect | Detail |
+|---|---|
+| Contract | `beginCommandSession` is the only engagement point; `closeCommandSession` is the only disengagement point for non-Boolean kinds; every other member either tests engagement or uses `requireActiveSession` |
+| Ownership | Unchanged: `commandSession_` remains a value member of `CadViewport`; preview shapes remain OCCT handles owned by the session record; `context_->Remove(...)` remains the renderer's job |
+| Affected files | `src/CadViewport.h`, `src/CadViewport.cpp`, and mechanical call-site updates in the 21 other files that reference `commandSession_` — no signature change to any public API |
+| Required tests | `command-panel-session` (`tests/CommandPanelSessionTest.cpp`), `active-part-session`, the MoveFace session legs, and the source-independence matrix legs must pass with the same PASS count. No test body changes |
+| Measurable improvement | `bugprone-unchecked-optional-access` findings drop from 166 toward zero in the changed-line subset; the count is recorded before/after by the §7 mechanism |
+| Rollback | One revertable commit series; no geometry touched, so a revert cannot change a shape |
+| Risk | Low for geometry, medium for UI behaviour: the failure policy must be reviewed by the maintainer before merge |
+
+---
+
+## 9. P2 — Geometry implementation readability
+
+Common requirements for all four designs:
+
+- Behaviour-preserving. No tolerance, refusal boundary, certification gate or kernel-policy change.
+- Source-independent: the same B-Rep must behave identically regardless of creation history, so
+  no design may introduce a creation-history-specific path.
+- Each design is a separate commit series with its own rollback, and never mixes a readability
+  change with a functional geometry change.
+- Guarding tests must already exist and must pass unchanged **before** the readability change is
+  proposed; if they do not, the missing test lands first (A5.3).
+- Measured before/after with the §7 mechanism: lines, CCN, depth, parameters, and the production
+  totals must not worsen.
+
+### 9.1 Design A — `BRepReconstruction::finishLocal` (10 parameters)
+
+**Current algorithm** (`src/BRepReconstruction.cpp:206-247`): validate the candidate against the
+source neighbourhood, measure, certify, and fill the caller's `Result` and `error`. The body
+begins `result={}; error.clear();` and a local `fail` lambda clears the result and sets a
+specific message — the out-parameter contract is load-bearing and must survive.
+
+| Parameter | Role |
+|---|---|
+| `source`, `candidate` | the shapes being compared |
+| `editRegion`, `affected`, `moved` | the edit scope: region, faces touched, faces displaced |
+| `displacement` | the transform applied to `moved` |
+| `result`, `error` | outputs |
+| `allowSpline`, `stackedCylinderSeamPlane` | two policy switches, defaulted at 2 of 5 call sites |
+
+**Call sites** (all read in the A4 session): `src/CylindricalMoveGeometry.cpp:790` (patch as
+`moved`), `:961`, `:1016` (empty `moved` + identity transform), `src/BRepInvariantExtrusion.cpp:180`
+(9 arguments, last two defaulted), `src/BRepReconstruction.cpp:640` (all 10, `splineEdit`,
+`seamPlane`).
+
+**Proposal.** One narrowly scoped, explicitly named input struct — not a generic context bag:
+
+```cpp
+struct ReconstructionRequest {
+    const Neighborhood& source;
+    const TopoDS_Shape& candidate;
+    const TopoDS_Shape& editRegion;
+    const std::vector<TopoDS_Face>& affected;
+    const std::vector<TopoDS_Face>& moved;
+    const gp_Trsf& displacement;
+    bool allowSpline = false;
+    const gp_Pln* stackedCylinderSeamPlane = nullptr;
+};
+```
+
+Signature becomes `finishLocal(const ReconstructionRequest& request, Result& result, QString& error)`.
+Outputs stay out-parameters because clearing them is part of the contract; converting them to a
+return value would be a semantic change and belongs to a different decision.
+
+| Aspect | Detail |
+|---|---|
+| Invariants preserved | every field's meaning, the two defaults, the `result={}`/`error.clear()` reset, the specific refusal messages |
+| Files | `src/BRepReconstruction.h` (new type), `src/BRepReconstruction.cpp`, 3 call sites in `src/CylindricalMoveGeometry.cpp`, 1 in `src/BRepInvariantExtrusion.cpp`, 1 internal |
+| Tests | `move-face-*` legs, `brep-invariant-*`, the source-independence matrix (16 legs), `move-face-revolve-tube-source-independence`, `move-face-planar-frame-handedness`, `move-face-stacked-cylindrical-carrier` |
+| Measurable gain | parameters 10 → 3; the >5-parameter production count 27 → 26; no CCN change expected |
+| Risk | Low: mechanical, no algorithm touched. Medium review burden because 5 call sites change |
+| Rollback | one revertable commit |
+
+**Rejected alternative:** a mutable "context" object shared across reconstruction paths. It would
+hide which inputs a path actually needs and couple unrelated modules — the A4 brief's explicit
+warning.
+
+### 9.2 Design B — `canonicalizeCylindricalCarriers` (169 lines, CCN 30, depth 7)
+
+**Current algorithm** (`src/BRepReconstruction.cpp:353-521`), with the in-file stage comments as
+the authority:
+
+1. **Carrier recognition** — collect faces whose analytic support is a cylinder; two faces share a
+   carrier when radii are equal, axes parallel or antiparallel, origins collinear. The axis `SIGN`
+   is deliberately ignored so F2.9G.5A, Revolve and Fuse results unify.
+2. **Band grouping** — bands merge only when they sit on one carrier, on the same material side,
+   and are topologically adjacent.
+3. **UV canonicalisation** — a canonical UV map is derived from the two frames' `XAxis` pair: a
+   sigma flip plus an angular offset; identical angular coverage is required (full period or the
+   same seam).
+4. **Gap/overlap checks** at `1.e-7`; an abutment must be a shared circle at the carrier radius,
+   not a vertex meeting.
+5. **Reconstruction** — `MakeFace` needs a UV-space region on a non-planar carrier; the orientation
+   flag carries the material side; shell and solid are rebuilt.
+6. **Certification and fallback** — `TopoDS_Shape canonical = shape;` and the function returns the
+   original shape when the reconstruction does not certify.
+
+**Proposed boundaries** (free functions in the same translation unit, so the fallback and the
+tolerances stay visible in one file):
+
+| Extracted unit | Content | Justification |
+|---|---|---|
+| `struct CylindricalCarrier` + `findCarriers()` | radius, axis, origin, member faces, material side | avoidable: recognition bookkeeping around a mathematical predicate |
+| `sameCarrier(a, b)` | the equal-radius / parallel-or-antiparallel / collinear predicate, with the SIGN-ignoring comment kept verbatim at the predicate | necessary complexity, but it should be named and unit-testable on its own |
+| `buildBands()` | adjacency + same-carrier + same-side merge | avoidable bookkeeping |
+| `canonicalUv(carrier, face)` | sigma flip + angular offset from the `XAxis` pair | necessary mathematics, isolated so it can be tested numerically |
+| `coverageMatches()` | full-period / same-seam comparison and the `1.e-7` gap-overlap checks | necessary, but currently interleaved with construction |
+| `abutmentIsSharedCircle()` | shared circle at carrier radius vs vertex meeting | necessary refusal predicate, currently inline |
+| `reconstructCanonicalFaces()` / `reconstructShellAndSolid()` | `MakeFace` on the UV region, orientation-as-material-side, shell/solid rebuild | avoidable: construction code mixed with predicates |
+| retained in the caller | the orchestration loop, the certification call and the `canonical = shape` fallback | keeps the fallback obvious at the top level |
+
+**Non-negotiable protections that must survive:** the pinned-edge policy, `SetSafeInputMode(true)`
+behaviour, the certified fallback, the `1.e-7`/`1.e-6` constants, and the deliberate axis-SIGN
+ignoring. Any extraction that makes the fallback less visible is rejected.
+
+| Aspect | Detail |
+|---|---|
+| Tests | `move-face-cylindrical-*` legs, `move-face-stacked-cylindrical-carrier`, the 8 standard + 8 HiDPI source-independence legs, `tests/MoveFaceTest.cpp` cylindrical scenarios |
+| Measurable gain | CCN 30 distributed across named predicates; depth 7 reduced where nesting is bookkeeping only; the function's line count drops while the total decision count stays the same — which is why CCN totals, not per-function CCN, are the gate (§6.6) |
+| Risk | **Medium** — this is the F2.9G.5A seam-unification code with known hang/crash history. Requires the full MoveFace + source-independence set, and physical acceptance for the cylindrical scenarios |
+| Rollback | per-extraction commits, each independently revertable |
+
+### 9.3 Design C — `reconstructPlanarRimHole` (165 lines, CCN 58, depth 9, 8 parameters)
+
+**Current algorithm** (`src/CylindricalMoveGeometry.cpp:818-982`): entry guard
+`if(refused.status!=Status::Unsupported) return refused;` then a refusal lattice over planar-rim
+hole reconstruction, ending in certification. The high CCN is dominated by *specific refusals*,
+which the architecture principles demand.
+
+**Proposal.** Do not restructure the algorithm. Instead:
+
+1. **Extract the refusal predicates** into named functions returning the project's
+   `Status::Unsupported` result with a specific message (e.g. `refuseIfRimNotPlanar`,
+   `refuseIfWireExtentDegenerate`). Each becomes independently testable, which is exactly how
+   branch coverage (A3-F015) is raised.
+2. **Flatten depth** by early-return on each predicate rather than nesting; depth 9 is mostly
+   nested guards, not nested geometry.
+3. **Group the 8 parameters** only where they are already a coherent bundle (the rim geometry
+   triple, the policy pair). Do not create a single 8-field bag.
+4. **Keep the certification call and its fallback in the caller.**
+
+| Aspect | Detail |
+|---|---|
+| Tests | `move-face-*` rim/hole legs, `move-face-box-shadow-observation` (opt-in, `OPENDESIGNER_ENABLE_BOX_SHADOW`), the source-independence legs |
+| Measurable gain | depth 9 → ≤5; CCN unchanged in total; refusal predicates become individually covered branches |
+| Risk | **Medium**: the refusal lattice is the product's safety boundary. Every extracted predicate must keep its exact message and status |
+| Rollback | per-predicate commits |
+
+### 9.4 Design D — `moveFeature` (291 lines, CCN 73, depth 11)
+
+**Current algorithm** (`src/CylindricalMoveGeometry.cpp:70`, signature
+`(const TopoDS_Shape& source, const TopoDS_Face& selected, const gp_Vec& delta, std::optional<BossBoundaryMode> policy)`,
+`boss = policy.has_value()`). Reading it in the A4 session shows the body is **refusal-dominated**:
+policy validation, finite-delta check, null-source check, member-containment with a ≤64-face
+budget, edge/vertex ≤256 budget, `BRepReconstruction::validSolid` + `manifold`, analytic-cylinder
+requirement, per-subshape tolerance ≤1e-6, perpendicular-displacement check, plane/mantle
+classification refusing `UnsupportedStock`, then the boss/notch branch with circle-area
+(`pi*radius*radius`) and wire-extent checks.
+
+**Assessment.** CCN 73 here is largely *enforced input safety*, which is a product requirement
+for a direct-modelling kernel. The avoidable share is the repetition of the same validation
+sequence across the sibling functions (`moveWithExterior` 152/59, `moveSelected` 167/61,
+`moveLocalNotch` 145/43, `moveBoundaryBoss` 115/33/7 params, `moveLocalBoss` 117/30,
+`resizeRadiusCertified` 114/47).
+
+**Proposal (smallest first).**
+
+1. **One named validation function** — `validateMoveInputs(source, selected, delta, budgets…)`
+   returning the specific refusal — reused by the siblings that repeat the same checks. This is
+   the A3-H003 hypothesis (validate → build → certify → commit skeleton) tested in the smallest
+   possible place.
+2. **Split the boss/notch branch** into `applyBoss()` and `applyNotch()`; the shared preamble
+   stays in `moveFeature`.
+3. **Do not** introduce creation-history-specific modelling paths, and do not merge the sibling
+   algorithms into one generic routine: A2/A3 established that their differences are geometric
+   constraints, not copy-paste.
+
+| Aspect | Detail |
+|---|---|
+| Tests | the full `move-face-*` group, the 16 source-independence legs, `move-face-correspondence-scope`, `move-face-spline-correspondence-reuse` |
+| Measurable gain | duplicated validation removed; CCN total roughly unchanged; the 30-function complexity ranking should show the peak fall without the sum rising |
+| Risk | **Medium-high** — this is the most exercised geometry path in the product. Requires full MoveFace suite plus physical acceptance |
+| Rollback | per-extraction commits; step 1 alone is a valid stopping point |
+
+### 9.5 Ordering within P2
+
+**A (finishLocal) → C (rim hole) → B (canonicalise) → D (moveFeature).** Rationale: A is
+mechanical with no algorithm change; C raises branch coverage cheaply; B and D carry the highest
+geometric risk and benefit from the coverage C adds. `certifyFillet`/`certifyChamfer`
+(A3-F011) is a separate small commit, order-independent, and can land in B3.
+
+---
+
+## 10. P3 — MainWindow construction
+
+`MainWindow::MainWindow(QWidget*)` at `src/MainWindow.cpp:31`, 542 lines (ends ≈572), CCN 58,
+depth 11. Measured inside lines 31-572: **80 `connect(`**, **99 `addAction`/`setShortcut`**,
+**11 `new Q…`**. So the constructor is a long, flat sequence of wiring — not a complex algorithm.
+
+**Proposal.** Extract named initialisation functions in the existing construction order:
+
+| Candidate | Content |
+|---|---|
+| `buildMenusAndToolbars()` | menu/toolbar construction |
+| `registerActions()` | the 99 action/shortcut registrations |
+| `connectViewportSignals()` / `connectCommandPanelSignals()` | the 80 connections, split by collaborator |
+| `restoreSettings()` | persisted settings load |
+| `integrateViewport()` | viewport + `PartPresentation` wiring |
+| `buildStructureBrowser()` | structure browser |
+| `buildCommandPanels()` | command panel construction |
+
+**Constraints.** Initialisation order is preserved exactly (Qt ownership and signal timing depend
+on it); parent-child ownership stays with `MainWindow`; no new framework, base class or
+"UI shell" abstraction; each extraction is one commit and the constructor keeps calling them in
+the original order. `MainWindow.h` already carries 24 test friends, all a subset of the 34 in
+`CadViewport.h` (verified with `comm` in the A4 session), so friend churn is expected in B8.
+
+**Acceptance.** `command-panel-*`, `active-part-*`, `main-window-*` legs pass with the same
+count; the 542-line function disappears from the top-20 file/function tables; physical
+acceptance of menus, toolbars, shortcuts and settings restore on Fedora KDE/Wayland.
+
+---
+
+## 11. P3 — CadViewport architecture migration
+
+### 11.1 Corrected measurements
+
+- 943-line header, 76 public signatures, 232 `CadViewport::` definitions across 22 files
+  (A2-F001, A3-F013).
+- Include fan-in 23, but **21 of 23 are out-of-class definition files** (A3-F013). The real
+  external consumer is `src/MainWindow.cpp` with 5 references. A2-F001's "21 command-layer
+  dependencies" is therefore reframed: this is one class defined in many files, not 21 modules
+  depending on the viewport. Any plan that starts by "decoupling the command layer" is
+  rejected on the evidence.
+- Responsibility name buckets over the 232 definitions: other 198, sketch 105, selection 79,
+  geometry 67, document 54, workplane 41, session 40, render 38, undo 12, io 11.
+- `PartPresentation` already exists as an extracted presentation collaborator — the precedent
+  any new extraction must follow.
+
+### 11.2 Extraction candidates, ranked by (low risk × demonstrated need)
+
+| # | Candidate | Current ownership | Proposed ownership | Interface | Risk |
+|---|---|---|---|---|---|
+| E1 | **Command session** | value member `commandSession_` (`CadViewport.h:683`) | stays a member, but of a small `CommandSessionRecord` type with its own lifecycle methods | `begin/confirm/cancel/close`, `hasActive`, `movePreviewMayCommit` | Low — UI only; **this is B2** |
+| E2 | **Undo/Redo transaction ownership** | history members at `CadViewport.h:909/:910` | a `CommandHistory` value member with the same public surface | `pushUndoStep`, `undo`, `redo`, `canUndo` | Low-medium — undo semantics are user-visible; 12 undo definitions |
+| E3 | **Document/Part model + persistent identity** | `CadPart` (`CadViewport.h:325`), `boxes_` (`:897`) | a `PartStore` owned by `CadViewport`; Part UUID/name/colour/visibility/placement/browser position stay in one struct | `findPart`, `replacePartGeometry`, `snapshot`, `restore` | **Medium-high** — touches persistent Part identity and the A2-F009 drift risk; A2-Q4 asks whether this seam is worth it. **Deferred to B8+, gated on a named guard test for the `CadPart`/`NativePartState` field set** |
+| E4 | **Selection and preselection** | selection state + `updateSelectedFaceArrow` (181 lines), `previewMoveFace` (171 lines) | a `SelectionState` value member; geometry previews stay where the geometry is | `setSelection`, `setPreselection`, `clear` | Medium — 79 definitions; `src/SelectionContext.cpp` (548 lines, fan-in 0) already shows the pattern of a separate selection module |
+| E5 | **Workplanes** | workplane members + 41 definitions | a `WorkplaneModel` value member | `add`, `find`, `setVisible`, `moveByPoints` | Medium — interacts with B5/B6 reference-axis work |
+| E6 | **Rendering / OCCT handles** | `context_`, `viewer_`, `ais_` handles (`CadViewport.h:872-875`) | **stays in `CadViewport`** | unchanged | Do not extract: OCCT object lifetime is tied to the displayable widget; `PartPresentation` already carries presentation |
+| E7 | **Qt widget ownership** | widget members (`:702-790`) | **stays** — `CadViewport` is a `QVtkViewport` subclass | unchanged | Do not extract: Qt parent-child ownership is the widget |
+| E8 | **Test support** | 34 friend declarations (`CadViewport.h:220-253`) | policy decision in B9 (§12) | — | Low |
+
+### 11.3 Migration strategy
+
+1. **Order: E1 (B2) → E2 → E4 → E5 → E3.** Session first because it is the lowest-risk and
+   removes the most analyzer noise; Part store last because it touches persistence.
+2. Each extraction is a **value member with the same public surface**: `CadViewport` keeps
+   forwarding methods, so no caller changes in the same commit as the state move. Two commits
+   per extraction: (i) introduce the type and move the state, (ii) optionally retire the
+   forwarders where they add no value.
+3. **State synchronisation:** no extracted type may hold a pointer back to `CadViewport`
+   except through an explicit, documented callback for the presentation update. Bidirectional
+   ownership is the failure mode to avoid.
+4. **Dependency direction preserved:** the include graph stays acyclic (checked by the B1 gate),
+   kernel files stay Qt-free, and no new header is included by a geometry file.
+5. **No wholesale rewrite.** If an extraction stops paying off after E2, the programme stops
+   there and records that decision — that is a legitimate outcome.
+6. **Friend/test churn is expected** in each extraction (34 + 24 declarations); B9's friend
+   policy (§12) should land before E3/E4 to avoid repeating the block.
+
+---
+
+## 12. Test maintainability
+
+### 12.1 The 94 % duplication verdict
+
+A3-F010 attributes ~94 % of the 348 duplicated lines to `friend struct …Test;` blocks and test
+`#include` blocks. Measured in the A4 session: 34 friends in `src/CadViewport.h:220-253`, 24 in
+`src/MainWindow.h`, and all 24 are a subset of the 34 (`comm` on sorted lists).
+
+Verdict: **both** readings are true. It is a useful white-box mechanism (the tests assert
+private kernel state such as `pendingMoveNumeric_`, `commandSession_->valid`) **and** it is
+production-header coupling that inflates rebuilds and the duplication metric. The fix is a
+policy, not a deletion.
+
+### 12.2 Friend policy proposal (B9, decision required)
+
+| Option | Assessment |
+|---|---|
+| Keep as-is | Costs: 58 declarations, 94 % of measured duplication, every private-layout change recompiles 7 binaries | Baseline, acceptable |
+| Generate the block from one list | A single `OPENDESIGNER_TEST_FRIENDS` macro in one header would remove the duplication and the drift risk of the 24-subset problem | **Preferred if the maintainer accepts a macro in a production header** |
+| Move assertions to a test-only accessor layer | Would expose internals through production APIs — rejected, it weakens encapsulation |
+| Replace white-box assertions with black-box ones | Rejected where the assertion is about kernel state that the UI cannot observe; A2-F005/R2 shows the black-box route is exactly what makes these tests event-loop dependent |
+
+Additional B9 work:
+
+- **Refusal-path tests** are the highest-value coverage work (A3-F015, 4,406 uncovered
+  branches). Target the least-covered files first: `FaceTransformGeometry.cpp` 71.60 %,
+  `BRepSweepClearance.h` 77.94 %, `ChamferGeometry.cpp` 80.95 %, `FilletGeometry.cpp` 82.46 %.
+  Each new test asserts a specific refusal status and message, and must not weaken an existing
+  assertion.
+- **Fixture builders**: a shared synthetic-fixture module for the geometry families, without
+  replacing explicit geometric assertions with generic helpers.
+- **Scenario naming and index**: `tests/MoveFaceTest.cpp` (3,340 lines, 3 comment lines) gets a
+  scenario index in the file header, following `tests/SourceIndependenceTest.cpp` (1,734 lines,
+  documented, leg-structured). Documentation-only, no test body change.
+- **Source-independence matrix**: keep the 8 standard + 8 HiDPI leg structure; it is the model
+  the other groups should follow.
+- **Obround fixture**: the document-derived synthetic obround fixture for the eight-band F2.9G.5
+  case remains planned. It is still needed — private `*.odc` files may not be used, and the
+  pre-operation topology reporting (commit `c162993`) shows the case is exercised from a
+  synthetic build. It stays a B9 deliverable, not a B0 blocker.
+- **Topology assertions** stay reproducible and explicit (the `c162993` fixture-topology reporting
+  pattern).
+
+---
+
+## 13. Local AI maintainability
+
+Constraint acknowledged: ~32 K token context for local models. A2 §11 measured token costs:
+`CadViewport.h` ~11 K, `CadViewport.cpp` ~41 K, `tests/MoveFaceTest.cpp` ~40 K,
+`CylindricalMoveGeometry.cpp` ~21 K, `BRepReconstruction.cpp` ~14 K,
+`docs/FAST_DIRECT_MODELING_CERTIFICATION.md` ~107 K.
+
+**Consequence:** no agent can read `CadViewport.cpp` or `tests/MoveFaceTest.cpp` whole, and the
+certification document alone is ~3× the budget. Safe change therefore depends on **navigation**,
+not on reading everything.
+
+| Need | Action | Phase |
+|---|---|---|
+| Module-level orientation without reading source | One `docs/architecture/<module>.md` per layer (kernel, reconstruction, command, viewport, persistence, tests), each ≤ 200 lines, each naming its files and entry points | B1 (documentation-only) |
+| Discoverable invariants | Tolerances and certification gates already live in `docs/SHARED_BREP_RECONSTRUCTION.md` and `docs/OCCT_KERNEL_POLICY.md`; add a one-page index at the top of `docs/FAST_DIRECT_MODELING_CERTIFICATION.md` (9,003 lines) pointing to the sections, so a partial read cannot silently miss a gate | B1 |
+| Isolated verifiable changes | The §7 metrics script + changed-line gates mean an agent can validate one file's change without a full-tree analysis | B1 |
+| Reduced context per change | E1/E2/E4 extractions (§11) shrink the state an agent must hold to reason about a session or selection change | B2, B8 |
+| Focused regression tests | Refusal-path tests per predicate (§12) let an agent change one predicate and run one leg | B9 |
+| Explicit cross-module assumptions | The `CadPart`/`NativePartState` field-set guard test (§11 E3) makes a persistence-drift mistake fail loudly instead of silently | B8 |
+| Header footprint | `CadViewport.h` at ~11 K tokens is a third of the budget for one header; B8 should reduce it, and B1 should record the token cost per header so the metric is tracked | B1 measurement, B8 action |
+
+**Anti-goals:** no fragmentation into many tiny files, no abstraction added purely to shrink
+context, no documentation that duplicates source facts that a grep answers better.
+
+---
+
+## 14. Controlled implementation roadmap
+
+### 14.1 Phases
+
+Mapping to the audit plan's phase names: the audit plan's **A5 — Controlled
+Behaviour-Preserving Refactoring** is packages B0–B8, **A6 — Regression Testing and
+Certification** is package B9 plus the certification re-verification in B10, and B10 closes
+both by re-measurement. The B names are used because the A4 brief asked for a
+package-level roadmap and the audit plan reserves A1–A6 for the audit phases themselves.
+
+| Phase | Objective | Scope | Explicit exclusions | Modules | Depends on | Risk | Acceptance | Rollback |
+|---|---|---|---|---|---|---|---|---|
+| **B0** | Reliable validation environment | A3-F007 root cause; libasan resolution (§5.4); stable PASS/FAIL reporting | No production geometry change; no test weakening | `tests/CommandPanelPositionerTest.cpp`, CI display config, `ci/` | — | Low for code, high for confidence | One of §5.2's outcomes documented; suite reports a stable count; D3 question narrowed | Revert config/test change |
+| **B1** | Incremental quality gates + reproducible metrics | §6 tiers, §7 baseline assets, module docs, include-graph and tolerance-path checks | No `-Werror`, no bulk reformat, no gate on the normal build's critical path | `tools/quality/`, `docs/quality-baseline/`, `docs/architecture/`, CI job | B0 (needs a trustworthy baseline) | Low | Baseline committed; gate runs in CI; acyclic + Qt-free checks pass | Revert the job |
+| **B2** | Explicit command-session invariants | §8 package | No new session type, no `SessionManager`, no geometry change | `src/CadViewport.{h,cpp}` + mechanical call sites | B1 (measures the 166 → 0 delta) | Low geometry / medium UI | `bugprone-unchecked-optional-access` ≈ 0 in changed lines; session and MoveFace legs unchanged | Revert series |
+| **B3** | Reconstruction interface readability | Design A (§9.1) + `certifyFillet`/`certifyChamfer` (§A3-F011) | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/EdgeBlendFeatures.cpp` | B1 | Low-medium | 5 call sites compile; MoveFace + invariant + source-independence legs unchanged; parameters 10 → 3 | Per-commit revert |
+| **B4** | Planar rim/hole readability | Design C (§9.3) | No refusal-message or status change | `src/CylindricalMoveGeometry.cpp` | B3 | Medium | Depth 9 → ≤5; every refusal predicate covered by a named test | Per-predicate revert |
+| **B5** | Canonical cylindrical carrier readability | Design B (§9.2) | No change to pinned-edge policy, fallback, or constants | `src/BRepReconstruction.cpp` | B3, B4 | **Medium-high** | Cylindrical + stacked-carrier + source-independence legs unchanged; **physical acceptance** of F2.9G.5A seam cases | Per-extraction revert |
+| **B6** | Feature-movement readability | Design D (§9.4) | No creation-history-specific paths, no sibling merging | `src/CylindricalMoveGeometry.cpp` | B3-B5 | Medium-high | Full MoveFace group + 16 legs unchanged; peak CCN falls, total does not rise | Per-extraction revert |
+| **B7** | MainWindow initialisation | §10 | No new UI framework, order preserved | `src/MainWindow.{h,cpp}` | B1 | Low-medium | 542-line constructor gone; panel/action/settings legs unchanged; physical acceptance of menus and shortcuts | Per-function revert |
+| **B8** | Incremental CadViewport responsibility separation | §11 E2 → E4 → E5 → E3 | No rewrite, no OCCT/Qt ownership extraction, no generic managers | `src/CadViewport.{h,cpp}` | B2, B9 friend policy | Medium-high | Each extraction keeps the public surface; acyclic + Qt-free checks pass; undo/selection/workplane legs unchanged | One revert per extraction |
+| **B9** | Test architecture and remaining maintainability | §12 friend policy, refusal-path coverage, fixture builders, scenario index, obround fixture | No coverage reduction, no generic assertion helpers | `tests/`, friend declarations | B2, B8 | Medium | Branch coverage rises to the agreed floor; PASS count rises, never falls | Per-test revert |
+| **B10** | Final measurement and architectural verification | Re-run §7 metrics, compare to the B1 baseline, record the programme's net effect, close the audit | No new changes | `docs/quality-baseline/`, audit docs | all | Low | Before/after table published; strengths (acyclic graph, Qt-free kernel) re-verified | n/a |
+
+### 14.2 Dependency graph
+
+```mermaid
+graph LR
+  B0 --> B1
+  B1 --> B2 --> B3
+  B3 --> B4 --> B5 --> B6
+  B1 --> B7
+  B2 --> B8
+  B9 --> B8
+  B6 --> B10
+  B8 --> B10
+  B7 --> B10
+  B9 --> B10
+```
+
+B7 (MainWindow) and B9 (tests) are independent of the geometry chain and can interleave. B8
+requires the B2 session work and the B9 friend policy to avoid repeated churn.
+
+### 14.3 Uniform acceptance template (per phase)
+
+1. Build in the reference container and on the host: PASS/FAIL counts recorded, never asserted
+   without execution.
+2. Named regression legs listed in the phase row run and pass with the expected count.
+3. §7 metrics re-run; gated totals must not regress (§6.6).
+4. Tolerance/certification/kernel paths unchanged (`git diff` filter, §4.1).
+5. Physical acceptance where the phase touches interactive or geometry-visible behaviour
+   (B5, B7, B8, and any B-phase changing a preview).
+6. One PR per phase against `develop`, reviewed by the maintainer; no self-merge.
+7. Handover (`docs/LOCAL_AI_PROGRESS.md`), roadmap, timing CSV row per phase.
+
+### 14.4 Commit and PR boundaries
+
+- One commit per extraction or predicate; one PR per phase.
+- Never combine a readability commit with a functional geometry commit (A4 brief rule).
+- Documentation-only commits (B1 module docs, B9 scenario index) are separate commits.
+- No force-push, no merge by the agent, no branch-protection change.
+
+---
+
+## 15. Definition of Done (permanent, for future OpenDesigner development)
+
+A change is done when all applicable items hold:
+
+| Area | Requirement |
+|---|---|
+| Functional correctness | The intended behaviour is demonstrated by an executed test or an executed manual check, with the command and result recorded |
+| Geometric certification | Certification gates pass; no tolerance relaxed; refusals remain specific and atomic with no model mutation |
+| Regression tests | New behaviour has a named test; existing PASS count does not fall; refusal paths get named tests |
+| Suite validation | Proportional to risk (§15.2), with the exact commands and PASS/FAIL counts reported |
+| Readability | No new function above the §11 thresholds without a stated justification; complexity totals do not regress |
+| Coding standards | Conforms to `docs/CODING_STANDARDS.md`; the four disabled checks stay disabled by convention, not by suppression comment |
+| Warnings | No new compiler warning on changed lines; no `-Werror` |
+| Static analysis | Correctness-subset tidy clean on changed lines |
+| Documentation | Architecture principles, tolerances and refusals updated where behaviour changed; handover updated before the report |
+| Architecture boundaries | Kernel stays Qt-free; include graph stays acyclic; no new generic manager without a demonstrated responsibility |
+| Review | Reviewed by the maintainer or by an independent agent session |
+| Manual acceptance | Physical acceptance on the reference Fedora KDE/Wayland environment where the change is user-visible or geometry-visible |
+| Reporting | AGENTS.md reporting rules: branch + SHA, exact commands with PASS/FAIL, tests not run, changed files, remaining manual checks, refused cases |
+
+### 15.1 Documented exceptions
+
+An exception is allowed only when written into the PR description and the handover with: the
+skipped item, why, the risk it carries, and which later phase closes it. Examples that are
+legitimate: skipping HiDPI legs in a headless session (recorded as "not run"), skipping
+sanitizers for a documentation-only change, skipping physical acceptance for a non-visual
+change. Skipping a certification gate or a tolerance check is **never** an allowed exception.
+
+### 15.2 Proportional validation tiers
+
+| Tier | Trigger | Validation |
+|---|---|---|
+| T0 | Documentation, comments, CI config only | Diff review; no build |
+| T1 | UI-only change, no geometry | Incremental build + the affected test group |
+| T2 | Geometry helper change, single module | Build + that module's legs + the source-independence legs |
+| T3 | Shared reconstruction / certification / MoveFace kernel change | Full registered CTest set + sanitizer suite in the quality job + physical acceptance |
+| T4 | Persistence, undo/redo, Part identity, tolerance or gate change | Full suite + sanitizers + coverage delta + physical acceptance + maintainer review of the gate diff |
+
+Expensive optional analyses (sanitizers, coverage, full tidy) run in the separate quality job
+(§6.4), not in every developer build.
+
+---
+
+## 16. Answers to the A3 §18 questions and remaining A2 questions
+
+| Question | A4 answer |
+|---|---|
+| A3 §18 — which findings justify action? | §3 register with dispositions; 6 geometry functions, 1 session invariant package, 1 validation defect, 1 gate programme |
+| A3 §18 — is the hub a coupling problem? | No: 21 of 23 includers are definition files (A3-F013). It is a single-class-split problem (§11) |
+| A3 §18 — what is the biggest measurable gap? | Branch coverage 77.63 % (A3-F015), concentrated in the geometry-helper layer; §12 refusal-path tests are the answer |
+| A3 §18 — should metrics become a repository asset? | Yes, compact JSON + script (§7); no analyzer dumps |
+| A3 §18 — how to handle the 8,262 convention-conflict findings? | Disable the four checks by convention with the conflict recorded; do not rewrite 8,262 sites (§6.1) |
+| A3 §18 — is the 94 % duplication real? | Measurement artefact plus a real production-header coupling question; policy decision in §12 |
+| A3 §18 — what must be re-measured before refactoring? | Everything in the B1 baseline, so before/after uses one instrument (§7) |
+| A2-Q3 (duplicate-compilation seconds) | Still open. B1 adds a build-time measurement to the quality job; no CMake change until it is measured |
+| A2-Q4 (`PartStore` seam) | Deferred to B8 E3, gated on a field-set guard test for `CadPart`/`NativePartState` (A2-F009) |
+| A2-Q5 (is the 9,003-line certification doc live or historical?) | Still open; B1 adds a section index so a partial read cannot miss a gate, and the live/historical split is a maintainer decision |
+| A2-Q6 (are the two `Q_OS_WIN` blocks at `CadViewport.cpp:28` and `:847` still needed under OCCT 7.9.3?) | Still open; needs a Windows run. Do not remove on assumption |
+
+---
+
+## 17. Decisions requiring maintainer approval
+
+| # | Decision | Options | Agent recommendation |
+|---|---|---|---|
+| D1 | A3-F007 route: fix product, fix harness, or reclassify with a probe | §5.2 outcomes | Investigate first; do not touch the assertion until a candidate is confirmed |
+| D2 | Sanitizer environment of authority | O1 clang host / O2 reference container / O3 install Fedora libasan | O1 locally, O2 in CI; O3 only if approved |
+| D3 | clang-format adoption | config A (68,409/143) / config B (69,895/146) / none | None until a reformat commit is explicitly approved; then config A |
+| D4 | Friend-declaration policy | keep / single macro / accessor layer | Single macro in one header, if acceptable in a production header |
+| D5 | Branch-coverage floor to enforce | 80 % / 85 % / report-only | Report-only until B9, then 85 % as a floor |
+| D6 | Failure policy for a disengaged command session | log-and-refuse / assert / throw | Log a specific diagnostic and commit nothing; no new exception type |
+| D7 | How far the CadViewport split goes | stop after E2 / continue to E5 / include E3 | Stop after E4 unless E3's guard test shows drift risk is real |
+| D8 | Whether `PartStore` lands at all | yes / no | Only with the field-set guard test (A2-F009) |
+| D9 | `AGENTS.md` HEAD correction and the kernel-policy licence wording | now / later | Licence wording is a maintainer decision; HEAD line can be corrected in any commit touching that file |
+| D10 | Whether the quality job blocks merges | blocking / informational | Informational for T0-T2 changes, blocking for T3-T4 |
+
+---
+
+## 18. Constraints preserved in A4
+
+C++17, Qt6, minimum and pinned OCCT 7.9.3, all existing geometric tolerances, certification
+requirements, source-independent direct modelling, persistent Part identity, Undo/Redo semantics,
+active-Part behaviour, cross-platform goals and existing supported workflows are unchanged.
+
+Not done in A4, by design: production source changes, regression test body changes, CMake
+behaviour changes, formatting, automated tidy fixes, new dependencies, host software installs,
+permanent quality gates, any proposed refactoring implementation, new application features,
+closure of any geometric or physical acceptance requirement, publication of private documents,
+PR merges, branch-protection changes, or the start of any B-phase.
+
+---
+
+## 19. Limitations of this plan
+
+1. **A3-F007's root cause is unknown.** Every P0 statement here is a plan to discriminate, not
+   a finding. The D3 question stays open.
+2. **No build or test was executed in A4**, so no PASS/FAIL count in this document is claimed
+   for this session; all counts are quoted from A3's executed runs.
+3. **Complexity numbers come from one instrument** (libclang AST walk). Lizard and cppcheck were
+   not installed, so no cross-check exists. A different instrument would produce different
+   absolute numbers.
+4. **Coverage numbers are clang-specific** (93.82 % line / 77.63 % branch) and are not proof of
+   geometric correctness — they measure which lines executed, not which invariants held.
+5. **Duplication and complexity metrics are text/AST based** and carry known biases (§4.2).
+6. **Physical acceptance is not substitutable by measurement.** B5, B7 and B8 need Fedora
+   KDE/Wayland sessions; this plan cannot pre-prove them.
+7. **Windows and macOS are unmeasured** (A2-Q6, A2-F014). Extraction plans assume no platform
+   behaviour changes, which has not been verified on those platforms.
+8. **The plan is a proposal, not a schedule.** No engineering time estimates are given, per the
+   A4 brief.

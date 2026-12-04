@@ -3486,6 +3486,10 @@ not a coupling defect of the kind A2 suspected. Candidate extraction boundaries 
   tested here (A3-F007). They pass in the reference CI container, so the cause is host-specific
   (HiDPI/Wayland focus behaviour), not a product defect — but that is an inference from
   reproduction, not a root-caused fix.
+  **A4 correction of emphasis:** the container/CI pass was not re-verified in A4 and no
+  candidate root cause was confirmed there either. A4 keeps A3-F007 open as a defect of
+  unknown class and refuses the environmental label until a candidate in plan §5.2 (C1–C8)
+  is confirmed; D3 stays open for the same reason.
 - Coverage is measured for lines and branches only; gcovr line coverage was not attempted
   (gcov is present but the clang profile route was used). Coverage is explicitly **not**
   evidence of geometric correctness.
@@ -3506,3 +3510,121 @@ are worth taking, and set the permanent quality-gate policy (which clang-tidy ch
 warning flags, which format gate) as an explicit proposal for A5. A4 changes no file outside
 `docs/`; A5 is the first phase allowed to touch production sources, and only under the
 existing certification gates.
+
+## 32. Code Quality & Architecture Audit — Phase A4 (2026-12-04, planning and documentation only)
+
+### Snapshot
+
+- Worktree: `/home/Jeroen/OpenDesigner-develop`. Branch: `audit/v0.5.7-a4-prioritisation-plan`,
+  baseline `ce756f4` — the merge commit of PR #91 (Phase A3), equal to `origin/develop` at
+  session start. Local `develop` is stale at `5ad48c6`; the branch was created from
+  `origin/develop`, not from local `develop`.
+- Task start `2026-12-04T19:07:47.324Z` (captured with `run_typescript` as the first action);
+  end recorded in `docs/LOCAL_AI_TASK_TIMES.csv`.
+- **No build and no CTest command was executed in the A4 session.** Every number quoted in
+  `docs/REFACTORING_PLAN.md` is cited from an A3 executed run and is labelled as such there.
+- Untracked private fixtures `blocks.odc` and `revolveFail.odc` preserved untouched and never
+  staged; `stash@{0}` untouched.
+
+### Objective and status
+
+Turn the A1–A3 findings into a prioritised, measurable, low-risk implementation plan
+(`docs/REFACTORING_PLAN.md`, 935 lines, 19 sections). **Complete** against A4.1–A4.5. No
+production source, test, `CMakeLists.txt`, formatting, tidy fix or quality gate was changed,
+and no B-phase was started.
+
+### Root cause and technical decisions
+
+1. **Validation reliability is promoted above both ranking axes.** A3-F007 makes every
+   headless full-suite run carry two permanent failures, so no later package can prove
+   "same PASS count". Hence B0 is the validation environment and the `CadViewport` split is
+   P3.
+2. **A3-F007 stays open.** A4 read the failing assertion in `tests/CommandPanelPositionerTest.cpp`
+   and the three other environment-sensitive assertion families in the same file, and produced
+   an eight-candidate discrimination matrix (C1–C8) with a decision rule separating product
+   defect, harness defect and environment limit. The A3 record's "host-specific, not a product
+   defect" wording is annotated in §31 as an inference, not a root cause.
+3. **A2-F001 is acted on through the A3 correction**, not through the A2 framing: 21 of 23
+   includers of `src/CadViewport.h` are out-of-class definition files, so B8 is a single-class
+   split (E1→E2→E4→E5→E3) and any "decouple the command layer" programme is rejected.
+4. **No-new-regressions, not remediation.** 11,139 tidy findings of which 8,262 come from four
+   convention-conflict checks, and 68,409 lines of format drift, make a whole-tree gate noise.
+   Gate tiers M/I/D are defined, four checks are disabled by documented convention conflict,
+   `-Werror` is never enabled, and the changed-line filter is computed from the diff against
+   the `develop` merge base.
+5. **Branch coverage 77.63 % is the headline gap**, not complexity. The uncovered branches are
+   the refusal and fallback paths the architecture principles require, so B9's refusal-path
+   tests are ranked above every complexity reduction.
+6. **Metrics become a repository asset** (`tools/quality/` script + compact JSON baseline +
+   rename map), because the A3 machine-readable data lives in session scratch storage and is
+   therefore not reproducible. Analyzer dumps, `.profraw` files and build trees stay out.
+7. **Naming.** Delivered as `docs/REFACTORING_PLAN.md` (the A4 row had planned
+   `docs/CODE_QUALITY_FINDINGS.md`); implementation packages are **B0–B10** inside the audit
+   plan's A5/A6 phases, and the mapping is stated in both documents.
+
+### New A4 evidence (read in this session, not inferred)
+
+- `BRepReconstruction::finishLocal` at `src/BRepReconstruction.cpp:206-247`, 10 parameters,
+  5 call sites (`src/CylindricalMoveGeometry.cpp:790/:961/:1016`,
+  `src/BRepInvariantExtrusion.cpp:180`, `src/BRepReconstruction.cpp:640`); the body's
+  `result={}; error.clear();` plus a `fail` lambda make the out-parameter contract load-bearing.
+- `closeCommandSession` at `src/CadViewport.cpp:480` dereferences `commandSession_` at
+  `:482`, `:485`, `:488` with no check, while all 5 call sites (`:440`, `:444`, `:450`, `:463`,
+  `:477`) sit inside a branch that already established engagement; `beginCommandSession`
+  (`:299`) does cancel-then-`emplace`. 433 textual `commandSession_` references across 22
+  `src/` files. Conclusion: the 166 `bugprone-unchecked-optional-access` findings evidence a
+  real implicit invariant, not 166 unsafe accesses.
+- 34 `friend struct …Test;` in `src/CadViewport.h:220-253`; 24 in `src/MainWindow.h`, verified
+  a subset with `comm`.
+- `MainWindow::MainWindow` (`src/MainWindow.cpp:31`, 542 lines) contains 80 `connect(` and
+  99 `addAction`/`setShortcut` — a long flat wiring sequence, not a complex algorithm.
+- `moveFeature` (`src/CylindricalMoveGeometry.cpp:70`, 291 lines, CCN 73) is refusal-dominated:
+  its CCN is largely enforced input safety, which is why the plan extracts a shared
+  `validateMoveInputs` rather than splitting the algorithm.
+
+### Files changed
+
+- `docs/REFACTORING_PLAN.md` — new, the A4 deliverable.
+- `docs/CODE_QUALITY_AUDIT.md` — status line to A4 complete; A4 branch and baseline bullet;
+  A4 phase row gained **Deliverables**/**Result**/**Gate**; §7 risk 8 added (A3-F007 root cause
+  unknown by design); new section 10 "Phase A4 record".
+- `docs/ROADMAP.md` — A4 checkbox marked, A5/A6 bullets now name B0–B10, an A4 record section
+  added, the planned-phase bullet updated to "A3 merged as PR #91, A4 delivered", and the
+  `BRepReconstruction.cpp` sentence now points at package B5 and at B0 as the next action.
+- `docs/LOCAL_AI_PROGRESS.md` — this section plus the §31 A3-F007 annotation.
+- `docs/LOCAL_AI_HANDOVER.md`, `docs/LOCAL_AI_TASK_TIMES.csv` — snapshot refresh and one timed
+  row.
+
+### Commands actually run
+
+- `git fetch origin && git rev-parse origin/develop` → `ce756f4`; `gh pr view 91 --json
+  state,mergedAt,mergeCommit` → `MERGED`; `git checkout -b audit/v0.5.7-a4-prioritisation-plan
+  ce756f4`.
+- Read-only source inspection: `grep`/`sed`/`wc` over `src/BRepReconstruction.cpp`,
+  `src/CylindricalMoveGeometry.cpp`, `src/CadViewport.{h,cpp}`, `src/MainWindow.cpp`,
+  `tests/CommandPanelPositionerTest.cpp`, `CMakeLists.txt`; `comm` on the two friend lists.
+- `git diff --name-only ce756f4..HEAD | grep -v '^docs/'` → empty (verified after commit).
+- **Not run in A4:** any `cmake` configure, any build, any `ctest`. The A3 numbers quoted in
+  the plan are A3's executed results, re-cited, not re-measured.
+
+### Remaining problems and limitations
+
+- **A3-F007's root cause is unknown.** Every P0 statement in the plan is a plan to
+  discriminate, not a finding. D3 stays open.
+- The plan's complexity and coverage numbers come from one instrument (libclang AST walk,
+  clang coverage); Lizard and cppcheck were never installed, so no cross-check exists.
+- Windows and macOS are unmeasured, so the extraction plans assume no platform behaviour
+  change without verification (A2-Q6 open).
+- Physical acceptance for B5, B7 and B8 cannot be pre-proven by measurement; those packages
+  require Fedora KDE/Wayland sessions.
+- Ten decisions (D1–D10) are explicitly reserved for the maintainer; the plan recommends
+  but does not commit to any of them.
+
+### Next recommended step
+
+On maintainer approval of the A4 pull request, start **package B0 — reliable validation
+environment**: run the C1–C8 discrimination matrix from `docs/REFACTORING_PLAN.md` §5.2
+against `command-panel-positioning`, decide the sanitizer environment of authority (clang
+host route vs `ci/Containerfile`), and only then land B1 (the quality-gate tiers and the
+committed metric baseline). Do not start B2 or any geometry package before B0 and B1 are
+green, because their acceptance criteria are measured against the B1 baseline.
