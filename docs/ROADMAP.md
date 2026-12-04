@@ -1690,7 +1690,7 @@ of each phase. A phase does not start until the previous phase's criteria are an
 evidence **and** the maintainer approves it.
 
 - [x] **A1 — Coding Standards and Audit Preparation** (this record).
-- [ ] **A2 — Read-only Architecture and Source Code Analysis.**
+- [x] **A2 — Read-only Architecture and Source Code Analysis** (this record).
 - [ ] **A3 — Static Analysis and Complexity Baseline.**
 - [ ] **A4 — Findings, Priorities and Refactoring Roadmap.**
 - [ ] **A5 — Controlled Behaviour-Preserving Refactoring.**
@@ -1762,6 +1762,50 @@ no CTest run was executed in this session — A1 is documentation-only, and `bui
 and `test_seconds` are recorded as `not measured`.
 
 **Next step.** A2 (read-only architecture and source survey) on maintainer approval.
+
+### A2 — Read-only Architecture and Source Code Analysis (2026-12-04)
+
+- **Branch:** `audit/v0.5.7-a2-architecture-analysis`, baseline `b8d7a50` — the merge commit of
+  PR #89 (A1), verified merged at `2026-12-04T11:53:00Z`.
+- **Deliverable:** `docs/ARCHITECTURE_AUDIT.md` (15 sections + appendix, 19 numbered findings
+  A2-F001…A2-F019, hypotheses A2-H001…A2-H004, risks R1…R7, questions Q1…Q7, the A1 carry-forward
+  table and the A2.1–A2.6 compliance table). `docs/CODE_QUALITY_AUDIT.md` gained section 8 "Phase
+  A2 record".
+- **Coverage.** All 190 registered test names and all 189 `add_test(` calls mapped to their
+  sources; the full `src/` tree classified into layers (UI, commands, document model, geometry
+  kernel, shared B-Rep layer, persistence, platform). The five files named by the phase brief
+  (`CadViewport.cpp`, `MoveFaceTest.cpp`, `SourceIndependenceTest.cpp`, `CylindricalMoveGeometry.cpp`,
+  `BRepReconstruction.cpp`) were analysed member by member.
+- **Headline result.** The layering is real and the `src/` include graph is acyclic (207 edges,
+  no strongly connected component larger than one), but the boundary is not enforced: **21
+  command-layer source files include `CadViewport.h`**, each listed with its line number in the
+  audit document (A2-F003). `CadViewport` is the single hub: a 943-line header with 76 public
+  signatures, **325 method definitions spread across 22 translation units**, in-degree 23, and
+  document state, history, session state, selection state, OCCT renderer handles and Qt widgets
+  all as members of one widget class (A2-F001, A2-F002).
+- **Confirmed findings** (stable IDs, source-referenced): the `CadViewport` hub and its
+  member-state concentration, the 21 command-layer includes and the 34 `friend struct …Test`
+  declarations in the production header (A2-F001…F004); Qt-application harness coupling in
+  geometry regressions, CMake build fan-out, test-executable granularity and the single-file
+  Move Face fixture (A2-F005…F008); two parallel Part representations, long-function change
+  risk and documentation scale (A2-F009…F011); no standalone reconstruction target, header/source
+  asymmetry and the three platform conditional blocks (A2-F012…F014). Strengths are recorded
+  separately as A2-F015…F019 (Qt-free kernel layer, acyclic include graph, one history owner with
+  an explicit preview/commit/cancel transaction, written-down non-ownership contracts,
+  history-independent reference resolution).
+- **Local-AI maintainability.** Assessed against the 32K-token local-model constraint: the files
+  that force the largest context are named, and the module-level documentation that would reduce
+  it is proposed as documentation only. No architecture change was made to accommodate a model.
+- **No refactoring decisions.** A2 records measurements and findings only; prioritisation belongs
+  to A4 and measurement depth to A3.
+- **Build and tests.** None run. The phase is read-only by design, so `build_seconds` and
+  `test_seconds` are `not measured` in `docs/LOCAL_AI_TASK_TIMES.csv`; no test is claimed to have
+  passed in this session.
+- **Restrictions held.** Documentation only; no source, test, CMake, tolerance, certification-gate
+  or kernel-policy change; no version increment; no P3B requirement closed; private untracked
+  `.odc` files preserved; no merge, no force-push, no branch-protection change.
+
+**Next step.** A3 (static analysis and complexity baseline) on maintainer approval.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
@@ -2074,7 +2118,8 @@ new version/priority allocation explicitly (see scheduling boundaries above).
   the minimum/reference version. See the validation procedure in
   [the kernel policy](OCCT_KERNEL_POLICY.md).
 - [ ] **Code Quality & Architecture Audit** — **the next planned development phase**,
-  approved to follow PR #88 (recorded 2026-12-04, not started). Scope: official
+  approved to follow PR #88 (recorded 2026-12-04; A1 merged as PR #89, A2 delivered,
+  A3 not started). Scope: official
   `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
   separation and dependency review, static analysis (clang-tidy) and formatting
   (clang-format) integrated as automated quality gates, function and file
