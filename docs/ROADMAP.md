@@ -1691,7 +1691,7 @@ evidence **and** the maintainer approves it.
 
 - [x] **A1 — Coding Standards and Audit Preparation** (this record).
 - [x] **A2 — Read-only Architecture and Source Code Analysis** (this record).
-- [ ] **A3 — Static Analysis and Complexity Baseline.**
+- [x] **A3 — Static Analysis and Complexity Baseline** (this record).
 - [ ] **A4 — Findings, Priorities and Refactoring Roadmap.**
 - [ ] **A5 — Controlled Behaviour-Preserving Refactoring.**
 - [ ] **A6 — Regression Testing and Certification.**
@@ -1806,6 +1806,94 @@ and `test_seconds` are recorded as `not measured`.
   `.odc` files preserved; no merge, no force-push, no branch-protection change.
 
 **Next step.** A3 (static analysis and complexity baseline) on maintainer approval.
+
+### A3 — Static Analysis and Complexity Baseline (2026-12-04)
+
+- **Branch:** `audit/v0.5.7-a3-static-analysis-baseline`, baseline `24ec77a` — the merge
+  commit of PR #90 (A2), verified as `origin/develop` HEAD at session start.
+- **Deliverable:** `docs/CODE_QUALITY_BASELINE.md` (19 sections: methodology with the
+  exact commands, corpus and size baseline, complexity distributions and rankings,
+  duplication, warning baseline, clang-tidy baseline with a false-positive review,
+  formatting drift, sanitizer feasibility, coverage, coupling classification, six
+  deep dives, local-AI maintainability, findings A3-F001…A3-F020 and hypotheses
+  A3-H001…A3-H005, the A3.1–A3.7 compliance table, the A4 question list and the
+  carry-forward register). `docs/CODE_QUALITY_AUDIT.md` gained section 9 "Phase A3
+  record" plus corrections to recipes §4.3–§4.5; `docs/CODING_STANDARDS.md` §11 and
+  §13 were annotated with the measured numbers.
+- **Corpus.** 198 files measured: 110 in `src/` (24,898 physical / 22,993 code lines) and
+  88 in `tests/` (27,343 / 25,582); 2,084 functions (954 production, 1,130 test) and 251
+  classes. Production and test code are reported separately throughout; there is no
+  vendored or generated source in the repository, and Qt autogen is separated out
+  explicitly in the coverage tables.
+- **Complexity.** Median production function: 9 lines, cyclomatic complexity 3, depth 2,
+  1 parameter. Threshold breaches: 47 functions > 80 lines, 87 with complexity > 15,
+  105 with depth > 6, 27 with > 5 parameters; 3 files > 1,000 lines
+  (`CadViewport.cpp` 3,437, `CylindricalMoveGeometry.cpp` 1,727,
+  `BRepReconstruction.cpp` 1,189). The 30 most complex and 30 longest production
+  functions, the 20 largest files and the complex test heads are tabulated with
+  `file:line-range`. The document separates **necessary mathematical complexity**
+  (`canonicalizeCylindricalCarriers` 169 lines / CCN 30, `SketchProfileValidation::validate`
+  depth 14, `moveFeature` CCN 73) from **avoidable implementation complexity**
+  (`MainWindow::MainWindow` 542 lines, `CadViewport::mousePressEvent`, `readSketches`).
+- **Duplication.** Under the approved A1 §4.2 metric: 15 cross-file windows / 348 lines
+  out of 52,241, 94 % of them the `friend struct …Test;` block shared by
+  `src/CadViewport.h` and `src/MainWindow.h` plus identical test `#include` blocks. A
+  code-only sweep at N = 6/8/12/16 shows the named hotspots are 6-line structural
+  echoes, not copy-pasted algorithms; `certifyFillet`/`certifyChamfer` is the only
+  genuine near-mirror. A2's conclusion is confirmed quantitatively.
+- **Warnings (A1-W1).** Reconfirmed: zero `add_compile_options` / `target_compile_options`
+  in `CMakeLists.txt`. In a separate `build-audit` tree with `-Wall -Wextra -Wpedantic`:
+  **172 unique** GCC 16.2.1 diagnostics (129 tests, 40 `src/`, 3 `tools/`; raw 963,
+  ratio 5.506 from translation-unit multiplication) and **21** clang++ 23.1.6 diagnostics
+  in `src/`. **Zero correctness-class findings.** No permanent flags, no `-Werror`.
+- **Static analysis.** clang-tidy 23.1.6 over all 60 production translation units:
+  11,139 unique findings (raw 24,552) across 109 files, 40 checks fired. Four checks
+  account for 8,262 findings and are pure conflicts with project convention
+  (braces-around-statements, identifier-length, trailing-return-type, magic-numbers).
+  `bugprone-std-exception-baseclass` (67) is a **false-positive class against OCCT**
+  — `Standard_Failure` is not `std::exception`-derived and every affected file already
+  catches it; `bugprone-unchecked-optional-access` (166, 23 TUs) is a structural false
+  positive that evidences the implicit `commandSession_` engagement invariant.
+- **Sanitizers (A1-S1).** The Fedora GCC libasan link failure persists and was not
+  touched. The Clang route works: `build-san` with
+  `-fsanitize=address,undefined` built in 816.6 s and ran the full registered suite —
+  **188 registered, 186 passed, 0 ASan/UBSan/LeakSanitizer reports** in 1,502.7 s.
+  The two failures (`command-panel-positioning`, `command-panel-positioning-hidpi`)
+  reproduce identically in the pre-existing `build/` tree and in `build-audit` without
+  sanitizers, so they are environmental (A3-F007) and no existing test result changed.
+- **Coverage.** `build-cov` with clang instrumentation profiles: production `src/`
+  **line 93.82 %, branch 77.63 %, function 94.92 %** (19,698 branches, 4,406 uncovered);
+  tests 95.82 % line / 63.13 % branch; Qt autogen 40.43 % line. Line and branch coverage
+  are reported separately, and the document states that coverage is **not** proof of
+  geometric correctness — the certification gates remain the correctness mechanism.
+  The least-covered production code is the small geometry-helper layer
+  (`FaceTransformGeometry.cpp` 71.60 %, `BRepSweepClearance.h` 77.94 %).
+- **Coupling.** A2-F001 is **reframed, not closed**: 21 of the 23 files including
+  `src/CadViewport.h` are out-of-class `CadViewport::` member-definition files
+  (232 definitions across 21 files), and `src/MainWindow.cpp` is the only real consumer
+  (5 references). The include graph stays acyclic (207 edges, 91 nodes). Candidate
+  extraction boundaries are listed and **none was implemented**.
+- **Methodology corrections minted in A3:** `clang-tidy --compile-commands-dir` is
+  rejected (use `-p`), `run-clang-tidy` rejects `--header-filter`, `clang-format
+  --dry-run -W` is rejected, a tidy run without a compilation database yields artefact
+  findings, raw warning/tidy counts must be deduplicated for TU multiplication, and the
+  proposed clang-format key `SpaceAroundOperators` does not exist in 23.1.6.
+- **Build and tests.** Build: `build-audit` 903.6 s, `build-san` 816.6 s, `build-cov`
+  479.8 s, all rc=0. CTest: `build-san` 1,502.7 s and `build-cov` 800.1 s, each 188
+  registered / 186 passed / 2 failed, plus two 2-test control runs. All builds and
+  test runs used `-j2` rather than the planned `-j4` because host memory was tight;
+  the deviation is recorded and affects durations only.
+- **Restrictions honoured.** No production source, test or `CMakeLists.txt` change;
+  no formatting or clang-tidy fix applied; no tolerance, certification-gate, kernel-policy
+  or version change; no new functionality; no permanent warning flags or quality gates;
+  no software installed; `git diff --name-only 24ec77a..HEAD | grep -v '^docs/'` is
+  empty; `build/`, `build-audit/`, `build-san/` and `build-cov/` stay untracked and no
+  analyzer log, `.profraw` file or build artifact was committed; `blocks.odc` and
+  `revolveFail.odc` untouched and untracked; `stash@{0}` untouched; no merge, no
+  force-push, no branch-protection change; no P3B requirement closed.
+
+**Next step.** A4 (findings, priorities and refactoring roadmap) on maintainer approval
+of the A3 pull request. A4 inputs are `docs/CODE_QUALITY_BASELINE.md` §18.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
@@ -2118,8 +2206,8 @@ new version/priority allocation explicitly (see scheduling boundaries above).
   the minimum/reference version. See the validation procedure in
   [the kernel policy](OCCT_KERNEL_POLICY.md).
 - [ ] **Code Quality & Architecture Audit** — **the next planned development phase**,
-  approved to follow PR #88 (recorded 2026-12-04; A1 merged as PR #89, A2 delivered,
-  A3 not started). Scope: official
+  approved to follow PR #88 (recorded 2026-12-04; A1 merged as PR #89, A2 merged as PR
+  #90, A3 delivered). Scope: official
   `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
   separation and dependency review, static analysis (clang-tidy) and formatting
   (clang-format) integrated as automated quality gates, function and file

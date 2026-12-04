@@ -282,6 +282,20 @@ defect classes that corrupt geometry:
 Thresholds are **proposed in A1 and confirmed against measurement in A3**. They are not
 retro-applied as failures in A1.
 
+**A3 measured against these thresholds** (`docs/CODE_QUALITY_BASELINE.md` §4.1–§4.2,
+954 production functions): length median 9 / p90 53 / p99 160 / max 542; cyclomatic
+complexity median 3 / p90 15 / p99 47 / max 73; nesting depth median 2 / p90 7 / p99 12
+/ max 14; parameters median 1 / p90 4 / p99 7 / max 10. Breaches: 47 functions > 80
+lines, 87 with complexity > 15, 105 with depth > 6, 27 with > 5 parameters, 3 files
+> 1,000 lines, 13 files > 500 lines. Test files: 3,340-line `MoveFaceTest.cpp` and
+1,734-line `SourceIndependenceTest.cpp` remain the outliers, with longest test functions
+343 and 210 lines respectively.
+
+Reading of these numbers for A4: the thresholds are **not** violated by the codebase as a
+whole — the median function already satisfies all four — so they are useful as a gate on
+*new* code and as a target list for the 47–105-function tail, not as evidence of a
+project-wide problem.
+
 ## 12. Conflicts between upstream recommendations and project convention
 
 Each conflict is recorded with the decision taken. No conflict is resolved by changing
@@ -331,8 +345,19 @@ AllowBreakBeforeBinaryOperators: NonAssignment
 Verification command proposed for A3 (read-only, diff-only):
 
 ```sh
-clang-format --dry-run -W $(git ls-files 'src/*.h' 'src/*.cpp')   # counts, never writes
+clang-format --dry-run $(git ls-files 'src/*.h' 'src/*.cpp')   # counts, never writes
 ```
+
+**A3 correction (A3-F003):** the `-W` flag originally written into this command is
+**rejected** by clang-format 23.1.6 (`Unknown command line argument '-W'`); `--dry-run`
+alone already prints the per-file diff that the count is taken from.
+
+**A3 measured result:** 68,409 drift lines over 143 of the 198 corpus files under this
+configuration, and 69,895 under a more permissive variant that allows short bodies and
+skips include sorting. The repository has never been clang-format-clean, so adopting
+this configuration is a single isolated whole-tree commit that A4 must decide on and
+A5 must execute separately from any refactoring. See `docs/CODE_QUALITY_BASELINE.md`
+§8.
 
 ## 14. AI-generated code quality requirements
 

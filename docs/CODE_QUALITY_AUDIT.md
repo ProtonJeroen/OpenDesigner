@@ -1,8 +1,9 @@
 # Code Quality & Architecture Audit — plan, methodology and acceptance criteria
 
 Status: **A1 complete (this document and `docs/CODING_STANDARDS.md`). A2 complete
-(`docs/ARCHITECTURE_AUDIT.md`). A3 not started.**
-Phase A3 begins only on explicit maintainer approval.
+(`docs/ARCHITECTURE_AUDIT.md`). A3 complete (`docs/CODE_QUALITY_BASELINE.md`). A4 not
+started.**
+Phase A4 begins only on explicit maintainer approval.
 
 - Branch: `audit/v0.5.7-a1-coding-standards`, baseline `develop` @ `2198cc7` (PR #88 merged).
 - A2 branch: `audit/v0.5.7-a2-architecture-analysis`, baseline `develop` @ `b8d7a50` (PR #89
@@ -11,8 +12,12 @@ Phase A3 begins only on explicit maintainer approval.
   Phase A2 record in section 8.
 - A1 is documentation-only: no source file, no `CMakeLists.txt`, no test, no tolerance and
   no certification gate was touched.
-- Every tool state below was measured in this session on the Fedora 45 host. Nothing was
-  installed.
+- A3 branch: `audit/v0.5.7-a3-static-analysis-baseline`, baseline `develop` @ `24ec77a`
+  (PR #90 merged, A2). A3 is measurement-only: the committed diff is `docs/` only, and
+  the three analysis build trees (`build-audit`, `build-san`, `build-cov`) are untracked.
+- Tool states below were measured on the Fedora 45 host in the A1 session and re-measured
+  in A3 where a recipe changed (see §4.4, §4.5 and section 9). Nothing was installed in
+  any phase.
 
 ## 1. Purpose
 
@@ -40,23 +45,23 @@ top of it, the audit answers three questions with numbers rather than impression
 | I8 | Private and untracked `.odc` documents (`blocks.odc`, `revolveFail.odc`, `fillet.odc`) are never read, modified, moved or committed. |
 | I9 | Every phase ends with the `AGENTS.md` handover, timing row and report. |
 
-## 3. Tool inventory (measured, this session)
+## 3. Tool inventory (measured in A1, re-confirmed in A3)
 
 Host: Fedora 45. GCC 16.2.1, clang/clang++ 23.1.6, CMake 4.3.0, Ninja 1.13.2, GNU Make 4.4.1,
 Qt 6.11.2, OpenCASCADE 7.9.3 at `/usr/include/opencascade` + `/usr/lib64/cmake/opencascade`.
 
 | Tool | State | Version / note | Audit use |
 |---|---|---|---|
-| `clang-tidy` | **present** | LLVM 23.1.6 | A3 static-analysis baseline |
-| `clang-format` | **present** | LLVM 23.1.6 | A3 diff-only formatting baseline, A5 per-file adoption |
-| `gcov` | **present** | GCC 16.2.1 | A3/A6 coverage |
-| `llvm-cov`, `llvm-profdata` | **present** | LLVM 23.1.6 | A3/A6 coverage with clang builds |
-| `python3` + `clang` (libclang) + `pycparser` | **present** | Python 3.15.2 | A2 dependency/coupling graph, A3 metrics without extra installs |
-| `cppcheck` | **missing** | — | A3 second opinion; needs approval to install |
-| `lizard` | **missing** | — | A3 complexity/duplication metrics; needs approval to install |
+| `clang-tidy` | **present, used in A3** | LLVM 23.1.6 | A3 static-analysis baseline: 11,139 unique findings over 109 files |
+| `clang-format` | **present, used in A3 (diff-only)** | LLVM 23.1.6 | A3 drift baseline: 68,409 drift lines, zero files written |
+| `gcov` | **present, not used** | GCC 16.2.1 | Superseded in A3 by the clang instrumentation-profile route |
+| `llvm-cov`, `llvm-profdata` | **present, used in A3** | LLVM 23.1.6 | A3 coverage: `src/` line 93.82 %, branch 77.63 % |
+| `python3` + `clang` (libclang) + `pycparser` | **present, used in A2 and A3** | Python 3.15.2 | A2 dependency/coupling graph; A3 metrics engine (AST walk, not a brace scanner) |
+| `cppcheck` | **missing** | — | A3 second opinion; still not installed (A3.7) |
+| `lizard` | **missing** | — | A3 complexity/duplication metrics; still not installed, libclang engine used instead |
 | `doxygen` | **missing** | — | A4 documentation gate; needs approval to install |
 | `astyle`, `include-what-you-use`, `oclint`, `radon`, `gcovr`, `lcov`, `genhtml`, `ccache` | **missing** | — | Not required; alternatives listed below |
-| `gcovr` / `lcov` | **missing** | — | Coverage reported through `gcov`/`llvm-cov` directly |
+| `gcovr` / `lcov` | **missing** | — | Coverage reported through `llvm-cov` directly |
 
 ### 3.1 Sanitizer finding (load-bearing for the methodology)
 
@@ -130,6 +135,13 @@ ctest --test-dir build-san -C Debug --output-on-failure -j2
 `UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1`. GUI-dependent tests run under
 `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX"` as in CI.
 
+**A3 correction:** the working invocation used `--server-args="-screen 0 1600x1200x24"`
+(the form used by `ci/local-ci.sh`, and the one this `xvfb-run` accepts),
+`-DCMAKE_BUILD_TYPE=RelWithDebInfo`, and
+`ASAN_OPTIONS=detect_leaks=1:halt_on_error=0:abort_on_error=0` so that one failure does
+not truncate the run. Result: 188 registered, 186 passed, 0 sanitizer reports — see
+section 9 and `docs/CODE_QUALITY_BASELINE.md` §9.
+
 ### 4.4 Static-analysis recipe (A3)
 
 ```sh
@@ -141,14 +153,32 @@ clang-tidy -p build-audit -q \
 The check list is **proposed**, not enabled in the build. A3 records the count per check so
 A4 can rank findings; nothing is auto-fixed (`-fix` is never used in A2–A4).
 
+**A3 corrections to this recipe (measured with clang-tidy 23.1.6):**
+
+- `-p <build-path>` is the working compilation-database flag; `--compile-commands-dir` is
+  **rejected** by this version (A3-F001).
+- `run-clang-tidy` rejects `--header-filter`, so the parallel run is driven by
+  `xargs -P2 -a <TU-list> -I{} clang-tidy -p build-audit … {}` (A3-F002).
+- A run without a compilation database is silently useless: it emits
+  `Could not auto-detect compilation database`, then `clang-diagnostic-error` file-not-found
+  messages and thousands of artefact findings. Detect and discard such runs (A3-F004).
+- Counts must be **deduplicated**: a production `.cpp` is compiled into several targets,
+  so raw findings overstate the code by a factor of 2.2 (A3-F005).
+
 ### 4.5 Formatting recipe (A3, diff-only)
 
 ```sh
-clang-format --style=file:"$AUDIT_SCRATCH/proposal-clang-format.yaml" --dry-run -W \
+clang-format --style=file:"$AUDIT_SCRATCH/proposal-clang-format.yaml" --dry-run \
   $(git ls-files 'src/*.h' 'src/*.cpp' 'tests/*.cpp') | wc -l
 # $AUDIT_SCRATCH is the session scratchpad: the proposed style file lives there in A3,
 # it is not added to the repository until A5 gets explicit approval.
 ```
+
+**A3 correction (A3-F003):** the `-W` flag in the original recipe is **rejected** by
+clang-format 23.1.6 (`Unknown command line argument '-W'`). `--dry-run` alone prints the
+per-file diff, which is what the count is taken from. A3 measured 68,409 drift lines over
+143 of 198 corpus files with the standards-conformant config, and reformatting was
+zero.
 
 A3 records the number of non-conforming lines per file. A5 converts one file at a time and
 re-runs the relevant tests.
@@ -202,6 +232,7 @@ maintainer approves it.
 | Deliverables | `docs/CODE_QUALITY_BASELINE.md`: complexity histogram, length outliers, duplication table, warning count, clang-tidy counts, sanitizer result, coverage percentage |
 | Method | Section 4.1–4.5 recipes. Separate `build-audit` and `build-san` trees. `-j4` build, `-j2` CTest |
 | Acceptance criteria | **A3.1** A baseline table exists with one row per metric, its measured value, and the command that produced it. **A3.2** The audit build configures and builds with `-Wall -Wextra` in the separate tree; the warning count is recorded, not silenced. **A3.3** clang-tidy runs with the proposed check list and the per-check counts are recorded. **A3.4** clang-format diff count per file is recorded; **zero** files are reformatted. **A3.5** Sanitizer run is either PASS with counts, or a documented blocker (GCC link failure is already documented as A1-S1; the clang++ path must be attempted). **A3.6** Coverage percentage of `src/` is reported with the tool used. **A3.7** No existing test result changes: the same tests that passed before A3 pass in the audit tree. |
+| Result | **Complete.** A3.1–A3.7 all met, each with measured evidence and the producing command in `docs/CODE_QUALITY_BASELINE.md` §16. One disclosed deviation: all analysis builds used `-j2` rather than `-j4` because host memory was tight; results unaffected. A third tree, `build-cov`, was added for coverage. |
 | Gate | A3 does not fix anything. A finding that tempts a fix is recorded for A4 |
 
 ### A4 — Findings, Priorities and Refactoring Roadmap
@@ -236,23 +267,40 @@ maintainer approves it.
 - A phase is not "complete" because its documents exist; it is complete when its acceptance
   criteria are individually answered with evidence in the session report.
 
-## 7. Known risks and limitations carried into A2
+## 7. Known risks and limitations (as of A3)
 
 1. **No Lizard, no cppcheck.** The Python fallbacks approximate CCN and duplication. If the
    maintainer approves installation (Fedora: `dnf install cppcheck`, `pip install lizard`),
    A3 records both the fallback and the official numbers side by side.
+   **A3 status:** still missing, nothing installed. A3 used a libclang AST walk instead of
+   the brace scanner, so CCN, depth and parameter counts are now AST-derived
+   (`docs/CODE_QUALITY_BASELINE.md` §2.4).
 2. **GCC sanitizers do not link on this host** (A1-S1). The clang++ path is the local
    workaround; the container path is the reproducible one.
+   **A3 status:** clang++ path executed and clean (186/188 tests, 0 ASan/UBSan/Leak
+   reports). The GCC link failure itself is unchanged.
 3. **No Doxygen.** Documentation coverage is assessed by manual sampling in A2, not by a
-   generated report.
+   generated report. **A3 status:** unchanged; A3 measured comment density in the
+   oversized test files instead (`tests/MoveFaceTest.cpp`: 3 comment lines in 3,340).
 4. **Coverage tooling is raw** (`gcov`/`llvm-cov`, no `gcovr`/`lcov`), so coverage is
    reported as a percentage plus a per-file table rather than HTML.
+   **A3 status:** confirmed; `llvm-profdata` + `llvm-cov report` produced the per-file
+   table in `docs/CODE_QUALITY_BASELINE.md` §10.
 5. **GUI-dependent behaviour is not measurable headlessly.** D3 (mixed-DPI multi-monitor)
    stays open; the audit does not close it.
+   **A3 status:** confirmed and quantified — `command-panel-positioning` and
+   `command-panel-positioning-hidpi` fail under `xvfb-run` in the pre-existing `build/`
+   tree as well as in both audit trees (A3-F007).
 6. **`CadViewport.cpp` at 3,437 lines** is the single largest maintainability risk and the
    most expensive A5 package; it is deliberately scheduled last.
+   **A3 status:** measured — 994 unique clang-tidy findings, 88.19 % line coverage
+   (374 uncovered instrumented lines), 118 member definitions across 22 translation
+   units.
 7. **Warning-free build is unknown.** With zero `target_compile_options` in the build, the
    true warning count is unmeasured until A3.
+   **A3 status:** measured — 172 unique GCC diagnostics (129 tests / 40 `src/` / 3
+   `tools/`) and 21 unique clang diagnostics in `src/`, **zero correctness-class**
+   (A3-F008).
 
 ## 8. Phase A2 record (2026-12-04)
 
@@ -304,3 +352,44 @@ CTest run was executed in A2 (A2.6), so `build_seconds` and `test_seconds` are
 
 **Next step.** A3 (static analysis and complexity baseline) on explicit
 maintainer approval of the A2 pull request.
+
+## 9. Phase A3 record (2026-12-04)
+
+**Branch** `audit/v0.5.7-a3-static-analysis-baseline`, baseline `develop` @ `24ec77a`
+(PR #90, A2 merge). Deliverable: `docs/CODE_QUALITY_BASELINE.md` (19 sections, all
+numbers produced by commands executed in the A3 session).
+
+**Headline baseline.** 110 production files / 24,898 physical lines / 22,993 code lines
+and 88 test files / 27,343 lines; 2,084 functions (954 production, 1,130 test). Median
+production function: 9 lines, CCN 3, depth 2. Breaches of the `docs/CODING_STANDARDS.md`
+thresholds: 47 functions > 80 lines, 87 with CCN > 15, 105 with depth > 6, 27 with
+> 5 parameters; 3 files > 1,000 lines. Duplication under the approved A1 §4.2 metric:
+15 cross-file windows / 348 lines, 94 % of them the `friend struct …Test;` block shared
+by `src/CadViewport.h` and `src/MainWindow.h`. Warnings: 172 unique GCC + 21 unique
+clang, zero correctness-class. clang-tidy: 11,139 unique findings, 40 checks fired.
+clang-format drift: 68,409 lines over 143 of 198 files, zero files reformatted.
+Sanitizers: clang++ ASan+UBSan+Leak run over 188 registered tests, 186 passed, **0
+sanitizer reports**. Coverage: `src/` line 93.82 %, branch 77.63 %, function 94.92 %.
+
+**Methodology corrections minted in A3** (A3-F001…A3-F006): `clang-tidy --compile-commands-dir`
+is rejected (use `-p`); `run-clang-tidy` rejects `--header-filter` (use `xargs -P2`);
+`clang-format --dry-run -W` is rejected (drop `-W`); a tidy run without a compilation
+database yields artefact findings and must be detected; raw warning and tidy counts are
+inflated 5.5× and 2.2× by translation-unit multiplication and must be deduplicated; the
+proposed clang-format key `SpaceAroundOperators` does not exist in 23.1.6.
+
+**Reframing of A2-F001.** 21 of the 23 files that include `src/CadViewport.h` are out-of-class
+`CadViewport::` member-definition files (232 definitions), not consumers; `src/MainWindow.cpp`
+is the only consumer (5 references). The hub is one class split across 22 translation units,
+so the A5 remedy is collaborator extraction, not module decoupling. A2-F001 stays open.
+
+**Compliance.** No `src/`, `tests/` or `CMakeLists.txt` file was modified; no formatting,
+refactoring, tidy fix, installation, tolerance, certification-gate, kernel-policy, version
+or P3B change; no merge, no force-push, no branch-protection change. `git diff --name-only
+24ec77a..HEAD | grep -v '^docs/'` is empty. `build/`, `build-audit/`, `build-san/` and
+`build-cov/` stay untracked; no analyzer log, `.profraw` file or build artifact was
+committed. Untracked private documents were never read or staged, and `stash@{0}` was
+untouched.
+
+**Next step.** A4 (findings, priorities and refactoring roadmap) on explicit maintainer
+approval of the A3 pull request. A4 inputs are in `docs/CODE_QUALITY_BASELINE.md` §18.
