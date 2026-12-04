@@ -2983,3 +2983,66 @@ Retained from `bd1741d` and re-validated by the `boolean-operations`, `active-pa
 ### Next recommended step
 
 Read the CI result for the pushed head, then run the manual GUI acceptance round on the native build (`cmake --build build -j4 && ./build/OpenDesigner`) against `revolveFail.odc` and the F2.9G.5 obround document, and only then consider merging PR #88.
+
+## 27. GitHub Actions validation of the OCCT 7.9.3 reference kernel (2026-12-04, green)
+
+Snapshot: worktree `/home/Jeroen/OpenDesigner-develop`, branch `fix/v0.5.7-p3b24-source-independent-reconstruction`,
+HEAD `f57e3413ebeb947aa212db699e14423ea3e90e90` (PR #88 head), pushed as the fast-forward `4456685..f57e341`.
+Working tree clean apart from the untracked private documents `blocks.odc` and `revolveFail.odc`, which stay out of Git.
+All claims below were verified by reading the downloaded run log (`gh api /repos/ProtonJeroen/OpenDesigner/actions/runs/47224542217/logs`).
+
+### The run
+
+- Run `47224542217`, workflow `Build`, job `linux`, event `pull_request`, head `f57e341`.
+- Started `2026-12-03T23:08:44Z`, completed `2026-12-04T00:30:53Z`, **conclusion `success`**, no annotations.
+- Step timings from the API: toolchain install 27 s, kernel install **2387 s**, Configure 1 s, Build **703 s**,
+  `ldd` assertion <1 s, CTest **1787.62 s**, artifact upload 1.56 MB (`OpenDesigner-linux-x86_64-prototype`, ID 15789670620).
+
+### Environment actually used
+
+- `compiler: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0`, `cmake version 3.31.6`, `qt: 6.4.2+dfsg-21.1build5`.
+- `system occt packages: 0` — no `libocct-*-dev` package is installed, so the Ubuntu 24.04 OCCT 7.6.3 fallback is impossible.
+- Kernel fetched by pinned commit `a016080bf6738d6aeae020badee4e888ad1540a5` (tag `V7_9_3`) and verified against the
+  pinned sha256 before building; installed to `/opt/occt-7.9.3`.
+- Configure printed `-- Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3/lib/cmake/opencascade`.
+- Link assertion passed: `occt toolkits resolved: 27`, none outside `/opt/occt-7.9.3`.
+
+### Caches
+
+- First run on this key: both caches missed, so the kernel was built from source (the 2387 s step).
+- Both caches were saved at the end: `occt-7.9.3-ubuntu-24.04-gcc13-fedcbe5e8b9d` (built kernel, key includes version,
+  OS, `g++ -dumpversion` and a hash of `ci/occt-dependency.sh`) and `occt-archive-7.9.3-98e5d638a828…` (source archive).
+  A later run on the same branch should restore the kernel and skip the 2387 s build.
+
+### Test result
+
+- `100% tests passed, 0 tests failed out of 186`, `Total Test time (real) = 1787.62 sec`.
+- The mandatory legs are present and passed: `#60 move-face-spline-correspondence-reuse`, `#61 move-face-correspondence-scope`,
+  `#62 move-face-revolve-tube-source-independence`, `#63 move-face-planar-frame-handedness`,
+  `#64 move-face-stacked-cylindrical-carrier`, `#5/#65 obround-move-face-geometry/-session`,
+  `#53 boolean-operations`, `#54 face-history-persistence`, `#76 delete-part-sessions`, `#77 active-part-sessions`,
+  and all 16 `source-independence-*` legs including `revolutions` and `revolutions-hidpi`, which failed on the old 7.6.3 kernel.
+- Three registered legs are gated out of this image and did not run: `experimental-whole-section-lines`
+  (configure message `Boost.Multiprecision headers not found`), `command-panel-cross-screen` (needs Qt ≥ 6.11) and
+  `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW` default `OFF`). 186 of 189 registered legs ran.
+- CTest runs with `--output-on-failure`, so the `STACKED`/`CARRIER` topology census prints are **not** in the CI log;
+  the before/after counts in section 26 come from the native Fedora and container runs, where the same numbers were observed.
+
+### Interpretation
+
+The Qt 6.4.2 compile fix and the source-independent reconstruction changes build and pass the full registered suite on the
+reference kernel with the reference Qt. The three legs that failed on OCCT 7.6.3 pass on 7.9.3; per the approved policy those
+7.6.3 failures are **out of the supported kernel scope, not repaired**. PR #88 is now `mergeable=MERGEABLE`,
+`mergeStateStatus=CLEAN` against `develop` (`864531d`) — merging remains out of scope for this session.
+
+### Timing record caveat
+
+The CSV row `v0.5.7-occt-793-minimum-kernel-migration` keeps its recorded end `2026-12-03T23:06:35.122Z`
+(duration 9856.25 s), which precedes the CI verification window that closed at `2026-12-04T00:30:53Z`. The append-only
+rule forbids rewriting that row, and no second row is added for the same task; the CI wait is recorded here instead.
+
+### Next recommended step
+
+Manual GUI acceptance round on the native build (`cmake --build build -j4 && ./build/OpenDesigner`) against `revolveFail.odc`
+and the F2.9G.5 obround document on the Fedora KDE/Wayland desktop, plus a HiDPI pass; P3B and P3B.2.4 physical acceptance
+stay unchecked until that round is done.
