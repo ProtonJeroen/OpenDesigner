@@ -70,6 +70,25 @@ reliably:
   `move-face-stacked-cylinder-unification`) are **not repaired**; they are
   outside the supported kernel scope. They must not be reported as fixed.
 
+## Validation status of the reference kernel (2026-12-04)
+
+OCCT **7.9.3** is the settled minimum and reference kernel, and the evidence for
+that status is now complete in the environments this repository can exercise:
+
+| Environment | Kernel | Result |
+|---|---|---|
+| Native Fedora development host (g++ 16.2.1, CMake 4.3.0, Qt 6.11.2) | 7.9.3 from `/usr/lib64/cmake/opencascade` | Full local suite **188/188 PASS** |
+| Reference container `ci/local-ci.sh` (Ubuntu 24.04, g++ 13.3.0, CMake 3.28.3, Qt 6.4.2) | 7.9.3 at `/opt/occt-7.9.3`, `system occt packages: 0` | **186/186 PASS** |
+| GitHub Actions run `47224542217` (workflow `Build`, job `linux`) | 7.9.3 built from the pinned sha256-verified archive | **186/186 PASS**, `100% tests passed, 0 tests failed out of 186` |
+| Fedora KDE/Wayland physical acceptance, PR #88 head `e71a543` | 7.9.3 | **19 PASS, 0 FAIL, 0 SKIP** (maintainer-reported manual round) |
+
+The policy is therefore **accepted and validated on the reference kernel**, including
+a physical desktop round at 100% and 200% scaling. Windows, macOS, mixed-DPI
+multi-monitor, SpaceNavigator and the opt-in framebuffer leg remain outside this
+validation and stay open. Kernels below 7.9.3 remain unsupported and their former
+CI failures stay **out of scope, not repaired**; kernels above 7.9.3 remain
+unvalidated until the procedure below has been followed.
+
 ## Procedure for validating a newer kernel
 
 1. Build the reference container against the candidate version

@@ -3046,3 +3046,97 @@ rule forbids rewriting that row, and no second row is added for the same task; t
 Manual GUI acceptance round on the native build (`cmake --build build -j4 && ./build/OpenDesigner`) against `revolveFail.odc`
 and the F2.9G.5 obround document on the Fedora KDE/Wayland desktop, plus a HiDPI pass; P3B and P3B.2.4 physical acceptance
 stay unchecked until that round is done.
+
+**Done 2026-12-04:** the maintainer performed exactly that round on PR #88 head `e71a543`
+with **19 PASS, 0 FAIL, 0 SKIP**; see section 28.
+
+## 28. PR #88 physical acceptance and delivery (2026-12-04, 19/19 PASS; documentation and delivery only)
+
+### Snapshot
+
+- Worktree `/home/Jeroen/OpenDesigner-develop`, branch `fix/v0.5.7-p3b24-source-independent-reconstruction` (PR #88 → `develop`).
+- Baseline at task start: HEAD `e71a543f18bc2f4ccc0a88a13b2ffee1f366e702`, identical to `origin/<branch>` (`git rev-list --left-right --count @{u}...HEAD` = `0 0`). `origin/develop` = `864531dfb58f0ca0bbb6f5e4adaab426b07f03cd`.
+- Working tree at start: clean apart from the untracked private documents `blocks.odc` and `revolveFail.odc`, which stayed untracked and were never added to Git or to any container context.
+- Task start `2026-12-04T07:02:20.356Z`.
+- **Scope honoured:** documentation and acceptance records only. No `src/`, no `tests/`, no `CMakeLists.txt`, no tolerance, no test modification, no refactoring. Consequently **no build and no CTest command was run in this session**, and none is claimed here; the automated figures quoted below come from the recorded runs in sections 26 and 27.
+
+### Objective and completion status
+
+Record the maintainer's completed physical acceptance of PR #88, close the P3B.2.4
+corrective physical acceptance gate, keep the separately outstanding P3B sign-off
+requirements open, restate the approved OCCT 7.9.3 kernel policy status, append the
+measured timing row, commit and push to the existing PR branch, update the PR body,
+and read back CI and mergeability. **Complete.** PR #88 was not merged, branch
+protection was not touched, no force-push was used.
+
+### Acceptance results as reported by the maintainer (not re-executed here)
+
+Physical round on the Fedora KDE/Wayland desktop at commit `e71a543`, OCCT 7.9.3:
+**19 PASS, 0 FAIL, 0 SKIP.**
+
+| Family | Checks | Result |
+| --- | ---: | ---: |
+| Revolve and Move Face | 6 | 6 PASS — first end cap +10 mm, first end cap −10 mm, second end cap +10 mm, second end cap −10 mm, unnecessary circumferential cylindrical edges disappeared, translated and rotated Part behaves correctly |
+| Obround with two holes | 3 | 3 PASS — Move Face +10 mm, unnecessary cylindrical segmentation disappeared, both holes and intended geometry preserved |
+| Boolean and Active Part | 6 | 6 PASS — correct Boolean geometry, correct Active Part transfer, unrelated Active Part stays active, Undo/Redo restores Active Part, Delete Part correct, Save/Open correct |
+| User interface | 4 | 4 PASS — preview agrees with committed geometry, Cancel leaves the model unchanged, normal 100% scaling, HiDPI 200% scaling |
+
+The maintainer's original problematic obround document behaves correctly during physical
+testing. **Evidence boundary:** no independently measured B-Rep face count exists for
+that private document, and none is claimed in any file changed here. The numeric
+topology census in `docs/SHARED_BREP_RECONSTRUCTION.md` and section 26 remains a
+property of the synthetic fixtures.
+
+### Verification commands executed in this session (all read-only)
+
+| Command | Result |
+| --- | --- |
+| `git status --short --branch` | branch in sync with `origin/fix/v0.5.7-p3b24-source-independent-reconstruction`; only `?? blocks.odc`, `?? revolveFail.odc` |
+| `git log --oneline -8` | HEAD `e71a543 docs(v0.5.7): record the green OCCT 7.9.3 GitHub Actions run for PR #88` |
+| `git rev-list --left-right --count @{u}...HEAD` | `0 0` — the push was a plain fast-forward, no rebase, no force |
+| `gh pr view 88 --json number,title,state,isDraft,headRefName,baseRefName,headRefOid,baseRefOid,mergeable,mergeStateStatus,reviewDecision,url,updatedAt` | `state=OPEN`, `isDraft=false`, head `e71a543f18bc…`, base `864531dfb58f…`, `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, no review decision |
+| `gh pr checks 88` | `linux  pass  26m34s` |
+| `gh pr view 88 --json body` | read before rewriting, so the existing scope, kernel-policy and evidence sections were preserved rather than replaced |
+
+### Files changed and why
+
+- `docs/ROADMAP.md` — new dated record **PR #88 physical acceptance round (2026-12-04,
+  19/19 PASS)** with the four families, the gates closed and the gates that stay open;
+  P3B.2.4 record and heading marked closed 2026-12-04; P3B sign-off record narrowed to the
+  spline items that remain; kernel-policy record and heading updated to *validated*; the
+  **Code Quality & Architecture Audit** bullet restated as the approved next phase with
+  its scope.
+- `docs/P3B_CORRESPONDENCE_REUSE.md` — status table against the five sign-off items: item
+  5 (F2.9G.5A obround GUI regression) covered, items 1, 2 and 4 still open.
+- `docs/SHARED_BREP_RECONSTRUCTION.md` — physical acceptance note under the P3B.2.4
+  evidence, with the no-face-count caveat.
+- `docs/OCCT_KERNEL_POLICY.md` — new **Validation status of the reference kernel** table
+  (native Fedora 188/188, container 186/186, GitHub Actions 186/186, physical 19/19).
+- `docs/LOCAL_AI_PROGRESS.md` — this section, plus a *Done 2026-12-04* pointer on
+  section 27's next step.
+- `docs/LOCAL_AI_HANDOVER.md` — snapshot date, open-items ordering and provenance.
+- `docs/LOCAL_AI_TASK_TIMES.csv` — one appended measured row.
+
+### Remaining open requirements
+
+1. **P3B correspondence-reuse sign-off stays unchecked**: the round did not report the
+   eight source-independence scenario families at 100% physical scaling, the principal
+   no-hole spline Move Face scenario at 200% scaling, or three spline preview trials
+   for informational latency.
+2. **D3** mixed-DPI multi-monitor, **SpaceNavigator**, the opt-in
+   `viewport-pixel-scaling-framebuffer` leg, the Windows `WNT_Window` path and macOS
+   remain unvalidated; `move-face-box-shadow-observation` and
+   `experimental-whole-section-lines` remain gated out of the CI image.
+3. A **document-derived obround fixture** is still needed to reproduce the eight split
+   bands of the user's F2.9G.5 document end to end; the synthetic prism is already
+   canonical before Move Face.
+4. The functional Move/Rotate/Delete Face expansion list and the v0.5.7 release,
+   packaging and platform gates stay open; PR #88 is not merged.
+
+### Next recommended step
+
+Start the **Code Quality & Architecture Audit** phase (official coding standards,
+readability and maintainability, architectural separation, static analysis,
+complexity measurement, controlled behaviour-preserving refactoring under the
+unchanged certification gates). Do not merge PR #88 as part of that phase, and do not
+close the P3B spline sign-off items without their own physical round.

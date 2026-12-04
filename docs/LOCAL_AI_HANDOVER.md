@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-01 | **Baseline:** `develop` `5ad48c6` (PR #86 merged manually; v0.5.6 released, v0.5.7 merged but unreleased) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-04 | **Baseline:** `develop` `864531d` (PR #86 merged at `5ad48c6`, PR #87 squash-merged as `864531d`; v0.5.6 released, v0.5.7 merged but unreleased) | **Open PR:** #88 head `e71a543` on `fix/v0.5.7-p3b24-source-independent-reconstruction`, `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, **not merged** | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -284,16 +284,20 @@ two failures are v0.5.7 release blockers, tracked separately from the merged inf
 Open items in priority order: (1) the outstanding desktop/HiDPI validations (mixed-DPI multi-monitor,
 SpaceNavigator, opt-in framebuffer leg, Windows, macOS) - **D2 and B5 are closed for the validated
 Fedora KDE/Wayland environment only**, so no further Rotate Face work is authorized by this handover;
-(2) **D3** two-screen acceptance; (3) **P3B review and sign-off - automated evidence complete, physical sign-off pending** (see
-   `docs/LOCAL_AI_PROGRESS.md` section 21 and the P3B sign-off record in `docs/ROADMAP.md`). The
+(2) **D3** two-screen acceptance; (3) **P3B review and sign-off - automated evidence complete,
+   spline sign-off items still pending** (see
+   `docs/LOCAL_AI_PROGRESS.md` section 21, the P3B sign-off record and the PR #88
+   physical acceptance round in `docs/ROADMAP.md`). The
    correspondence-reuse implementation and its focused checks are merged; `test/v0.5.7-p3b-correspondence-signoff`
    adds the production-route legs `move-face-spline-correspondence-reuse` and
    `move-face-correspondence-scope`, a reproducible enabled-vs-disabled measurement
    (18 vs 26 Booleans, 726.737 ms vs 789.131 ms median on OCCT 7.9.3) and a mutation check. The
-   `docs/ROADMAP.md` P3B box stays open until the maintainer completes the physical round (eight
-   scenario families at 100%, the principal spline Move Face scenario at 200%, three preview trials
-   for latency, the F2.9G.5A GUI round) and CI on OCCT 7.6.3 is read back. Reuse stays limited to
-   the spline Move Face route: analytic Move Face and Delete Face keep their table-less coverage path
+   `docs/ROADMAP.md` P3B box stays open until the maintainer reports the **spline** items
+   of that round: the eight scenario families at 100%, the principal spline Move Face
+   scenario at 200% and three preview trials for latency. The F2.9G.5A GUI item is
+   **covered** by the 2026-12-04 round, and "CI on OCCT 7.6.3" is no longer a gate: that
+   kernel is unsupported under the approved policy and CI on 7.9.3 is green. Reuse stays
+   limited to the spline Move Face route: analytic Move Face and Delete Face keep their table-less coverage path
    by design, pinned by `move-face-correspondence-scope`;
 (3b) **P3B.2.4 source-independent corrective implementation** on branch
 `fix/v0.5.7-p3b24-source-independent-reconstruction` from `39702ce`: shared
@@ -301,14 +305,18 @@ Fedora KDE/Wayland environment only**, so no further Rotate Face work is authori
 `src/BRepReconstruction.h`/`.cpp`, widened `stackedCylindricalSeams`, Boolean result UUID and
 Active Part policy in `src/BooleanOperations.cpp` and `CadViewport.h`, three new
 `move-face-*` legs plus extended `boolean-operations` coverage. Local suite 188/188 on OCCT
-7.9.3; CI on OCCT 7.6.3 and the physical round are pending, so **P3B.2.4 and P3B stay unchecked**
-(see `docs/LOCAL_AI_PROGRESS.md` section 23 and the P3B.2.4 record in `docs/ROADMAP.md`);
+7.9.3; the reference-kernel CI is green (186/186 on OCCT 7.9.3, run `47224542217`) and the
+maintainer's 2026-12-04 physical round passed 19/19 on Fedora KDE/Wayland, so the **P3B.2.4
+corrective physical acceptance is complete**; **P3B stays unchecked** because its spline
+sign-off items are still open
+(see `docs/LOCAL_AI_PROGRESS.md` section 23, the P3B.2.4 record and the PR #88 physical
+acceptance round in `docs/ROADMAP.md`);
 (4) the **functional expansion of Move / Rotate / Delete
 Face** listed in `docs/ROADMAP.md`, which the matrix pins as concrete refusal boundaries (cylindrical
 walls carrying circular Fillets, elliptical caps, toroidal blend transitions without a certified
 recipe, the tangent-Fuse Boolean at 3.688e-05 source tolerance, reversed-orientation solids, silent
-hidden-Part refusals, Pull on an OCCT 7.6.3 seam-split wall) and which must stay in the v0.5.7
-sequence **before** release; (5) the v0.5.8 Advanced Hole Editing track (circular cylindrical hole
+hidden-Part refusals, Pull on a seam-split wall under a pre-7.9.3 kernel, which is out of
+scope under the approved kernel policy) and which must stay in the v0.5.7 sequence **before** release; (5) the v0.5.8 Advanced Hole Editing track (circular cylindrical hole
 recognition, then Resize, Move and Delete from the current B-Rep only); (6) the stale `v0.5.6`
 product string in the CI artifact README text. The `rotation-pivot` 60 s CI timeout is resolved:
 `CMakeLists.txt:298` sets `TIMEOUT 120` with the measured 58.35 s / 60.03 s evidence in the comment
@@ -350,6 +358,15 @@ run **181/181 PASS, 0 failed** in 1310.31 s on OCCT 7.6.3), `git diff --stat 2b8
 a no-op incremental build (`ninja: no work to do`, 0.077 s) proving the accepted GUI tree equals
 current `develop`, the six correspondence/certification/spline legs (**6/6 PASS**, 15.86 s) and the
 sixteen source-independence legs (**16/16 PASS**, 67.97 s) on OCCT 7.9.3 / Qt 6.11.2 under Xvfb.
+**Executed in the 2026-12-04 PR #88 acceptance session:** read-only verification only -
+`git status --porcelain`, `git rev-parse HEAD`, `git rev-list --left-right --count @{u}...HEAD`
+(`0 0`), `gh pr view 88` (state OPEN, base `develop` @ `864531d`, head `e71a543`,
+`mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`) and `gh pr checks 88` (`linux pass 26m34s`).
+**Not re-executed in that session:** no build and no CTest run, so the 188/188, 186/186 and
+186/186 figures quoted there are carried from the earlier P3B.2.4 and CI sessions. The 19/19
+physical acceptance results are **maintainer-reported** on Fedora KDE/Wayland at commit
+`e71a543`; they were not re-performed by the agent, and no B-Rep face count was measured for
+the maintainer's private obround document in any session.
 **Reported by the maintainer, not re-executed here:** the physical Fedora KDE/Wayland round at GUI
 commit `2b8f56d` - **19 PASS, 0 FAIL, 0 SKIP**, which closes B5 for that environment.
 **Still not executed:** the opt-in framebuffer leg, the three CI-gated legs, the F2.9G.5A GUI round,

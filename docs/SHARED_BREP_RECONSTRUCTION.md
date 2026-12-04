@@ -628,3 +628,16 @@ For the supported fixtures the unnecessary circumferential edge disappears from
 the B-Rep: the split revolve starts with two outer bands and ends with one
 continuous outer band and one continuous inner band, four Faces in total,
 topologically equivalent to the Boolean-created tube.
+
+### Physical acceptance (2026-12-04)
+
+The maintainer's physical round on the Fedora KDE/Wayland desktop at PR #88 head
+`e71a543` (OCCT 7.9.3) reported **19 PASS, 0 FAIL, 0 SKIP**: both Revolve end caps at
++10 and −10 mm, the unnecessary circumferential cylindrical edges gone, correct
+behaviour of the translated and rotated Part, the obround-with-two-holes document
+moving +10 mm with its segmentation removed and both holes intact, correct Boolean
+geometry with the Active Part policy through Undo/Redo and Save/Open, and preview
+matching committed geometry at 100% and 200% scaling. These are user-observed
+results; **no B-Rep face count was independently measured on the private document**,
+so the numeric topology census above remains a property of the synthetic fixtures
+only.
