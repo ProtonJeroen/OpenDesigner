@@ -14,6 +14,79 @@ find_package(VTK QUIET COMPONENTS CommonCore IOImage)
 find_package(OpenCASCADE REQUIRED)
 find_package(LibArchive REQUIRED)
 
+# Open CASCADE kernel policy (see docs/OCCT_KERNEL_POLICY.md):
+#   minimum supported version  = 7.9.3  (older kernels are unsupported)
+#   pinned reference kernel    = 7.9.3  (the kernel the regression matrix is certified on)
+#   newer versions             = accepted by CMake, but reported as not officially validated
+# The version is read from the package metadata and cross-checked against the
+# OCC_VERSION_COMPLETE macro in Standard_Version.hxx, which the C++ sources print
+# in test output and in the debug model manifest: headers that disagree with the
+# package metadata would let the build certify against the wrong kernel. A package
+# that reports no version, or headers that disagree with the package metadata, is
+# refused instead of silently accepted.
+set(OPENDESIGNER_OCCT_MINIMUM_VERSION 7.9.3)
+set(OPENDESIGNER_OCCT_REFERENCE_VERSION 7.9.3)
+
+set(OPENDESIGNER_OCCT_PACKAGE_VERSION "")
+if(DEFINED OpenCASCADE_VERSION)
+    set(OPENDESIGNER_OCCT_PACKAGE_VERSION "${OpenCASCADE_VERSION}")
+elseif(DEFINED OpenCASCADE_MAJOR_VERSION AND DEFINED OpenCASCADE_MINOR_VERSION)
+    # OpenCASCADEConfig.cmake from OCCT distributions exports the components
+    # separately and does not always export a combined version variable.
+    set(OPENDESIGNER_OCCT_PACKAGE_VERSION
+        "${OpenCASCADE_MAJOR_VERSION}.${OpenCASCADE_MINOR_VERSION}.${OpenCASCADE_MAINTENANCE_VERSION}")
+endif()
+
+set(OPENDESIGNER_OCCT_HEADER_VERSION "")
+if(DEFINED OpenCASCADE_INCLUDE_DIR AND EXISTS "${OpenCASCADE_INCLUDE_DIR}/Standard_Version.hxx")
+    file(READ "${OpenCASCADE_INCLUDE_DIR}/Standard_Version.hxx" OPENDESIGNER_OCCT_VERSION_HEADER)
+    string(REGEX MATCH "#define OCC_VERSION_COMPLETE \"([0-9]+\\.[0-9]+\\.[0-9]+)\""
+        OPENDESIGNER_OCCT_VERSION_MATCH "${OPENDESIGNER_OCCT_VERSION_HEADER}")
+    set(OPENDESIGNER_OCCT_HEADER_VERSION "${CMAKE_MATCH_1}")
+endif()
+
+if(NOT OPENDESIGNER_OCCT_HEADER_VERSION)
+    message(FATAL_ERROR
+        "Open CASCADE Technology was found at ${OpenCASCADE_DIR}, but its "
+        "Standard_Version.hxx in ${OpenCASCADE_INCLUDE_DIR} does not report a "
+        "version. OpenDesigner cannot verify the kernel it is building against, "
+        "so the configuration is refused. Point the build at a complete OCCT "
+        "installation, for example with -DOpenCASCADE_DIR=<prefix>/lib/cmake/opencascade "
+        "or -DCMAKE_PREFIX_PATH=<OCCT 7.9.3 installation prefix>.")
+endif()
+if(OPENDESIGNER_OCCT_PACKAGE_VERSION AND
+   NOT OPENDESIGNER_OCCT_PACKAGE_VERSION VERSION_EQUAL OPENDESIGNER_OCCT_HEADER_VERSION)
+    message(FATAL_ERROR
+        "Open CASCADE package metadata reports version ${OPENDESIGNER_OCCT_PACKAGE_VERSION} "
+        "but the headers in ${OpenCASCADE_INCLUDE_DIR} report "
+        "${OPENDESIGNER_OCCT_HEADER_VERSION}. Mixing OCCT installations would let the "
+        "kernel-dependent geometry code disagree with the libraries it links, so the "
+        "configuration is refused.")
+endif()
+if(OPENDESIGNER_OCCT_HEADER_VERSION VERSION_LESS OPENDESIGNER_OCCT_MINIMUM_VERSION)
+    message(FATAL_ERROR
+        "OpenDesigner requires Open CASCADE Technology ${OPENDESIGNER_OCCT_MINIMUM_VERSION} "
+        "or newer. Detected version: ${OPENDESIGNER_OCCT_HEADER_VERSION} "
+        "(${OpenCASCADE_DIR}). Versions below 7.9.3 are not supported: the shared B-Rep "
+        "reconstruction, canonical cylindrical carrier merge and stacked seam release are "
+        "certified only on OCCT 7.9.3 and newer. Provide a supported kernel with "
+        "-DOpenCASCADE_DIR=<prefix>/lib/cmake/opencascade or "
+        "-DCMAKE_PREFIX_PATH=<OCCT 7.9.3 prefix>; see docs/LOCAL_CI.md for a ready-made "
+        "reference environment. On Ubuntu 24.04 the packaged libocct-*-dev "
+        "packages are OCCT 7.6.3 and must not be used.")
+endif()
+if(NOT OPENDESIGNER_OCCT_HEADER_VERSION VERSION_EQUAL OPENDESIGNER_OCCT_REFERENCE_VERSION)
+    message(WARNING
+        "Open CASCADE Technology ${OPENDESIGNER_OCCT_HEADER_VERSION} is newer than the "
+        "reference kernel ${OPENDESIGNER_OCCT_REFERENCE_VERSION}. It is above the minimum "
+        "supported version, but it is not officially supported until the regression "
+        "matrix has been run against it.")
+endif()
+message(STATUS
+    "Open CASCADE Technology ${OPENDESIGNER_OCCT_HEADER_VERSION} "
+    "(minimum ${OPENDESIGNER_OCCT_MINIMUM_VERSION}, reference "
+    "${OPENDESIGNER_OCCT_REFERENCE_VERSION}) from ${OpenCASCADE_DIR}")
+
 add_library(OpenDesignerCommandPanels STATIC src/CommandPanelPositioner.cpp src/CommandPanelPositioner.h)
 target_include_directories(OpenDesignerCommandPanels PUBLIC src)
 target_link_libraries(OpenDesignerCommandPanels PUBLIC Qt6::Widgets)
@@ -319,6 +392,12 @@ if(OPENDESIGNER_BUILD_TESTS)
     set_tests_properties(move-face-spline-correspondence-reuse PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
     add_test(NAME move-face-correspondence-scope COMMAND OpenDesignerMoveFaceTests --correspondence-scope)
     set_tests_properties(move-face-correspondence-scope PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+    add_test(NAME move-face-revolve-tube-source-independence COMMAND OpenDesignerMoveFaceTests --revolve-tube-source-independence)
+    set_tests_properties(move-face-revolve-tube-source-independence PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+    add_test(NAME move-face-planar-frame-handedness COMMAND OpenDesignerMoveFaceTests --planar-frame-handedness)
+    set_tests_properties(move-face-planar-frame-handedness PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+    add_test(NAME move-face-stacked-cylindrical-carrier COMMAND OpenDesignerMoveFaceTests --stacked-cylindrical-carrier)
+    set_tests_properties(move-face-stacked-cylindrical-carrier PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
     add_test(NAME obround-move-face-session COMMAND OpenDesignerMoveFaceTests --obround)
     set_tests_properties(obround-move-face-session PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
     add_test(NAME move-face-geometry COMMAND OpenDesignerMoveFaceTests --geometry)
@@ -610,8 +689,9 @@ endif()
 # repeat the same scenarios at QT_SCALE_FACTOR=2 so the fractional logical to
 # device pixel aim of PR #85 is exercised on the reference-axis picker as well.
 # Each aim is swept over the device pixels around the projected reference because
-# OCCT edge sensitivity is a sub-millimetre band on both OCCT 7.6.3 (CI) and
-# OCCT 7.9.3 (local); the budgets cover that sweep at both scales.
+# OCCT edge sensitivity is a sub-millimetre band on the reference kernel OCCT 7.9.3,
+# which is what both CI and the native Fedora build run; the budgets cover that sweep
+# at both scales.
 if(OPENDESIGNER_BUILD_TESTS)
     target_sources(OpenDesignerSelectionContextTests PRIVATE tests/RotateFaceReferenceAxisTest.cpp)
     add_test(NAME rotate-face-references COMMAND OpenDesignerSelectionContextTests --rotate-face-references)
@@ -687,7 +767,7 @@ if(OPENDESIGNER_BUILD_TESTS)
     # QT_SCALE_FACTOR=2 (4.94 s / 4.11 s as standalone xvfb-run wall time). The budgets keep
     # the stacked-cylinder family ceiling (180 s) so the HiDPI twin is never below its non-HiDPI
     # twin nor below the sibling unification budget, which leaves the slower CI runner (Qt 6.4.2,
-    # OCCT 7.6.3, split-retaining seam path) ample margin.
+    # OCCT 7.9.3 reference kernel, canonical carrier merge enabled) ample margin.
     set_tests_properties(move-face-stacked-cylinder-compatibility move-face-stacked-cylinder-compatibility-hidpi PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     set_tests_properties(move-face-stacked-cylinder-compatibility-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2")
 endif()

@@ -2363,3 +2363,780 @@ the same branch pinning those measured counts (and documenting them in
 the P3B box be checked. Do not start spline-hole implementation, unrelated geometry fixes or
 v0.5.8 work.
 
+## 22. PR #87 P3B.2.4 Revolutions investigation (2026-12-02, investigation only; no production change)
+
+Snapshot: worktree `/home/Jeroen/OpenDesigner-develop`, branch `test/v0.5.7-p3b-correspondence-signoff`,
+HEAD `39702ce`, `origin/develop` tip `5ad48c6`. OCCT 7.9.3 / Qt 6.11.2 / Fedora 45. Every claim below
+was produced by executing the recorded commands in this session; nothing was inferred from a handover.
+No production file, test, `CMakeLists.txt` or private `.odc` was modified (`git status --porcelain src/
+tests/ CMakeLists.txt` empty; `revolveFail.odc` untouched, sha256 `21517e7f…` identical to the copy
+`/tmp/p3b24/revolveFail-copy.odc`).
+
+### 22.1 Task objective and completion status
+
+Manual acceptance of PR #87 failed at P3B.2.4 (Revolutions). Two geometrically equivalent tubes
+(outer dia 60, inner dia 40, height 30, Move Face +10): the Boolean tube moves correctly, the
+Revolve-360° tube refuses one planar end cap and shows a circumferential edge on the wall after a
+Move Face. The maintainer also rediscovered the Active Part defect during Booleans. This task was
+investigation only: root causes, affected files, coverage gaps, proposed fixes and implementation
+order, with the Active Part track kept separate. **Complete as an investigation; no fix applied; the
+proposed fixes await explicit user approval.**
+
+### 22.2 Q1 — why one planar end cap cannot be moved (root cause, confirmed)
+
+The codebase derives a signed planar normal as `BRepAdaptor_Surface(face).Plane().Axis().Direction()`,
+reversed when the face is `TopAbs_REVERSED`. That ignores the planar support frame's handedness.
+`BRepPrimAPI_MakeRevol` emits one cap with a **left-handed `gp_Pln` frame** (`Direct()==0`, xDir negated),
+so the parametrisation normal (du×dv) is the negative of the support axis
+(`paramNormalDotSupportAxis=-1.000`) and the derived normal points **into the material**.
+
+Evidence (harness `/tmp/p3b24/diag`, output `/tmp/p3b24/synth.txt` and `/tmp/p3b24/doc.txt`):
+- Synthetic A (revolve tube r 20–30, z 0–30, expected volume 47123.889804): bottom cap z=0
+  `direct=0 xDir=(-1,0,0) ori=FWD` → code normal +Z (inward) → `movePlanarLocal` refuses
+  "Local planar reconstruction refused: the sweep meets other material or crosses a material
+  boundary; contact-changing edits need a separate certificate."; `movePlanarPreservingExterior`
+  status=1 code=5 "Current rim supports do not bound the cylindrical void in both axial
+  directions."; `MoveFaceGeometry::move` refuses "Reconstruction lost an original support or
+  introduced an unintended transition surface…". The top cap z=30 (`direct=1`) is accepted and
+  yields a clean 4-face result (height 40, single bore band).
+- Document child 1 "Revolve 1": face 5 (Plane y=63) `direct=0 xDir=(-1,0,0) ori=REV` → identical
+  refusal; face 2 (Plane y=−107.75) `direct=1 ori=REV` → accepted (5 faces, height 180.75, bore
+  unified into one band, outer wall still split).
+- Corrected orientation audit: **every** face of synthetic A, B, C, D and both document parts is
+  OUTWARD-CONSISTENT when the normal is taken from du×dv plus the orientation flag. The earlier
+  "INCONSISTENT" readings were an artifact of the codebase-style normal computation, not a real
+  orientation defect. Cylinders are already immune: `cylinderMaterialSide`
+  (`src/BRepReconstruction.cpp:250-256`) uses du×dv + orientation (F2.9G.5A).
+
+Flawed signed-planar-normal sites: `src/MoveFaceGeometry.cpp:92-93` (`planarReference`, feeds the
+whole command/preview/commit pipeline), `src/BRepReconstruction.cpp:279-280` (`planPlanarSweep` →
+sweep delta), `src/BRepReconstruction.cpp:189-190` (`preflightPlanarSpline` → `splineExtrusion`),
+`src/BRepInvariantExtrusion.cpp:33-35` (elliptical-cap route). Sign-insensitive:
+`src/BRepReconstruction.cpp:895-896`, `:84,:93,:291,:292`, `src/CylindricalMoveGeometry.cpp:135,:231,:433`.
+Unchecked presentation/selection sites: `src/CadViewport.cpp:1185,1342,1903,2067,2110,3158`.
+
+### 22.3 Q2 — the circumferential edge: real topology, two independent blockers
+
+Document child 1 "Revolve 1" (marker `OpenDesigner.PartId.v1:9dceb8e8-48ca-4ef7-be96-de38db8ff0af`):
+1 solid / 1 shell / **5 faces** / 8 edges, `BRepCheck` valid, all tolerances 1.000e-07,
+`withinTolerance(1e-6)` yes, singleSolid/closedShells/manifold yes, volume 964130.877867, area
+109673.596439. Faces 3 and 4 are **stacked bands on one analytic cylinder** (r=55.65, collinear axes,
+opposite axis directions, locations y=−29.75 and y=63) sharing circular edge 6 at y=−29.75 = the
+revolve axis origin. So: split cylindrical faces — not overlapping faces, not duplicate solids, not
+invalid topology, not a presentation defect. `src/CadViewport.cpp:3360` deliberately draws generic
+face boundaries including seams and tangent joins, so the edge is shown as-is.
+
+Origin of the split: `src/SketchProfileRevolution.cpp:82` sweeps one profile face with
+`BRepPrimAPI_MakeRevol(face, axis, angle, true)`; a vertex on the profile's axial edge yields one
+swept band per segment. Synthetic D (profile with a vertex on the outer axial edge) reproduces it:
+5 faces, two r=30 bands sharing a circle at z=15, and Move Face on the top cap grows only the upper
+band (area 2827.433 → 4712.389) while the seam survives — exactly the maintainer's symptom.
+
+Two blockers keep the seam alive, proven separately:
+- **Scoping.** `stackedCylinderSeams` (`src/BRepReconstruction.cpp:438-473`) only releases a seam
+  lying in the moved face's original plane (`plane.Distance(circle.Location())>1.e-6` → continue),
+  and `finishLocal` line 423 returns `certify(nullptr)` when the detector is empty. A pre-existing
+  same-carrier seam elsewhere on the wall is therefore never merged. The `unifyProbe` on the synthetic
+  D result shows the merge is available but never attempted: with no pins at all
+  `ShapeUpgrade_UnifySameDomain` takes faces 5 → 4, cylindrical 3 → 2, volume equivalent.
+- **Carrier convention.** `/tmp/p3b24/unify2` (standalone OCCT 7.9.3 experiment): same axis direction
+  with different locations → cylindrical 2 → 1 (merged); identical carrier → 2 → 1 (merged);
+  **opposite axis directions → 2 → 2 (not merged)**, even with zero pins and both `SafeInputMode`
+  settings. The document's bands are exactly the opposite-axis convention, so F2.9G.5's
+  `normalize` (`src/BRepReconstruction.cpp:475-525`) silently falls back to the split-retaining copy
+  at lines 515-525. Synthetic B's Boolean tube shows the same end state (2 bore bands, r=20, axes
+  +Z at z=0 and −Z at z=30) with the detector verdict RELEASED, confirming the unifier — not the
+  detector — is the failing stage there.
+
+### 22.4 Q3 — why Revolve and Boolean tubes behave differently
+
+Geometry is equivalent: both 1 solid / 1 shell / 4 faces / 6 edges, identical volume, area and
+occupancy probes, `BOPAlgo_ArgumentAnalyzer` HasErrors=0 HasFaulty=0, all tolerances 1e-7. Only the
+carrier conventions differ: Revolve emits left-handed plane frames and axis-flipped cylinder carriers
+(bore axis −Z at z=30, both caps FORWARD); Boolean plus `normalizeBooleanResult` emits +Z carriers with
+REVERSED flags. The planar-normal idiom is correct for the Boolean convention and wrong for the
+Revolve convention.
+
+### 22.5 Q4 — coverage gaps in the source-independence matrix
+
+`tests/SourceIndependenceTest.cpp:1092-1168` (leg 4 "revolutions", 9 cells / 9 accept / 0 refuse /
+150 checks) builds a 4-edge rectangular profile revolved 360° about a sketch `InfiniteLine`, then
+`compare()`s it against a Boolean tube and moves **only** `extremeFace(shape, gp_Dir(0,1,0))` — one
+cap. Not covered: (a) a profile with a vertex on the axial edge, so no stacked same-carrier wall
+seam is ever produced; (b) the other end cap, so the left-handed-frame refusal is never exercised;
+(c) any assertion on planar frame handedness or normal-vs-occupancy agreement; (d) any wall-band
+census forbidding a surviving same-carrier seam; (e) Move Face directions that push a band across an
+existing seam. `tests/ActivePartSessionTest.cpp` has **no Boolean coverage at all**, and
+`docs/ACTIVE_PART.md` never mentions Boolean.
+
+### 22.6 Q5 — the defects pre-date PR #87
+
+`git diff --stat origin/develop -- src/ CMakeLists.txt tests/` → only `CMakeLists.txt` (+4) and
+`tests/MoveFaceTest.cpp` (+201); **`src/` is byte-identical to `5ad48c6`**. All defects above exist on
+`origin/develop` and are not regressions introduced by PR #87.
+
+### 22.7 Q6 — relation to the F2.9G.5 cylindrical seam work
+
+Same defect family as F2.9G.5/F2.9G.5A (stacked cylindrical seams on one analytic carrier), but the
+merge is scoped to the moved face's plane and depends on an OCCT unifier that cannot merge opposite-handed
+carriers. The cap refusal is a **new, separate** defect (planar frame handedness) not covered by the
+cylindrical `cylinderMaterialSide` fix.
+
+### 22.8 Q7 — Active Part during Boolean operations (separate track, reproduced)
+
+Reproduction `/tmp/p3b24/activepart_repro.cpp` (friend-name trick, linked against the existing
+`OpenDesignerSelectionContextTests` object set), run with `QT_QPA_PLATFORM=xcb DISPLAY=:0`:
+
+```
+after Boolean (target active) active='' changes=4 rawIds: 0=-/id 1=-/id 2=A/id 3=A/NOID
+setActivePart(original target id) -> 0
+result slot id='' setActivePart(result) -> 1        (trivially true: empty id == empty activePartId_)
+after Undo of Boolean        active='' changes=4 rawIds: 0=A/id 1=A/id 2=A/id 3=-/NOID
+slot0 id after undo='44be0f09-…' same=1
+```
+
+1. **The Boolean result part has no persistent identity.** `commitBooleanChange`
+   (`src/BooleanOperations.cpp:197-206`) pushes `command->resultState`, then
+   `announcePartCreated` (`src/BooleanOperations.cpp:36-42`) assigns a fresh UUID to `boxes_.back()`,
+   and `restoreBooleanChange(*command,true)` → `restore()` (`src/BooleanOperations.cpp:337-341`)
+   executes `boxes_[index] = state;` with the **unchanged** `change.resultState`, wiping that UUID.
+   Consequences: `partId(index)` returns empty, `setActivePart()` can never activate the result, and
+   identity-keyed persistence/selection cannot address it (Save/Open consequence read from
+   `src/BooleanOperations.cpp:399-402`, not executed here).
+2. **The Active Part is silently cleared by any Boolean that consumes it.** `restoreBooleanChange`
+   sets `boxes_[source].active=false` (`src/BooleanOperations.cpp:332-334`), `emit partsChanged()`
+   reaches `refreshActivePart()` (`src/CadViewport.cpp:228`), `partIndexForId` matches only active
+   slots (`src/CadViewport.cpp:3308-3312`) and `refreshActivePart` clears `activePartId_`
+   (`src/CadViewport.cpp:3338-3341`). No replacement Active Part is chosen.
+3. **Undo restores geometry, slots and UUIDs but not the Active Part** (`active=''` after
+   `undoPull()` while `slot0 id … same=1`).
+
+The "unrelated active part" leg of the repro returned `ok=0` because the earlier Boolean had already
+consumed slots 0 and 1 — correct behaviour, that leg proves nothing.
+
+### 22.9 Commands run in this session
+
+Diagnostic builds/runs (scratch only, `/tmp/p3b24`): the `g++ … diag.cpp` command recorded in
+`docs/LOCAL_AI_PROGRESS.md` §21-era notes, run as `SKIP_DOC=1 timeout 300 ./diag > synth.txt 2>&1`
+(synthetic A/B/C/D) and without `SKIP_DOC` (adds the ODC copy dump, `/tmp/p3b24/doc.txt`);
+`g++ … unify2.cpp` + `timeout 120 ./unify2`; `bash compile_repro.sh` + `bash link_repro.sh` +
+`QT_QPA_PLATFORM=xcb DISPLAY=:0 timeout 180 ./activepart_repro`. Timed re-runs at end of task: repro
+compile 2.279 s, repro link 0.419 s, diag compile 2.338 s (total 5.036 s). No repo build was needed
+(`src/` unchanged). **No CTest leg was run in this session** — nothing was claimed from CTest.
+
+### 22.10 Synthetic regression fixtures planned (no private document needed)
+
+1. `revolve-tube-vs-boolean-tube` (extend the revolutions leg): profile **with** a vertex on the axial
+   edge (synthetic D shape) plus the plain profile (synthetic A), each compared against the Boolean
+   tube; assert face count, wall-band census (no two cylindrical faces may share one analytic carrier
+   after any Move Face) and volume/area equivalence.
+2. **Both caps, both directions**: move each end cap +10 and −10 on each route; the current leg only
+   moves `extremeFace(...gp_Dir(0,1,0))`.
+3. `planar-frame-handedness`: assert for every planar face that the normal used by the code equals the
+   occupancy-outward normal (du×dv + orientation flag), and record `direct=`/`paramNormalDotSupportAxis=`
+   for the fixture so a left-handed frame cannot regress.
+4. `active-part-boolean-identity`: Boolean with the target active, with the tool active, with an
+   unrelated part active, plus Undo/Redo — assert the result part has a non-empty persistent id, that
+   the Active Part is either transferred to the result or explicitly re-activatable, and that Undo
+   restores the previous Active Part.
+
+### 22.11 Proposed fixes and recommended implementation order (awaiting approval)
+
+1. **P1, smallest blast radius:** make the planar normal occupancy-verified. Add a
+   `planarMaterialSide`-style helper next to `cylinderMaterialSide` in
+   `src/BRepReconstruction.cpp` (du×dv + orientation flag, cross-checked against
+   `BRepCertification::occupancy`), and route `src/MoveFaceGeometry.cpp:92-93`,
+   `src/BRepReconstruction.cpp:279-280`, `src/BRepReconstruction.cpp:189-190` and
+   `src/BRepInvariantExtrusion.cpp:33-35` through it. Fixes Q1 for both caps and both routes.
+2. **P1:** rebuild stacked cylindrical bands on a canonical carrier before unifying (same axis
+   direction and location), so `ShapeUpgrade_UnifySameDomain` can merge them; keep the existing
+   `validSolid && equivalent` gate and the split-retaining fallback. Fixes Q2 for the document's
+   opposite-axis convention.
+3. **P2:** widen `stackedCylinderSeams` scope from "seam in the moved face's plane" to "any seam on
+   the same analytic carrier that the edit does not move", so pre-existing wall seams are merged
+   instead of inherited. Land only after 2, and re-check the F2.9G.5 refusal boundaries.
+4. **P1 (separate track, independent of geometry):** stop wiping the result UUID — assign the UUID
+   into `command->resultState` before `restoreBooleanChange`, or re-apply it after the slot assignment
+   in `src/BooleanOperations.cpp`.
+5. **P2 (separate track):** decide and implement the Active Part policy for Booleans — transfer the
+   Active Part to the result when the consumed source was active, and restore it on Undo — then add
+   fixture 4.
+6. Only after 1-5 are accepted: extend the matrix legs, then re-run P3B.2.4 physical acceptance.
+
+Tolerances stay at 1e-6 / 1e-7 / 1e-8 / 1e-12; no test is weakened; PR #87 stays unmerged and P3B
+stays unchecked.
+
+### 22.12 Exact next recommended development step
+
+Ask the maintainer to approve fixes 1 and 4 first (they are the two that unblock P3B.2.4), then
+implement fix 1 on a fresh branch from `origin/develop` together with fixtures 2 and 3, run
+`ctest --test-dir build -R 'source-independence|move-face' -j2`, and implement fix 4 with fixture 4 on
+a separate branch so the Active Part change never mixes with geometry changes.
+
+
+---
+
+## 23. P3B.2.4 corrective implementation (2026-12-02, implemented and validated locally; physical acceptance pending)
+
+Snapshot: 2026-12-02, worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`fix/v0.5.7-p3b24-source-independent-reconstruction`, baseline commit `39702ce`
+(`origin/develop` = `5ad48c6`, PR #87 = `53eccb6` + `3f884c5`, unmerged). Sections 1-22 are
+preserved; this section records the corrective work that follows investigation section 22.
+Every command below was executed in this session and its output was read.
+
+### 23.1 Task objective and completion status
+
+All five corrective actions approved after the P3B.2.4 investigation are implemented and
+validated by automated tests: P1 planar material-side normals, P1 canonical cylindrical carrier
+reconstruction, P2 widened stacked-seam detection, P1 Boolean result persistent UUID, P2 Boolean
+Active Part policy. Implementation and automated validation: complete. Physical acceptance on
+Fedora KDE/Wayland: not performed, so P3B.2.4 stays unchecked and P3B is not complete.
+
+### 23.2 Root causes and corrections
+
+| Action | Root cause | Correction |
+| --- | --- | --- |
+| P1 planar normal | `face.normalFromParameter(0.5,0.5)` returns the support-frame normal, which is the negation of the parametrisation normal `du x dv` for a left-handed `gp_Pln`; four sites used it as a material-side direction | `BRepReconstruction::planarParametricNormal` (du x dv + `TopAbs_REVERSED`) and `planarMaterialSide` (occupancy cross-check through `BRepCertification::occupancy`, refuses when the two disagree); routed through `MoveFaceGeometry::planarReference`, `planPlanarSweep`, `preflightPlanarSpline`, `BRepInvariantExtrusion::normal` |
+| P1 stacked bands | `ShapeUpgrade_UnifySameDomain` cannot merge two `BRepBuilderAPI_MakeFace(gp_Cylinder,...)` bands whose axes are antiparallel, so a revolved wall stays split and the split is inherited by every later reconstruction | `BRepReconstruction::canonicalizeCylindricalCarriers`: certified union-find of abutting bands on one analytic carrier, rebuilt as one `gp_Cylinder` face per band, sewn at 1e-7, `MakeSolid` + `OrientClosedSolid`, then the existing unifier |
+| P2 seam scope | `stackedCylindricalSeams` only released seams at the moved face's own axial height, so a pre-existing wall seam was inherited | the predicate now releases any seam on a carrier parallel to the plane and at any axial height, still restricted to the reconstruction neighbourhood |
+| P1 Boolean UUID | `restoreBooleanChange` overwrote the UUID that `announcePartCreated` had minted with the empty-id `resultState`, so `exportDocumentSnapshot` fell back to `slot-%1` | `calculateBoolean` mints the result UUID into the authoritative command state; `restoreBooleanChange` installs it |
+| P2 Active Part | Booleans never touched `activePartId_`, so an active operand lost its identity and the result was never active | `BooleanChange` carries `activePartBefore`/`activePartAfter`; `CadViewport::booleanActivePartAfter` implements the policy; `commitBooleanChange` captures the pre-mutation id; `restoreBooleanChange` restores after/before after `partsChanged()` |
+
+### 23.3 Files changed
+
+- `src/BRepReconstruction.h` / `.cpp` - three new shared helpers, canonicalisation stage in
+  `normalize`, widened seam predicate.
+- `src/MoveFaceGeometry.cpp`, `src/BRepInvariantExtrusion.cpp` - signed-normal call sites.
+- `src/BooleanOperations.cpp`, `src/CadViewport.h` - result UUID and Active Part policy.
+- `tests/MoveFaceTest.cpp`, `tests/BooleanOperationsTest.cpp`, `tests/SourceIndependenceTest.cpp`,
+  `CMakeLists.txt` - three new test legs plus Boolean identity coverage.
+- `docs/SHARED_BREP_RECONSTRUCTION.md`, `docs/ACTIVE_PART.md`, `docs/FAST_DIRECT_MODELING.md`,
+  `docs/ROADMAP.md`, `AGENTS.md`, `CLAUDE.md`, this file, `docs/LOCAL_AI_TASK_TIMES.csv`.
+
+### 23.4 Commands and results (all executed)
+
+```
+cmake --build build -j4                                  # 202 s, exit 0, 145/145 targets
+xvfb-run -a ./build/OpenDesignerMoveFaceTests --revolve-tube-source-independence   # PASS 4.675 s
+xvfb-run -a ./build/OpenDesignerMoveFaceTests --planar-frame-handedness            # PASS 3.142 s
+xvfb-run -a ./build/OpenDesignerMoveFaceTests --stacked-cylindrical-carrier        # PASS 3.337 s
+xvfb-run -a ./build/OpenDesignerSourceIndependenceTests --si-revolutions           # exit 0, 10.382 s, 0 FAIL
+xvfb-run -a ./build/OpenDesignerBooleanOperationsTests                          # exit 0, 16.987 s
+xvfb-run -a ./build/OpenDesignerSelectionContextTests --active-part              # exit 0
+xvfb-run -a ctest --test-dir build -j2                   # 188/188 passed, 136.9 s, 0 failures
+```
+
+Baseline proof, obtained by restoring `git show HEAD:` copies of the four reconstruction files
+(and separately of `BooleanOperations.cpp` + `CadViewport.h`) into a scratch worktree state and
+rebuilding: the matrix leg fails with 7 FAILs including
+`Revolve Move Face -axis cap -10 mm ... preview` and
+`unnecessary stacked cylindrical band survives Move Face reconstruction`, and
+`OpenDesignerBooleanOperationsTests` fails with `Boolean result has no persistent UUID`.
+The fixed tree passes both. The private `revolveFail.odc` was never opened by a test and never
+entered Git.
+
+### 23.5 Remaining problems and known limitations
+
+1. The canonical carrier rebuild has only been executed on OCCT 7.9.3. CI (OCCT 7.6.3) has not
+   run this branch. The 7.6.3 `IntUnifyFaces` hang gate still protects the unifier, and the
+   canonicaliser is certified (validSolid, single solid, manifold, 1e-6 deviation, 1e-8 area,
+   `equivalent`, strict face-count reduction) with the input untouched on refusal, but a 7.6.3
+   refusal would leave the band split and must be reported, not hidden.
+2. `CadViewport.cpp` keeps its own planar normal calculations. The selection/preview sites were
+   audited and left alone; the `:1005`/`:1041`/`:1077` extrusion-direction sites were not proven
+   wrong and were not changed.
+3. Revolve creation still produces the stacked bands; only the shared reconstruction normalises
+   them. A creation-time normalisation is a possible follow-up, not a substitute.
+4. D3 (mixed-DPI multi-monitor) and the pre-existing malformed CSV row are out of scope.
+5. Physical acceptance (Fedora KDE/Wayland, HiDPI, Save/Open round trip in the GUI) is not done.
+
+### 23.6 Exact next recommended development step
+
+Push `fix/v0.5.7-p3b24-source-independent-reconstruction` only after the maintainer has read the
+implementation report, open the PR against `develop`, and let CI prove the canonicaliser on OCCT
+7.6.3. In parallel, run the P3B.2.4 physical acceptance checklist on DellJV against the built
+binary. If CI shows a 7.6.3 refusal, gate the canonicaliser on the version and record the
+limitation instead of relaxing any tolerance.
+
+## 24. P3B.2.4 corrective delivery: push, PR #88 and CI (2026-12-02, delivered)
+
+Snapshot: 2026-12-02, worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`fix/v0.5.7-p3b24-source-independent-reconstruction`, delivered HEAD
+`9f828a9acc205ef58ab8aa53d034e82389d5a39e`. Sections 1-23 are preserved. This section records
+the delivery step that section 23.6 recommended. Every command below was executed in this
+session and its output was read.
+
+### 24.1 Task objective and completion status
+
+Push the corrective branch, open a PR against `develop` explaining the relationship to PR #87,
+and let GitHub CI run the branch. No source code was changed in this session. Delivery: complete.
+CI: **red** - the Build step fails on the Qt 6.4.2 half of the CI toolchain, so CTests were
+skipped. See 24.5.
+
+### 24.2 Verified pre-push state
+
+- Branch `fix/v0.5.7-p3b24-source-independent-reconstruction`, HEAD `9f828a9`, no upstream
+  configured, so the push was a first push (`* [new branch]`), not a force push.
+- Tracked tree clean. Only untracked private files present: `blocks.odc`, `revolveFail.odc`.
+  Both stayed untracked and were never added to Git.
+- `stash@{0}: On docs/synchronize-after-pr-79: rotation-pivot CI onderzoek na PR79` preserved
+  untouched.
+- Six commits ahead of `origin/develop` (`5ad48c6`), 20 files, +2208/-59.
+
+### 24.3 Relationship between PR #87 and PR #88 (verified, not inferred)
+
+`gh pr view 87 --json headRefOid` returns `39702ce321d9258942eb080dd64ae69a4221a035`, the
+direct parent of the first corrective commit `74d1399`. PR #88 is therefore **stacked on PR
+#87**: it contains #87's three commits (`3f884c5`, `53eccb6`, `39702ce`) plus the three
+corrective commits (`74d1399`, `bd1741d`, `9f828a9`). The diff against `develop` currently
+shows both sets; if #87 merges first, #88's diff reduces to the corrective three. #87 is
+evidence and sign-off review for P3B with no production change; #88 is the corrective
+implementation that the P3B.2.4 investigation of #87's Revolutions failures produced.
+
+### 24.4 Commands and results (all executed)
+
+```
+git push --set-upstream -u origin fix/v0.5.7-p3b24-source-independent-reconstruction
+  # * [new branch] pushed, upstream tracking set
+gh pr create --base develop --head fix/v0.5.7-p3b24-source-independent-reconstruction
+  # https://github.com/ProtonJeroen/OpenDesigner/pull/88
+gh run list --branch fix/v0.5.7-p3b24-source-independent-reconstruction
+  # run 46990278344, event pull_request, headSha 9f828a9, status in_progress
+gh run watch 46990278344 --exit-status --interval 30   # result in 24.5
+```
+
+No PR was merged, no branch protection was touched, no roadmap box was checked.
+
+### 24.5 CI result on the CI toolchain: BUILD FAILURE, CTests never ran
+
+Run `46990278344` (workflow `Build`, single job `linux`, `headSha 9f828a9`, event
+`pull_request`, 2026-12-02T22:58:54Z to 23:05:40Z, 6 m 44 s): `conclusion=failure`.
+Steps: Set up job / checkout / Dependencies / Configure **success**, **Build failure**,
+CTests + Stage + Upload **skipped**.
+
+The only compile error, from `gh run view 46990278344 --log-failed`:
+
+```
+tests/SourceIndependenceTest.cpp:1192:73: error: call of overloaded 'arg(const double&, int, int)' is ambiguous
+  1192 |  .arg(route.first).arg(cap.first).arg(value,0,0);
+qstring.h:498: note: candidate: 'QString QString::arg(qlonglong, int, int, QChar) const'
+qstring.h:500: note: candidate: 'QString QString::arg(qulonglong, int, int, QChar) const'
+```
+
+Root cause is the **Qt** half of the CI toolchain, not OCCT: `value` is `const double`
+(`for(const double value:{10.0,-10.0})` at `tests/SourceIndependenceTest.cpp:1188`), and Qt
+6.4.2 has no `arg(double, int, int)` overload, so the call resolves ambiguously against the
+`qlonglong`/`qulonglong` overloads. Qt 6.11.2 on the local Fedora 45 machine does have it,
+which is why the leg compiled and passed locally. The offending line is in the new
+`--si-revolutions` fixture added by corrective commit `74d1399`.
+
+Minimal remedy for the maintainer (not applied here, source changes were out of scope for
+this session): `.arg(QString::number(value,'f',0))`, or `.arg(value).arg(...)`, either of
+which compiles on both Qt versions.
+
+**Consequence:** the OCCT 7.6.3 question from section 23.5 item 1 - whether
+`canonicalizeCylindricalCarriers` is accepted by the certified checks on 7.6.3 rather than
+refused - is **still unanswered**, because the CTest step never ran. Do not read this failure
+as evidence about the canonicaliser.
+
+### 24.6 Remaining problems and exact next step
+
+1. **CI is red on `9f828a9`** from the Qt 6.4.2 `QString::arg(double,int,int)` ambiguity at
+   `tests/SourceIndependenceTest.cpp:1192`. Fix that one line, push to the same branch, and
+   let CI reach the CTest step. That is the exact next development step.
+2. Only after CI reaches CTest can the OCCT 7.6.3 behaviour of
+   `canonicalizeCylindricalCarriers` be judged; if 7.6.3 refuses, gate the canonicaliser on
+   `OCC_VERSION_HEX` and record the limitation instead of relaxing any tolerance.
+3. Physical P3B.2.4 acceptance on Fedora KDE/Wayland (DellJV) against the built binary is still
+   not done, so P3B.2.4 and P3B stay unchecked.
+4. Do not merge #87 or #88 from this session.
+
+### 24.7 Post-delivery findings (verified by execution, not inferred)
+
+Two things changed on the remote after the push, neither caused by this session:
+
+1. **PR #87 was merged by the maintainer at `2026-12-02T23:05:01Z`** as squash commit
+   `864531dfb58f0ca0bbb6f5e4adaab426b07f03cd` ("test(v0.5.7): P3B correspondence-reuse
+   acceptance evidence (tests, measurement, docs) (#87)"). `origin/develop` moved
+   `5ad48c6` -> `864531d`. This session ran no `gh pr merge` and touched no branch protection.
+2. **PR #88 is therefore now `mergeable=CONFLICTING`.** Because #87 landed as a squash commit
+   while this branch still carries #87's three individual commits, `git merge-base
+   origin/develop HEAD` stays `5ad48c6` and `git merge-tree --write-tree --name-only
+   origin/develop HEAD` reports content conflicts in exactly seven files:
+   `AGENTS.md`, `CLAUDE.md`, `CMakeLists.txt`, `docs/LOCAL_AI_HANDOVER.md`,
+   `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv`, `docs/ROADMAP.md`.
+   All are documentation or test-registration files that #87 also edited; the production
+   sources and test bodies merge cleanly.
+
+Revised next step: rebase the three corrective commits (`74d1399`, `bd1741d`, `9f828a9`) onto
+`origin/develop` `864531d`, resolving the seven documentation conflicts in favour of the
+corrective content, and fix the Qt 6.4.2 `arg` line in the same pass. That rewrites the pushed
+branch, so it needs a `--force-with-lease` push and explicit maintainer authorisation - it was
+not done here.
+
+## 25. PR #88 integration, Qt 6.4.2 compile fix, Delete Part regression, OCCT kernel gate (2026-12-03)
+
+Snapshot: worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`fix/v0.5.7-p3b24-source-independent-reconstruction`, baseline `9f828a9`, rebased onto
+`origin/develop` `864531d` (PR #87 squash, verified green on CI run `46991271608`).
+All build and test numbers below were executed in this session on the local Fedora 45 kernel
+(Qt 6.11.2, OCCT 7.9.3); CI numbers come from GitHub Actions on Ubuntu 24.04 (Qt 6.4.2, OCCT
+7.6.3) and are quoted from the workflow annotations, not inferred.
+
+### Rebase result: the seven reported conflicts did not exist
+
+`git rebase --onto origin/develop 39702ce` replayed the three corrective commits with **no
+conflicts at all**. Two diffs prove the replay is lossless:
+
+- `git diff 39702ce 864531d` is empty - the PR #87 squash commit is content-identical to the
+  tip the three corrective commits were built on.
+- `git diff 9f828a9 HEAD` is empty - the rebased tree is byte-identical to the pre-rebase tree.
+
+So the `mergeable=CONFLICTING` state and the seven-file conflict list were a squash-mechanics
+artefact: `git merge-base origin/develop HEAD` was still `5ad48c6`, so `git merge-tree` re-applied
+#87's individual edits on top of the squash. After the rebase the merge base is `864531d` and
+`git diff origin/develop HEAD` is exactly the corrective change: 19 files, +1413/-32. No
+documentation section, timing row or CTest registration was duplicated, and no production
+geometry change was lost. Backup branch: `backup/fix-v0.5.7-p3b24-pre-rebase-9f828a9`.
+
+New SHAs: `50fb94e` (shared B-Rep reconstruction, was `74d1399`), `d65f03e` (Boolean identity
+and Active Part, was `bd1741d`), `0a4799f` (handover, was `9f828a9`), `f1a400c` (Qt fix),
+`14d4bb3` (Delete Part fix), `fd82c84` (kernel gate).
+
+### Qt 6.4.2 compile error (`f1a400c`)
+
+`tests/SourceIndependenceTest.cpp:1192` used `.arg(value,0,0)`. Qt 6.4.2 has no
+`arg(double,int,int)` overload, and Qt 6.11.2 binds the third argument to `char format`, so the
+same source silently means different things on the two kernels. Replaced with
+`.arg(QString::number(value, 'f', 0))`, which is valid on both. A repo-wide scan for the
+incompatible overload found one other three-argument `arg` chain, `src/MoveFaceGeometry.cpp:256`
+`.arg(offsetError,localError,error)`, which compiles on both kernels and was left untouched.
+
+### Delete Part regression introduced by the Active Part bookkeeping (`14d4bb3`)
+
+The first CI run failed `delete-part-sessions` with `Undo silently reactivated deleted Part`
+(`tests/DeletePartSessionTest.cpp:102`). Reproduced locally, and proven branch-caused by building
+`origin/develop` `864531d` in a separate worktree (`/home/Jeroen/p3b24-baseline-develop`, now
+removed): that baseline passes the same test.
+
+Root cause: Delete Part reuses the `BooleanChange` record, so the Active Part bookkeeping added
+by `bd1741d` ran on the delete path. Undo then reinstated the Active Part reference that the
+delete had legitimately cleared. Fix is a policy flag on the record, not a special case in the
+undo path:
+
+- `src/CadViewport.h` - `BooleanChange` gains `bool tracksActivePart = true;`.
+- `src/BooleanOperations.cpp` - `deleteParts` sets `change->tracksActivePart = false;`.
+- `src/CadViewport.cpp` - `restoreBooleanChange` only calls `setActivePart` when
+  `change.tracksActivePart`; the reference is still cleared through `partsChanged()` ->
+  `refreshActivePart()`.
+
+The Boolean policy assertion stays enforced on both kernels: `tests/BooleanOperationsTest.cpp:456`
+("Boolean Undo did not restore the exact previous Active Part") passes locally and on CI.
+
+### Canonical carrier merge is now kernel-bounded (`fd82c84`)
+
+`canonicalizeCylindricalCarriers` was deliberately ungated, on the assumption that removing a
+redundant seam is safe on every kernel. CI disproved that: on OCCT 7.6.3 the canonicaliser
+returned success where the compatibility legs assert the merge is *unavailable*, and it left a
+12-cylinder topology where 8 was certified. `src/BRepReconstruction.cpp` now declares
+`canonicalCarrierMergeSupported = OCC_VERSION_HEX >= 0x070900` next to
+`stackedCylinderMergeSupported` and `canonicalizeCylindricalCarriers` returns false below that
+version, so OCCT 7.6.3 keeps the split-retaining behaviour that develop certified. Comments in
+`src/BRepReconstruction.h` and at the `normalize` call site were corrected: they previously
+claimed the canonicaliser ran on every supported OCCT version.
+
+### Measured results
+
+Local (Qt 6.11.2 / OCCT 7.9.3, `xvfb-run -s "-screen 0 1280x1024x24 +extension GLX" ctest
+--test-dir build -j2`):
+
+| stage | build | targeted | full suite |
+| --- | --- | --- | --- |
+| rebased tree | 267 s, 363 targets, 0 warnings | 11 legs, 1137.78 s | 187/188, 1022.92 s |
+| after Qt + Delete Part fix | 279 s, 215 targets | 11/11, 35.57 s | 188/188, 797.16 s |
+| after kernel gate | 135 s, 167 targets, 0 warnings | 7/7, 24.32 s | 188/188, 778.24 s |
+
+The single local failure in the first full run was `delete-part-sessions`, fixed in the second
+stage. `move-face-box-shadow-observation` and the HiDPI framebuffer leg stay gated off locally,
+which is why 188 names register rather than 190.
+
+CI (`Build` workflow, `linux` job):
+
+- run `47162494031` (`f1a400c`, canonicaliser ungated): build success, **179/186**, 1129.05 s.
+  Failures: `delete-part-sessions`, `source-independence-primitives` + `-hidpi`
+  (`FAIL line 717: cylinder wall Pull must stay refused on OCCT < 7.9.0`),
+  `move-face-stacked-cylindrical-carrier` (`require(done==merges, "opposite-axis merge
+  availability")`), `move-face-stacked-cylinder-unification`,
+  `move-face-stacked-cylinder-compatibility` + `-hidpi` (`legacy: faces=8 cylinders=4
+  seams_at_z10=0 seams_at_z20=0`).
+- run `47174357976` (`fd82c84`, canonicaliser gated): build success, **183/186**, 1452.18 s.
+  Every Qt, Delete Part, primitives, compatibility and carrier-merge failure is gone.
+- run `47183381099` (`5a65b11`, handover and timing row only): build success, **183/186**,
+  1761.75 s, identical diagnostics. `The following tests FAILED: 147 source-independence-revolutions,
+  148 source-independence-revolutions-hidpi, 184 move-face-stacked-cylinder-unification`. This
+  confirms the PR head itself, not an intermediate commit.
+
+### Remaining OCCT 7.6.3 limitation (unresolved, reported as-is)
+
+Three legs still fail on OCCT 7.6.3 and pass on OCCT 7.9.3:
+
+1. `source-independence-revolutions` and `-hidpi` - `FAIL line 1264: unnecessary stacked
+   cylindrical band survives Move Face reconstruction` and `FAIL line 1266: inner carrier
+   split during Move Face reconstruction`. These two `SI_CHECK`s in
+   `tests/SourceIndependenceTest.cpp` assert canonical carrier removal **unconditionally**, with
+   no kernel gate, so they now demand 7.9.x behaviour from a 7.6.3 kernel. The correct fix is to
+   make the expected band count kernel-aware in the same style as the sibling legs
+   (`const bool merges = OCC_VERSION_HEX >= 0x070900;` at `tests/MoveFaceTest.cpp:715`), but the
+   certified 7.6.3 band counts are not known yet - the CI log does not print them. Not done in
+   this session: guessing a count would be an unverified expectation, and relaxing the assertion
+   is forbidden.
+2. `move-face-stacked-cylinder-unification` - `STACKED pre-split: seams_at_z10=4
+   seams_at_z20=4 cylinders=12` then `FAIL line 1216: pre-existing same-carrier split not
+   canonicalised, or new seam wrong`. Case 3's Fuse-built fixture yields 12 cylindrical faces on
+   7.6.3 where develop certified 8. The canonicaliser is off on that kernel, so the proliferation
+   comes from PR #88's planar material-side routing in `MoveFaceGeometry`, not from
+   `BRepReconstruction`. This is a genuine geometric difference between the kernels and is **not
+   reproducible on the local OCCT 7.9.3 build**; each probe costs a ~25 minute CI run.
+
+PR #88 is `mergeable=MERGEABLE`, `mergeStateStatus=BLOCKED` (branch protection), head `fd82c84`.
+It was not merged and branch protection was not touched. P3B and P3B.2.4 physical acceptance
+remain unchecked.
+
+### Next recommended step
+
+Reproduce the two remaining 7.6.3 failures in an Ubuntu 24.04 container with
+`libocct-*-dev` 7.6.3 - the local kernel cannot observe them. Start with
+`move-face-stacked-cylinder-unification` case 3: dump the 12 cylindrical faces (axis, radius,
+angular extent) of the pre-split Fuse fixture under both develop and PR #88's planar routing,
+and decide whether the planar material-side normal choice should be kernel-bounded the same way
+the carrier merge now is. Then certify the 7.6.3 band counts for the revolutions leg and make
+those two `SI_CHECK`s kernel-aware. Do not merge PR #88 while any of these three legs fails.
+
+## 26. OCCT 7.9.3 minimum and reference kernel migration (2026-12-03, implemented and validated natively and in the container reference environment; CI pending at commit time)
+
+### Snapshot
+
+- Worktree `/home/Jeroen/OpenDesigner-develop`, branch `fix/v0.5.7-p3b24-source-independent-reconstruction` (PR #88 → `develop`).
+- Baseline at task start: `4456685bdda65045989f04fc8d52c1e810f3352f` for both local and `origin` branch HEAD; `origin/develop` = `864531dfb58f0ca0bbb6f5e4adaab426b07f03cd`.
+- Task start `2026-12-03T20:22:18.875Z`.
+- Every result below was produced by a command executed in this session; nothing is reconstructed from the previous session's claims.
+
+### Objective and completion status
+
+Implement the maintainer-approved kernel policy: **OCCT 7.9.3 is the minimum supported and the pinned reference geometry kernel**; older kernels are rejected by CMake with an actionable message, newer kernels configure with an explicit "newer than the reference kernel" warning, OCCT 8.x stays a roadmap evaluation. Retire the compatibility gates for kernels below 7.9.3, modernize GitHub Actions and a reproducible local container environment to the same kernel, and update PR #88. Delivered as seven commits on the PR branch. PR #88 was not merged, branch protection untouched, P3B and P3B.2.4 physical acceptance still unchecked.
+
+### Root cause and technical decisions
+
+- Section 25's two remaining CI failures were kernel-scope failures, not defects: they demanded 7.9.x topology from a 7.6.3 kernel. Under the new policy that kernel is unsupported, so the failures are **out of scope, not repaired**. No assertion was weakened to make them disappear; the expectations were made unconditional because the only supported kernel now produces that topology.
+- `src/BRepReconstruction.cpp` gated the canonical cylindrical carrier merge behind `canonicalCarrierMergeSupported = OCC_VERSION_HEX >= 0x070900`. With 7.9.3 as the floor the gate is dead code, so the merge and the expanded stacked-seam detection are now unconditional. The geometric safety conditions were kept verbatim: same analytic carrier within `1.e-7*scale`, same material side, topological adjacency through a shared edge, single-family correspondence proof, and `BRepCertification::equivalent` before the rebuild is accepted.
+- CMake resolves the kernel through `find_package(OpenCASCADE CONFIG)`, compares the package version against 7.9.3, and cross-checks it against `OCC_VERSION_COMPLETE` from `Standard_Version.hxx`, so a stale or mixed installation cannot be accepted silently. No mandatory system-wide install path is imposed: `CMAKE_PREFIX_PATH` remains the normal mechanism.
+- CI installs the kernel from the pinned, sha256-verified source archive via `ci/occt-dependency.sh` into `/opt/occt-7.9.3`, and installs **no** `libocct-*-dev` package, so `find_package` cannot fall back to Ubuntu's 7.6.3. A CI step asserts with `ldd` that every resolved `libTK*` lives under the pinned prefix.
+- `ci/Containerfile` plus `ci/local-ci.sh` reproduce the same kernel locally under rootless Podman, sharing the dependency definition with the workflow to prevent drift. Podman mounts only 63 MB of `/dev/shm` by default, which is tight for Xvfb plus hardware OpenGL, so the container gets `--shm-size=1g`.
+
+### Files changed
+
+- `CMakeLists.txt` — kernel minimum/reference block, FATAL_ERROR below 7.9.3, WARNING above 7.9.3, package/header cross-check.
+- `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/OCCT_KERNEL_POLICY.md` — dependency policy, redistribution and OCCT Public License note, procedure for validating future kernels.
+- `.github/workflows/build.yml` — 7.9.3 install, cache keys (kernel version + OS + compiler + hash of `ci/occt-dependency.sh`), version reporting, `ldd` link assertion.
+- `ci/occt-dependency.sh`, `ci/Containerfile`, `ci/local-ci.sh`, `docs/LOCAL_CI.md` — shared dependency definition and local reference environment.
+- `src/BRepReconstruction.cpp`, `src/BRepReconstruction.h` — version gates retired, carrier merge unconditional.
+- `tests/MoveFaceTest.cpp`, `tests/SourceIndependenceTest.cpp`, `tests/RotateFaceReferenceAxisTest.cpp` — merged topology expectations unconditional; the obround fixture now prints its pre-operation census.
+- `docs/ROADMAP.md`, `docs/SHARED_BREP_RECONSTRUCTION.md`, `docs/P3B_CORRESPONDENCE_REUSE.md` — kernel scope, plus the OCCT 8.x evaluation and Code Quality & Architecture Audit milestones.
+
+### Commands and results
+
+Native Fedora (g++ 16.2.1, CMake 4.3.0, Qt 6.11.2, OCCT 7.9.3 from `/usr/lib64/cmake/opencascade`):
+
+- `cmake --build build -j4` → PASS, exit 0 (twice: full, then incremental after the test print change).
+- `env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE xvfb-run -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -C Release --output-on-failure -j2 -R "(move-face|source-independence|boolean-operations|active-part-sessions|delete-part-sessions|face-history-persistence|obround)"` → **50/50 PASS, 446.14 s** (post-change).
+- Same wrapper without `-R` → **188/188 PASS, 0 failed, 1014.33 s** (pre-change; the changed file is a test fixture print).
+
+Container reference (`ci/local-ci.sh`, Ubuntu 24.04, g++ 13.3.0, CMake 3.28.3, Qt 6.4.2, OCCT 7.9.3 at `/opt/occt-7.9.3`):
+
+- `ci/local-ci.sh versions` → `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3/lib/cmake/opencascade`, `system occt packages: 0`.
+- `ctest -N` → **186 registered legs** (188 minus `command-panel-cross-screen`, which needs Qt ≥ 6.11, and `experimental-whole-section-lines`, which needs Boost.Multiprecision headers).
+- Full suite → **186/186 PASS, 0 failed, 835.61 s**.
+- Targeted subset after the test print change → **50/50 PASS, 372.22 s**.
+- `ldd /build/OpenDesigner` → every `libTK*.so.7.9` resolves under `/opt/occt-7.9.3/lib`, none outside the prefix.
+
+CMake enforcement probes (fixture packages in `/tmp/occt-763-probe`): a package reporting 7.6.3 → FATAL_ERROR `OpenDesigner requires Open CASCADE Technology 7.9.3 or newer. Detected version: 7.6.3`; package/header mismatch → FATAL_ERROR; 8.0.0 → WARNING plus STATUS line, configure continues.
+
+### Topology acceptance on OCCT 7.9.3 (identical in both environments)
+
+- `STACKED pre-split: seams_at_z10=0 seams_at_z20=0 cylinders=4` — the 7.6.3 CI run reported `seams_at_z10=4 seams_at_z20=4 cylinders=12` for the same fixture.
+- `STACKED sketch profile: faces=8 cylinders=4 seams=0` and `STACKED separate Cut: faces=8 cylinders=4 seams=0` — the sketch-profile and separate-Cut routes agree, which is the source-independence requirement.
+- Revolve tube: source `CARRIER revolve splits=1 faces=5 cylinders=3 seams=1`; every `REVOLVE MOVE/PLACED/SESSION` result `faces=4 cylinders=2 seams=0` with volumes 251327 (+10 mm) and 125664 (−10 mm) for both caps, both routes and placed parts.
+- Obround with two holes: `CARRIER obround source faces=8 cylinders=4 seams=0` → `CARRIER obround faces=8 cylinders=4 seams=0`, with `BRepCertification::equivalent` against the +30 mm prism. **Important finding:** the synthetic obround prism is already canonical before Move Face, so the eight-split-band state of the user's F2.9G.5 document is not reproduced by this fixture; the split-band state is reproduced by the stacked-cylinder fixtures (12 cylinders on 7.6.3 versus 4 on 7.9.3). A document-derived fixture would be needed to reproduce the eight-band state.
+- Certification gates unchanged: valid single solid, closed shells, manifold, `withinTolerance(1e-6)`, material equivalence, area within 1e-8 relative, atomic refusal of non-collinear and disconnected carriers (`CARRIER negative cases refused`).
+
+### Boolean and Active Part corrections
+
+Retained from `bd1741d` and re-validated by the `boolean-operations`, `active-part-sessions`, `face-history-persistence` and `delete-part-sessions` legs in both environments (UUID persistence, Undo/Redo identity, Active Part transfer, Delete Part semantics from `14d4bb3`).
+
+### Remaining problems and limitations
+
+- GitHub Actions for the new head had not run when this section was written; the CI result is recorded in section 27.
+- Windows and macOS have no workflow in this repository, so they are **not validated**; the policy documents them as future packaging targets that ship the pinned OCCT runtime.
+- Readability observation for the planned audit: `BRepReconstruction::canonicalizeCylindricalCarriers` spans lines 353-521 (~170 lines) and mixes band recognition, union-find grouping, UV canonicalisation and rebuild. Splitting it is a Code Quality & Architecture Audit item, not done here.
+- P3B and P3B.2.4 physical acceptance remain unchecked; no Fedora KDE/Wayland or HiDPI manual round was performed in this session.
+
+### Next recommended step
+
+Read the CI result for the pushed head, then run the manual GUI acceptance round on the native build (`cmake --build build -j4 && ./build/OpenDesigner`) against `revolveFail.odc` and the F2.9G.5 obround document, and only then consider merging PR #88.
+
+## 27. GitHub Actions validation of the OCCT 7.9.3 reference kernel (2026-12-04, green)
+
+Snapshot: worktree `/home/Jeroen/OpenDesigner-develop`, branch `fix/v0.5.7-p3b24-source-independent-reconstruction`,
+HEAD `f57e3413ebeb947aa212db699e14423ea3e90e90` (PR #88 head), pushed as the fast-forward `4456685..f57e341`.
+Working tree clean apart from the untracked private documents `blocks.odc` and `revolveFail.odc`, which stay out of Git.
+All claims below were verified by reading the downloaded run log (`gh api /repos/ProtonJeroen/OpenDesigner/actions/runs/47224542217/logs`).
+
+### The run
+
+- Run `47224542217`, workflow `Build`, job `linux`, event `pull_request`, head `f57e341`.
+- Started `2026-12-03T23:08:44Z`, completed `2026-12-04T00:30:53Z`, **conclusion `success`**, no annotations.
+- Step timings from the API: toolchain install 27 s, kernel install **2387 s**, Configure 1 s, Build **703 s**,
+  `ldd` assertion <1 s, CTest **1787.62 s**, artifact upload 1.56 MB (`OpenDesigner-linux-x86_64-prototype`, ID 15789670620).
+
+### Environment actually used
+
+- `compiler: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0`, `cmake version 3.31.6`, `qt: 6.4.2+dfsg-21.1build5`.
+- `system occt packages: 0` — no `libocct-*-dev` package is installed, so the Ubuntu 24.04 OCCT 7.6.3 fallback is impossible.
+- Kernel fetched by pinned commit `a016080bf6738d6aeae020badee4e888ad1540a5` (tag `V7_9_3`) and verified against the
+  pinned sha256 before building; installed to `/opt/occt-7.9.3`.
+- Configure printed `-- Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3/lib/cmake/opencascade`.
+- Link assertion passed: `occt toolkits resolved: 27`, none outside `/opt/occt-7.9.3`.
+
+### Caches
+
+- First run on this key: both caches missed, so the kernel was built from source (the 2387 s step).
+- Both caches were saved at the end: `occt-7.9.3-ubuntu-24.04-gcc13-fedcbe5e8b9d` (built kernel, key includes version,
+  OS, `g++ -dumpversion` and a hash of `ci/occt-dependency.sh`) and `occt-archive-7.9.3-98e5d638a828…` (source archive).
+  A later run on the same branch should restore the kernel and skip the 2387 s build.
+
+### Test result
+
+- `100% tests passed, 0 tests failed out of 186`, `Total Test time (real) = 1787.62 sec`.
+- The mandatory legs are present and passed: `#60 move-face-spline-correspondence-reuse`, `#61 move-face-correspondence-scope`,
+  `#62 move-face-revolve-tube-source-independence`, `#63 move-face-planar-frame-handedness`,
+  `#64 move-face-stacked-cylindrical-carrier`, `#5/#65 obround-move-face-geometry/-session`,
+  `#53 boolean-operations`, `#54 face-history-persistence`, `#76 delete-part-sessions`, `#77 active-part-sessions`,
+  and all 16 `source-independence-*` legs including `revolutions` and `revolutions-hidpi`, which failed on the old 7.6.3 kernel.
+- Three registered legs are gated out of this image and did not run: `experimental-whole-section-lines`
+  (configure message `Boost.Multiprecision headers not found`), `command-panel-cross-screen` (needs Qt ≥ 6.11) and
+  `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW` default `OFF`). 186 of 189 registered legs ran.
+- CTest runs with `--output-on-failure`, so the `STACKED`/`CARRIER` topology census prints are **not** in the CI log;
+  the before/after counts in section 26 come from the native Fedora and container runs, where the same numbers were observed.
+
+### Interpretation
+
+The Qt 6.4.2 compile fix and the source-independent reconstruction changes build and pass the full registered suite on the
+reference kernel with the reference Qt. The three legs that failed on OCCT 7.6.3 pass on 7.9.3; per the approved policy those
+7.6.3 failures are **out of the supported kernel scope, not repaired**. PR #88 is now `mergeable=MERGEABLE`,
+`mergeStateStatus=CLEAN` against `develop` (`864531d`) — merging remains out of scope for this session.
+
+### Timing record caveat
+
+The CSV row `v0.5.7-occt-793-minimum-kernel-migration` keeps its recorded end `2026-12-03T23:06:35.122Z`
+(duration 9856.25 s), which precedes the CI verification window that closed at `2026-12-04T00:30:53Z`. The append-only
+rule forbids rewriting that row, and no second row is added for the same task; the CI wait is recorded here instead.
+
+### Next recommended step
+
+Manual GUI acceptance round on the native build (`cmake --build build -j4 && ./build/OpenDesigner`) against `revolveFail.odc`
+and the F2.9G.5 obround document on the Fedora KDE/Wayland desktop, plus a HiDPI pass; P3B and P3B.2.4 physical acceptance
+stay unchecked until that round is done.
+
+**Done 2026-12-04:** the maintainer performed exactly that round on PR #88 head `e71a543`
+with **19 PASS, 0 FAIL, 0 SKIP**; see section 28.
+
+## 28. PR #88 physical acceptance and delivery (2026-12-04, 19/19 PASS; documentation and delivery only)
+
+### Snapshot
+
+- Worktree `/home/Jeroen/OpenDesigner-develop`, branch `fix/v0.5.7-p3b24-source-independent-reconstruction` (PR #88 → `develop`).
+- Baseline at task start: HEAD `e71a543f18bc2f4ccc0a88a13b2ffee1f366e702`, identical to `origin/<branch>` (`git rev-list --left-right --count @{u}...HEAD` = `0 0`). `origin/develop` = `864531dfb58f0ca0bbb6f5e4adaab426b07f03cd`.
+- Working tree at start: clean apart from the untracked private documents `blocks.odc` and `revolveFail.odc`, which stayed untracked and were never added to Git or to any container context.
+- Task start `2026-12-04T07:02:20.356Z`.
+- **Scope honoured:** documentation and acceptance records only. No `src/`, no `tests/`, no `CMakeLists.txt`, no tolerance, no test modification, no refactoring. Consequently **no build and no CTest command was run in this session**, and none is claimed here; the automated figures quoted below come from the recorded runs in sections 26 and 27.
+
+### Objective and completion status
+
+Record the maintainer's completed physical acceptance of PR #88, close the P3B.2.4
+corrective physical acceptance gate, keep the separately outstanding P3B sign-off
+requirements open, restate the approved OCCT 7.9.3 kernel policy status, append the
+measured timing row, commit and push to the existing PR branch, update the PR body,
+and read back CI and mergeability. **Complete.** PR #88 was not merged, branch
+protection was not touched, no force-push was used.
+
+### Acceptance results as reported by the maintainer (not re-executed here)
+
+Physical round on the Fedora KDE/Wayland desktop at commit `e71a543`, OCCT 7.9.3:
+**19 PASS, 0 FAIL, 0 SKIP.**
+
+| Family | Checks | Result |
+| --- | ---: | ---: |
+| Revolve and Move Face | 6 | 6 PASS — first end cap +10 mm, first end cap −10 mm, second end cap +10 mm, second end cap −10 mm, unnecessary circumferential cylindrical edges disappeared, translated and rotated Part behaves correctly |
+| Obround with two holes | 3 | 3 PASS — Move Face +10 mm, unnecessary cylindrical segmentation disappeared, both holes and intended geometry preserved |
+| Boolean and Active Part | 6 | 6 PASS — correct Boolean geometry, correct Active Part transfer, unrelated Active Part stays active, Undo/Redo restores Active Part, Delete Part correct, Save/Open correct |
+| User interface | 4 | 4 PASS — preview agrees with committed geometry, Cancel leaves the model unchanged, normal 100% scaling, HiDPI 200% scaling |
+
+The maintainer's original problematic obround document behaves correctly during physical
+testing. **Evidence boundary:** no independently measured B-Rep face count exists for
+that private document, and none is claimed in any file changed here. The numeric
+topology census in `docs/SHARED_BREP_RECONSTRUCTION.md` and section 26 remains a
+property of the synthetic fixtures.
+
+### Verification commands executed in this session (all read-only)
+
+| Command | Result |
+| --- | --- |
+| `git status --short --branch` | branch in sync with `origin/fix/v0.5.7-p3b24-source-independent-reconstruction`; only `?? blocks.odc`, `?? revolveFail.odc` |
+| `git log --oneline -8` | HEAD `e71a543 docs(v0.5.7): record the green OCCT 7.9.3 GitHub Actions run for PR #88` |
+| `git rev-list --left-right --count @{u}...HEAD` | `0 0` — the push was a plain fast-forward, no rebase, no force |
+| `gh pr view 88 --json number,title,state,isDraft,headRefName,baseRefName,headRefOid,baseRefOid,mergeable,mergeStateStatus,reviewDecision,url,updatedAt` | `state=OPEN`, `isDraft=false`, head `e71a543f18bc…`, base `864531dfb58f…`, `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, no review decision |
+| `gh pr checks 88` | `linux  pass  26m34s` |
+| `gh pr view 88 --json body` | read before rewriting, so the existing scope, kernel-policy and evidence sections were preserved rather than replaced |
+
+### Files changed and why
+
+- `docs/ROADMAP.md` — new dated record **PR #88 physical acceptance round (2026-12-04,
+  19/19 PASS)** with the four families, the gates closed and the gates that stay open;
+  P3B.2.4 record and heading marked closed 2026-12-04; P3B sign-off record narrowed to the
+  spline items that remain; kernel-policy record and heading updated to *validated*; the
+  **Code Quality & Architecture Audit** bullet restated as the approved next phase with
+  its scope.
+- `docs/P3B_CORRESPONDENCE_REUSE.md` — status table against the five sign-off items: item
+  5 (F2.9G.5A obround GUI regression) covered, items 1, 2 and 4 still open.
+- `docs/SHARED_BREP_RECONSTRUCTION.md` — physical acceptance note under the P3B.2.4
+  evidence, with the no-face-count caveat.
+- `docs/OCCT_KERNEL_POLICY.md` — new **Validation status of the reference kernel** table
+  (native Fedora 188/188, container 186/186, GitHub Actions 186/186, physical 19/19).
+- `docs/LOCAL_AI_PROGRESS.md` — this section, plus a *Done 2026-12-04* pointer on
+  section 27's next step.
+- `docs/LOCAL_AI_HANDOVER.md` — snapshot date, open-items ordering and provenance.
+- `docs/LOCAL_AI_TASK_TIMES.csv` — one appended measured row.
+
+### Remaining open requirements
+
+1. **P3B correspondence-reuse sign-off stays unchecked**: the round did not report the
+   eight source-independence scenario families at 100% physical scaling, the principal
+   no-hole spline Move Face scenario at 200% scaling, or three spline preview trials
+   for informational latency.
+2. **D3** mixed-DPI multi-monitor, **SpaceNavigator**, the opt-in
+   `viewport-pixel-scaling-framebuffer` leg, the Windows `WNT_Window` path and macOS
+   remain unvalidated; `move-face-box-shadow-observation` and
+   `experimental-whole-section-lines` remain gated out of the CI image.
+3. A **document-derived obround fixture** is still needed to reproduce the eight split
+   bands of the user's F2.9G.5 document end to end; the synthetic prism is already
+   canonical before Move Face.
+4. The functional Move/Rotate/Delete Face expansion list and the v0.5.7 release,
+   packaging and platform gates stay open; PR #88 is not merged.
+
+### Next recommended step
+
+Start the **Code Quality & Architecture Audit** phase (official coding standards,
+readability and maintainability, architectural separation, static analysis,
+complexity measurement, controlled behaviour-preserving refactoring under the
+unchanged certification gates). Do not merge PR #88 as part of that phase, and do not
+close the P3B spline sign-off items without their own physical round.

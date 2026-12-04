@@ -529,8 +529,11 @@ struct SourceIndependenceTest {
         SI_CHECK(activeCount(v)==expectedActive,tag+": commit leaves the expected active Part count (expected "
                  +QString::number(static_cast<long long>(expectedActive))+", observed "+namesOf(v)+")");
         const auto result=activeIndex(v);
+        QString resultId;
         if(result!=static_cast<std::size_t>(-1)) {
             SI_CHECK(validShape(v.boxes_[result].shape),tag+": result passes BRepCheck_Analyzer");
+            resultId=v.partId(result);
+            SI_CHECK(!resultId.isEmpty(),tag+": the Boolean result Part has a persistent UUID");
             double volume=0;
             SI_CHECK(BRepCertification::singleSolid(v.boxes_[result].shape,volume),tag+": result is one valid closed solid");
             SI_CHECK(BRepCertification::withinTolerance(v.boxes_[result].shape,1e-6),tag+": result inside the 1e-6 ceiling");
@@ -548,12 +551,15 @@ struct SourceIndependenceTest {
         SI_CHECK(activeCount(v)==expectedActive,tag+": Redo restores the committed active Part set (observed "
                  +namesOf(v)+")");
         const auto redone=activeIndex(v);
-        if(redone!=static_cast<std::size_t>(-1))
+        if(redone!=static_cast<std::size_t>(-1)) {
+            SI_CHECK(v.partId(redone)==resultId,tag+": Redo restores the committed result Part identity");
             SI_CHECK(std::abs(volumeOf(v.boxes_[redone].shape)-expectedVolume)<=1e-6*std::max(1.0,expectedVolume),
                      tag+": Redo restores the committed result volume");
-        row(leg,cell,"accept",QString("volume=%1 slots=%2 active=%3")
+        }
+        row(leg,cell,"accept",QString("volume=%1 slots=%2 active=%3 id=%4")
             .arg(redone==static_cast<std::size_t>(-1)?0:volumeOf(v.boxes_[redone].shape),0,'f',3)
-            .arg(v.boxes_.size()).arg(activeCount(v)));
+            .arg(v.boxes_.size()).arg(activeCount(v))
+            .arg(redone==static_cast<std::size_t>(-1)?QString():v.partId(redone).left(8)));
     }
 
     // ---- scenario legs -----------------------------------------------------
@@ -695,36 +701,28 @@ void SourceIndependenceTest::legPrimitives() {
     }
     // Cylinder wall Pull: the radial arrow is the supported route for a cylindrical
     // wall, and the dimension editor carries the absolute diameter. The Move Face
-    // cap commit above leaves one merged cylindrical wall only on OCCT >= 7.9.0;
-    // the split-retaining path below that gate (src/BRepReconstruction.cpp:244)
-    // leaves a half-wall face that recognizePullPrimitive does not accept, so the
-    // boss probe in startPrimitivePull refuses it. Both sides of the gate are
-    // asserted strictly: accept with the exact volume delta, or the exact refusal
-    // with the byte-identical source retained.
+    // cap commit above leaves one merged cylindrical wall because the canonical
+    // carrier reconstruction runs on every supported kernel (Open CASCADE 7.9.3
+    // and newer); on the retired split-retaining OCCT 7.6.3 path it left a half-wall
+    // face that recognizePullPrimitive does not accept, which is why this leg used
+    // to branch on the kernel version.
     {
         Capture capture(v);
         const auto before=beforeOf(v,1);
         const auto wall=cylindricalFaceAtRadius(v.boxes_[1].shape,40.0);
         chooseFace(v,1,wall);
-        const bool merges=OCC_VERSION_HEX>=0x070900;
-        if(!merges) {
-            SI_CHECK(!startPull(v),"cylinder wall Pull must stay refused on OCCT < 7.9.0");
-            verdict(v,1,before,capture,leg,"cylinder Pull radius +5","refuse",0.0,1e-6,false,
-                    "Removing the current boss did not recover a certified support solid.");
-        } else {
-            SI_CHECK(startPull(v),"cylinder wall offers Pull / Resize");
-            SI_CHECK(v.arrowVisible_&&v.arrowPartIndex_==1,"cylinder Pull arrow created");
-            const auto& part=v.boxes_[v.arrowPartIndex_];
-            const auto grab=project(v,v.primitiveArrowOrigin_.Translated(
-                gp_Vec(v.primitiveArrowDirection_)*15.0).Transformed(part.orientation));
-            SI_CHECK(v.beginArrowDrag(grab),"cylinder Pull arrow grabbed");
-            const auto start=v.primitivePullStartDimension();
-            SI_CHECK(std::abs(start-80.0)<1e-9,"cylinder Pull start dimension is the diameter");
-            const auto height=v.boxes_[1].max[2]-v.boxes_[1].min[2];
-            commitPullDimension(v,start+10.0);
-            verdict(v,1,before,capture,leg,"cylinder Pull radius +5","accept",
-                    std::numbers::pi*(45.0*45.0-40.0*40.0)*height);
-        }
+        SI_CHECK(startPull(v),"cylinder wall offers Pull / Resize");
+        SI_CHECK(v.arrowVisible_&&v.arrowPartIndex_==1,"cylinder Pull arrow created");
+        const auto& part=v.boxes_[v.arrowPartIndex_];
+        const auto grab=project(v,v.primitiveArrowOrigin_.Translated(
+            gp_Vec(v.primitiveArrowDirection_)*15.0).Transformed(part.orientation));
+        SI_CHECK(v.beginArrowDrag(grab),"cylinder Pull arrow grabbed");
+        const auto start=v.primitivePullStartDimension();
+        SI_CHECK(std::abs(start-80.0)<1e-9,"cylinder Pull start dimension is the diameter");
+        const auto height=v.boxes_[1].max[2]-v.boxes_[1].min[2];
+        commitPullDimension(v,start+10.0);
+        verdict(v,1,before,capture,leg,"cylinder Pull radius +5","accept",
+                std::numbers::pi*(45.0*45.0-40.0*40.0)*height);
     }
     // Sphere Pull follows the same radial rule on a different primitive source.
     {
@@ -1151,6 +1149,122 @@ void SourceIndependenceTest::legRevolutions() {
     importShape(v,booleanTube,"si-boolean-tube","Boolean tube");
     const auto booleanMoved=moveCap("Boolean tube Move Face end cap +10");
     compare(leg,"Revolve vs Boolean tube after Move Face",revolvedMoved,booleanMoved);
+
+    // P3B.2.4: the reported failure was one of the two planar end caps, so both
+    // caps in both directions must be exercised on both routes. The original
+    // leg only ever moved the cap furthest along the axis by +10, which is
+    // exactly the direction whose material side agrees with the support axis.
+    auto bandsAt=[](const TopoDS_Shape& shape,double radius) {
+        std::size_t count=0;
+        for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
+            const BRepAdaptor_Surface surface(TopoDS::Face(it.Current()));
+            if(surface.GetType()!=GeomAbs_Cylinder) continue;
+            if(std::abs(surface.Cylinder().Radius()-radius)>1e-9) continue;
+            ++count;
+        }
+        return count;
+    };
+    auto moveTubeFace=[&](const QString& cell,const TopoDS_Face& face,double value) {
+        Capture capture(v);
+        const auto before=beforeOf(v,0);
+        chooseFace(v,0,face);
+        SI_CHECK(v.startMoveFace(0,face),cell+": Move Face session starts");
+        SI_CHECK(v.previewCommand(value),cell+": Move Face preview at "+
+                 QString::number(value,'f',0)+" mm");
+        commitValue(v,value);
+        verdict(v,0,before,capture,leg,cell,"accept",tubeArea*value);
+    };
+    for(const auto& route:std::vector<std::pair<QString,TopoDS_Shape>>{
+            {"Revolve",revolved},{"Boolean",booleanTube}}) {
+        for(const auto& cap:std::vector<std::pair<QString,gp_Dir>>{
+                {"+axis cap",gp_Dir(0,1,0)},{"-axis cap",gp_Dir(0,-1,0)}}) {
+            for(const double value:{10.0,-10.0}) {
+                importShape(v,route.second,"si-tube","Tube");
+                // Qt 6.4.2 has no QString::arg(double,int,int) overload, so the
+                // three-argument call is ambiguous against the integer overloads there.
+                // QString::number is explicit about the double and compiles on both
+                // Qt 6.4.2 (CI) and Qt 6.11.2 (local Fedora).
+                const auto cell=QString("%1 Move Face %2 %3 mm")
+                                    .arg(route.first)
+                                    .arg(cap.first)
+                                    .arg(QString::number(value,'f',0));
+                moveTubeFace(cell,extremeFace(v.boxes_[0].shape,cap.second),value);
+            }
+        }
+        // The same tube placed away from the origin and at an angle: the
+        // material side must follow the instance transform, not the support.
+        gp_Trsf placed; placed.SetRotation(gp_Ax1(gp_Pnt(0,0,0),gp_Dir(0,0,1)),0.5);
+        gp_Trsf offset; offset.SetTranslation(gp_Vec(120,-40,75));
+        placed.Multiply(offset);
+        for(const auto& cap:std::vector<std::pair<QString,gp_Dir>>{
+                {"+axis cap",gp_Dir(0,1,0)},{"-axis cap",gp_Dir(0,-1,0)}}) {
+            importShape(v,route.second,"si-placed-tube","Placed tube",QJsonObject(),placed);
+            moveTubeFace(route.first+" placed Move Face "+cap.first+" +10",
+                         extremeFace(v.boxes_[0].shape,cap.second),10.0);
+        }
+    }
+
+    // Route C: the same tube from a Revolve whose profile carries an extra
+    // collinear vertex on the outer axial edge, which is the shape the reported
+    // document produces: two stacked bands on one analytic carrier. The premise
+    // is asserted first, then reconstruction must remove the unnecessary
+    // circumferential seam instead of inheriting it.
+    std::vector<Sketch::Entity> split;
+    const Sketch::Point ring[]{{40,10},{60,10},{60,20},{60,30},{40,30}};
+    for(int i=0;i<5;++i) {
+        Sketch::Entity entity; entity.id=QString("si-revolve-split-%1").arg(i); entity.name=entity.id;
+        entity.workplaneId=wp.id; entity.role=Sketch::Role::Profile;
+        entity.geometry=Sketch::Segment{ring[i],ring[(i+1)%5]};
+        split.push_back(entity);
+    }
+    {
+        Sketch::Entity entity; entity.id="si-revolve-split-axis"; entity.name=entity.id;
+        entity.workplaneId=wp.id; entity.role=Sketch::Role::Construction;
+        entity.geometry=Sketch::InfiniteLine{{0,0},{0,1}};
+        split.push_back(entity);
+    }
+    v.restoreConstructions({wp,axis});
+    v.restoreSketchEntities(split);
+    SI_CHECK(v.activateSketchWorkplane(wp.id)&&v.lookAtWorkplane(wp.id),
+             "split profile Workplane activated");
+    v.selectSketchEntities({split.front().id});
+    {
+        Capture capture(v);
+        const auto before=beforeOf(v,1);
+        v.startProfileRevolution();
+        auto* combo=v.sweepControls_->findChild<QComboBox*>("revolutionAxis");
+        auto* angle=v.sweepControls_->findChild<QLineEdit*>("revolutionAngle");
+        SI_CHECK(combo&&angle,"split profile Revolve controls present");
+        combo->setCurrentIndex(combo->findData("si-revolve-split-axis"));
+        SI_CHECK(combo->currentData().toString()=="si-revolve-split-axis",
+                 "split profile Revolve axis resolved from the sketch");
+        angle->setText("360");
+        SI_CHECK(v.commandSession_&&v.commandSession_->valid,
+                 "Revolve 360 deg of a profile with a collinear vertex previews");
+        v.confirmCommandSession();
+        verdict(v,1,before,capture,leg,"Revolve 360 deg of a profile with a collinear vertex",
+                "accept",tubeArea*20.0,1e-6,true);
+    }
+    const auto splitRevolved=v.boxes_[1].shape;
+    compare(leg,"Revolve with collinear vertex vs Boolean tube",splitRevolved,booleanTube);
+    SI_CHECK(bandsAt(splitRevolved,60.0)==2,
+             "split profile Revolve leaves two stacked outer bands (fixture premise)");
+    importShape(v,splitRevolved,"si-split-tube","Split tube");
+    moveTubeFace("Revolve with collinear vertex Move Face +axis cap +10",
+                 extremeFace(v.boxes_[0].shape,gp_Dir(0,1,0)),10.0);
+    const auto splitMoved=v.boxes_[0].shape;
+    SI_CHECK(bandsAt(splitMoved,60.0)==1,
+             "unnecessary stacked cylindrical band survives Move Face reconstruction");
+    SI_CHECK(bandsAt(splitMoved,40.0)==1,
+             "inner carrier split during Move Face reconstruction");
+    compare(leg,"Revolve with collinear vertex vs Boolean tube after Move Face",
+            splitMoved,booleanMoved);
+    row(leg,"Revolve with collinear vertex/cylindrical bands",
+        bandsAt(splitMoved,60.0)==1&&bandsAt(splitMoved,40.0)==1?"accept":"refuse",
+        QString("before=%1 after=%2/%3 faces=%4")
+            .arg(bandsAt(splitRevolved,60.0)).arg(bandsAt(splitMoved,60.0))
+            .arg(bandsAt(splitMoved,40.0)).arg(faceCount(splitMoved)));
+
 
     // Rotate Face on the end cap, and Delete Face on the inner wall: both must
     // behave the same whichever route produced the tube.

@@ -555,3 +555,89 @@ Phase 5B.3 stops here. The smallest next Phase 5B.4 is investigation/test-first
 extension to one circular through-hole, preserving the same complete-boundary,
 exact support, directional material and source-immutability certificates.
 Multiple holes require separate evidence before broadening eligibility.
+
+## P3B.2.4 — source-independent planar material side and canonical cylindrical carriers (2026-12-02)
+
+### Root causes
+
+1. `gp_Pln::Axis()` is the parametrisation normal only when the support frame is
+   right-handed (`gp_Ax3::Direct() == 1`). `BRepPrimAPI_MakeRevol` emits one end
+   cap of a 360 degree tube with a left-handed `gp_Pln` frame whose support axis
+   points into the material, so the `Plane().Axis().Direction()` idiom returned an
+   inward normal. Move Face then swept that cap through the solid and the
+   certification gate refused the operation. Cylindrical faces were never affected
+   because `cylinderMaterialSide` already derives the side from the radial
+   direction instead of the carrier axis.
+2. A profile vertex on the axial edge of a revolve leaves two stacked bands on
+   one analytic cylinder. `ShapeUpgrade_UnifySameDomain` cannot merge carriers
+   whose axis directions are opposite, and the pinned-edge policy that keeps
+   unification safe on the supported kernel retains every other cylindrical edge, so the
+   circumferential seam survived as real topology rather than a presentation
+   artefact.
+
+### Shared mechanisms
+
+| Mechanism | Contract |
+| --- | --- |
+| `planarParametricNormal(face)` | Parametrisation normal as `du x dv` with the Face orientation flag applied; independent of frame handedness. |
+| `planarMaterialSide(face, solid, normal, error)` | That normal cross-checked against the solid's occupancy at a point strictly inside the trimmed region. Contradictory or uncertifiable faces are refused with a specific reason and no model mutation. |
+| `canonicalizeCylindricalCarriers(shape, canonical)` | Adjacent bands of one analytic carrier (equal radius, parallel or antiparallel axes, collinear origins, same material side, topologically adjacent, tiling a rectangular UV region and abutting along a full-width circle of the carrier) are rebuilt as one parametric Face on a canonical carrier before unification. |
+
+Corrected signed-normal call sites: `MoveFaceGeometry::planarReference`,
+`BRepReconstruction::planPlanarSweep`, `BRepReconstruction::preflightPlanarSpline`
+and `BRepInvariantExtrusion::normal`. Viewport calculations that are genuinely
+sign-insensitive (bounding, hover, presentation) were audited and left unchanged.
+
+The rebuilt solid from `canonicalizeCylindricalCarriers` must pass `validSolid`,
+`BRepCertification::singleSolid`, `manifold`, the 1e-6 tolerance ceiling, 1e-8
+volume and area matching and `BRepCertification::equivalent`, and must strictly
+reduce the Face count. Any refusal leaves the input untouched, so the
+split-retaining fallback still applies. Different radii, non-collinear axes,
+partial angular coverage, opposite material sides, disconnected patches and
+non-tiling bands are never merged.
+
+### Kernel scope (P3B.2.4 corrective)
+
+Both mechanisms run on every officially supported kernel. OpenDesigner requires
+OCCT 7.9.3 as its minimum and reference version (see
+`docs/OCCT_KERNEL_POLICY.md`), so the `OCC_VERSION_HEX >= 0x070900` gates that
+used to keep `stackedCylinderSeams` closed on OCCT 7.6.3 have been retired: the
+unifier hang that motivated them is a limitation of a kernel that CMake now
+rejects. `canonicalizeCylindricalCarriers` was never version-gated, and its
+certification (validity, single solid, manifold, 1e-6 / 1e-8 matching,
+`BRepCertification::equivalent`, strict Face-count reduction) is what keeps
+merging safe. The safety controls that protect unification on the supported
+kernel stay in place: `SetSafeInputMode(true)`, the pinned-edge policy, the
+cylindrical-trim `allowValidSplits` guard and the scoping of `stackedCylinderSeams`.
+
+### Widened seam scoping (P2)
+
+`stackedCylinderSeams` no longer requires the shared circle to lie in the moved
+Face's original plane: any seam on a carrier parallel to that plane is released,
+which covers pre-existing stacked bands at other axial heights. The plane still
+scopes the release to carriers stacked along the moved Face's normal, so unrelated
+topology stays pinned.
+
+### Evidence
+
+`tests/MoveFaceTest.cpp` legs `--revolve-tube-source-independence`,
+`--planar-frame-handedness` and `--stacked-cylindrical-carrier`, plus the extended
+`source-independence-revolutions` leg (both caps, both directions, both routes,
+placed variants, and a revolve whose profile carries a collinear axial vertex).
+For the supported fixtures the unnecessary circumferential edge disappears from
+the B-Rep: the split revolve starts with two outer bands and ends with one
+continuous outer band and one continuous inner band, four Faces in total,
+topologically equivalent to the Boolean-created tube.
+
+### Physical acceptance (2026-12-04)
+
+The maintainer's physical round on the Fedora KDE/Wayland desktop at PR #88 head
+`e71a543` (OCCT 7.9.3) reported **19 PASS, 0 FAIL, 0 SKIP**: both Revolve end caps at
++10 and −10 mm, the unnecessary circumferential cylindrical edges gone, correct
+behaviour of the translated and rotated Part, the obround-with-two-holes document
+moving +10 mm with its segmentation removed and both holes intact, correct Boolean
+geometry with the Active Part policy through Undo/Redo and Save/Open, and preview
+matching committed geometry at 100% and 200% scaling. These are user-observed
+results; **no B-Rep face count was independently measured on the private document**,
+so the numeric topology census above remains a property of the synthetic fixtures
+only.

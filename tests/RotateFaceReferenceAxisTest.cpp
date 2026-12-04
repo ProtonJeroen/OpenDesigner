@@ -15,7 +15,7 @@
 //
 // Every aim is swept over the device pixels around the projected point. OCCT
 // edge sensitivity is a sub-millimetre band at these fixture zooms, so the exact
-// projected pixel is not guaranteed to hit on OCCT 7.6.3 (CI) or 7.9.3 (local).
+// projected pixel is not guaranteed to hit on the reference kernel OCCT 7.9.3.
 // Fractional logical offsets of 1/devicePixelRatio address every device pixel,
 // which is what a physical cursor does at any display scale.
 

@@ -293,16 +293,18 @@ The patch was reverted by restoring the pre-patch file byte-for-byte
 (`md5sum` identical, `git status --porcelain src/` empty) and both legs were
 rebuilt and re-run green before committing.
 
-## OCCT version matrix
+## Kernel scope
 
-| Version | Evidence |
+| Kernel | Evidence |
 | --- | --- |
-| 7.9.3 (local, Fedora 45) | Measured; exact counts pinned under `OCC_VERSION_HEX >= 0x070900`. |
-| 7.6.3 (CI, Ubuntu 24.04) | Contract assertions always run; exact counts are pinned only after the CI leg prints its measured `P3B …` lines. |
+| 7.9.3 (GitHub CI reference kernel and native Fedora 45) | Measured; exact counts pinned unconditionally. |
 
-The spline fixture has no cylindrical faces, so the stacked-seam gate at
-`src/BRepReconstruction.cpp:244` (`OCC_VERSION_HEX >= 0x070900`) is not on this
-route; the CI leg confirms that rather than assuming it.
+OpenDesigner's minimum supported kernel is OCCT 7.9.3 (see
+`docs/OCCT_KERNEL_POLICY.md`), so the exact-count pins above are unconditional and the
+earlier `OCC_VERSION_HEX >= 0x070900` split that let an older kernel measure without
+pinning has been retired. The spline fixture has no cylindrical faces, so the stacked-seam
+release path in `src/BRepReconstruction.cpp` is not on this route; the CI leg confirms
+that rather than assuming it.
 
 ## Scope boundary
 
@@ -341,3 +343,22 @@ Automated evidence is complete for the contract above. Physical acceptance has
 The multi-monitor (D3), SpaceNavigator, opt-in framebuffer, Windows
 `WNT_Window` and macOS gates stay open. **P3B stays unchecked in
 `docs/ROADMAP.md` until the maintainer completes the manual round.**
+
+### Status after the PR #88 physical round (2026-12-04)
+
+The maintainer completed a physical acceptance round of PR #88 head `e71a543` on the
+Fedora KDE/Wayland desktop at OCCT 7.9.3: **19 PASS, 0 FAIL, 0 SKIP** (Revolve and
+Move Face 6, obround with two holes 3, Boolean and Active Part 6, user interface 4).
+Against the list above:
+
+| Item | Status |
+| --- | --- |
+| 5. F2.9G.5A GUI regression on the private `.odc` obround document | **Covered — PASS.** Move Face +10 mm, unnecessary cylindrical segmentation gone, both holes and intended geometry preserved. |
+| 1. Eight source-independence scenario families at 100% scaling | **Open** — not reported in that round. |
+| 2. Principal no-hole spline Move Face at 200% scaling | **Open** — the round's HiDPI check was a general 200% scaling pass, not this spline scenario. |
+| 4. Three spline preview trials for informational latency | **Open** — no preview latency trials were reported. |
+
+So the **P3B.2.4 corrective physical acceptance gate is complete**, while **P3B
+correspondence-reuse sign-off stays unchecked** and its checkbox in `docs/ROADMAP.md`
+remains open. No B-Rep face count was independently measured for the private obround
+document in that round, and none is claimed here.

@@ -943,9 +943,10 @@ Delivered with the merge:
   `cylinderMaterialSide` instead of raw `TopoDS_Face` orientation, full-width abutment
   and a circular seam on the axis inside the moved Face's original plane. The obround
   with two holes reaches 8 Faces / 4 cylinders / 0 seams whether the holes are in the
-  extruded profile or added by a separate Cut. Gated by `stackedCylinderMergeSupported`
-  (`OCC_VERSION_HEX >= 0x070900`): OCCT 7.6.3 keeps the previous guarded normalization
-  because `ShapeUpgrade_UnifySameDomain::IntUnifyFaces` loops there. Manual DellJV
+  extruded profile or added by a separate Cut. Originally gated by `stackedCylinderMergeSupported`
+  (`OCC_VERSION_HEX >= 0x070900`) because `ShapeUpgrade_UnifySameDomain::IntUnifyFaces` loops on
+  OCCT 7.6.3; that gate was retired with the OCCT 7.9.3 minimum kernel policy below, so the merge
+  now runs on every supported kernel. Manual DellJV
   Fedora KDE acceptance **PASS** for newly constructed obround models; legacy `.odc`
   compatibility **not tested**.
 - [x] **Test-harness repairs.** The four Move Face failures recorded in
@@ -1026,8 +1027,10 @@ open wherever their full operation/geometry scope is not yet certified.
   repeated spline Face-pair Commons within correspondence invocations measured
   at 106–121 ms. Independent 3D material certificates must remain.
 - [ ] **P3B optimization and review:** scoped implementation and focused checks
-  completed; **automated sign-off evidence complete, physical sign-off pending** (see
-  the P3B sign-off acceptance record below). Each identical **ordered, oriented,
+  completed; **automated sign-off evidence complete, spline sign-off round still
+  pending** (see the P3B sign-off acceptance record below; the PR #88 physical round
+  covered the F2.9G.5A obround-document item but not the spline scenario families).
+  Each identical **ordered, oriented,
   trimmed Face pair** is evaluated once per correspondence invocation, retaining
   coverage, region, split/merge, ambiguity and error checks. The synthetic spline
   trace has 26 → 18 Booleans and 8 → 0 within-invocation repeats; observed preview
@@ -1393,7 +1396,7 @@ fractional and 200% scaling. SpaceNavigator, mixed-DPI multi-monitor (D3, still 
 screen), the opt-in `viewport-pixel-scaling-framebuffer` leg, the Windows `WNT_Window` path and macOS
 remain unvalidated, as do the remaining v0.5.7 gates listed above.
 
-### P3B correspondence-reuse sign-off acceptance (2026-12-01, automated evidence complete; manual round pending)
+### P3B correspondence-reuse sign-off acceptance (2026-12-01, automated evidence complete; sign-off round still pending)
 
 **What this step is.** Test, measurement and documentation only, on branch
 `test/v0.5.7-p3b-correspondence-signoff` from `origin/develop` `5ad48c6` plus the PR #86
@@ -1436,12 +1439,191 @@ once". The patch was reverted byte-for-byte and both legs re-run green before co
 Exact counts are pinned only for `OCC_VERSION_HEX >= 0x070900`; the contract assertions run
 on every version.
 
-**Not yet closed.** CI on OCCT 7.6.3 for this branch, and the physical round: the eight
-scenario families at 100% scaling, the principal no-hole spline Move Face scenario at 200%,
-three spline preview trials for informational latency, and the separate F2.9G.5A GUI
-regression with a temporary copy of the private `.odc` file. **P3B stays unchecked** until
-the maintainer completes that round. D3 mixed-DPI multi-monitor, SpaceNavigator, the opt-in
-framebuffer leg, Windows `WNT_Window` and macOS remain open.
+**Still pending after the PR #88 round (2026-12-04).** CI on OCCT 7.6.3 is no longer a
+gate: the approved kernel policy makes that kernel unsupported, and CI on the reference
+kernel is green (run `47224542217`, **186/186 PASS**). The maintainer's physical round
+covered the **F2.9G.5A obround-document GUI regression** item (three PASS on the
+maintainer's own document), but **P3B stays unchecked** because the round did not report
+the remaining sign-off items: the eight source-independence scenario families at 100%
+physical scaling, the principal no-hole spline Move Face scenario at 200% scaling, and
+the three spline preview trials for informational latency. D3 mixed-DPI multi-monitor,
+SpaceNavigator, the opt-in framebuffer leg, Windows `WNT_Window` and macOS remain open.
+
+### P3B.2.4 corrective implementation (2026-12-02, implemented and locally validated; physical acceptance completed 2026-12-04)
+
+**What this step is.** Corrective implementation of the five actions approved after the
+PR #87 P3B.2.4 Revolutions investigation, on branch
+`fix/v0.5.7-p3b24-source-independent-reconstruction` from `39702ce` (`origin/develop`
+`5ad48c6`). PR #87 `53eccb6` stays unmerged, no PR was created, and **P3B stays unchecked**:
+this record closes no acceptance gate, it only records that the reported defects have
+automated evidence of correction.
+
+**Root causes corrected.** (1) `BRepPrimAPI_MakeRevol` emits one planar cap with a
+left-handed `gp_Pln` frame, so the `Plane().Axis().Direction()` idiom returns the negation
+of the parametrisation normal `du x dv`; Move Face then read an inward material side and
+refused that cap. (2) A revolved wall can be two stacked cylindrical bands on one analytic
+carrier with antiparallel axes, and `ShapeUpgrade_UnifySameDomain` cannot merge them, so the
+unnecessary circumferential edge survived every later reconstruction. (3) `stackedCylindricalSeams`
+only released seams at the moved face's own axial height. (4) `restoreBooleanChange` overwrote
+the UUID that `announcePartCreated` had minted, so the Boolean result part persisted as
+`slot-%1`. (5) Booleans never touched `activePartId_`.
+
+**Shared mechanisms added** (`src/BRepReconstruction.h`/`.cpp`, no Revolve-specific path):
+`planarParametricNormal` (du x dv plus `TopAbs_REVERSED`), `planarMaterialSide` (occupancy
+cross-check through `BRepCertification::occupancy`, refuses when frame and occupancy disagree)
+and `canonicalizeCylindricalCarriers` (certified union-find of abutting bands on one
+`gp_Cylinder`, rebuilt band by band, sewn at 1e-7, `MakeSolid` + `OrientClosedSolid`, then the
+existing unifier; refuses and leaves the input untouched unless validSolid, single solid,
+manifold, 1e-6 deviation, 1e-8 area, `equivalent` and a strict face-count reduction all hold).
+Call sites corrected: `MoveFaceGeometry::planarReference`, `planPlanarSweep`,
+`preflightPlanarSpline`, `BRepInvariantExtrusion::normal`. The canonicalisation stage runs
+ungated in `normalize`; the `stackedCylinderSeams` release stays gated at
+`OCC_VERSION_HEX >= 0x070900`, and the 7.6.3 `IntUnifyFaces` hang gate still protects the
+unifier rather than the certified rebuild. Boolean identity and Active Part policy live in
+`src/BooleanOperations.cpp` and `CadViewport::booleanActivePartAfter`, on a separate track.
+
+**New regression legs** (`tests/MoveFaceTest.cpp`, `tests/SourceIndependenceTest.cpp`,
+`tests/BooleanOperationsTest.cpp`, registered in `CMakeLists.txt`):
+
+| Leg | Contract |
+| --- | --- |
+| `move-face-revolve-tube-source-independence` | Revolve-360 tube and Boolean-cut tube of identical dimensions: both planar caps, +10 and -10 mm, translated and rotated placements, material-side direction proven by occupancy, and a third revolve route whose premise is two 60 mm cylindrical bands and whose conclusion is one outer plus one inner band after Move Face. |
+| `move-face-planar-frame-handedness` | Right-handed and left-handed `gp_Pln` frames agree on one parametrisation normal and one certified material side, on inner and outer boundaries, with `paramNormalDotSupportAxis` recorded. |
+| `move-face-stacked-cylindrical-carrier` | Same-direction, opposite-direction and different-origin bands merge; seams outside the moved-face plane release; holes, multiple bands and the F2.9G.5 obround reach the expected continuous band count; different radii, non-collinear axes and disconnected bands stay refused. |
+| `boolean-operations` (extended) | Result part carries a non-empty persistent UUID that survives three Undo/Redo cycles and Save/Open, and the Active Part policy holds for consumed target, consumed tool, retained operand, unrelated bystander, no active part, refused and cancelled sessions. |
+
+**Local validation.** Full build 145/145 targets (202 s, exit 0) and complete local suite
+**188/188 PASS, 0 failed, 0 skipped** in **136.9 s** on OCCT 7.9.3 / Qt 6.11.2 under Xvfb
+(190 names register in `CMakeLists.txt`, 188 locally). Baseline proof by restoring
+`git show HEAD:` copies of the changed sources and rebuilding: the revolutions matrix leg
+failed with 7 FAILs including the revolve cap refusal and "unnecessary stacked cylindrical
+band survives Move Face reconstruction", and `OpenDesignerBooleanOperationsTests` failed with
+"Boolean result has no persistent UUID"; both pass on the fixed tree. Tolerances stay at
+1e-6 / 1e-7 / 1e-8 / 1e-12, no assertion was weakened, and no seam is hidden by rendering,
+selection or display filtering.
+
+**Pending at the time of this record (2026-12-02).** CI on OCCT 7.6.3 had not run this
+branch, so the canonical carrier rebuild was unverified there and a 7.6.3 refusal would
+have had to be reported rather than hidden. The physical round was not done: Revolve tube
+both caps, Move Face +10 and -10 mm, the F2.9G.5 obround with two holes, removal of the
+circumferential edge, Boolean-created equivalents, Boolean Active Part, Undo/Redo,
+Save/Open, normal and HiDPI scaling, preview versus committed geometry.
+
+**Closed 2026-12-04.** The OCCT 7.9.3 minimum kernel policy made the 7.6.3 question
+out of scope rather than unresolved, and GitHub Actions on the reference kernel is green
+(run `47224542217`, **186/186 PASS**). The maintainer's physical round on the Fedora
+KDE/Wayland desktop at head `e71a543` reported **19/19 PASS** across exactly the items
+listed above, so **P3B.2.4 corrective physical acceptance is complete** — see the PR #88
+physical acceptance round below. **P3B stays unchecked**: its sign-off list has spline
+items that this round did not cover. D3 mixed-DPI multi-monitor, SpaceNavigator, the
+opt-in framebuffer leg, Windows `WNT_Window` and macOS remain open.
+
+### OCCT 7.9.3 minimum kernel policy (2026-12-03, implemented; validated on the reference kernel, physical acceptance 19/19 on 2026-12-04)
+
+**Decision (approved by the maintainer).** Open CASCADE Technology **7.9.3** is both the
+minimum supported and the pinned reference geometry kernel. Versions below 7.9.3 are
+unsupported and `CMakeLists.txt` refuses them with an actionable error; newer versions
+configure with a warning until they have been validated; OCCT 8.x is roadmap-only. C++20
+and Qt 6 remain unchanged. Full record: [kernel policy](OCCT_KERNEL_POLICY.md).
+
+**Consequences implemented on PR #88.**
+
+- [x] CMake dependency check: package metadata cross-checked against
+  `OCC_VERSION_COMPLETE` in `Standard_Version.hxx`, `FATAL_ERROR` below 7.9.3,
+  `WARNING` above 7.9.3.
+- [x] GitHub Actions builds OCCT 7.9.3 from the pinned upstream tag with a verified
+  source archive, caches the archive and the installed kernel, and fails if the built
+  binary links any `libTK*.so` outside the pinned prefix. Ubuntu's
+  `libocct-*-dev` (7.6.3) is no longer installed.
+- [x] Reproducible local reference environment: `ci/Containerfile` plus
+  `ci/local-ci.sh` (rootless Podman, separate build tree, private `.odc` files never
+  staged), documented in [local CI](LOCAL_CI.md).
+- [x] Obsolete kernel gates removed: `stackedCylinderMergeSupported` and
+  `canonicalCarrierMergeSupported` are gone, so the canonical cylindrical carrier
+  merge and the stacked-seam release run on every supported kernel, and the
+  version-split expectations in `tests/MoveFaceTest.cpp` and the split-retaining
+  refusal branch in `tests/SourceIndependenceTest.cpp` are now unconditional.
+- [x] Kept safety controls: `SetSafeInputMode(true)`, the pinned-edge policy, the
+  cylindrical-trim `allowValidSplits` guard, the scoping of `stackedCylinderSeams`
+  and every certification gate at 1e-6 / 1e-7 / 1e-8 / 1e-12.
+
+**Reporting rule.** The three PR #88 CI legs that failed on OCCT 7.6.3 are **out of the
+supported kernel scope**, not repaired. They must not be described as fixed, and no
+tolerance, assertion or mandatory test was changed to obtain green CI.
+
+**Kernel policy status.** The policy itself is **validated**: automated evidence on the
+reference kernel is complete in three environments (native Fedora **188/188**, the
+container reference **186/186**, GitHub Actions run `47224542217` **186/186**), and the
+maintainer's physical acceptance round on the Fedora KDE/Wayland desktop passed
+**19/19** on PR #88 head `e71a543` — see the PR #88 physical acceptance round below.
+The physical round also closed the P3B.2.4 corrective acceptance gate; P3B itself
+stays unchecked.
+
+### PR #88 physical acceptance round (2026-12-04, 19/19 PASS on Fedora KDE/Wayland)
+
+**What this round is.** The maintainer's physical acceptance of PR #88 head `e71a543`
+on the Fedora KDE/Wayland desktop, on the approved reference kernel OCCT 7.9.3. All
+**19** manual checks passed. The results are **maintainer-reported**: the session that
+recorded them ran no build, no CTest and no geometry measurement of its own, so these
+are acceptance observations, not measurements taken here.
+
+| Family | Checks | Result |
+| --- | ---: | ---: |
+| Revolve and Move Face | 6 | **6 PASS** |
+| Obround with two holes | 3 | **3 PASS** |
+| Boolean and Active Part | 6 | **6 PASS** |
+| User interface | 4 | **4 PASS** |
+| **Total** | **19** | **19 PASS, 0 FAIL, 0 SKIP** |
+
+**Revolve and Move Face — 6/6 PASS.** First end cap +10 mm; first end cap −10 mm;
+second end cap +10 mm; second end cap −10 mm; the unnecessary circumferential
+cylindrical edges disappeared; the translated and rotated Part behaved correctly. This
+is the physical counterpart of `move-face-revolve-tube-source-independence` and of the
+P3B.2.4 root causes (left-handed `gp_Pln` cap material side, stacked bands on one
+analytic carrier, over-scoped seam release).
+
+**Obround with two holes — 3/3 PASS.** Move Face +10 mm; the unnecessary cylindrical
+segmentation disappeared; both holes and the intended geometry were preserved. The
+maintainer's original problematic obround document now behaves correctly during physical
+testing. **Evidence boundary:** no independently measured B-Rep face count was recorded
+for that private document, so the claim is the observed behaviour — segmentation gone,
+holes intact — and **not** a numeric topology census. The synthetic repository fixture
+is still already canonical before Move Face (`docs/LOCAL_AI_PROGRESS.md` section 26),
+so a document-derived fixture would be needed to reproduce the eight-band state end
+to end.
+
+**Boolean and Active Part — 6/6 PASS.** Correct Boolean geometry; correct Active Part
+transfer; an unrelated Active Part remained active; Undo/Redo restored the Active Part;
+Delete Part behaved correctly; Save/Open behaved correctly. Physical counterpart of the
+extended `boolean-operations` UUID and Active Part coverage, of `active-part-sessions`
+and of `delete-part-sessions`.
+
+**User interface — 4/4 PASS.** Preview agreed with the committed geometry; Cancel left
+the model unchanged; normal 100% scaling; HiDPI 200% scaling.
+
+**Gates closed by this round.**
+
+- [x] **P3B.2.4 corrective physical acceptance — complete.** Every item of the physical
+  checklist recorded as pending in the P3B.2.4 record above was reported PASS.
+- [x] The **F2.9G.5A obround-document GUI regression** item of the P3B sign-off list,
+  covered by the three obround checks above on the maintainer's own document.
+- [x] Physical acceptance of the OCCT 7.9.3 reference kernel **for this environment**
+  (Fedora KDE/Wayland, 100% and 200% scaling).
+
+**Gates that stay open.** P3B correspondence-reuse sign-off remains **unchecked**: this
+round did not report the eight source-independence scenario families at 100% physical
+scaling, the principal no-hole spline Move Face scenario at 200% scaling, or the three
+spline preview trials for informational latency. Still open as well: D3 mixed-DPI
+multi-monitor, SpaceNavigator, the opt-in `viewport-pixel-scaling-framebuffer` leg, the
+Windows `WNT_Window` path and macOS, the functional Move/Rotate/Delete Face expansion
+list below, and the v0.5.7 release and packaging gates. PR #88 was **not merged** by
+this round and branch protection was not touched.
+
+**Automated validation on the same head** (recorded in earlier sections and re-read from
+GitHub): native Fedora **188/188 PASS**, local reference CI container **186/186 PASS**,
+GitHub Actions run `47224542217` **186/186 PASS** (`100% tests passed, 0 tests failed
+out of 186`, 1787.62 s). PR #88 after the documentation push: `state=OPEN`,
+`mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`.
 
 ### Functional expansion of Move / Rotate / Delete Face
 
@@ -1797,6 +1979,23 @@ new version/priority allocation explicitly (see scheduling boundaries above).
   library integration with Assemblies and Materials & Colors.
 - [ ] **Platform-independent Touch Mode** in Settings for desktop and future
   iPadOS/Android tablet targets; keep conventional desktop controls available.
+- [ ] **OCCT 8.x kernel evaluation**: after 7.9.3 is the settled reference, build and
+  run the full registered suite against 8.x in a dedicated branch, record the
+  reconstruction, certification and topology-count differences, and only then raise
+  the minimum/reference version. See the validation procedure in
+  [the kernel policy](OCCT_KERNEL_POLICY.md).
+- [ ] **Code Quality & Architecture Audit** — **the next planned development phase**,
+  approved to follow PR #88 (recorded 2026-12-04, not started). Scope: official
+  `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
+  separation and dependency review, static analysis (clang-tidy) and formatting
+  (clang-format) integrated as automated quality gates, function and file
+  **complexity measurement**, code-duplication assessment, and **controlled
+  behaviour-preserving refactoring** under the existing certification gates — every
+  refactor keeps the registered suite green and the 1e-6 / 1e-7 / 1e-8 / 1e-12
+  tolerances untouched, plus permanent code-review requirements for AI-assisted
+  development. `BRepReconstruction.cpp` now carries carrier recognition,
+  reconstruction and certification responsibilities that should be separated; record
+  it as audit input rather than refactoring it during a feature task.
 - [ ] **3D copilot/local AI** as a later, separately scoped milestone.
 
 ## Planned — Platform builds, packaging and tablet validation
@@ -1805,7 +2004,11 @@ Agreed targets (2026-11-11); these are planned deliverables, not certified build
 
 - [ ] Use shared CMake presets and pinned compatible Qt/OCCT dependencies for
   Linux x86_64, Windows x64 and macOS Apple Silicon ARM64 (local Mac M1).
-  Establish native build/test workflows and automated platform artifacts.
+  Establish native build/test workflows and automated platform artifacts. The
+  pinned kernel is OCCT 7.9.3 (see [the kernel policy](OCCT_KERNEL_POLICY.md)):
+  packages ship their own OCCT runtime, so the user's installed system OCCT must
+  not decide whether a packaged OpenDesigner runs, and OCCT's Public License
+  redistribution terms must be complied with.
 - [ ] Package Linux AppImage, Windows portable ZIP and macOS app/DMG with
   required libraries/plugins/resources. Select an older supported Linux build
   baseline and publish tested distro/graphics/runtime requirements; do not

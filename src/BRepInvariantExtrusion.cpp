@@ -31,8 +31,9 @@ bool closeVolume(double actual,double expected) {
         &&std::abs(actual-expected)<=1.e-8*std::max(1.,std::abs(expected));
 }
 gp_Dir normal(const TopoDS_Face& face) {
-    auto n=BRepAdaptor_Surface(face).Plane().Axis().Direction();
-    if(face.Orientation()==TopAbs_REVERSED) n.Reverse();return n;
+    // P3B.2.4: shared derivation. Plane().Axis() is the parametrisation normal
+    // only for right-handed support frames; du x dv is source-independent.
+    return BRepReconstruction::planarParametricNormal(face);
 }
 gp_Elips capEllipse(const TopologyIndex::Face& face) {
     if(face.support.surface.GetType()!=GeomAbs_Plane||face.wires.empty()||face.wires.size()>2)
