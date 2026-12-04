@@ -1,9 +1,9 @@
 # Code Quality & Architecture Audit — plan, methodology and acceptance criteria
 
 Status: **A1 complete (this document and `docs/CODING_STANDARDS.md`). A2 complete
-(`docs/ARCHITECTURE_AUDIT.md`). A3 complete (`docs/CODE_QUALITY_BASELINE.md`). A4 not
-started.**
-Phase A4 begins only on explicit maintainer approval.
+(`docs/ARCHITECTURE_AUDIT.md`). A3 complete (`docs/CODE_QUALITY_BASELINE.md`). A4 complete
+(`docs/REFACTORING_PLAN.md`). Implementation phases B0–B10 not started.**
+Phase B0 begins only on explicit maintainer approval of the A4 pull request.
 
 - Branch: `audit/v0.5.7-a1-coding-standards`, baseline `develop` @ `2198cc7` (PR #88 merged).
 - A2 branch: `audit/v0.5.7-a2-architecture-analysis`, baseline `develop` @ `b8d7a50` (PR #89
@@ -15,6 +15,9 @@ Phase A4 begins only on explicit maintainer approval.
 - A3 branch: `audit/v0.5.7-a3-static-analysis-baseline`, baseline `develop` @ `24ec77a`
   (PR #90 merged, A2). A3 is measurement-only: the committed diff is `docs/` only, and
   the three analysis build trees (`build-audit`, `build-san`, `build-cov`) are untracked.
+- A4 branch: `audit/v0.5.7-a4-prioritisation-plan`, baseline `develop` @ `ce756f4`
+  (PR #91 merged, A3). A4 is planning-only: the committed diff is `docs/` only, no build
+  and no test was executed in the A4 session, and no B-phase was started.
 - Tool states below were measured on the Fedora 45 host in the A1 session and re-measured
   in A3 where a recipe changed (see §4.4, §4.5 and section 9). Nothing was installed in
   any phase.
@@ -239,9 +242,11 @@ maintainer approves it.
 
 | Item | Detail |
 |---|---|
-| Deliverables | `docs/CODE_QUALITY_FINDINGS.md`: ranked findings with severity, blast radius, owning phase, and the exact test that guards each change |
+| Deliverables | `docs/CODE_QUALITY_FINDINGS.md` planned; **delivered as `docs/REFACTORING_PLAN.md`** (consolidated findings register, prioritisation, and the B0–B10 implementation roadmap). The delivered name is authoritative — see the Phase A4 record in section 10 |
 | Method | Rank A3 measurements against the thresholds in `docs/CODING_STANDARDS.md` section 11 |
 | Acceptance criteria | **A4.1** Each finding has: ID, file(s), measured metric, threshold, risk class, proposed change, guarding test. **A4.2** Findings are ranked by (risk to geometry semantics ↓, maintainability gain ↓). **A4.3** A "do not touch" list is explicit: certification gates, tolerances, kernel policy, OCCT naming. **A4.4** The documentation/licensing wording question raised in A1 is recorded for maintainer review. **A4.5** The roadmap names the concrete A5 work packages, each ≤ ~400 source lines, each independently revertable. |
+| Result | A4.1–A4.5 met: every carried finding keeps its ID and has a disposition, the ranking rule is stated in §4, the do-not-touch list is §4.1, A1-L1 is recorded as decision D9, and the roadmap is 11 packages B0–B10 each with scope, exclusions, guarding tests, risk class and rollback. Each package is bounded well under 400 production source lines except B8, which is deliberately split into E2/E4/E5/E3 sub-packages for that reason |
+| Gate | A4 is planning only: no production source, test, `CMakeLists.txt`, formatting, tidy fix or quality gate was changed, and no B-phase was started |
 
 ### A5 — Controlled Behaviour-Preserving Refactoring
 
@@ -301,6 +306,15 @@ maintainer approves it.
    **A3 status:** measured — 172 unique GCC diagnostics (129 tests / 40 `src/` / 3
    `tools/`) and 21 unique clang diagnostics in `src/`, **zero correctness-class**
    (A3-F008).
+8. **A3-F007's root cause is unknown, and A4 could not close it.** The focus failure
+   reproduces in four environments, but no candidate root cause was confirmed in A4 either:
+   the A4 session read the failing assertion and the surrounding environment-sensitive
+   assertions in `tests/CommandPanelPositionerTest.cpp`, and recorded an eight-candidate
+   discrimination matrix (C1–C8) in `docs/REFACTORING_PLAN.md` §5.2 with a decision rule
+   for separating product defect, harness defect and environment limit.
+   **A4 status:** open by design. A4 is a planning phase and ran no build or test, so
+   A3-F007 stays an open defect of unknown class and D3 stays open. B0 must resolve it
+   before any measurement-based claim about a later package is trustworthy.
 
 ## 8. Phase A2 record (2026-12-04)
 
@@ -391,5 +405,73 @@ or P3B change; no merge, no force-push, no branch-protection change. `git diff -
 committed. Untracked private documents were never read or staged, and `stash@{0}` was
 untouched.
 
-**Next step.** A4 (findings, priorities and refactoring roadmap) on explicit maintainer
-approval of the A3 pull request. A4 inputs are in `docs/CODE_QUALITY_BASELINE.md` §18.
+**Next step.** Superseded by section 10: A4 is delivered. B0 (reliable validation
+environment) begins on explicit maintainer approval of the A4 pull request.
+
+## 10. Phase A4 record (2026-12-04)
+
+**Branch** `audit/v0.5.7-a4-prioritisation-plan`, baseline `develop` @ `ce756f4` (PR #91,
+A3 merge). Deliverable: `docs/REFACTORING_PLAN.md` (935 lines, 19 sections, one Mermaid
+dependency graph). A4 is a planning phase: **no build and no CTest command was executed
+in the A4 session**, so every number quoted in the plan is cited from an A3 executed run
+and labelled as such.
+
+**A4.1 — consolidated register.** Every carried finding keeps its original ID and gains a
+disposition (`P0`, `P1`, `P2`, `P3`, `incr`, `mon`, `acc`, `inv`, `env`) plus evidence,
+affected files, correctness risk, maintainability impact, implementation complexity and
+required regression coverage. Nothing from A1, A2 or A3 was silently closed or corrected.
+
+**A4.2 — ranking rule.** Risk to geometry semantics descending, then maintainability gain,
+with validation reliability promoted above both because it gates the measurement of
+everything else. Consequence: A3-F007 is P0 and the `CadViewport` split is P3.
+
+**A4.3 — do-not-touch list.** Recorded as §4.1 of the plan: the 1e-6 / 1e-7 / 1e-8 / 1e-12
+tolerances and the `1.e-7`/`1.e-9` constants inside `canonicalizeCylindricalCarriers`, the
+certification gates, the OCCT 7.9.3 minimum and pinned reference with `SetSafeInputMode(true)`
+and the pinned-edge policy, OCCT and Qt naming, test assertions and PASS counts, the P3B
+requirements and D3, and the private `*.odc` documents.
+
+**A4.4 — A1-L1 licensing wording.** Recorded as maintainer decision D9 alongside the stale
+`AGENTS.md` HEAD line; the kernel policy itself is untouched.
+
+**A4.5 — work packages.** Eleven packages B0–B10, each with objective, scope, explicit
+exclusions, affected modules, dependencies, risk class, acceptance criteria, mandatory
+regression tests, rollback and expected benefit. Each is bounded well under 400 production
+source lines except B8, which is deliberately decomposed into sub-packages E2 → E4 → E5 →
+E3 for that reason.
+
+**Reframing carried into the plan.** A2-F001's "21 command-layer dependencies" is corrected
+by A3-F013 and the plan acts on the correction: 21 of 23 includers of `src/CadViewport.h`
+are out-of-class definition files, `src/MainWindow.cpp` is the only consumer, so B8 is a
+single-class split and any "decouple the command layer" programme is rejected on the
+evidence.
+
+**New A4 evidence (read, not inferred).** `BRepReconstruction::finishLocal` at
+`src/BRepReconstruction.cpp:206-247` with 10 parameters and 5 call sites
+(`src/CylindricalMoveGeometry.cpp:790/:961/:1016`, `src/BRepInvariantExtrusion.cpp:180`,
+`src/BRepReconstruction.cpp:640`); `closeCommandSession` at `src/CadViewport.cpp:480`
+dereferencing `commandSession_` at `:482`, `:485`, `:488` while all 5 call sites
+(`:440`, `:444`, `:450`, `:463`, `:477`) already sit inside an engagement test; 433
+textual `commandSession_` references across 22 `src/` files; 34 `friend struct …Test;`
+declarations in `src/CadViewport.h:220-253` with the 24 in `src/MainWindow.h` a verified
+subset; 80 `connect(` and 99 `addAction`/`setShortcut` inside `MainWindow::MainWindow`
+(`src/MainWindow.cpp:31`, 542 lines).
+
+**Decisions reserved for the maintainer** (plan §17): D1 A3-F007 route, D2 sanitizer
+environment of authority, D3 clang-format adoption, D4 friend-declaration policy, D5
+branch-coverage floor, D6 command-session failure policy, D7 how far the `CadViewport`
+split goes, D8 whether `PartStore` lands at all, D9 documentation/licence wording, D10
+whether the quality job blocks merges.
+
+**Compliance.** No `src/`, `tests/` or `CMakeLists.txt` file was modified; no formatting,
+refactoring, tidy fix, installation, tolerance, certification-gate, kernel-policy, version
+or P3B change; no merge, no force-push, no branch-protection change; no B-phase started.
+`git diff --name-only ce756f4..HEAD | grep -v '^docs/'` is empty. Untracked private
+documents (`blocks.odc`, `revolveFail.odc`) were never read or staged, and `stash@{0}`
+was untouched.
+
+**Limitations of the A4 plan** (plan §19): A3-F007's root cause is still unknown; no
+build or test was executed in A4; complexity numbers come from one instrument (libclang
+AST walk, no Lizard or cppcheck cross-check); coverage numbers are clang-specific and
+are not proof of geometric correctness; Windows and macOS are unmeasured; physical
+acceptance for B5, B7 and B8 cannot be pre-proven by measurement.

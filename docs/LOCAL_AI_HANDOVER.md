@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-04 | **Baseline:** `develop` `24ec77a` (PR #88 merged as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Code Quality & Architecture Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `audit/v0.5.7-a3-static-analysis-baseline` (Code Quality & Architecture Audit phase A3, measurement and documentation only; A1, A2 and A3 complete, A4 not started) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-04 | **Baseline:** `origin/develop` `ce756f4` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`; local `develop` is stale at `5ad48c6` — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `audit/v0.5.7-a4-prioritisation-plan` (Code Quality & Architecture Audit phase A4, planning and documentation only; A1–A4 complete, implementation packages **B0–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -24,7 +24,11 @@ OpenDesigner is an open-source cross-platform **history-independent, direct-mode
    `docs/CODE_QUALITY_BASELINE.md`: the measured complexity, duplication, warning,
    clang-tidy, formatting-drift, sanitizer and coverage baseline, the coupling
    classification, and the stable finding IDs A3-F001…A3-F020 with hypotheses
-   A3-H001…A3-H005. Read all four before proposing any refactoring.
+   A3-H001…A3-H005. The A4 output is `docs/REFACTORING_PLAN.md`: the consolidated findings
+   register with dispositions, the P0–P3 prioritisation, the permanent quality-gate tiers,
+   the reproducible measurement mechanism, the behaviour-preserving geometry designs and
+   the implementation packages B0–B10 with acceptance criteria and rollback strategies.
+   Read all five before proposing any refactoring.
 4. `docs/SHARED_BREP_RECONSTRUCTION.md` — the v0.5.7 shared B-Rep architecture: module
    ownership, certification pipeline, provisional pipeline, F2.9G.5A seam rule.
 5. `CMakeLists.txt` — exact build targets, dependencies and test registration.
@@ -217,10 +221,12 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 
 ## 12. Immediate next investigation
 
-**As of 2026-12-04 the next step is A4 — Findings, Priorities and Refactoring Roadmap**, on
-maintainer approval of the A3 pull request. A1 is merged (PR #89), A2 is merged (PR #90,
-`24ec77a`) and A3 is delivered on `audit/v0.5.7-a3-static-analysis-baseline` as
-`docs/CODE_QUALITY_BASELINE.md`. The measured baseline to carry into A4: 198 files, 2,084
+**As of 2026-12-04 the next step is implementation package B0 — Reliable Validation Environment**, on
+maintainer approval of the A4 pull request. A1 is merged (PR #89), A2 is merged (PR #90,
+`24ec77a`) and A3 is merged (PR #91 as `ce756f4`); A4 is delivered on
+`audit/v0.5.7-a4-prioritisation-plan` as `docs/REFACTORING_PLAN.md`, whose implementation
+packages **B0–B10** sit inside audit phases A5 (B0–B9) and A6 (B10). The measured baseline to
+carry into B1: 198 files, 2,084
 functions (954 production, 1,130 test), 251 classes; production median 9 lines / CCN 3 /
 depth 2, with a tail of **47 functions > 80 lines, 87 with CCN > 15, 105 with depth > 6,
 27 with > 5 parameters** and 3 files > 1,000 lines (`CadViewport.cpp` 3,437,
@@ -231,14 +237,20 @@ block — the named algorithm hotspots are structural echoes, not copy-paste. Wa
 unique findings, of which 8,262 are pure convention conflicts and the correctness-looking
 checks are OCCT false positives. Sanitizers: **188 registered, 186 passed, 0 ASan/UBSan
 reports** (A1-S1: the GCC link failure persists, Clang is the working route); the 2 failures
-reproduce without sanitizers and in the pre-existing `build/` tree (A3-F007, environmental).
+reproduce without sanitizers and in the pre-existing `build/` tree (A3-F007; the
+environmental classification is an inference, the root cause is unresolved and A4 §5.2 is the
+plan to discriminate it).
 Coverage: production `src/` **line 93.82 %, branch 77.63 %** — not proof of geometric
 correctness. A2-F001 is **reframed, not closed**: 21 of the 23 `CadViewport.h` includers are
 out-of-class member-definition files, only `src/MainWindow.cpp` is a consumer, and the graph
-stays acyclic. A4 prioritises and proposes the permanent quality-gate policy; A5 is the first
-phase allowed to touch production sources, and only under the existing certification gates.
-Nothing outside `docs/` changes until A5. The paragraphs below are the older history, kept
-for context.
+stays acyclic. A4 has delivered that prioritisation in `docs/REFACTORING_PLAN.md`: P0 the
+validation environment (B0), P1 the incremental no-new-regressions gate tiers plus a committed
+metric baseline (B1), P2 the command-session invariants and the four geometry readability
+designs (B2–B6), P3 `MainWindow` construction and the `CadViewport` ladder (B7–B8), B9 the
+test architecture, B10 the final measurement. B1 is the first package authorised to touch
+`CMakeLists.txt` and B2 the first to touch production sources, each under the existing
+certification gates. Nothing outside `docs/` has changed so far. The paragraphs below are the
+older history, kept for context.
 
 `docs/LOCAL_AI_PROGRESS.md` is the current snapshot; read its last section first. As of 2026-11-29
 `origin/develop` HEAD is **`d1f8733`** — the maintainer's manual squash-merge of **PR #84**, the
@@ -425,3 +437,20 @@ three CI-gated legs, and any GUI or physical Fedora KDE/Wayland acceptance.
 commit `2b8f56d` - **19 PASS, 0 FAIL, 0 SKIP**, which closes B5 for that environment.
 **Still not executed:** the opt-in framebuffer leg, the three CI-gated legs, the F2.9G.5A GUI round,
 and any Windows, macOS, SpaceNavigator or mixed-DPI multi-monitor acceptance.
+**Executed in the 2026-12-04 audit A4 session:** `git fetch origin` and `git rev-parse
+origin/develop` (`ce756f4`), `gh pr view 91 --json state,mergedAt,mergeCommit` (`MERGED`,
+`2026-12-04T19:03:24Z`), `git checkout -b audit/v0.5.7-a4-prioritisation-plan ce756f4`, and
+read-only source inspection of `src/BRepReconstruction.cpp` (`finishLocal` at `:206-247`,
+10 parameters, 5 call sites), `src/CylindricalMoveGeometry.cpp` (`moveFeature` at `:70`,
+291 lines), `src/CadViewport.{h,cpp}` (`closeCommandSession` at `:480` with unguarded
+dereferences at `:482/:485/:488` against 5 guarded call sites; 34 `friend struct …Test;`
+declarations at `src/CadViewport.h:220-253`), `src/MainWindow.cpp` (`MainWindow::MainWindow`
+at `:31`, 542 lines, 80 `connect(`, 99 `addAction`/`setShortcut`) and
+`tests/CommandPanelPositionerTest.cpp` (the failing `numeric input did not acquire focus`
+assertion plus the three other environment-sensitive assertion families).
+**Not executed in that session:** no `cmake` configure, no build and no `ctest` command, so
+every complexity, duplication, warning, clang-tidy, coverage and sanitizer figure in
+`docs/REFACTORING_PLAN.md` is a re-citation of the A3 executed runs, not a new measurement,
+and no test result is claimed there. A4 also deliberately does **not** resolve A3-F007: its
+root cause stays unknown, and the plan's §5.2 matrix is the instrument for resolving it in
+package B0.
