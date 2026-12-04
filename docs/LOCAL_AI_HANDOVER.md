@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-04 | **Baseline:** `develop` `2198cc7` (PR #86 merged at `5ad48c6`, PR #87 squash-merged as `864531d`, **PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `audit/v0.5.7-a1-coding-standards` (Code Quality & Architecture Audit phase A1, documentation only) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-04 | **Baseline:** `develop` `b8d7a50` (PR #88 merged as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Code Quality & Architecture Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `audit/v0.5.7-a2-architecture-analysis` (Code Quality & Architecture Audit phase A2, read-only analysis, documentation only; A1 and A2 complete, A3 not started) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -17,8 +17,10 @@ OpenDesigner is an open-source cross-platform **history-independent, direct-mode
    checklist. Its two normative companions are `docs/CODING_STANDARDS.md` (coding
    conventions, the upstream-vs-project conflict table C1–C10, complexity and length
    thresholds) and `docs/CODE_QUALITY_AUDIT.md` (phases A1–A6 with acceptance criteria,
-   the reproducible measurement methodology and the measured tool inventory). Read both
-   before proposing any refactoring.
+   the reproducible measurement methodology and the measured tool inventory). The A2
+   output is `docs/ARCHITECTURE_AUDIT.md`: the layer model, module inventory, dependency
+   diagrams and the stable finding IDs A2-F001…A2-F019, hypotheses A2-H001…A2-H004,
+   risks R1…R7 and open questions Q1…Q7. Read all three before proposing any refactoring.
 4. `docs/SHARED_BREP_RECONSTRUCTION.md` — the v0.5.7 shared B-Rep architecture: module
    ownership, certification pipeline, provisional pipeline, F2.9G.5A seam rule.
 5. `CMakeLists.txt` — exact build targets, dependencies and test registration.
@@ -210,6 +212,21 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 10. At handoff, leave a clean or precisely described working tree, with no unsupported success claims.
 
 ## 12. Immediate next investigation
+
+**As of 2026-12-04 the next step is A3 — Static Analysis and Complexity Baseline**, on
+maintainer approval. A1 is merged (PR #89) and A2 is delivered on
+`audit/v0.5.7-a2-architecture-analysis` as `docs/ARCHITECTURE_AUDIT.md`. The confirmed
+architectural result to carry into A3: the layering in `AGENTS.md` is real and the `src/`
+include graph is acyclic (207 edges, no SCC larger than one), but **21 command-layer source
+files include `CadViewport.h`** (line numbers recorded in the audit document, finding A2-F003),
+so the boundary is a convention rather than a constraint. `CadViewport` is the single hub:
+943-line header, 76 public signatures, 325 method definitions across 22 translation units,
+in-degree 23, 34 `friend struct …Test` fixtures, and `src/CadViewport.cpp` itself 3,437 lines.
+The kernel layer is Qt-free (A2-F015), so the coupling sits in the command layer, not in the
+geometry algorithms. A3 measures complexity,
+duplication and memory safety; A4 prioritises; A5 refactors. Nothing outside `docs/` changes
+until A5. The paragraphs below are the older history, kept for context.
+
 `docs/LOCAL_AI_PROGRESS.md` is the current snapshot; read its last section first. As of 2026-11-29
 `origin/develop` HEAD is **`d1f8733`** — the maintainer's manual squash-merge of **PR #84**, the
 source-independence regression matrix (16 scenario legs: 8 standard + 8 HiDPI). The branch

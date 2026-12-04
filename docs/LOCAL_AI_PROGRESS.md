@@ -3280,3 +3280,93 @@ On maintainer approval, start **A2 — read-only architecture and source survey*
 `docs/CODE_QUALITY_AUDIT.md` section 5: classify all 110 `src/` files into one layer,
 build the include graph with the Python fallback, count geometry→UI edges (target zero),
 and tabulate the top 10 files by coupling and length. A2 changes no file outside `docs/`.
+
+## 30. Code Quality & Architecture Audit — Phase A2 (2026-12-04, read-only analysis, documentation only)
+
+### Snapshot
+
+- Worktree: `/home/Jeroen/OpenDesigner-develop` (git worktree of
+  `/home/Jeroen/OpenDesigner/.git/worktrees/OpenDesigner-develop`).
+- Branch: `audit/v0.5.7-a2-architecture-analysis`, baseline `b8d7a50` — the merge commit of
+  PR #89 (Phase A1), verified merged at `2026-12-04T11:53:00Z`.
+- Task start `2026-12-04T11:54:37.697Z`; end recorded in `docs/LOCAL_AI_TASK_TIMES.csv`.
+- Untracked private fixtures `blocks.odc` and `revolveFail.odc` were preserved untouched and
+  never staged.
+- Environment: Fedora 45, GCC 16.2.1, clang++ 23.1.6, CMake 4.3.0, Qt 6.11.2, OCCT 7.9.3.
+
+### Objective and status
+
+Deliver A2 — the read-only architecture and source survey — as `docs/ARCHITECTURE_AUDIT.md`,
+with the audit document, roadmap, progress, handover and task-time records updated. **Complete.**
+A3 was not started.
+
+### Root cause and technical decisions
+
+A2 had to answer whether the architecture principle in `AGENTS.md` — geometry-first, history-
+independent B-Rep editing with UI, commands, document model and kernel as separate layers — is
+actually realised in the source. It is, structurally: the module dependency graph is acyclic and
+there is one shared B-Rep engine rather than parallel implementations. The gap is enforcement:
+command-layer sources include the UI hub header directly, so the boundary is a convention rather than a
+constraint. That is recorded as the headline finding (21 command-layer source files include
+`CadViewport.h`, each with its line number, A2-F003) rather than as a refactoring decision,
+because prioritisation belongs to A4. The kernel layer itself is clean: no L1/L2 file includes a
+Qt widget header (A2-F015), so the coupling is concentrated in the command layer, not in the
+geometry algorithms.
+
+Findings are separated into confirmed (A2-F001…A2-F019, each traceable to a file, class or
+function), hypotheses (A2-H001…A2-H004, explicitly labelled), risks (R1…R7) and questions for
+A3/A4 (Q1…Q7). Strengths are numbered in the same series so a reader cannot mistake a strength
+for a defect. The A1 unresolved items (A1-W1 no `-Wall -Wextra` baseline, A1-S1 the Fedora
+`libasan.so.8.0.0` link failure, A1-L1 the OCCT licence wording, the CSV line-24 field-count
+defect, the stale `AGENTS.md` HEAD line) are carried forward verbatim, not silently corrected.
+
+### Files changed
+
+- `docs/ARCHITECTURE_AUDIT.md` — new. Executive summary, layer model, module inventory,
+  responsibility matrix, Mermaid dependency diagrams, ownership and lifecycle analysis
+  (Qt parent-child vs OCCT `TopoShape` handle semantics), strengths, weaknesses, per-file
+  deep dives on the five files named by the brief, local-AI maintainability assessment,
+  risks, open questions, A1 carry-forward table, A2.1–A2.6 compliance table.
+- `docs/CODE_QUALITY_AUDIT.md` — status line updated to "A1 complete … A2 complete"; A2 branch
+  and baseline recorded; section 8 "Phase A2 record" appended.
+- `docs/ROADMAP.md` — A2 checkbox marked, an A2 record section added, and the planned-phase
+  bullet updated from "not started" to "A1 merged as PR #89, A2 delivered, A3 not started".
+- `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_HANDOVER.md`, `docs/LOCAL_AI_TASK_TIMES.csv` —
+  handover, snapshot and one timed row.
+
+### Commands actually run
+
+- `git fetch origin && git rev-parse origin/develop` → `b8d7a50`;
+  `gh pr view 89 --json state,mergedAt,mergeCommit` → `MERGED`, `2026-12-04T11:53:00Z`,
+  `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b`.
+- `git checkout -b audit/v0.5.7-a2-architecture-analysis b8d7a50`.
+- Read-only survey: `find src -name '*.cpp' -o -name '*.h' | xargs wc -l`, `grep -n` include
+  scans for the `CadViewport.h` edge set (22 files, 21 of them outside the UI layer), `grep -c`
+  member-function counts, `CMakeLists.txt`
+  `add_test(` enumeration (189 calls / 190 names, matching `AGENTS.md`).
+- **No build and no CTest were run** — A2 is read-only by design. `build_seconds` and
+  `test_seconds` are `not measured`; no test is claimed to have passed in this session.
+- `git diff --name-only` after commit must list only `docs/` paths (verified post-commit).
+
+### Remaining problems and limitations
+
+- The 21 command-layer includes of `CadViewport.h` are counted, not yet classified by severity;
+  that is A3/A4 work.
+- `CadViewport` is the largest coupling surface: 943-line header, 76 public signatures, 325
+  method definitions across 22 translation units, in-degree 23, 34 friend test fixtures; `src/CadViewport.cpp`
+  itself is 3,437 lines. No split is proposed in A2 (hypothesis A2-H001 records the candidate
+  `PartStore` seam for A4 to decide).
+- Complexity, duplication and coverage numbers are still absent — A3 owns them.
+- The A1 tooling gaps persist: no `target_compile_options` warning baseline, and
+  `g++ -fsanitize=address` / `-fsanitize=undefined` fail to link on this Fedora host
+  (`ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`) while the `clang++` path works.
+- `docs/LOCAL_AI_TASK_TIMES.csv` line 24 still parses as 34 fields; the append-only rule
+  forbids rewriting it.
+
+### Next recommended step
+
+On maintainer approval, start **A3 — static analysis and complexity baseline** from
+`docs/CODE_QUALITY_AUDIT.md`: clang-tidy / clang-format / cppcheck availability probe, the
+complexity and duplication baseline, and the memory-safety pass, using the methodology already
+written into that document. A3 changes no file outside `docs/` and installs nothing without
+approval.
