@@ -116,8 +116,11 @@ OpenDesigner runs:
   bundle.
 - **iPadOS / Android** — a native OCCT integration is a future investigation,
   not currently supported.
-- Redistribution must comply with OCCT's licence (Open CASCADE Public License)
-  and carry the applicable notices; see
+- Redistribution must comply with the licence of the pinned kernel. The OCCT 7.9.3 source
+  archive carries `LICENSE_LGPL_21.txt`, and its own `dox/license.md` states that Open CASCADE
+  Technology is available under the GNU Lesser General Public License (LGPL) version 2.1 with an
+  additional exception; the older "Open CASCADE Public License" wording is not the licence of
+  this kernel. Carry the applicable notices and see
   <https://www.opencascade.com/content/licensing/> for the terms to reproduce.
 
 No installer, AppImage or mobile build is produced by this policy change; it
