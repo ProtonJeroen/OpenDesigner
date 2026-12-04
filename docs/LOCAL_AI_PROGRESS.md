@@ -3140,3 +3140,143 @@ readability and maintainability, architectural separation, static analysis,
 complexity measurement, controlled behaviour-preserving refactoring under the
 unchanged certification gates). Do not merge PR #88 as part of that phase, and do not
 close the P3B spline sign-off items without their own physical round.
+
+## 29. Code Quality & Architecture Audit — Phase A1 (2026-12-04, documentation only)
+
+### Snapshot
+
+- Worktree `/home/Jeroen/OpenDesigner-develop`, branch `audit/v0.5.7-a1-coding-standards`,
+  created from and tracking `origin/develop`.
+- Baseline: `origin/develop` moved `864531dfb58f…` → `2198cc794a27b6c42387a569548eae933eb7f388`
+  by `git fetch --prune origin`. PR #88 verified **MERGED** (`gh pr view 88 --json state,mergedAt,mergeCommitOid,baseRefName,changedFiles,additions,deletions`):
+  `state=MERGED`, `mergedAt=2026-12-04T09:39:51Z`, 28 files, +2842/−133.
+- Working tree at start: clean apart from untracked private documents `blocks.odc` and
+  `revolveFail.odc`, which stayed untracked and were never added to Git.
+- Task start `2026-12-04T09:41:51.340Z`.
+- **Scope honoured:** documentation only. No `src/`, no `tests/`, no `CMakeLists.txt`,
+  no tolerance, no certification gate, no test modification, no refactoring, no
+  formatting of existing sources, no software installed. **No build and no CTest command
+  was run in this session**, so `build_seconds` and `test_seconds` are `not measured`
+  and no test result is claimed here.
+
+### Objective and completion status
+
+Establish the audit's normative baseline: research the applicable official standards with
+authoritative references, express OpenDesigner's coding standards while preserving its
+established conventions, define the A1–A6 phase plan with measurable acceptance criteria,
+and probe the audit tool chain. **A1 is complete.** A2 was **not** started and requires
+explicit maintainer approval.
+
+### Root cause and technical decisions
+
+The audit exists because v0.5.7's shared B-Rep layer is now the substrate for v0.5.8, and
+three facts measured at the baseline make that risky without numbers:
+
+1. **No warning baseline.** `CMakeLists.txt` has zero `target_compile_options` calls, so
+   the project has never compiled with `-Wall -Wextra`. Recorded as finding **A1-W1**.
+2. **No complexity or length gate.** `src/CadViewport.cpp` is 3,437 lines and
+   `src/CadViewport.h` 943; `tests/MoveFaceTest.cpp` is 3,340. Nothing in the build
+   measures or bounds this.
+3. **Upstream style conflicts with the code base.** OCCT mandates 2-space indent,
+   dedicated-line braces, `theXxx`/`myXxx`/`aXxx` naming and `.cxx`/`.hxx` extensions;
+   Qt puts a function brace on the next line. OpenDesigner uses 4-space indent, attached
+   braces, Qt-style naming with trailing-underscore members, and `.cpp`/`.h`. Applying
+   either upstream configuration would reformat every file for zero behavioural gain, so
+   the standards document records the deviations explicitly (C1–C10) and proposes a
+   project-owned `.clang-format` that is **not** added to the repository in A1.
+
+Decision: the audit measures before it changes. A2 and A3 are read-only; A4 ranks; only
+A5 touches code, one revertable work package at a time, with the existing certification
+gates as the equivalence proof.
+
+### Measured facts recorded by A1 (all re-runnable)
+
+| Measurement | Value |
+| --- | --- |
+| `src/` inventory | 50 `.h`, 60 `.cpp`, 0 `.hpp`, 110 files, 24,898 lines |
+| `tests/` inventory | 106 files, 27,343 lines |
+| Indentation | 0 tabs; 19,542 leading-space runs are multiples of 4, 371 are not |
+| Braces | 0 files put a function's `{` on its own line (attached-brace convention) |
+| Headers | 50/50 use `#pragma once` |
+| Private members | 203 unique trailing-underscore members in `src/*.h` |
+| Qt | 2 `Q_OBJECT` classes, 215 `connect(` calls, 0 `slots:` sections |
+| Ownership | 245 `new`, 6 `delete`, 6 `unique_ptr`, 20 `shared_ptr`, 31 `make_shared`, 121 `TopoDS_Shape` by value, 37 `Handle(T)` |
+| Error handling | 163 `throw`, 190 `Standard_Failure`, 83 `std::runtime_error`, 16 `catch`, 179 `statusMessage` |
+| Not used at all | `noexcept`, `[[nodiscard]]`, `std::string_view`, `std::expected`, `QScopedPointer` |
+| CMake modernity | 0 global `link_libraries`/`include_directories`/`add_definitions`/`link_directories`/`file(GLOB)`; 49 `PRIVATE` + 11 `PUBLIC` `target_link_libraries`; 9 static libs; 50 test executables |
+| Line length | max 376; 7,334 lines over 80 columns; 2,146 over 120 |
+
+### Tool inventory (measured, nothing installed)
+
+| State | Tools |
+| --- | --- |
+| Present | `clang-tidy` 23.1.6, `clang-format` 23.1.6, `gcov` (GCC 16.2.1), `llvm-cov`, `llvm-profdata`, `python3` 3.15.2 with libclang and pycparser |
+| Missing | `cppcheck`, `lizard`, `doxygen`, `astyle`, `include-what-you-use`, `oclint`, `radon`, `gcovr`, `lcov`, `genhtml`, `ccache` |
+| Host | Fedora 45, GCC 16.2.1, clang++ 23.1.6, CMake 4.3.0, Ninja 1.13.2, Qt 6.11.2, OCCT 7.9.3 |
+
+**A1-S1 (load-bearing).** `g++ -fsanitize=address` and `-fsanitize=undefined` fail to
+link: `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0` (also `liblsan.so.0.0.0`);
+`/usr/lib64/libasan*` does not exist although
+`/usr/lib/gcc/x86_64-redhat-linux/16/libasan.so` and `libubsan.so` do. `clang++
+-fsanitize=address,undefined -g` compiles and the probe binary runs (rc=0). Local
+sanitizer work therefore uses clang++, or the Ubuntu 24.04 `ci/local-ci.sh` container.
+
+### Files changed and why
+
+- `docs/CODING_STANDARDS.md` — **new.** 15 sections: scope and precedence, sources
+  consulted (S1–S10), naming, file and class organisation, formatting, ownership and
+  RAII, const correctness, error handling, Qt signals and lifetime, OCCT shape
+  ownership, complexity thresholds, upstream-vs-project conflict table (C1–C10),
+  proposed `.clang-format`, AI-generated-code rules, and what A1 does not decide.
+- `docs/CODE_QUALITY_AUDIT.md` — **new.** Invariants I1–I9, measured tool inventory,
+  sanitizer finding, tool-free fallbacks, reproducible methodology (compile database,
+  metric definitions, sanitizer recipe, clang-tidy and clang-format diff-only recipes),
+  phases A1–A6 with per-phase acceptance criteria (A1.1–A6.6), measurement policy,
+  risks carried into A2.
+- `docs/ROADMAP.md` — new **Code Quality & Architecture Audit** section with the phase
+  checklist and the A1 record (sources, preserved conventions, findings A1-W1/A1-S1/A1-L1,
+  tool inventory, restrictions honoured).
+- `docs/LOCAL_AI_PROGRESS.md` — this section.
+- `docs/LOCAL_AI_HANDOVER.md` — snapshot corrected: PR #88 is merged, baseline `2198cc7`.
+- `docs/LOCAL_AI_TASK_TIMES.csv` — one appended measured row.
+
+### Verification commands executed in this session
+
+| Command | Result |
+| --- | --- |
+| `git fetch --prune origin` | `864531d..2198cc7 develop -> origin/develop` |
+| `gh pr view 88 --json state,mergedAt,mergeCommitOid,baseRefName,changedFiles,additions,deletions` | `MERGED`, `2026-12-04T09:39:51Z`, `2198cc794a27…`, `develop`, 28 files, +2842/−133 |
+| `git checkout -b audit/v0.5.7-a1-coding-standards 2198cc7` | branch created and checked out |
+| `git status --short --branch` | clean apart from `?? blocks.odc`, `?? revolveFail.odc` |
+| `command -v clang-tidy clang-format cppcheck lizard doxygen …` | inventory above |
+| `g++ -fsanitize=address …` / `clang++ -fsanitize=address,undefined …` | A1-S1 as recorded |
+| `git diff --name-only 2198cc7..HEAD` | must list only `docs/` paths — the A1.5 criterion |
+
+### Remaining problems and known limitations
+
+1. **A1-W1**: no `-Wall -Wextra` baseline exists; the true warning count is unmeasured.
+2. **A1-S1**: GCC sanitizers do not link on this host.
+3. **A1-L1**: upstream OCCT ships `LICENSE_LGPL_21.txt` + `OCCT_LGPL_EXCEPTION.txt`
+   ("LGPL 2.1 with an additional exception") while `docs/OCCT_KERNEL_POLICY.md` says
+   "Open CASCADE Public License". Recorded for maintainer review in A4; the kernel policy
+   itself was not touched.
+4. Thresholds in `docs/CODING_STANDARDS.md` section 11 are **proposals** until A3 measures
+   the actual distribution.
+5. `AGENTS.md` still states `develop` HEAD is `5ad48c6` (PR #86). That line is stale
+   relative to `2198cc7`; it was deliberately left alone in A1 to keep the diff
+   documentation-scoped. A2 or A4 should correct it with the maintainer's blessing.
+6. No build, no test, no GUI check was run in this session; nothing about runtime behaviour
+   is claimed.
+7. **Pre-existing CSV defect (A4 data-quality item).** `docs/LOCAL_AI_TASK_TIMES.csv` line
+   24, row `v0.5.7-b5-rotate-face-ci-green-and-delivery`, parses as **34 fields** instead of
+   10 because its `notes` field contains unquoted commas. The append-only rule forbids
+   rewriting existing rows, so it is left as-is and recorded here; a strict CSV reader
+   must not be used against this file until that row is corrected with the maintainer's
+   approval. The row appended by this task parses as exactly 10 fields.
+
+### Next recommended step
+
+On maintainer approval, start **A2 — read-only architecture and source survey** from
+`docs/CODE_QUALITY_AUDIT.md` section 5: classify all 110 `src/` files into one layer,
+build the include graph with the Python fallback, count geometry→UI edges (target zero),
+and tabulate the top 10 files by coupling and length. A2 changes no file outside `docs/`.

@@ -1674,6 +1674,95 @@ while the same Pull commits on OCCT >= 7.9.0.
 - [ ] User acceptance for Move/Rotate/Delete Face on that shape at 100%/200%
   scaling, across transforms, duplication and Save/Open.
 
+## Code Quality & Architecture Audit (in progress, unreleased)
+
+**Goal:** measure the v0.5.7 code base against explicit standards before v0.5.8 builds on
+it, then raise maintainability through behaviour-preserving changes only. The audit changes
+no geometry semantics: tolerances, certification gates, the OCCT 7.9.3 kernel policy and
+the outstanding P3B requirements are frozen for every phase.
+
+**Baseline for the audit:** `develop` @ `2198cc7` — PR #88 (P3B.2.4 corrective physical
+acceptance, 19/19 PASS) merged 2026-12-04T09:39:51Z. Branch
+`audit/v0.5.7-a1-coding-standards`.
+
+**Phase sequence and gates** — see `docs/CODE_QUALITY_AUDIT.md` for the acceptance criteria
+of each phase. A phase does not start until the previous phase's criteria are answered with
+evidence **and** the maintainer approves it.
+
+- [x] **A1 — Coding Standards and Audit Preparation** (this record).
+- [ ] **A2 — Read-only Architecture and Source Code Analysis.**
+- [ ] **A3 — Static Analysis and Complexity Baseline.**
+- [ ] **A4 — Findings, Priorities and Refactoring Roadmap.**
+- [ ] **A5 — Controlled Behaviour-Preserving Refactoring.**
+- [ ] **A6 — Regression Testing and Certification.**
+
+### A1 — Coding Standards and Audit Preparation (2026-12-04)
+
+**Deliverables.** `docs/CODING_STANDARDS.md` (naming, file and class organisation,
+formatting, ownership and RAII, const correctness, error handling, Qt signals and lifetime,
+OCCT shape ownership, UI/command/document/kernel separation, platform independence,
+testing, documentation, AI-generated-code rules) and `docs/CODE_QUALITY_AUDIT.md`
+(phases A1–A6, measurable acceptance criteria, reproducible methodology, tool inventory).
+
+**Upstream sources consulted.** ISO C++ (`isocpp.org/std/the-standard`); C++ Core
+Guidelines (P/I/C/E/F/T/CP rules, fetched and rule IDs verified from the page itself);
+OCCT official coding rules (`Open-Cascade-SAS/OCCT` `dox/contribution/coding_rules.md`,
+which marks its own mandatory rules explicitly); the OCCT repository `.clang-format`;
+Qt 6 "Qt Coding Style" and "Coding Conventions" (`wiki.qt.io`); Modern CMake
+(`cmake-buildsystem.7`, `target_link_libraries`, `cliutils.gitlab.io/modern-cmake`);
+Clang-Tidy check catalogue; Clang-Format style options; Clang AddressSanitizer,
+UndefinedBehaviorSanitizer and ThreadSanitizer documentation; cppcheck; Lizard
+(`github.com/terryyin/lizard`). Not cited because unreachable in this session:
+`modern-cmake.dev`, the Qt Quire guidelines (`contribute.qt-project.org/quide/*`, 404)
+and the GCC sanitizer manual pages (404).
+
+**Established conventions preserved.** 4-space indentation (19,542 of 19,579 leading-space
+runs are multiples of 4), zero tabs, attached braces on every construct (0 files put a
+function brace on its own line), `#pragma once` in all 50 headers, trailing-underscore
+private members (203 unique in `src/*.h`), module namespaces of free functions for the
+geometry layer, `statusMessage` as the diagnostic channel (179 occurrences), Qt 6
+function-pointer/lambda `connect` (215 calls, zero `slots:` sections), `TopoDS_Shape`
+by value (121) and `Handle(T)` (37), `QStringLiteral`, `std::optional` (117).
+
+**Recorded deviations from upstream (decision, not oversight).** OCCT naming
+(`theXxx`/`myXxx`/`aXxx`, `Package_ClassName`), OCCT `.cxx`/`.hxx` extensions, OCCT's
+2-space `BasedOnStyle: Microsoft` `.clang-format`, OCCT's dedicated-line braces, Qt's
+next-line function brace, Qt's `m_` prefix, and Core Guidelines' C++23 `std::expected`
+are **not** adopted; see the conflict table C1–C10 in `docs/CODING_STANDARDS.md`.
+
+**Findings recorded by A1.**
+
+- **A1-W1** — `CMakeLists.txt` contains **zero** `target_compile_options` calls: there is
+  no `-Wall -Wextra` baseline anywhere in the build. The true warning count is unmeasured
+  until A3.
+- **A1-S1** — GCC sanitizers do not link on the Fedora 45 host
+  (`ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`); `clang++ -fsanitize=address,undefined`
+  compiles and runs. Local sanitizer work uses clang++; the reproducible path is the
+  Ubuntu 24.04 `ci/local-ci.sh` container.
+- **A1-L1** — upstream OCCT ships `LICENSE_LGPL_21.txt` plus `OCCT_LGPL_EXCEPTION.txt`
+  while `docs/OCCT_KERNEL_POLICY.md` says "Open CASCADE Public License". Recorded as an
+  A4 documentation question for maintainer review; the kernel policy itself is unchanged.
+- Length outliers: `src/CadViewport.cpp` 3,437 lines, `tests/MoveFaceTest.cpp` 3,340,
+  `tests/SourceIndependenceTest.cpp` 1,734, `src/CylindricalMoveGeometry.cpp` 1,727,
+  `src/BRepReconstruction.cpp` 1,189. Line-length outliers: 7,334 lines over 80 columns,
+  2,146 over 120, maximum 376.
+
+**Tool inventory (measured, nothing installed).** Present: `clang-tidy` 23.1.6,
+`clang-format` 23.1.6, `gcov` (GCC 16.2.1), `llvm-cov`, `llvm-profdata`, `python3` 3.15.2
+with libclang and pycparser. Missing: `cppcheck`, `lizard`, `doxygen`, `astyle`,
+`include-what-you-use`, `oclint`, `radon`, `gcovr`, `lcov`, `genhtml`, `ccache`.
+Tool-free fallbacks for complexity, length, duplication and coupling are defined in
+`docs/CODE_QUALITY_AUDIT.md` so A2/A3 can run without new software.
+
+**Restrictions honoured in A1.** No source file, test, `CMakeLists.txt`, tolerance,
+certification gate or kernel policy was modified; no formatting was applied; no refactoring;
+no version increment; no merge; no force-push; no branch-protection change; no software
+installed; `blocks.odc` and `revolveFail.odc` remain untracked and untouched. No build and
+no CTest run was executed in this session — A1 is documentation-only, and `build_seconds`
+and `test_seconds` are recorded as `not measured`.
+
+**Next step.** A2 (read-only architecture and source survey) on maintainer approval.
+
 ## Planned — v0.5.8 Advanced Hole Editing
 
 **Goal:** recognize and independently edit holes from current solid

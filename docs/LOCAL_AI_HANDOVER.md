@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-04 | **Baseline:** `develop` `864531d` (PR #86 merged at `5ad48c6`, PR #87 squash-merged as `864531d`; v0.5.6 released, v0.5.7 merged but unreleased) | **Open PR:** #88 head `e71a543` on `fix/v0.5.7-p3b24-source-independent-reconstruction`, `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, **not merged** | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-04 | **Baseline:** `develop` `2198cc7` (PR #86 merged at `5ad48c6`, PR #87 squash-merged as `864531d`, **PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `audit/v0.5.7-a1-coding-standards` (Code Quality & Architecture Audit phase A1, documentation only) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -12,8 +12,13 @@ OpenDesigner is an open-source cross-platform **history-independent, direct-mode
 1. `AGENTS.md` and `CLAUDE.md` — standing rules, architecture principles, tolerance policy,
    build/test limits, reporting and mandatory timing rules. Keep the two in sync.
 2. `README.md` — present product scope and limitations.
-3. `docs/ROADMAP.md` — version status, the merged-state section for PR #79, and the open
-   v0.5.7/v0.5.8 acceptance gates.
+3. `docs/ROADMAP.md` — version status, the merged-state section for PR #79, the open
+   v0.5.7/v0.5.8 acceptance gates, and the **Code Quality & Architecture Audit** phase
+   checklist. Its two normative companions are `docs/CODING_STANDARDS.md` (coding
+   conventions, the upstream-vs-project conflict table C1–C10, complexity and length
+   thresholds) and `docs/CODE_QUALITY_AUDIT.md` (phases A1–A6 with acceptance criteria,
+   the reproducible measurement methodology and the measured tool inventory). Read both
+   before proposing any refactoring.
 4. `docs/SHARED_BREP_RECONSTRUCTION.md` — the v0.5.7 shared B-Rep architecture: module
    ownership, certification pipeline, provisional pipeline, F2.9G.5A seam rule.
 5. `CMakeLists.txt` — exact build targets, dependencies and test registration.
@@ -367,6 +372,16 @@ sixteen source-independence legs (**16/16 PASS**, 67.97 s) on OCCT 7.9.3 / Qt 6.
 physical acceptance results are **maintainer-reported** on Fedora KDE/Wayland at commit
 `e71a543`; they were not re-performed by the agent, and no B-Rep face count was measured for
 the maintainer's private obround document in any session.
+**Executed in the 2026-12-04 audit A1 session:** `git fetch --prune origin`
+(`864531d..2198cc7`), `gh pr view 88 --json state,mergedAt,mergeCommitOid,baseRefName,changedFiles,additions,deletions`
+(`MERGED`, `2026-12-04T09:39:51Z`, `2198cc794a27…`, `develop`, 28 files, +2842/−133),
+`git checkout -b audit/v0.5.7-a1-coding-standards 2198cc7`, the source-convention
+counts and the tool-availability probe recorded in `docs/CODE_QUALITY_AUDIT.md`, and a
+`g++` versus `clang++` sanitizer link probe (finding **A1-S1**: GCC sanitizers do not
+link on this Fedora host, clang++ sanitizers do). **Not executed in that session:**
+no build and no CTest command, so no test result is claimed there, and the
+complexity, duplication, warning, coverage and clang-tidy figures deliberately stay
+**unmeasured** until phase A3.
 **Reported by the maintainer, not re-executed here:** the physical Fedora KDE/Wayland round at GUI
 commit `2b8f56d` - **19 PASS, 0 FAIL, 0 SKIP**, which closes B5 for that environment.
 **Still not executed:** the opt-in framebuffer leg, the three CI-gated legs, the F2.9G.5A GUI round,
