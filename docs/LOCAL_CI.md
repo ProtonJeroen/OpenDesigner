@@ -72,6 +72,24 @@ The native suite registers 188 test names; CI runs 186 because
 (Boost.Multiprecision headers) and `move-face-box-shadow-observation`
 (`OPENDESIGNER_ENABLE_BOX_SHADOW`, default `OFF`) are gated out of the CI image.
 
+### Host versus container toolchain (measured 2026-12-05)
+
+| Component | Fedora host | Reference container |
+| --- | --- | --- |
+| CMake | 4.3.0 | 3.28.3 |
+| Ninja | 1.13.2 | 1.11.1 |
+| GCC | 16.2.1 | 13.3.0 |
+| Qt | 6.11.2 | 6.4.2 |
+| OCCT | 7.9.3, Fedora system package at `/usr/lib64` | 7.9.3 at `/opt/occt-7.9.3` |
+| Compositor | KDE/Wayland on `:0` | none |
+
+Both sides are on the pinned kernel **7.9.3**, so the geometry kernel is not a
+variable in the host/CI comparison; the toolchain rows and the compositor row are.
+The container is the pinned reference and the CI authority; the host is newer in
+every toolchain row, so a host-only pass is not proof for CI and a CI pass is not
+proof for the host desktop. The compositor row is the one that changes GUI
+behaviour: see the display-session note under the runner below.
+
 ## Host validation runner
 
 `ci/validation.sh` wraps the native, GUI and sanitizer routes so the display session

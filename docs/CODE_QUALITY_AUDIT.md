@@ -502,7 +502,7 @@ roadmap and handover documents.
 | C4 | 500 ms retry budget too short | focus probe under Xvfb | focus lands at retry iteration 1; the reproducible failure is earlier, at the anchor stage | **Refuted** |
 | C5 | Qt platform backend mismatch | `xcb` in both the passing and the failing configuration | outcome unchanged by backend | **Not the discriminator** |
 | C6 | DPI / scaling interaction | `-hidpi` leg with `QT_SCALE_FACTOR=2` under Xvfb | **PASS** | **Refuted** |
-| C7 | The legs never passed headlessly | GitHub Actions, Xvfb, run `47404799253` | **186/186 PASS** | **Refuted** |
+| C7 | The legs never passed headlessly | GitHub Actions, Xvfb, runs `47404799253` (pre-B0) and `47506424025` (this branch) | **186/186 PASS** | **Refuted** |
 | C3′ | Screen geometry (A3's hypothesis) | `1600x1200x24`, `1280x1024x24`, deliberately tiny `400x300x24` | **PASS** in all three | **Refuted** |
 | C8 | Product regression bisect | not run | the *same binary* passes on a dedicated display and fails against `DISPLAY=:0` | **Not needed** for the classification |
 
@@ -581,7 +581,7 @@ requiring maintainer physical acceptance.
 | Native GUI legs, repeated | `ci/validation.sh gui` ×10 | **10/10 both legs passed**, dedicated display `:100` |
 | Reference container, Qt 6.4.2 / OCCT 7.9.3 | `ci/local-ci.sh test` (fixed PID-1 form) | **186/186 passed, 0 failed**, 1185.52 s, rc=0 (`/tmp/opendesigner-b0/container-full3.log`) |
 | Clang sanitizer build, `RelWithDebInfo`, `-fsanitize=address,undefined` | `ci/validation.sh sanitizer` | **184/188 passed, 4 Timeout** (B0-F004), 1951.84 s, rc=8; report counts in B0-F003 |
-| GitHub Actions | push of this branch | 186/186 green, run `47404799253` |
+| GitHub Actions, this branch | push of `a6c2126` (PR #93) | **186/186 passed, 0 failed**, `Total Test time (real) = 1718.26 s`, run `47506424025`, job `145631617978`: zero `***Timeout`/`***Failed` lines, `command-panel-positioning` 1.41 s and `command-panel-positioning-hidpi` 1.52 s, kernel line `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3`. The pre-B0 baseline run `47404799253` was also 186/186 |
 | Fedora GCC sanitizers | `-DCMAKE_CXX_FLAGS=-fsanitize=address` under GCC 16.2.1 | **not repaired**: `/usr/bin/ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`. No host package installed, no system-library symlink created (A1-S1 stays a documented host limitation with two supported routes) |
 
 **B0.4 — maintainer decisions D1–D10.** Recorded in `docs/REFACTORING_PLAN.md` and

@@ -282,7 +282,7 @@ The matrix was executed. Results, with the full record in `docs/CODE_QUALITY_AUD
 | C4 | 500 ms retry budget too short | **Refuted.** Focus lands at retry iteration 1 under Xvfb; the reproducible failure happens earlier, at `waitForInitialAnchor` |
 | C5 | Qt platform backend mismatch | **Not the discriminator.** `QT_QPA_PLATFORM=xcb` in both the passing and the failing configuration |
 | C6 | DPI/scaling interaction | **Refuted.** The `-hidpi` leg passes with `QT_SCALE_FACTOR=2` under Xvfb |
-| C7 | Never passed headlessly | **Refuted.** GitHub Actions (Xvfb) has been green, 186/186 |
+| C7 | Never passed headlessly | **Refuted.** GitHub Actions (Xvfb) has been green, 186/186, in the pre-B0 run `47404799253` and in this branch's run `47506424025`, where both command-panel legs pass |
 | C8 | Product regression bisect | **Not run**, and not needed for the classification: the *same binary* passes under a dedicated display and fails against `DISPLAY=:0`, so the outcome tracks the session, not the code |
 | C3′ | Screen geometry (A3's hypothesis) | **Refuted.** Passes at `1600x1200x24`, `1280x1024x24` and a deliberately tiny `400x300x24` |
 

@@ -2016,8 +2016,10 @@ acceptance.
 **Validation executed.** Native host `ci/validation.sh native`: **188/188 passed, 0 failed**,
 1534.56 s. `ci/validation.sh gui` ×10: **10/10 both legs passed**. Reference container
 `ci/local-ci.sh test`: **186/186 passed, 0 failed**, 1185.52 s, rc=0. Clang sanitizer
-`ci/validation.sh sanitizer`: **184/188 passed, 4 Timeout**, 1951.84 s, rc=8. GitHub Actions:
-186/186 green. Fedora GCC sanitizers: **not repaired**, `/usr/bin/ld.bfd: cannot find
+`ci/validation.sh sanitizer`: **184/188 passed, 4 Timeout**, 1951.84 s, rc=8. GitHub Actions
+for this branch: run `47506424025` (SHA `a6c2126`, PR #93) **completed with success — 186/186
+passed, 0 failed**, `Total Test time (real) = 1718.26 s`, with `command-panel-positioning`
+and `command-panel-positioning-hidpi` both passing on the CI Xvfb. Fedora GCC sanitizers: **not repaired**, `/usr/bin/ld.bfd: cannot find
 /usr/lib64/libasan.so.8.0.0`; no host package installed and no system-library symlink
 created, so A1-S1 stays a documented host limitation with two supported routes.
 

@@ -232,6 +232,10 @@ CTest `TIMEOUT` under sanitizers, and `ctest --timeout` cannot lower a registere
 OCCT's `NCollection_TListNode.hxx:52`, 140 LeakSanitizer reports in OCCT/Qt statics, **0
 AddressSanitizer errors**). B0-F005 — the command panel landing at (1179,485) instead of
 (946,90) on the KDE/Wayland desktop — stays open for maintainer physical acceptance.
+GitHub Actions for the B0 branch is now verified green: run `47506424025` (SHA `a6c2126`,
+PR #93) **completed with success — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1718.26
+s`**, with both command-panel legs passing on the CI Xvfb and OCCT reported from
+`/opt/occt-7.9.3`.
 The paragraph below is the pre-B0 state, kept for history; its sanitizer and A3-F007
 sentences are corrected in the two audit documents and must not be re-cited as current.
 
@@ -485,6 +489,10 @@ AddressSanitizer errors, 93 UBSan pairs, 140 LeakSanitizer reports totalling 1,2
 bytes** — which corrects A3's "0 sanitizer reports", a claim based on the console log.
 **Not executed in that session:** the Fedora GCC sanitizer route (still failing at
 `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`, no host package installed and no
-system-library symlink created), Windows and macOS, any physical KDE/Wayland acceptance,
-and GitHub Actions for the B0 branch, which had not been pushed when this snapshot was
-written.
+system-library symlink created), Windows and macOS, and any physical KDE/Wayland acceptance.
+GitHub Actions for the B0 branch had not been pushed when this snapshot was first written;
+it has since been verified: run `47506424025` (SHA `a6c2126`, PR #93) **completed with
+success — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1718.26 s`**, zero `***Timeout`
+or `***Failed` lines in the 300,280-byte job log, `command-panel-positioning` at 1.41 s
+and `command-panel-positioning-hidpi` at 1.52 s, kernel line
+`Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3`.

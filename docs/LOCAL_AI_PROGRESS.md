@@ -3757,3 +3757,31 @@ B0 is delivered as **PR #93** against `develop` (not merged). On maintainer appr
 pull request, start **B1 — incremental quality gates and the committed metric baseline**,
 whose first two inputs are the sanitizer decision from B0-F004 and a baseline for the 233
 sanitizer signatures. Do not start B2 or any geometry package before B1 is green.
+
+### 33.9 GitHub Actions result for the B0 branch (verified from the job log)
+
+| Run | SHA | Event | Outcome |
+| --- | --- | --- | --- |
+| `47506424025` | `a6c2126` | `pull_request` (PR #93) | **completed, success** — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1718.26 s`, wall clock 40m34s |
+| `47506957863` | `85c0392` | `pull_request` (PR #93) | in progress when this section was written; the `Build` step had already completed with ✓ |
+
+Evidence read from the log of job `145631617978` (run `47506424025`, 300,280 bytes, saved
+as `/tmp/opendesigner-b0/ci-47506424025.log`):
+
+- `-- Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3/lib/cmake/opencascade`
+  — CI used the pinned kernel, not the Ubuntu 24.04 `7.6.3` packages.
+- `Test #28: command-panel-positioning ... Passed 1.41 sec` and
+  `Test #29: command-panel-positioning-hidpi ... Passed 1.52 sec`.
+- `100% tests passed, 0 tests failed out of 186`; the log contains 186 `Passed` lines and
+  zero `***Timeout` or `***Failed` lines.
+- The Linux artifact uploaded successfully, so the post-CTest steps ran to completion.
+
+This is further evidence for discrimination-matrix leg **C7** ("the legs never passed
+headlessly"): GitHub Actions runs `xvfb-run -a` with no compositor and both command-panel
+legs pass, matching the local dedicated-Xvfb result. The CI environment is therefore not a
+separate variable in A3-F007, and A3's failure signature did not reach CI. Leg **C8**
+(product regression bisect) stays not run: the same binary passes on a dedicated display and
+fails against `DISPLAY=:0`, so the outcome tracks the session, not the code.
+
+A docs-only push re-triggers the same workflow; that run is evidence for the same tree plus
+documentation, not for additional code.
