@@ -240,7 +240,8 @@ property); and an authoritative reference-container sanitizer run, which the pro
 sanitizer claims must eventually rest on. Full sanitizer acceptance is **not** claimed.
 GitHub Actions for the delivered head SHA `084f45a` is run `47510774123`: **success — 186/186
 PASS, 0 FAIL, `Total Test time (real) = 1359.93 s`**, both command-panel legs passing on the
-CI Xvfb and OCCT reported from `/opt/occt-7.9.3`.
+CI Xvfb and OCCT reported from `/opt/occt-7.9.3`. The acceptance-record commit `4ce70a7` is
+covered by run `47540332998`: **success — 186/186 PASS, 0 FAIL, 1263.15 s**.
 The paragraph below is the pre-B0 state, kept for history; its sanitizer and A3-F007
 sentences are corrected in the two audit documents and must not be re-cited as current.
 

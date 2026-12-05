@@ -3864,9 +3864,12 @@ paragraph). `docs/LOCAL_AI_PROGRESS.md` (this section). `docs/LOCAL_AI_TASK_TIME
 
 **Remaining problems and known limitations.** The sanitizer carry-forward register below is
 open. D3 mixed-DPI multi-monitor, Windows and macOS remain unvalidated. PR #93 has no
-maintainer review decision recorded yet (`reviewDecision` empty). A docs-only push re-triggers
-the `linux` workflow; the run for the new SHA was not awaited in this session and is **not**
-claimed green.
+maintainer review decision recorded yet (`reviewDecision` empty). The docs-only push of this
+section's commit re-triggered the `linux` workflow: run `47540332998` for head `4ce70a7`
+**completed with success — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1263.15 s`**,
+`command-panel-positioning` 1.41 s and `command-panel-positioning-hidpi` 1.47 s, observed by
+`gh run watch` and `gh run view --log`. The run re-triggered by the commit that records that
+fact was not awaited and is not claimed green.
 
 **Exact next recommended development step.** Let the maintainer review and merge PR #93.
 Once merged, B1's first deliverable is the sanitizer carry-forward register in the order
