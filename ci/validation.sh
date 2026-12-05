@@ -26,6 +26,8 @@ build_dir="${OPENDESIGNER_VALIDATION_BUILD:-${repo_root}/build}"
 san_dir="${OPENDESIGNER_VALIDATION_SANITIZER_BUILD:-${repo_root}/build-san}"
 build_jobs="${OPENDESIGNER_VALIDATION_JOBS:-4}"
 ctest_jobs="${OPENDESIGNER_VALIDATION_CTEST_JOBS:-2}"
+container_timeout="${OPENDESIGNER_VALIDATION_CONTAINER_TIMEOUT:-5400}"
+container_name="${OPENDESIGNER_CI_CONTAINER_NAME:-opendesigner-ci}"
 screen_spec="${OPENDESIGNER_VALIDATION_SCREEN:-1280x1024x24 +extension GLX}"
 sanitizer_flags="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
 display_pid=''
@@ -99,6 +101,10 @@ run_ctest() {
     else
         ctest --test-dir "${tree}" -C Release --output-on-failure -j "${ctest_jobs}"
     fi
+    # --output-on-failure only echoes the output of failing tests. Sanitizer
+    # diagnostics from tests that still pass are only in this file, so point at
+    # it instead of concluding that a clean console means a clean run.
+    note "full per-test output: ${tree}/Testing/Temporary/LastTest.log"
 }
 
 diagnostics() {
@@ -117,6 +123,20 @@ diagnostics() {
     done
 }
 
+run_container() {
+    # `timeout N podman run` kills only the client: the container keeps running
+    # and holds its Xvfb, which is how stale 26-hour containers arise. Bound the
+    # run and stop the container by name when the bound is hit.
+    local status=0
+    timeout "${container_timeout}" "${ci_dir}/local-ci.sh" test || status=$?
+    if [ "${status}" -eq 124 ] || [ "${status}" -eq 137 ]; then
+        note "container run exceeded ${container_timeout}s; stopping container ${container_name}"
+        podman stop --time=5 "${container_name}" >/dev/null 2>&1 || true
+        return 1
+    fi
+    return "${status}"
+}
+
 action="${1:-diagnostics}"
 shift || true
 case "${action}" in
@@ -130,6 +150,6 @@ case "${action}" in
         export ASAN_OPTIONS=detect_leaks=1:halt_on_error=0:abort_on_error=0
         export UBSAN_OPTIONS=print_stacktrace=1
         run_ctest "${san_dir}" "$*" ;;
-    container) exec "${ci_dir}/local-ci.sh" test ;;
+    container) run_container ;;
     *) note "unknown action: ${action}"; exit 2 ;;
 esac

@@ -69,8 +69,16 @@ compile() {
 }
 
 run_tests() {
-    container xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
-        ctest --test-dir /build -C Release --output-on-failure -j "${ctest_jobs}"
+    # xvfb-run must not become the container's PID 1. Xvfb signals readiness with
+    # SIGUSR1 to its parent, and Podman does not deliver that signal to the
+    # container init process, so xvfb-run waits forever and CTest never starts.
+    # A bare `container xvfb-run ...` is exec'd into PID 1 and hangs, and so is
+    # `bash -c '<one command>'`, because bash exec's the last command of -c.
+    # The trailing `exit` forces bash to fork xvfb-run instead, keeping bash as
+    # PID 1.
+    container bash -c "xvfb-run -a -s '-screen 0 1280x1024x24 +extension GLX' \
+        ctest --test-dir /build -C Release --output-on-failure -j ${ctest_jobs}; \
+        status=\$?; echo 'ctest exit status: '\${status}; exit \${status}"
 }
 
 versions() {
