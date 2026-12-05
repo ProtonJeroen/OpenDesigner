@@ -3653,10 +3653,10 @@ green, because their acceptance criteria are measured against the B1 baseline.
 | Item | Value |
 | --- | --- |
 | Branch | `impl/v0.5.7-b0-validation-environment`, baseline `80a23e0` |
-| Commits | `0b3e1f1` host validation runner (`ci/validation.sh` + `docs/LOCAL_CI.md`), `430bb0f` D9 corrections (`AGENTS.md`, `CLAUDE.md`, `docs/OCCT_KERNEL_POLICY.md`), `daad98f` container PID-1 hang fix (`ci/local-ci.sh` + `ci/validation.sh`) |
+| Commits | `0b3e1f1` host validation runner (`ci/validation.sh` + `docs/LOCAL_CI.md`), `430bb0f` D9 corrections (`AGENTS.md`, `CLAUDE.md`, `docs/OCCT_KERNEL_POLICY.md`), `daad98f` container PID-1 hang fix (`ci/local-ci.sh` + `ci/validation.sh`), `a6c2126` B0 records (audit §11, baseline §9.4, plan §5.5, `docs/ROADMAP.md`, handover, this file, one CSV row), `85c0392` A3-F007 wording correction and the PR #93 reference, `66267b3` the verified GitHub Actions run for PR #93 plus the host-versus-container toolchain table in `docs/LOCAL_CI.md` |
 | Push state | pushed; **PR #93** opened against `develop` with `gh` 2.104.0 (not merged) |
 | `git diff --name-only 80a23e0..HEAD` | `AGENTS.md`, `CLAUDE.md`, `ci/local-ci.sh`, `ci/validation.sh`, `docs/LOCAL_CI.md`, `docs/OCCT_KERNEL_POLICY.md` — **no `src/`, no `tests/`, no `CMakeLists.txt`** |
-| Uncommitted at the time of writing | `docs/REFACTORING_PLAN.md`, `docs/CODE_QUALITY_AUDIT.md`, `docs/CODE_QUALITY_BASELINE.md`, `docs/ROADMAP.md`, this file, `docs/LOCAL_AI_HANDOVER.md`, `docs/LOCAL_AI_TASK_TIMES.csv` |
+| Working tree at delivery | clean apart from the two private untracked ODC files; every B0 documentation change is committed and pushed |
 | Preserved | `stash@{0}` (the PR #79 rotation-pivot investigation), the private untracked `blocks.odc` and `revolveFail.odc` (never read, never staged), all pre-existing build directories |
 
 ### 33.2 Task objective and completion status
@@ -3763,7 +3763,7 @@ sanitizer signatures. Do not start B2 or any geometry package before B1 is green
 | Run | SHA | Event | Outcome |
 | --- | --- | --- | --- |
 | `47506424025` | `a6c2126` | `pull_request` (PR #93) | **completed, success** — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1718.26 s`, wall clock 40m34s |
-| `47506957863` | `85c0392` | `pull_request` (PR #93) | in progress when this section was written; the `Build` step had already completed with ✓ |
+| `47506957863` | `85c0392` | `pull_request` (PR #93) | **completed, success** (40m49s wall); the run for the newest documentation-only SHA, `47510491983` (`66267b3`), was in progress when this section was finalised |
 
 Evidence read from the log of job `145631617978` (run `47506424025`, 300,280 bytes, saved
 as `/tmp/opendesigner-b0/ci-47506424025.log`):
