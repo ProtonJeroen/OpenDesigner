@@ -46,13 +46,20 @@ before-snapshot that Phase A5 must be measured against.
    false positives but point at a real implicit invariant, and 67
    `bugprone-std-exception-baseclass` hits that are **false positives against OCCT**
    (`Standard_Failure` does not derive from `std::exception`).
-7. **Sanitizers are now feasible and clean.** The Fedora GCC libasan link failure
-   (A1-S1) is worked around by the Clang route: an isolated `build-san` with
-   `-fsanitize=address,undefined` built in 816.6 s and ran **186 of 188 CTest tests
-   green with zero ASan, UBSan or LeakSanitizer reports**. The two failures
-   (`command-panel-positioning`, `command-panel-positioning-hidpi`) reproduce
-   identically in the unsanitised control build, so they are environmental, not
-   sanitizer-induced.
+7. **Sanitizers are feasible through Clang, and the run is not report-free.** The Fedora
+   GCC libasan link failure (A1-S1) is worked around by the Clang route: an isolated
+   `build-san` with `-fsanitize=address,undefined` built in 816.6 s. A3 reported
+   "zero ASan, UBSan or LeakSanitizer reports"; **that claim was under-evidenced and is
+   corrected in Phase B0** (`docs/CODE_QUALITY_AUDIT.md` §11, finding B0-F003): A3 grepped
+   only the console log, and `--output-on-failure` echoes failing tests only, so
+   diagnostics from the passing tests were never in the file. The B0 re-run, read from
+   `build-san/Testing/Temporary/LastTest.log`, finds **0 AddressSanitizer errors**,
+   **93 UndefinedBehaviorSanitizer pairs inside OCCT's own `libTKMesh`/`NCollection_TListNode`
+   path** and **140 LeakSanitizer reports dominated by process-lifetime OCCT singletons**.
+   The A3 test-outcome numbers stand: 186 of 188 green, and the two
+   `command-panel-positioning` failures reproduce identically in the unsanitised control
+   build, so they are not sanitizer-induced. B0 re-measured the suite as 184/188 with
+   four `***Timeout` legs caused by sanitizer CPU overhead (B0-F004), not by defects.
 8. **Coverage is high on lines and mediocre on branches.** Production `src/`:
    **93.82 % line, 77.63 % branch, 94.92 % function**. Branch coverage is the honest
    weak number: 4,406 of 19,698 production branches are never taken. Those are
@@ -750,7 +757,7 @@ with `ASAN_OPTIONS=detect_leaks=1:halt_on_error=0:abort_on_error=0` and
 | Tests registered | 188 |
 | Passed | **186** |
 | Failed | 2 — `29 command-panel-positioning`, `30 command-panel-positioning-hidpi`, both `numeric input did not acquire focus` |
-| ASan / UBSan / LeakSanitizer reports | **0** — zero matches for `AddressSanitizer`, `runtime error:`, `LeakSanitizer`, `ERROR: Leak`, `SUMMARY: .* error` |
+| ASan / UBSan / LeakSanitizer reports | **0 on the console log** — zero matches for `AddressSanitizer`, `runtime error:`, `LeakSanitizer`, `ERROR: Leak`, `SUMMARY: .* error`. **Corrected in B0 (finding B0-F003): the console log cannot contain them**, because `--output-on-failure` echoes failing tests only. See §9.4 |
 
 ### 9.3 Control experiments (why the two failures are not sanitizer-induced)
 
@@ -771,6 +778,42 @@ item still open on the roadmap. Recorded as A3-F007 and carried forward, not fix
 Clang, and the 186-test run is clean. This is the route A5 should use for
 regression certification; the GCC route should be fixed in CI only if the maintainer
 approves a toolchain change.
+
+### 9.4 B0 correction: the sanitizer run is not report-free
+
+A3.6's "clean" verdict was measured from the wrong artefact. `ctest --output-on-failure`
+attaches output only for tests that **fail**, so the 393-line console log A3 inspected
+contained no output from the 186 passing tests, and a grep over it could not have found a
+report. Phase B0 re-ran the same `build-san` tree with the same options under a dedicated
+Xvfb display (`ci/validation.sh sanitizer`) and read
+`build-san/Testing/Temporary/LastTest.log` (40,388 lines) instead:
+
+| Instrument | B0 measurement | Classification |
+|---|---|---|
+| `ERROR: AddressSanitizer:` | **0** | no use-after-free, buffer or container overflow reached by the suite |
+| UndefinedBehaviorSanitizer | **93 pairs / 93 tests**, all `NCollection_TListNode.hxx:52` — `downcast of misaligned address` + `member access within misaligned address` for `NCollection_TListNode<int>` | **third-party OCCT 7.9.3**: stack is `BRepMesh_DataStructureOfDelaun::cleanLink` → `NCollection_BaseList::PRemove` → `NCollection_TListNode<int>::delNode` inside `libTKMesh.so.7.9`; no OpenDesigner frame |
+| LeakSanitizer | **140 reports / 140 tests**, 1,233,270 bytes | dominated by process-lifetime singletons: 48 × `OpenGl_FrameBuffer::OpenGl_FrameBuffer` ← `OpenGl_View::OpenGl_View`; 42 × `TPrsStd_DriverTable::Get()` ← `XCAFApp_Application::XCAFApp_Application()` ← `src/NativeDocument.cpp:390`; several `QtSharedPointer::ExternalRefCountData::getAndRef` indirect leaks on signal paths |
+
+Two consequences for the audit programme. First, the sanitizer baseline is **not zero**, so
+any B1 "no new sanitizer findings" gate must first deduplicate and baseline these reports or
+scope the check to OpenDesigner frames. The measured counts are **93 UBSan report pairs and
+140 LeakSanitizer reports**; the sum **233 is a count of report groups, not 233 unique defects
+and not 233 unique signatures** — no deduplication by stack or by test has been performed, and
+no suppression list was or may be introduced indiscriminately. Second, the absence of
+AddressSanitizer *errors* is the strong result: the geometry kernel survived 184 tests with
+no memory-error report.
+
+Scope of that claim: the run is the **Clang** build on the Fedora host. The Fedora GCC
+sanitizer link stays broken (`ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`) and the
+pinned reference container has **not** been run under sanitizers, so **full sanitizer
+acceptance is not claimed** and the authoritative reference-container sanitizer baseline is
+an open B1 item.
+
+B0 also measured a second effect A3 did not report: under sanitizers four cylindrical
+legs exceed their CTest `TIMEOUT` (184/188, four `***Timeout`, 1951.84 s total). Timed
+directly, `build-san/OpenDesignerCylindricalMoveTests` passes with rc=0 in **202 s**
+against a 120 s budget — 4.55 × its native 44.41 s. This is sanitizer CPU overhead
+(finding B0-F004), not a product or test defect, and no `TIMEOUT` property was changed.
 
 ---
 
@@ -1055,7 +1098,7 @@ Confirmed findings (measured in this session):
 | A3-F006 | The clang-format config C key `SpaceAroundOperators` does not exist in 23.1.6; the config is invalid and produced no measurement. |
 | A3-F007 | `command-panel-positioning` and `command-panel-positioning-hidpi` fail under `xvfb-run` with and without sanitizers (`numeric input did not acquire focus`). Pre-existing/environmental; carried forward, not fixed. |
 | A3-F008 | A1-W1 reconfirmed and quantified: no warning flags in `CMakeLists.txt`; 172 unique GCC + 21 unique clang diagnostics, **zero correctness-class**. |
-| A3-F009 | A1-S1 resolved for local work: the Clang sanitizer route builds and runs clean; the Fedora GCC libasan link failure persists and is untouched. |
+| A3-F009 | A1-S1 resolved for local work: the Clang sanitizer route builds and runs without an AddressSanitizer error; the Fedora GCC libasan link failure persists and is untouched. B0 corrected the report count: 93 UBSan pairs and 140 leak reports exist, all classified third-party or process-lifetime (see §9.4, finding B0-F003). |
 | A3-F010 | Verbatim duplication is 15 cross-file windows / 348 lines under the approved metric; 94 % is the friend block (`src/CadViewport.h` ↔ `src/MainWindow.h`) and test `#include` blocks. The named hotspots are structural echoes. |
 | A3-F011 | `certifyFillet` (`src/EdgeBlendFeatures.cpp:275-295`) and `certifyChamfer` (`:299-318`) are 8-parameter near-mirrors — the only genuine copy-paste candidate found. |
 | A3-F012 | `commandSession_` engagement is an implicit invariant across 23 TUs, evidenced by 166 `bugprone-unchecked-optional-access` findings. |
@@ -1102,7 +1145,7 @@ Numbering follows the criteria as written in `docs/CODE_QUALITY_AUDIT.md` §5, P
 | A3.2 The audit build configures and builds with `-Wall -Wextra` in a separate tree; the warning count is recorded, not silenced | **Met** | `build-audit` with `-Wall -Wextra -Wpedantic`, 903.6 s rc=0; 172 unique warnings recorded in §6.1. No suppression flag used, no `-Werror`. |
 | A3.3 clang-tidy runs with the proposed check list and per-check counts are recorded | **Met** | §7.1 command and counts, §7.2 all 40 fired checks with unique counts. |
 | A3.4 clang-format diff count per file is recorded; **zero** files are reformatted | **Met** | §8: 68,409 drift lines over 143 files with per-file figures for the four worst; no file written (verified in §17 — the committed diff is `docs/` only). |
-| A3.5 Sanitizer run is PASS with counts, or a documented blocker; the clang++ path must be attempted | **Met** | §9: clang++ path attempted and clean (186/188, 0 ASan/UBSan/Leak reports); the GCC libasan blocker stays documented as A1-S1. |
+| A3.5 Sanitizer run is PASS with counts, or a documented blocker; the clang++ path must be attempted | **Met, with a B0 correction** | §9: clang++ path attempted, 186/188 green. The "0 ASan/UBSan/Leak reports" count was measured from the console log, which cannot contain passing-test output; §9.4 replaces it with the LastTest.log measurement (0 ASan errors, 93 UBSan pairs, 140 leak reports). The GCC libasan blocker stays documented as A1-S1. |
 | A3.6 Coverage percentage of `src/` is reported with the tool used | **Met** | §10.2: `src/` line 93.82 %, branch 77.63 %, function 94.92 % by `llvm-cov` 23.1.6, with line/branch and production/test separated as the A3 brief additionally requires. |
 | A3.7 No existing test result changes: the tests that passed before A3 pass in the audit tree | **Met** | Both audit trees ran the full registered set: 188 registered, 186 passed, the same 2 failed. The 2 failures reproduce in the pre-existing `build/` tree (§9.3), so nothing that passed before A3 fails after it. |
 

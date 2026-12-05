@@ -270,6 +270,73 @@ Recommended steady state: **O1 locally, O2 in a separate CI quality job**, with 
 as "environment-specific host limitation, worked around by two supported routes" once O2 is
 demonstrated.
 
+### 5.5 B0 outcome (measured, 2026-12-05)
+
+The matrix was executed. Results, with the full record in `docs/CODE_QUALITY_AUDIT.md` §11:
+
+| # | Candidate | B0 result |
+|---|---|---|
+| C1 | No WM ⇒ `activateWindow()` no-op ⇒ no focus | **Refuted.** The legs pass under Xvfb (no WM) and fail on the KDE/Wayland desktop — the opposite polarity |
+| C2 | `Qt::Tool`+`FramelessWindowHint` unfocusable in X11 | **Refuted.** Focus lands on the production code path under a dedicated Xvfb display |
+| C3 | Focus stolen by another GUI client | **Refuted as the mechanism.** With a competing focused `QLineEdit` client on the same dedicated display the legs pass 3/3; the reproducible failure is anchor misplacement, not focus loss |
+| C4 | 500 ms retry budget too short | **Refuted.** Focus lands at retry iteration 1 under Xvfb; the reproducible failure happens earlier, at `waitForInitialAnchor` |
+| C5 | Qt platform backend mismatch | **Not the discriminator.** `QT_QPA_PLATFORM=xcb` in both the passing and the failing configuration |
+| C6 | DPI/scaling interaction | **Refuted.** The `-hidpi` leg passes with `QT_SCALE_FACTOR=2` under Xvfb |
+| C7 | Never passed headlessly | **Refuted.** GitHub Actions (Xvfb) has been green, 186/186, in the pre-B0 run `47404799253` and in this branch's run `47506424025`, where both command-panel legs pass |
+| C8 | Product regression bisect | **Not run**, and not needed for the classification: the *same binary* passes under a dedicated display and fails against `DISPLAY=:0`, so the outcome tracks the session, not the code |
+| C3′ | Screen geometry (A3's hypothesis) | **Refuted.** Passes at `1600x1200x24`, `1280x1024x24` and a deliberately tiny `400x300x24` |
+
+**Proven root cause.** The harness inherits whatever `DISPLAY` the invoking shell has. Against a
+live KDE/Wayland desktop the compositor repositions the frameless `Qt::Tool` panel and never
+reports it exposed, so `waitForInitialAnchor` fails with `panel frame=QRect(1179,485 202x110)`
+against `expected frame top-left=QPoint(946,90)`, `exposed=false`, `window state=WindowNoState`.
+Against a dedicated Xvfb display the same binary passes. Classification per §5.3: **harness
+defect** (the launch recipe does not pin the display session) compounded by an
+**environment-configuration defect** (`xvfb-run` without `-a` always takes `:99`, which may be
+occupied by another session's server).
+
+**Not established.** A3's exact message `numeric input did not acquire focus` did not reproduce
+in any configuration run in B0. It is therefore recorded as an unreproduced signature whose
+leading candidate — attachment to a display another session owns — remains a hypothesis, not a
+confirmed cause.
+
+**Separate product-side observation (closed for the tested desktop configuration, 2026-12-05).**
+On the Fedora KDE/Wayland desktop the command panel is placed at the wrong position and is
+never reported exposed **to the automated harness**. That signature stays recorded in
+`docs/CODE_QUALITY_AUDIT.md` §11 as diagnostic evidence for the display-pinning fix and is
+not rewritten. The maintainer's physical round on the same desktop passed **10/10** with no
+observations and no deviations, including initial panel positioning, resizing, maximisation,
+numeric focus, Enter/Escape, repeated execution and 100 %/200 % scaling, so finding **B0-F005**
+is closed for that configuration. B0 changed no production code, and the harness-versus-live
+compositor difference is not claimed to be a product defect.
+
+**Acceptance.** §5.2's route (a) is met: the legs pass in the reference container and in CI with a
+documented display configuration (`ci/validation.sh`, `docs/LOCAL_CI.md`). No test body was
+weakened, deleted or skipped, so route (b)'s test change was not needed. The maintainer's
+physical round (2026-12-05, PR #93 @ `084f45a`) closed B0-F005 at **10/10 PASS**, so **package
+B0 is accepted for delivery**. PR #93 stays open and unmerged, and the carry-forward items
+listed in `docs/CODE_QUALITY_AUDIT.md` §11 (container termination, sanitizer classification
+and timeouts, the unrepaired Fedora GCC link, no reference-container sanitizer run) stay open
+for B1.
+
+**A1-S1 (libasan).** O1 (Clang) and O2 (reference container) both re-verified in B0; the Fedora
+GCC link failure was reproduced and **not** repaired. A1-S1 is reclassified as an
+environment-specific host limitation with two supported routes, exactly as §5.4 anticipated.
+
+**Sanitizer measurement (B0, corrects A3).** The Clang suite under a dedicated display is
+**184/188 passed, 4 `***Timeout`, 1951.84 s, rc=8**. The four timeouts are cylindrical legs,
+not the command-panel legs: run directly, `build-san/OpenDesignerCylindricalMoveTests` passes
+with rc=0 in **202 s** against a 120 s CTest budget — 4.55 × its native 44.41 s — so sanitizer
+CPU overhead, not a defect, breaks the budget (finding B0-F004). A3's "0 sanitizer reports"
+was measured from a console log that `--output-on-failure` cannot fill for passing tests;
+reading `build-san/Testing/Temporary/LastTest.log` gives **0 AddressSanitizer errors, 93
+UndefinedBehaviorSanitizer pairs inside OCCT's own `libTKMesh` → `NCollection_TListNode`
+path, and 140 LeakSanitizer reports dominated by process-lifetime OCCT singletons**
+(`OpenGl_FrameBuffer`/`OpenGl_View`, `TPrsStd_DriverTable::Get()` via
+`XCAFApp_Application::GetApplication()` from `src/NativeDocument.cpp:390`). Consequence for
+B1: a sanitizer gate must baseline those signatures or restrict itself to OpenDesigner
+frames. Full record in `docs/CODE_QUALITY_BASELINE.md` §9.4 and finding B0-F003.
+
 ---
 
 ## 6. P1 — Permanent code-quality controls
@@ -783,6 +850,20 @@ package-level roadmap and the audit plan reserves A1–A6 for the audit phases t
 | **B9** | Test architecture and remaining maintainability | §12 friend policy, refusal-path coverage, fixture builders, scenario index, obround fixture | No coverage reduction, no generic assertion helpers | `tests/`, friend declarations | B2, B8 | Medium | Branch coverage rises to the agreed floor; PASS count rises, never falls | Per-test revert |
 | **B10** | Final measurement and architectural verification | Re-run §7 metrics, compare to the B1 baseline, record the programme's net effect, close the audit | No new changes | `docs/quality-baseline/`, audit docs | all | Low | Before/after table published; strengths (acyclic graph, Qt-free kernel) re-verified | n/a |
 
+### 14.1 Package status
+
+**B0 is delivered and accepted for delivery** (branch `impl/v0.5.7-b0-validation-environment`,
+PR #93 @ `084f45a`): A3-F007 root-caused and reclassified, A1-S1 reclassified with two supported
+sanitizer routes, `ci/validation.sh` committed, the D9 corrections landed, the full suites green
+in the native and reference-container environments, GitHub Actions green on the PR head, and the
+maintainer's physical round on the Fedora KDE/Wayland desktop **10/10 PASS** closing B0-F005.
+See §5.5 and `docs/CODE_QUALITY_AUDIT.md` §11. **B1–B10 remain unstarted.** PR #93 is not
+merged, and B1 must first take in the B0 carry-forward items: container termination and
+cleanup (B0-F002), deduplication and classification of the 93 UBSan report pairs and 140
+LeakSanitizer reports (B0-F003 — not 233 unique defects), the four sanitizer `TIMEOUT`
+overruns (B0-F004), the unrepaired Fedora GCC sanitizer link, and an authoritative
+reference-container sanitizer run.
+
 ### 14.2 Dependency graph
 
 ```mermaid
@@ -903,7 +984,7 @@ Expensive optional analyses (sanitizers, coverage, full tidy) run in the separat
 
 ## 18. Constraints preserved in A4
 
-C++17, Qt6, minimum and pinned OCCT 7.9.3, all existing geometric tolerances, certification
+C++20 (`CMAKE_CXX_STANDARD 20`), Qt6, minimum and pinned OCCT 7.9.3, all existing geometric tolerances, certification
 requirements, source-independent direct modelling, persistent Part identity, Undo/Redo semantics,
 active-Part behaviour, cross-platform goals and existing supported workflows are unchanged.
 
@@ -917,8 +998,10 @@ PR merges, branch-protection changes, or the start of any B-phase.
 
 ## 19. Limitations of this plan
 
-1. **A3-F007's root cause is unknown.** Every P0 statement here is a plan to discriminate, not
-   a finding. The D3 question stays open.
+1. **A3-F007's root cause was unknown when this plan was written.** Every P0 statement here is
+   a plan to discriminate, not a finding. The D3 question stays open. *(Resolved in B0 — see
+   §5.5: the failure is a harness/environment-configuration defect, not a product geometry
+   defect; the D3 question is narrowed but still open.)*
 2. **No build or test was executed in A4**, so no PASS/FAIL count in this document is claimed
    for this session; all counts are quoted from A3's executed runs.
 3. **Complexity numbers come from one instrument** (libclang AST walk). Lizard and cppcheck were

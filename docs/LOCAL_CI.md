@@ -72,6 +72,56 @@ The native suite registers 188 test names; CI runs 186 because
 (Boost.Multiprecision headers) and `move-face-box-shadow-observation`
 (`OPENDESIGNER_ENABLE_BOX_SHADOW`, default `OFF`) are gated out of the CI image.
 
+### Host versus container toolchain (measured 2026-12-05)
+
+| Component | Fedora host | Reference container |
+| --- | --- | --- |
+| CMake | 4.3.0 | 3.28.3 |
+| Ninja | 1.13.2 | 1.11.1 |
+| GCC | 16.2.1 | 13.3.0 |
+| Qt | 6.11.2 | 6.4.2 |
+| OCCT | 7.9.3, Fedora system package at `/usr/lib64` | 7.9.3 at `/opt/occt-7.9.3` |
+| Compositor | KDE/Wayland on `:0` | none |
+
+Both sides are on the pinned kernel **7.9.3**, so the geometry kernel is not a
+variable in the host/CI comparison; the toolchain rows and the compositor row are.
+The container is the pinned reference and the CI authority; the host is newer in
+every toolchain row, so a host-only pass is not proof for CI and a CI pass is not
+proof for the host desktop. The compositor row is the one that changes GUI
+behaviour: see the display-session note under the runner below.
+
+## Host validation runner
+
+`ci/validation.sh` wraps the native, GUI and sanitizer routes so the display session
+is never inherited from the developer's desktop:
+
+```bash
+ci/validation.sh diagnostics   # toolchain, kernel, display and build-tree state
+ci/validation.sh native        # build/ + full CTest
+ci/validation.sh gui           # targeted GUI legs (default: command-panel-positioning)
+ci/validation.sh sanitizer     # build-san/ with Clang ASan + UBSan + LeakSanitizer
+ci/validation.sh container     # delegates to ci/local-ci.sh test
+```
+
+Each test action starts its own `Xvfb` on a display number verified free in `:100-.199`
+and exports `DISPLAY`, `QT_QPA_PLATFORM=xcb` and `LIBGL_ALWAYS_SOFTWARE=1` itself, with
+the CI screen geometry `1280x1024x24 +extension GLX`. It refuses to run rather than
+attach to a display another session owns.
+
+Why this matters: `command-panel-positioning` and `command-panel-positioning-hidpi`
+assert native window placement and keyboard focus. Measured on the Fedora KDE host
+(`docs/CODE_QUALITY_AUDIT.md` B0 section): a dedicated Xvfb passes 28 of 28 runs under
+host Qt 6.11.2 and 3 of 3 under container Qt 6.4.2, GitHub Actions passes, while running
+the same binary against the live KDE/XWayland session fails 2 of 2 at
+`waitForInitialAnchor` — the compositor repositions the frameless `Qt::Tool` panel and
+Qt reports the window as never exposed. Plain `xvfb-run` without `-a` always takes
+`:99`, so a stale server on that number silently changes what the test attaches to.
+
+Sanitizers use Clang: `-fsanitize=address` under the host GCC 16.2.1 fails at link time
+with `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`. No host package is installed and
+no system library is symlinked; the reference container remains the authoritative CI
+sanitizer environment.
+
 ## Minimum dependency enforcement
 
 The CMake check can be probed without building OpenDesigner: a fake OCCT

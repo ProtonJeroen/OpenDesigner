@@ -3490,6 +3490,17 @@ not a coupling defect of the kind A2 suspected. Candidate extraction boundaries 
   candidate root cause was confirmed there either. A4 keeps A3-F007 open as a defect of
   unknown class and refuses the environmental label until a candidate in plan §5.2 (C1–C8)
   is confirmed; D3 stays open for the same reason.
+  **B0 resolution (2026-12-05):** the failure is reproducible and is a **test-harness
+  defect plus an environment-configuration defect**, not a product defect and not an
+  unexplained host difference. `waitForInitialAnchor` (`tests/CommandPanelTestHelpers.h:15`)
+  polls the panel's `frameGeometry()` against the viewport's global bounds with a 2000 ms
+  budget; on the host the frameless `Qt::Tool` panel is placed at
+  `QRect(1179,485 202x110)` with `exposed=false` and `window state=WindowNoState`, because
+  the harness inherited the invoking shell's `DISPLAY=:0` — a live KDE/Wayland compositor
+  that repositions the panel and never reports it exposed — while the reference CI container
+  has no compositor at all. Both legs pass 10/10 on a dedicated X11 display. The panel
+  misplacement itself stays open as **B0-F005** for maintainer physical acceptance.
+  Full evidence: `docs/CODE_QUALITY_AUDIT.md` §11.
 - Coverage is measured for lines and branches only; gcovr line coverage was not attempted
   (gcov is present but the clang profile route was used). Coverage is explicitly **not**
   evidence of geometric correctness.
@@ -3611,6 +3622,7 @@ and no B-phase was started.
 
 - **A3-F007's root cause is unknown.** Every P0 statement in the plan is a plan to
   discriminate, not a finding. D3 stays open.
+  **Resolved in B0** — see `docs/CODE_QUALITY_AUDIT.md` §11 and the §31 annotation above.
 - The plan's complexity and coverage numbers come from one instrument (libclang AST walk,
   clang coverage); Lizard and cppcheck were never installed, so no cross-check exists.
 - Windows and macOS are unmeasured, so the extraction plans assume no platform behaviour
@@ -3628,3 +3640,255 @@ against `command-panel-positioning`, decide the sanitizer environment of authori
 host route vs `ci/Containerfile`), and only then land B1 (the quality-gate tiers and the
 committed metric baseline). Do not start B2 or any geometry package before B0 and B1 are
 green, because their acceptance criteria are measured against the B1 baseline.
+
+## 33. Code Quality & Architecture Improvement — Package B0 (2026-12-05, validation environment; infrastructure and documentation only)
+
+**Snapshot:** 2026-12-05 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:**
+`impl/v0.5.7-b0-validation-environment` @ baseline `80a23e0` (`origin/develop` tip, the PR
+#92 merge; the stale local `develop` was deliberately not used) | **Audience:** Mistral Vibe
+| **Verified by execution in this session:** sections 33.1 and 33.5 below.
+
+### 33.1 Git and working-tree status (verified)
+
+| Item | Value |
+| --- | --- |
+| Branch | `impl/v0.5.7-b0-validation-environment`, baseline `80a23e0` |
+| Commits | `0b3e1f1` host validation runner (`ci/validation.sh` + `docs/LOCAL_CI.md`), `430bb0f` D9 corrections (`AGENTS.md`, `CLAUDE.md`, `docs/OCCT_KERNEL_POLICY.md`), `daad98f` container PID-1 hang fix (`ci/local-ci.sh` + `ci/validation.sh`), `a6c2126` B0 records (audit §11, baseline §9.4, plan §5.5, `docs/ROADMAP.md`, handover, this file, one CSV row), `85c0392` A3-F007 wording correction and the PR #93 reference, `66267b3` the verified GitHub Actions run for PR #93 plus the host-versus-container toolchain table in `docs/LOCAL_CI.md` |
+| Push state | pushed; **PR #93** opened against `develop` with `gh` 2.104.0 (not merged) |
+| `git diff --name-only 80a23e0..HEAD` | `AGENTS.md`, `CLAUDE.md`, `ci/local-ci.sh`, `ci/validation.sh`, `docs/LOCAL_CI.md`, `docs/OCCT_KERNEL_POLICY.md` — **no `src/`, no `tests/`, no `CMakeLists.txt`** |
+| Working tree at delivery | clean apart from the two private untracked ODC files; every B0 documentation change is committed and pushed |
+| Preserved | `stash@{0}` (the PR #79 rotation-pivot investigation), the private untracked `blocks.odc` and `revolveFail.odc` (never read, never staged), all pre-existing build directories |
+
+### 33.2 Task objective and completion status
+
+Establish a reliable, reproducible validation environment before any behaviour-preserving
+refactoring. **Complete for the parts that could be proven:** A3-F007 root-caused, the
+container test path repaired, a reproducible host validation runner landed, the sanitizer
+route measured end to end, D9 documentation corrections landed. **Open:** B0-F005 physical
+acceptance, the PR itself, and the sanitizer timeout policy that B1 must settle.
+
+### 33.3 Root cause and technical decisions (verified)
+
+- **A3-F007 — proven, two independent causes.** (1) The harness inherited the invoking
+  shell's `DISPLAY=:0`, a live KDE/Wayland desktop, instead of a dedicated display; and
+  `xvfb-run` without `-a` always takes `:99`, which that session may already occupy.
+  (2) Against that compositor the frameless `Qt::Tool` panel is repositioned and never
+  reported exposed, so the `waitForInitialAnchor` predicate in
+  `tests/CommandPanelTestHelpers.h:15` — `frameGeometry()` inside the viewport bounds with
+  12 px right and top offsets, 2000 ms budget — never holds:
+  `panel frame=QRect(1179,485 202x110)`, `exposed=false`, `window state=WindowNoState`.
+  The reference CI container has no compositor at all, which is why the same binary passes
+  there. Classification: **test-harness defect + environment-configuration defect**. C1/C2/C3/C4/C6/C7/C3′
+  refuted, C5 not the discriminator, C8 unnecessary. A3's message `numeric input did not
+  acquire focus` never reproduced.
+- **B0-F001 — the container test path was broken, not merely slow.** `ci/local-ci.sh test`
+  passed `xvfb-run` as the container's PID 1; Xvfb signals readiness with SIGUSR1 to its
+  parent, Podman never delivers that to the container init, so `xvfb-run` waited forever
+  and CTest never started. A/B proof in `opendesigner-ci-occt793:latest`: bare
+  `podman run <image> xvfb-run …` hangs, `podman run <image> bash -c 'xvfb-run …; exit'`
+  returns. `bash -c '<one command>'` is **not** a fix — bash exec's the last command of
+  `-c`, so the trailing `exit` in the fix is load-bearing.
+- **B0-F003 — A3's "0 sanitizer reports" was under-evidenced.** A3 read the console log;
+  the reports live in `build-san/Testing/Temporary/LastTest.log`.
+- **D6 applied as written:** no new exception type, no assertion added to the test harness;
+  the failing assertion was read, not changed. **D9 verified:** OCCT's licence is LGPL 2.1
+  with the Open CASCADE exception, read from `LICENSE_LGPL_21.txt` and `dox/license.md`
+  inside the pinned 7.9.3 archive.
+
+### 33.4 Files changed and why
+
+- `ci/validation.sh` — new host runner: `diagnostics`, `native`, `gui`, `sanitizer`,
+  `container`. Own Xvfb on the first display with no socket and no lock (never removes
+  foreign X11 locks), dedicated display for the GUI legs, container timeout
+  (`OPENDESIGNER_VALIDATION_CONTAINER_TIMEOUT`, default 5400 s) with
+  `podman stop --time=5` on rc 124/137, and it prints the `LastTest.log` path so
+  sanitizer evidence is findable.
+- `ci/local-ci.sh` — `run_tests()` now runs CTest inside `bash -c '…; exit ${status}'`.
+- `docs/LOCAL_CI.md` — documents the runner, the PID-1 rule, and the CMake 4.3.0 host vs
+  3.28.5 container difference.
+- `AGENTS.md`, `CLAUDE.md`, `docs/OCCT_KERNEL_POLICY.md` — D9: stale repository state
+  replaced with a pointer to `docs/ROADMAP.md`, volatile SHAs avoided, licence corrected.
+- `docs/CODE_QUALITY_AUDIT.md` §11, `docs/CODE_QUALITY_BASELINE.md` §9.4,
+  `docs/REFACTORING_PLAN.md` §5.5, `docs/ROADMAP.md` B0 record — findings and corrections.
+
+### 33.5 Commands actually run, with results
+
+| Command | Result |
+| --- | --- |
+| `ci/validation.sh native` | **188/188 PASS, 0 FAIL**, 1534.56 s |
+| `ci/validation.sh gui` ×10 | **10/10 both command-panel legs PASS** on display `:100` |
+| `ci/local-ci.sh test` (fixed form) | **186/186 PASS, 0 FAIL**, 1185.52 s, rc 0 |
+| `ci/validation.sh sanitizer` | **184/188 PASS, 4 `***Timeout`**, 1951.84 s, rc 8 |
+| `timeout 900 env <sanitizer env> xvfb-run … ./build-san/OpenDesignerCylindricalMoveTests` | **rc 0, "Cylindrical move geometry tests passed", 202 s** = 4.55 × the native 44.41 s |
+| `ctest --timeout 60` on `cylindrical-move-geometry` | still 120.23 s — `--timeout` does **not** override a test's `TIMEOUT` property |
+| Sanitizer evidence (`LastTest.log`, 40,388 lines) | **0 AddressSanitizer errors**, **93 UBSan pairs across 93 tests**, **140 LeakSanitizer reports across 140 tests, 1,233,270 bytes** |
+| Fedora GCC sanitizers | **not repaired** — `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`; no host package installed, no system-library symlink |
+| Not run in B0 | any production build with changed sources (none changed), Windows/macOS, physical KDE/Wayland acceptance |
+
+### 33.6 Remaining problems and known limitations
+
+- **B0-F005 open:** the panel misplacement on a KDE/Wayland desktop is a product-side
+  observation that needs maintainer physical acceptance; the harness fix does not claim it.
+- **B0-F004:** sanitizer CPU overhead (up to 4.55×) exceeds the CTest `TIMEOUT` properties
+  of four cylindrical legs. They are measurement artefacts, proven to pass outside CTest.
+  B1 must decide: raise the budget for sanitizer runs, or scope the sanitizer build.
+- **B0-F002 mitigated, not eliminated:** `timeout N podman run` kills the client only; the
+  container keeps running. Four stale containers (up to 26 h) were found and stopped.
+- The 93 UBSan pairs are in OCCT's own `NCollection_TListNode.hxx:52` inside
+  `BRepMesh_DataStructureOfDelaun::cleanLink` — no OpenDesigner frame. The 140 leak reports
+  are OCCT/Qt static and view-construction leaks reached from `src/NativeDocument.cpp:390`.
+  None is an OpenDesigner-owned defect, but they must be baselined before B1 can gate on
+  sanitizers.
+- GitHub Actions was green (186/186, run `47404799253`) for the pre-B0 baseline. The B0
+  branch is pushed; the Actions run for the B0 SHA is recorded in 33.9 below.
+
+### 33.7 Important findings a fresh session needs
+
+1. Never pass `xvfb-run` as the container's PID 1; wrap it in `bash -c '…; exit ${status}'`.
+2. Read sanitizer evidence from `Testing/Temporary/LastTest.log`, not the console log.
+3. `ctest --timeout` cannot lower a test's registered `TIMEOUT` property.
+4. The host runs Qt 6.11.2 and KDE/Wayland; the reference container runs Qt 6.4.2 with no
+   compositor. GUI-positioning assertions must state which of the two they assume.
+5. `timeout` around `podman run` does not stop the container — stop it explicitly.
+
+### 33.8 Next recommended step
+
+B0 is delivered as **PR #93** against `develop` (not merged). On maintainer approval of that
+pull request, start **B1 — incremental quality gates and the committed metric baseline**,
+whose first two inputs are the sanitizer decision from B0-F004 and a baseline for the 233
+sanitizer signatures. Do not start B2 or any geometry package before B1 is green.
+
+### 33.9 GitHub Actions result for the B0 branch (verified from the job log)
+
+| Run | SHA | Event | Outcome |
+| --- | --- | --- | --- |
+| `47506424025` | `a6c2126` | `pull_request` (PR #93) | **completed, success** — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1718.26 s`, wall clock 40m34s |
+| `47506957863` | `85c0392` | `pull_request` (PR #93) | **completed, success** (40m49s wall); the run for the newest documentation-only SHA, `47510491983` (`66267b3`), was in progress when this section was finalised |
+
+Evidence read from the log of job `145631617978` (run `47506424025`, 300,280 bytes, saved
+as `/tmp/opendesigner-b0/ci-47506424025.log`):
+
+- `-- Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3/lib/cmake/opencascade`
+  — CI used the pinned kernel, not the Ubuntu 24.04 `7.6.3` packages.
+- `Test #28: command-panel-positioning ... Passed 1.41 sec` and
+  `Test #29: command-panel-positioning-hidpi ... Passed 1.52 sec`.
+- `100% tests passed, 0 tests failed out of 186`; the log contains 186 `Passed` lines and
+  zero `***Timeout` or `***Failed` lines.
+- The Linux artifact uploaded successfully, so the post-CTest steps ran to completion.
+
+This is further evidence for discrimination-matrix leg **C7** ("the legs never passed
+headlessly"): GitHub Actions runs `xvfb-run -a` with no compositor and both command-panel
+legs pass, matching the local dedicated-Xvfb result. The CI environment is therefore not a
+separate variable in A3-F007, and A3's failure signature did not reach CI. Leg **C8**
+(product regression bisect) stays not run: the same binary passes on a dedicated display and
+fails against `DISPLAY=:0`, so the outcome tracks the session, not the code.
+
+A docs-only push re-triggers the same workflow; that run is evidence for the same tree plus
+documentation, not for additional code.
+
+## 34. Code Quality & Architecture Improvement — Package B0 final physical acceptance and delivery (2026-12-05, documentation and acceptance records only)
+
+**Snapshot date:** 2026-12-05. **Worktree:** `/home/Jeroen/OpenDesigner-develop`.
+**Branch:** `impl/v0.5.7-b0-validation-environment`. **Baseline commit at session start:**
+`084f45a16257c3af0e45ba21f2911fad2bb4ed9b`, equal to
+`origin/impl/v0.5.7-b0-validation-environment` (0 ahead / 0 behind). **Working tree at start:**
+clean apart from the two untracked private fixtures `blocks.odc` and `revolveFail.odc`, which
+were never read, copied, moved or committed; `stash@{0}` (pre-existing `test_broken.cpp` WIP)
+untouched. **Verified by execution in this session:** the git state, the PR state, the CI run
+list and the downloaded CI log for the delivered head SHA. **The ten manual checks were run by
+the maintainer, not by this agent**, and are recorded as maintainer-reported.
+
+**Task objective and completion status — complete.** The maintainer completed physical
+acceptance of PR #93 at commit `084f45a` on Fedora KDE/Wayland: **10/10 PASS, no observations,
+no deviations** (B0.01 initial command-panel positioning, B0.02 window resizing, B0.03 window
+maximisation, B0.04 automatic numeric-input focus, B0.05 direct numeric input, B0.06 Enter
+confirms, B0.07 Escape cancels, B0.08 repeated command execution, B0.09 100 % scaling, B0.10
+200 % scaling). This session recorded that acceptance, closed B0-F005's outstanding physical-
+acceptance requirement for the tested desktop configuration, marked package B0 accepted for
+delivery with an explicit carry-forward register, and updated the roadmap, audit plan, baseline
+document, progress handover and long-lived handover. No production code, regression test,
+CMake, tolerance or certification file was touched.
+
+**Root cause and technical decisions.**
+- B0-F005 was the only B0 finding with an open acceptance requirement. Its evidence was an
+  automated-harness signature: the panel landing at `QRect(1179,485 202x110)` instead of the
+  target `QPoint(946,90)`, `exposed=false`, `WindowNoState`. The maintainer's live desktop
+  round shows the product behaviour is correct, so the requirement is closed **for the tested
+  configuration** while the signature is preserved verbatim as diagnostic evidence for the
+  display-pinning design. The harness-versus-live-compositor difference is documented as an
+  environment difference, not asserted to be a product defect, and no code was changed to
+  "fix" it.
+- The phrase "233 sanitizer signatures" in `docs/CODE_QUALITY_BASELINE.md` §9.4 was inaccurate:
+  the run produced **93 UBSan report pairs and 140 LeakSanitizer reports**, classified from
+  stack evidence only, with **no deduplication performed**. It is now stated as report groups
+  and explicitly flagged as not 233 unique defects or 233 unique signatures.
+- Scope of the sanitizer evidence is now stated everywhere it is quoted: it comes from **one
+  Clang-on-Fedora suite** (`ci/validation.sh sanitizer`), because the Fedora GCC sanitizer
+  link failure (`ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`) is **unrepaired** and there
+  is **no reference-container sanitizer run**. Full sanitizer acceptance is not claimed.
+- Package B0 is marked **accepted for delivery**, not delivered-and-merged: PR #93 stays open,
+  `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, and B1 stays unauthorised.
+
+**Files changed (documentation only).** `docs/CODE_QUALITY_AUDIT.md` (status line; B0-F005
+closed-for-tested-config wording; new **B0.5** physical-acceptance block with the 10-check
+table; new **Carry-forward register for B1**; Limitations sentence; new CI row for run
+`47510774123`). `docs/REFACTORING_PLAN.md` (§5.5 product-side observation; §5.5 acceptance
+paragraph; §14.1 package status). `docs/CODE_QUALITY_BASELINE.md` (§9.4 signature-count
+correction and sanitizer-scope paragraph). `docs/ROADMAP.md` (A5 checkbox; B0-F005 wording;
+new physical-acceptance paragraph; rewritten **Next step** with the carry-forward list;
+planned-phase bullet). `docs/LOCAL_AI_HANDOVER.md` (snapshot line; §12 immediate-next
+paragraph). `docs/LOCAL_AI_PROGRESS.md` (this section). `docs/LOCAL_AI_TASK_TIMES.csv`
+(one appended row).
+
+**Commands executed in this session, with results.**
+- `git rev-parse --abbrev-ref HEAD`, `git rev-parse HEAD`, `git status --porcelain`,
+  `git rev-list --left-right --count origin/<branch>...HEAD` → branch
+  `impl/v0.5.7-b0-validation-environment`, HEAD `084f45a`, clean apart from the two
+  untracked `.odc` files, 0 ahead / 0 behind.
+- `gh pr view 93 --repo ProtonJeroen/OpenDesigner --json ...` → **OPEN**, not draft, base
+  `develop`, head `084f45a`, `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, 13 files,
+  +791/−27, `reviewDecision` empty.
+- `gh pr checks 93` → single check `linux` **pass** 31m49s.
+- `gh run list --branch impl/v0.5.7-b0-validation-environment` → all runs `success`,
+  newest `47510774123` for head `084f45a`.
+- `gh run view 47510774123 --repo ProtonJeroen/OpenDesigner --log > /tmp/pr93-ci-head.log`
+  → 186 `Passed` lines, zero `***Timeout` / `***Failed`, `100% tests passed, 0 tests failed
+  out of 186`, `Total Test time (real) = 1359.93 sec`, `command-panel-positioning` 1.43 s,
+  `command-panel-positioning-hidpi` 1.50 s, kernel line `Open CASCADE Technology 7.9.3
+  (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3`.
+- No build and no CTest run was executed in this session: the task is documentation and
+  acceptance records only, so `build_seconds` and `test_seconds` stay `not measured` in the
+  CSV row. Prior validation on record: native Fedora **188/188**, reference container
+  **186/186**, repeated command-panel **20/20**, GitHub Actions **186/186**, physical
+  acceptance **10/10**.
+
+**Remaining problems and known limitations.** The sanitizer carry-forward register below is
+open. D3 mixed-DPI multi-monitor, Windows and macOS remain unvalidated. PR #93 has no
+maintainer review decision recorded yet (`reviewDecision` empty). The docs-only push of this
+section's commit re-triggered the `linux` workflow: run `47540332998` for head `4ce70a7`
+**completed with success — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1263.15 s`**,
+`command-panel-positioning` 1.41 s and `command-panel-positioning-hidpi` 1.47 s, observed by
+`gh run watch` and `gh run view --log`. The run re-triggered by the commit that records that
+fact was not awaited and is not claimed green.
+
+**Exact next recommended development step.** Let the maintainer review and merge PR #93.
+Once merged, B1's first deliverable is the sanitizer carry-forward register in the order
+recorded below — container cleanup, then deduplicated report classification, then the four
+sanitizer timeouts, then an authoritative reference-container sanitizer run — before any
+production-code change.
+
+**Carry-forward register for B1 (do not close in B0).**
+- **B0-F002** — robust container termination and cleanup: an interrupted `ci/local-ci.sh`
+  run can leave an orphan container/process.
+- **B0-F003** — sanitizer findings and reproducible baseline classification: **93 UBSan
+  report pairs** and **140 LeakSanitizer reports** from one Clang-on-Fedora suite, classified
+  from stack evidence only, **not deduplicated**, therefore **not** 233 unique defects or
+  233 unique signatures.
+- **B0-F004** — four sanitizer-test `***Timeout` legs (measured 202 s against a 120 s budget,
+  4.55 × native); `ctest --timeout` cannot lower a registered `TIMEOUT` property.
+- **Fedora GCC sanitizer linker failure** — `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`,
+  unrepaired by design; the host runner uses Clang instead.
+- **Authoritative reference-container sanitizer validation** — not yet run; the project's
+  sanitizer claims must eventually rest on it.
+- No indiscriminate sanitizer suppression was added, and full sanitizer acceptance is not
+  claimed.

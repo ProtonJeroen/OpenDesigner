@@ -6,9 +6,26 @@ Open CASCADE (OCCT), inspired by CoCreate SolidDesigner / OneSpace Modeling.
 Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.md` on `develop`.
 
 ## Version status
-- `develop` HEAD is `5ad48c6`: PR #86 "feat(v0.5.7): pick Rotate Face axes from explicit geometric references", squash-merged manually by the maintainer on 2026-12-01. `CMakeLists.txt` declares project version `0.5.6`, which is the last released milestone number.
-- Complete and merged into `develop`: v0.5.0 (#70), v0.5.1 circular Fillets (#71), v0.5.2 conical Fillet & Chamfer (#72), v0.5.3 Workplane and reference foundation (#74), v0.5.4 Show/Hide Workplanes and Move Face by Points (#75), v0.5.5 Advanced Sketch Curves (#76), v0.5.6 Interactive Trim, Extend and Exact Overdraw (#78), then the v0.5.7 PRs #79-#86: shared B-Rep reconstruction and F2.9G.5A cylindrical seam unification (#79), documentation synchronisation (#80), rotation-pivot CI budget (#81), legacy `.odc` compatibility for F2.9G.5A (#82), one native-document schema predicate (#83), the source-independence regression matrix (#84), the D2 device-pixel viewport fix (#85), the B5 Rotate Face reference axis (#86).
-- v0.5.7 (in progress, unreleased): shared geometry-first B-Rep reconstruction foundation plus F2.9G.5A cylindrical seam unification. D2 and B5 are resolved on the validated Fedora KDE/Wayland environment; D3 (mixed-DPI multi-monitor) stays open. Its remaining acceptance and release gates stay open in `docs/ROADMAP.md`; merged infrastructure is not a v0.5.7 release.
+- `develop` carries the merged v0.5.0-v0.5.6 milestones (#70-#78), the v0.5.7 PRs #79-#88 and
+  Code Quality & Architecture Audit phases A1-A4 (#89-#92). `CMakeLists.txt` declares project
+  version `0.5.6`, which is the last released milestone number. Do not record `develop` HEAD
+  SHAs in this file: they change with every merge. Read them from `git log origin/develop` when
+  a task needs them.
+- Complete and merged into `develop`: v0.5.0 (#70), v0.5.1 circular Fillets (#71), v0.5.2 conical
+  Fillet & Chamfer (#72), v0.5.3 Workplane and reference foundation (#74), v0.5.4 Show/Hide
+  Workplanes and Move Face by Points (#75), v0.5.5 Advanced Sketch Curves (#76), v0.5.6 Interactive
+  Trim, Extend and Exact Overdraw (#78), then the v0.5.7 PRs #79-#88: shared B-Rep reconstruction
+  and F2.9G.5A cylindrical seam unification (#79), documentation synchronisation (#80), rotation-pivot
+  CI budget (#81), legacy `.odc` compatibility for F2.9G.5A (#82), one native-document schema
+  predicate (#83), the source-independence regression matrix (#84), the D2 device-pixel viewport
+  fix (#85), the B5 Rotate Face reference axis (#86), P3B correspondence-reuse acceptance evidence
+  (#87), the P3B.2.4 source-independent reconstruction, Boolean identity and Active Part policy
+  corrective work (#88), and audit phases A1-A4 (#89-#92).
+- v0.5.7 (in progress, unreleased): shared geometry-first B-Rep reconstruction foundation plus
+  F2.9G.5A cylindrical seam unification, and the Code Quality & Architecture Audit. D2 and B5 are
+  resolved on the validated Fedora KDE/Wayland environment; D3 (mixed-DPI multi-monitor) stays open.
+  The audit's implementation programme (package B0 and following) is in progress; merged infrastructure
+  is not a v0.5.7 release. Its remaining acceptance and release gates stay open in `docs/ROADMAP.md`.
 - v0.5.8 (planned): advanced Hole Editing. Later: Sweep with 3D spline paths, Loft, broader Align and Assemblies, packaging. Task-specific instructions come from the prompt of each session.
 
 ## Architecture principles (non-negotiable)
@@ -61,6 +78,11 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
 - Reproducible reference environment: `ci/Containerfile` + `ci/local-ci.sh`
   (rootless Podman, Ubuntu 24.04, Qt 6.4.2, OCCT 7.9.3). See `docs/LOCAL_CI.md`.
   Private `*.odc` files are excluded from the container by design.
+- Host validation runner: `ci/validation.sh` (`diagnostics`, `native`, `gui`, `sanitizer`,
+  `container`). It starts its own Xvfb on a verified-free display instead of inheriting the
+  developer's `DISPLAY`: the command-panel legs assert native window placement and keyboard
+  focus, which a live desktop compositor does not provide. Sanitizers use Clang because the
+  Fedora GCC `-fsanitize=address` runtime does not link on this host. See `docs/LOCAL_CI.md`.
 - `CMakeLists.txt` has 189 `add_test(` calls but 190 test names (the Fillet/Chamfer loop registers
   two; the source-independence matrix adds 16 scenario legs, 8 standard + 8 HiDPI; the D2 pixel-scaling
   group adds 9 always-registered legs plus the opt-in `viewport-pixel-scaling-framebuffer`; the B5
