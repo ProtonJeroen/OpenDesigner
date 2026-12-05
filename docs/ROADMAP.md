@@ -1694,8 +1694,8 @@ evidence **and** the maintainer approves it.
 - [x] **A3 — Static Analysis and Complexity Baseline** (this record).
 - [x] **A4 — Findings, Priorities and Refactoring Roadmap** (this record).
 - [ ] **A5 — Controlled Behaviour-Preserving Refactoring.** Work packages B0–B10 are
-  specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered** (see the B0 record below);
-  B1–B10 are not started and await maintainer approval of B0.
+  specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered and accepted for delivery**
+  (see the B0 record below; PR #93 open and unmerged); B1–B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
 
@@ -2009,9 +2009,13 @@ AddressSanitizer errors, 93 UBSan pairs inside OCCT's own `libTKMesh` →
 `NCollection_TListNode` path, and 140 LeakSanitizer reports dominated by process-lifetime
 OCCT singletons. B0-F004: under sanitizers four cylindrical legs exceed their CTest
 `TIMEOUT` (measured 202 s vs a 120 s budget, 4.55 × native) — overhead, not a defect.
-B0-F005 (**open**): on the Fedora KDE/Wayland desktop the command panel is placed wrongly
-and never reported exposed; user-visible, unchanged by B0, needs maintainer physical
-acceptance.
+B0-F005 (**closed for the tested desktop configuration, 2026-12-05**): on the Fedora
+KDE/Wayland desktop the command panel is placed wrongly and never reported exposed **to the
+automated harness**; that signature is preserved as diagnostic evidence for the display-pinning
+fix and is not rewritten. The maintainer's physical round on the same desktop passed **10/10**
+with no observations and no deviations, so the acceptance requirement is closed for that
+configuration; no production code was changed and the harness-versus-live-compositor difference
+is not claimed to be a product defect.
 
 **Validation executed.** Native host `ci/validation.sh native`: **188/188 passed, 0 failed**,
 1534.56 s. `ci/validation.sh gui` ×10: **10/10 both legs passed**. Reference container
@@ -2023,10 +2027,29 @@ and `command-panel-positioning-hidpi` both passing on the CI Xvfb. Fedora GCC sa
 /usr/lib64/libasan.so.8.0.0`; no host package installed and no system-library symlink
 created, so A1-S1 stays a documented host limitation with two supported routes.
 
-**Next step.** B1 — incremental quality gates and the reproducible metric baseline —
-begins only after the maintainer reviews B0. B1 must baseline the 233 sanitizer signatures
-or scope the sanitizer check to OpenDesigner frames (B0-F003), and must decide how sanitizer
-runs raise the CTest `TIMEOUT` budget (B0-F004).
+**Physical acceptance (2026-12-05, maintainer round on Fedora KDE/Wayland).** All ten manual
+checks passed with no observations and no deviations: B0.01 initial command-panel positioning,
+B0.02 window resizing, B0.03 window maximisation, B0.04 automatic numeric-input focus, B0.05
+direct numeric input, B0.06 Enter confirms the operation, B0.07 Escape cancels the operation,
+B0.08 repeated command execution, B0.09 100 % scaling, B0.10 200 % scaling. This is the
+maintainer's own desktop session rather than an agent run, and it is what closes B0-F005 for
+the tested configuration. GitHub Actions for the delivered head SHA `084f45a` is run
+`47510774123`: `linux` **success** in 31m49s, `100% tests passed, 0 tests failed out of 186`,
+`Total Test time (real) = 1359.93 sec`, `command-panel-positioning` 1.43 s and
+`command-panel-positioning-hidpi` 1.50 s, kernel line `Open CASCADE Technology 7.9.3 (minimum
+7.9.3, reference 7.9.3) from /opt/occt-7.9.3`.
+
+**Next step.** PR #93 stays open for maintainer review and merge; B1 is not authorised until
+then. B1's first deliverable is the sanitizer carry-forward register, not a code change:
+(a) robust container termination and cleanup so an interrupted run leaves no orphan process
+(B0-F002); (b) a reproducible classification of the sanitizer reports — 93 UBSan report pairs
+and 140 LeakSanitizer reports from one Clang-on-Fedora suite, grouped by first application
+frame and deduplicated — with the Fedora GCC `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`
+linker gap recorded as unrepaired (B0-F003); (c) the four `***Timeout` legs under the
+sanitizer build (B0-F004); (d) an authoritative reference-container sanitizer run, which is
+the environment the project's sanitizer claims must eventually rest on. None of these counts
+may be presented as 233 unique defects or 233 unique signatures without deduplication, and
+B0 does not claim full sanitizer acceptance.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
@@ -2341,8 +2364,8 @@ new version/priority allocation explicitly (see scheduling boundaries above).
 - [ ] **Code Quality & Architecture Audit** — **the next planned development phase**,
   approved to follow PR #88 (recorded 2026-12-04; A1 merged as PR #89, A2 merged as PR
   #90, A3 merged as PR #91, A4 delivered as the prioritisation plan, merged as PR #92;
-  implementation package **B0 is delivered as PR #93** and awaits maintainer review, B1–B10 are
-  not started). Scope: official
+  implementation package **B0 is delivered as PR #93, physically accepted 10/10 and accepted
+  for delivery but still unmerged**, B1–B10 are not started). Scope: official
   `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
   separation and dependency review, static analysis (clang-tidy) and formatting
   (clang-format) integrated as automated quality gates, function and file

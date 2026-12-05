@@ -795,9 +795,19 @@ Xvfb display (`ci/validation.sh sanitizer`) and read
 | LeakSanitizer | **140 reports / 140 tests**, 1,233,270 bytes | dominated by process-lifetime singletons: 48 × `OpenGl_FrameBuffer::OpenGl_FrameBuffer` ← `OpenGl_View::OpenGl_View`; 42 × `TPrsStd_DriverTable::Get()` ← `XCAFApp_Application::XCAFApp_Application()` ← `src/NativeDocument.cpp:390`; several `QtSharedPointer::ExternalRefCountData::getAndRef` indirect leaks on signal paths |
 
 Two consequences for the audit programme. First, the sanitizer baseline is **not zero**, so
-any B1 "no new sanitizer findings" gate must baseline these 233 signatures or scope the
-check to OpenDesigner frames. Second, the absence of AddressSanitizer *errors* is the
-strong result: the geometry kernel survived 184 tests with no memory-error report.
+any B1 "no new sanitizer findings" gate must first deduplicate and baseline these reports or
+scope the check to OpenDesigner frames. The measured counts are **93 UBSan report pairs and
+140 LeakSanitizer reports**; the sum **233 is a count of report groups, not 233 unique defects
+and not 233 unique signatures** — no deduplication by stack or by test has been performed, and
+no suppression list was or may be introduced indiscriminately. Second, the absence of
+AddressSanitizer *errors* is the strong result: the geometry kernel survived 184 tests with
+no memory-error report.
+
+Scope of that claim: the run is the **Clang** build on the Fedora host. The Fedora GCC
+sanitizer link stays broken (`ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`) and the
+pinned reference container has **not** been run under sanitizers, so **full sanitizer
+acceptance is not claimed** and the authoritative reference-container sanitizer baseline is
+an open B1 item.
 
 B0 also measured a second effect A3 did not report: under sanitizers four cylindrical
 legs exceed their CTest `TIMEOUT` (184/188, four `***Timeout`, 1951.84 s total). Timed

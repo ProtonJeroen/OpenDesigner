@@ -300,14 +300,24 @@ in any configuration run in B0. It is therefore recorded as an unreproduced sign
 leading candidate — attachment to a display another session owns — remains a hypothesis, not a
 confirmed cause.
 
-**Separate product-side observation (open, not fixed in B0).** On the Fedora KDE/Wayland desktop
-the command panel is placed at the wrong position and is never reported exposed. That is a real
-user-visible behaviour on a Wayland compositor and needs maintainer physical acceptance; B0
-changed no production code.
+**Separate product-side observation (closed for the tested desktop configuration, 2026-12-05).**
+On the Fedora KDE/Wayland desktop the command panel is placed at the wrong position and is
+never reported exposed **to the automated harness**. That signature stays recorded in
+`docs/CODE_QUALITY_AUDIT.md` §11 as diagnostic evidence for the display-pinning fix and is
+not rewritten. The maintainer's physical round on the same desktop passed **10/10** with no
+observations and no deviations, including initial panel positioning, resizing, maximisation,
+numeric focus, Enter/Escape, repeated execution and 100 %/200 % scaling, so finding **B0-F005**
+is closed for that configuration. B0 changed no production code, and the harness-versus-live
+compositor difference is not claimed to be a product defect.
 
 **Acceptance.** §5.2's route (a) is met: the legs pass in the reference container and in CI with a
 documented display configuration (`ci/validation.sh`, `docs/LOCAL_CI.md`). No test body was
-weakened, deleted or skipped, so route (b)'s test change was not needed.
+weakened, deleted or skipped, so route (b)'s test change was not needed. The maintainer's
+physical round (2026-12-05, PR #93 @ `084f45a`) closed B0-F005 at **10/10 PASS**, so **package
+B0 is accepted for delivery**. PR #93 stays open and unmerged, and the carry-forward items
+listed in `docs/CODE_QUALITY_AUDIT.md` §11 (container termination, sanitizer classification
+and timeouts, the unrepaired Fedora GCC link, no reference-container sanitizer run) stay open
+for B1.
 
 **A1-S1 (libasan).** O1 (Clang) and O2 (reference container) both re-verified in B0; the Fedora
 GCC link failure was reproduced and **not** repaired. A1-S1 is reclassified as an
@@ -842,11 +852,17 @@ package-level roadmap and the audit plan reserves A1–A6 for the audit phases t
 
 ### 14.1 Package status
 
-**B0 is delivered** (branch `impl/v0.5.7-b0-validation-environment`, PR #93): A3-F007 root-caused
-and reclassified, A1-S1 reclassified with two supported sanitizer routes, `ci/validation.sh`
-committed, the D9 corrections landed, and the full suites are green in the native and
-reference-container environments. See §5.5 and `docs/CODE_QUALITY_AUDIT.md` §11. **B1–B10
-remain unstarted and await maintainer approval of B0.**
+**B0 is delivered and accepted for delivery** (branch `impl/v0.5.7-b0-validation-environment`,
+PR #93 @ `084f45a`): A3-F007 root-caused and reclassified, A1-S1 reclassified with two supported
+sanitizer routes, `ci/validation.sh` committed, the D9 corrections landed, the full suites green
+in the native and reference-container environments, GitHub Actions green on the PR head, and the
+maintainer's physical round on the Fedora KDE/Wayland desktop **10/10 PASS** closing B0-F005.
+See §5.5 and `docs/CODE_QUALITY_AUDIT.md` §11. **B1–B10 remain unstarted.** PR #93 is not
+merged, and B1 must first take in the B0 carry-forward items: container termination and
+cleanup (B0-F002), deduplication and classification of the 93 UBSan report pairs and 140
+LeakSanitizer reports (B0-F003 — not 233 unique defects), the four sanitizer `TIMEOUT`
+overruns (B0-F004), the unrepaired Fedora GCC sanitizer link, and an authoritative
+reference-container sanitizer run.
 
 ### 14.2 Dependency graph
 

@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-05 | **Baseline:** `origin/develop` `80a23e0` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`; local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b0-validation-environment` @ `80a23e0` (implementation package **B0 — Reliable Validation Environment — delivered**, awaiting maintainer review; **B1–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-05 | **Baseline:** `origin/develop` `80a23e0` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`; local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b0-validation-environment` @ `084f45a` plus this session's B0 acceptance-record commit (implementation package **B0 — Reliable Validation Environment — delivered as PR #93, physically accepted 10/10 on Fedora KDE/Wayland and accepted for delivery; PR still open and unmerged**; **B1–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -221,21 +221,26 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 
 ## 12. Immediate next investigation
 
-**As of 2026-12-05 package B0 is delivered** on `impl/v0.5.7-b0-validation-environment`
-(`ci/validation.sh`, the `ci/local-ci.sh` PID-1 fix, the D9 documentation corrections, and
-the B0 records in `docs/CODE_QUALITY_AUDIT.md` §11 / `docs/CODE_QUALITY_BASELINE.md` §9.4).
-**The next step is package B1 — incremental quality gates and the committed metric baseline
-— and it is not authorised until the maintainer has reviewed B0.** Two B0 outputs feed B1
-directly: the sanitizer CPU-overhead decision (B0-F004 — four cylindrical legs exceed their
-CTest `TIMEOUT` under sanitizers, and `ctest --timeout` cannot lower a registered
-`TIMEOUT` property), and a baseline for the 233 sanitizer signatures (93 UBSan pairs in
-OCCT's `NCollection_TListNode.hxx:52`, 140 LeakSanitizer reports in OCCT/Qt statics, **0
-AddressSanitizer errors**). B0-F005 — the command panel landing at (1179,485) instead of
-(946,90) on the KDE/Wayland desktop — stays open for maintainer physical acceptance.
-GitHub Actions for the B0 branch is now verified green: run `47506424025` (SHA `a6c2126`,
-PR #93) **completed with success — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1718.26
-s`**, with both command-panel legs passing on the CI Xvfb and OCCT reported from
-`/opt/occt-7.9.3`.
+**As of 2026-12-05 package B0 is delivered and accepted for delivery** on
+`impl/v0.5.7-b0-validation-environment` (`ci/validation.sh`, the `ci/local-ci.sh` PID-1 fix,
+the D9 documentation corrections, and the B0 records in `docs/CODE_QUALITY_AUDIT.md` §11 /
+`docs/CODE_QUALITY_BASELINE.md` §9.4). The maintainer's physical round on Fedora KDE/Wayland
+passed **10/10** manual checks (B0.01-B0.10) with no observations and no deviations, so
+**B0-F005 is closed for the tested desktop configuration** — the harness signature (panel
+frame `QRect(1179,485 202x110)` versus target `QPoint(946,90)`, `exposed=false`,
+`WindowNoState`) stays recorded as diagnostic evidence and is not rewritten. **PR #93 is
+still open and unmerged, and B1 is not authorised until the maintainer merges it.** The
+carry-forward register for B1 is: B0-F002 container termination and cleanup; B0-F003 the
+sanitizer report population — **93 UBSan report pairs and 140 LeakSanitizer reports from one
+Clang-on-Fedora suite, which must be deduplicated and classified before any count is
+quoted** (they are not 233 unique defects or 233 unique signatures), plus the unrepaired
+Fedora GCC `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0` gap; B0-F004 the four
+`***Timeout` legs under sanitizers (`ctest --timeout` cannot lower a registered `TIMEOUT`
+property); and an authoritative reference-container sanitizer run, which the project's
+sanitizer claims must eventually rest on. Full sanitizer acceptance is **not** claimed.
+GitHub Actions for the delivered head SHA `084f45a` is run `47510774123`: **success — 186/186
+PASS, 0 FAIL, `Total Test time (real) = 1359.93 s`**, both command-panel legs passing on the
+CI Xvfb and OCCT reported from `/opt/occt-7.9.3`.
 The paragraph below is the pre-B0 state, kept for history; its sanitizer and A3-F007
 sentences are corrected in the two audit documents and must not be re-cited as current.
 
