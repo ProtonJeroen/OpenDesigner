@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-04 | **Baseline:** `origin/develop` `ce756f4` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`; local `develop` is stale at `5ad48c6` — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `audit/v0.5.7-a4-prioritisation-plan` (Code Quality & Architecture Audit phase A4, planning and documentation only; A1–A4 complete, implementation packages **B0–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-05 | **Baseline:** `origin/develop` `80a23e0` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`; local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b0-validation-environment` @ `80a23e0` (implementation package **B0 — Reliable Validation Environment — delivered**, awaiting maintainer review; **B1–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -220,6 +220,20 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 10. At handoff, leave a clean or precisely described working tree, with no unsupported success claims.
 
 ## 12. Immediate next investigation
+
+**As of 2026-12-05 package B0 is delivered** on `impl/v0.5.7-b0-validation-environment`
+(`ci/validation.sh`, the `ci/local-ci.sh` PID-1 fix, the D9 documentation corrections, and
+the B0 records in `docs/CODE_QUALITY_AUDIT.md` §11 / `docs/CODE_QUALITY_BASELINE.md` §9.4).
+**The next step is package B1 — incremental quality gates and the committed metric baseline
+— and it is not authorised until the maintainer has reviewed B0.** Two B0 outputs feed B1
+directly: the sanitizer CPU-overhead decision (B0-F004 — four cylindrical legs exceed their
+CTest `TIMEOUT` under sanitizers, and `ctest --timeout` cannot lower a registered
+`TIMEOUT` property), and a baseline for the 233 sanitizer signatures (93 UBSan pairs in
+OCCT's `NCollection_TListNode.hxx:52`, 140 LeakSanitizer reports in OCCT/Qt statics, **0
+AddressSanitizer errors**). B0-F005 — the command panel landing at (1179,485) instead of
+(946,90) on the KDE/Wayland desktop — stays open for maintainer physical acceptance.
+The paragraph below is the pre-B0 state, kept for history; its sanitizer and A3-F007
+sentences are corrected in the two audit documents and must not be re-cited as current.
 
 **As of 2026-12-04 the next step is implementation package B0 — Reliable Validation Environment**, on
 maintainer approval of the A4 pull request. A1 is merged (PR #89), A2 is merged (PR #90,
@@ -454,3 +468,23 @@ every complexity, duplication, warning, clang-tidy, coverage and sanitizer figur
 and no test result is claimed there. A4 also deliberately does **not** resolve A3-F007: its
 root cause stays unknown, and the plan's §5.2 matrix is the instrument for resolving it in
 package B0.
+
+**Executed in the 2026-12-05 package B0 session:** `git fetch origin` and `git rev-parse
+origin/develop` (`80a23e0`, the PR #92 merge) followed by `git checkout -b
+impl/v0.5.7-b0-validation-environment 80a23e0`; `ci/validation.sh diagnostics`;
+`ci/validation.sh native` (**188/188 PASS**, 1534.56 s); `ci/validation.sh gui` **ten
+times** (**10/10 both command-panel legs PASS**, dedicated display `:100`); the fixed
+container path `ci/local-ci.sh test` (**186/186 PASS**, 1185.52 s, rc 0); `ci/validation.sh
+sanitizer` (**184/188 PASS, 4 `***Timeout`**, 1951.84 s, rc 8); a direct
+`timeout 900` run of `build-san/OpenDesignerCylindricalMoveTests` under the sanitizer
+environment (**rc 0, 202 s**, i.e. 4.55 × the native 44.41 s); `ctest --timeout 60` on
+that leg (still 120.23 s, proving `--timeout` cannot override the registered `TIMEOUT`
+property); and the A/B container probe that proved the PID-1 `xvfb-run` hang. Sanitizer
+evidence was read from `build-san/Testing/Temporary/LastTest.log` (40,388 lines): **0
+AddressSanitizer errors, 93 UBSan pairs, 140 LeakSanitizer reports totalling 1,233,270
+bytes** — which corrects A3's "0 sanitizer reports", a claim based on the console log.
+**Not executed in that session:** the Fedora GCC sanitizer route (still failing at
+`ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`, no host package installed and no
+system-library symlink created), Windows and macOS, any physical KDE/Wayland acceptance,
+and GitHub Actions for the B0 branch, which had not been pushed when this snapshot was
+written.

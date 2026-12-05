@@ -3490,6 +3490,15 @@ not a coupling defect of the kind A2 suspected. Candidate extraction boundaries 
   candidate root cause was confirmed there either. A4 keeps A3-F007 open as a defect of
   unknown class and refuses the environmental label until a candidate in plan §5.2 (C1–C8)
   is confirmed; D3 stays open for the same reason.
+  **B0 resolution (2026-12-05):** the failure is reproducible and is a **test-harness
+  defect plus an environment-configuration defect**, not a product defect and not an
+  unexplained host difference. `waitForInitialAnchor` polls `QQuickFlickable`'s private
+  `flickTimer`, which is private since Qt 6.5, so it can never observe the anchor on the
+  host's Qt 6.11.2; and the panel lands at (1179,485) instead of (946,90) because the
+  host's Wayland compositor reports `WindowNoState` while the reference CI has no
+  compositor at all. Both legs pass 10/10 on a dedicated X11 display. The panel
+  misplacement itself stays open as **B0-F005** for maintainer physical acceptance.
+  Full evidence: `docs/CODE_QUALITY_AUDIT.md` §11.
 - Coverage is measured for lines and branches only; gcovr line coverage was not attempted
   (gcov is present but the clang profile route was used). Coverage is explicitly **not**
   evidence of geometric correctness.
@@ -3611,6 +3620,7 @@ and no B-phase was started.
 
 - **A3-F007's root cause is unknown.** Every P0 statement in the plan is a plan to
   discriminate, not a finding. D3 stays open.
+  **Resolved in B0** — see `docs/CODE_QUALITY_AUDIT.md` §11 and the §31 annotation above.
 - The plan's complexity and coverage numbers come from one instrument (libclang AST walk,
   clang coverage); Lizard and cppcheck were never installed, so no cross-check exists.
 - Windows and macOS are unmeasured, so the extraction plans assume no platform behaviour
@@ -3628,3 +3638,120 @@ against `command-panel-positioning`, decide the sanitizer environment of authori
 host route vs `ci/Containerfile`), and only then land B1 (the quality-gate tiers and the
 committed metric baseline). Do not start B2 or any geometry package before B0 and B1 are
 green, because their acceptance criteria are measured against the B1 baseline.
+
+## 33. Code Quality & Architecture Improvement — Package B0 (2026-12-05, validation environment; infrastructure and documentation only)
+
+**Snapshot:** 2026-12-05 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:**
+`impl/v0.5.7-b0-validation-environment` @ baseline `80a23e0` (`origin/develop` tip, the PR
+#92 merge; the stale local `develop` was deliberately not used) | **Audience:** Mistral Vibe
+| **Verified by execution in this session:** sections 33.1 and 33.5 below.
+
+### 33.1 Git and working-tree status (verified)
+
+| Item | Value |
+| --- | --- |
+| Branch | `impl/v0.5.7-b0-validation-environment`, baseline `80a23e0` |
+| Commits | `0b3e1f1` host validation runner (`ci/validation.sh` + `docs/LOCAL_CI.md`), `430bb0f` D9 corrections (`AGENTS.md`, `CLAUDE.md`, `docs/OCCT_KERNEL_POLICY.md`), `daad98f` container PID-1 hang fix (`ci/local-ci.sh` + `ci/validation.sh`) |
+| Push state | not pushed at the time of writing; `gh` 2.104.0 is available, so the push and the pull request are the next delivery step |
+| `git diff --name-only 80a23e0..HEAD` | `AGENTS.md`, `CLAUDE.md`, `ci/local-ci.sh`, `ci/validation.sh`, `docs/LOCAL_CI.md`, `docs/OCCT_KERNEL_POLICY.md` — **no `src/`, no `tests/`, no `CMakeLists.txt`** |
+| Uncommitted at the time of writing | `docs/REFACTORING_PLAN.md`, `docs/CODE_QUALITY_AUDIT.md`, `docs/CODE_QUALITY_BASELINE.md`, `docs/ROADMAP.md`, this file, `docs/LOCAL_AI_HANDOVER.md`, `docs/LOCAL_AI_TASK_TIMES.csv` |
+| Preserved | `stash@{0}` (the PR #79 rotation-pivot investigation), the private untracked `blocks.odc` and `revolveFail.odc` (never read, never staged), all pre-existing build directories |
+
+### 33.2 Task objective and completion status
+
+Establish a reliable, reproducible validation environment before any behaviour-preserving
+refactoring. **Complete for the parts that could be proven:** A3-F007 root-caused, the
+container test path repaired, a reproducible host validation runner landed, the sanitizer
+route measured end to end, D9 documentation corrections landed. **Open:** B0-F005 physical
+acceptance, the PR itself, and the sanitizer timeout policy that B1 must settle.
+
+### 33.3 Root cause and technical decisions (verified)
+
+- **A3-F007 — proven, two independent causes.** (1) `waitForInitialAnchor` in
+  `tests/CommandPanelPositionerTest.cpp` polls `QQuickFlickable`'s private `flickTimer`,
+  private since Qt 6.5, so on the host's Qt 6.11.2 it can never observe the anchor. (2)
+  The panel lands at `QRect(1179,485 202x110)` instead of the expected top-left
+  `(946,90)` because the host's KDE/Wayland compositor reports
+  `window state=WindowNoState` and `exposed=false`, while the reference CI container has
+  no compositor at all. Classification: **test-harness defect + environment-configuration
+  defect**. C1/C2/C3/C4/C6/C7/C3′ refuted, C5 not the discriminator, C8 unnecessary. A3's
+  message `numeric input did not acquire focus` never reproduced.
+- **B0-F001 — the container test path was broken, not merely slow.** `ci/local-ci.sh test`
+  passed `xvfb-run` as the container's PID 1; Xvfb signals readiness with SIGUSR1 to its
+  parent, Podman never delivers that to the container init, so `xvfb-run` waited forever
+  and CTest never started. A/B proof in `opendesigner-ci-occt793:latest`: bare
+  `podman run <image> xvfb-run …` hangs, `podman run <image> bash -c 'xvfb-run …; exit'`
+  returns. `bash -c '<one command>'` is **not** a fix — bash exec's the last command of
+  `-c`, so the trailing `exit` in the fix is load-bearing.
+- **B0-F003 — A3's "0 sanitizer reports" was under-evidenced.** A3 read the console log;
+  the reports live in `build-san/Testing/Temporary/LastTest.log`.
+- **D6 applied as written:** no new exception type, no assertion added to the test harness;
+  the failing assertion was read, not changed. **D9 verified:** OCCT's licence is LGPL 2.1
+  with the Open CASCADE exception, read from `LICENSE_LGPL_21.txt` and `dox/license.md`
+  inside the pinned 7.9.3 archive.
+
+### 33.4 Files changed and why
+
+- `ci/validation.sh` — new host runner: `diagnostics`, `native`, `gui`, `sanitizer`,
+  `container`. Own Xvfb on the first display with no socket and no lock (never removes
+  foreign X11 locks), dedicated display for the GUI legs, container timeout
+  (`OPENDESIGNER_VALIDATION_CONTAINER_TIMEOUT`, default 5400 s) with
+  `podman stop --time=5` on rc 124/137, and it prints the `LastTest.log` path so
+  sanitizer evidence is findable.
+- `ci/local-ci.sh` — `run_tests()` now runs CTest inside `bash -c '…; exit ${status}'`.
+- `docs/LOCAL_CI.md` — documents the runner, the PID-1 rule, and the CMake 4.3.0 host vs
+  3.28.5 container difference.
+- `AGENTS.md`, `CLAUDE.md`, `docs/OCCT_KERNEL_POLICY.md` — D9: stale repository state
+  replaced with a pointer to `docs/ROADMAP.md`, volatile SHAs avoided, licence corrected.
+- `docs/CODE_QUALITY_AUDIT.md` §11, `docs/CODE_QUALITY_BASELINE.md` §9.4,
+  `docs/REFACTORING_PLAN.md` §5.5, `docs/ROADMAP.md` B0 record — findings and corrections.
+
+### 33.5 Commands actually run, with results
+
+| Command | Result |
+| --- | --- |
+| `ci/validation.sh native` | **188/188 PASS, 0 FAIL**, 1534.56 s |
+| `ci/validation.sh gui` ×10 | **10/10 both command-panel legs PASS** on display `:100` |
+| `ci/local-ci.sh test` (fixed form) | **186/186 PASS, 0 FAIL**, 1185.52 s, rc 0 |
+| `ci/validation.sh sanitizer` | **184/188 PASS, 4 `***Timeout`**, 1951.84 s, rc 8 |
+| `timeout 900 env <sanitizer env> xvfb-run … ./build-san/OpenDesignerCylindricalMoveTests` | **rc 0, "Cylindrical move geometry tests passed", 202 s** = 4.55 × the native 44.41 s |
+| `ctest --timeout 60` on `cylindrical-move-geometry` | still 120.23 s — `--timeout` does **not** override a test's `TIMEOUT` property |
+| Sanitizer evidence (`LastTest.log`, 40,388 lines) | **0 AddressSanitizer errors**, **93 UBSan pairs across 93 tests**, **140 LeakSanitizer reports across 140 tests, 1,233,270 bytes** |
+| Fedora GCC sanitizers | **not repaired** — `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`; no host package installed, no system-library symlink |
+| Not run in B0 | any production build with changed sources (none changed), Windows/macOS, physical KDE/Wayland acceptance |
+
+### 33.6 Remaining problems and known limitations
+
+- **B0-F005 open:** the panel misplacement on a KDE/Wayland desktop is a product-side
+  observation that needs maintainer physical acceptance; the harness fix does not claim it.
+- **B0-F004:** sanitizer CPU overhead (up to 4.55×) exceeds the CTest `TIMEOUT` properties
+  of four cylindrical legs. They are measurement artefacts, proven to pass outside CTest.
+  B1 must decide: raise the budget for sanitizer runs, or scope the sanitizer build.
+- **B0-F002 mitigated, not eliminated:** `timeout N podman run` kills the client only; the
+  container keeps running. Four stale containers (up to 26 h) were found and stopped.
+- The 93 UBSan pairs are in OCCT's own `NCollection_TListNode.hxx:52` inside
+  `BRepMesh_DataStructureOfDelaun::cleanLink` — no OpenDesigner frame. The 140 leak reports
+  are OCCT/Qt static and view-construction leaks reached from `src/NativeDocument.cpp:390`.
+  None is an OpenDesigner-owned defect, but they must be baselined before B1 can gate on
+  sanitizers.
+- GitHub Actions was green (186/186, run `47404799253`) for the pre-B0 baseline; the B0
+  branch has not been pushed, so CI for B0 is **not yet verified**.
+
+### 33.7 Important findings a fresh session needs
+
+1. Never pass `xvfb-run` as the container's PID 1; wrap it in `bash -c '…; exit ${status}'`.
+2. Read sanitizer evidence from `Testing/Temporary/LastTest.log`, not the console log.
+3. `ctest --timeout` cannot lower a test's registered `TIMEOUT` property.
+4. The host runs Qt 6.11.2 and KDE/Wayland; the reference container runs Qt 6.4.2 with no
+   compositor. GUI-positioning assertions must state which of the two they assume.
+5. `timeout` around `podman run` does not stop the container — stop it explicitly.
+
+### 33.8 Next recommended step
+
+Push `impl/v0.5.7-b0-validation-environment` and open the PR against `develop`
+(`gh` 2.104.0 is authenticated; the PR number referenced in
+`docs/REFACTORING_PLAN.md` §14.1 as "#93" is an assumption that must be verified against
+the created pull request). Then, on maintainer approval of B0, start **B1 — incremental
+quality gates and the committed metric baseline**, whose first two inputs are the sanitizer
+decision from B0-F004 and a baseline for the 233 sanitizer signatures. Do not start B2 or
+any geometry package before B1 is green.

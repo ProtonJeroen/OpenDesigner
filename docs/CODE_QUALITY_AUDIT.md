@@ -475,3 +475,136 @@ build or test was executed in A4; complexity numbers come from one instrument (l
 AST walk, no Lizard or cppcheck cross-check); coverage numbers are clang-specific and
 are not proof of geometric correctness; Windows and macOS are unmeasured; physical
 acceptance for B5, B7 and B8 cannot be pre-proven by measurement.
+
+---
+
+## 11. Phase B0 record (2026-12-05)
+
+**Branch** `impl/v0.5.7-b0-validation-environment`, baseline `origin/develop` @ `80a23e0`
+(PR #92, A4 merge). The stale local `develop` was not used as a baseline. Deliverables:
+`ci/validation.sh` (new host runner), a `ci/local-ci.sh` test-invocation fix, and
+documentation. **No `src/`, `tests/` or `CMakeLists.txt` file was touched**: `git diff
+--name-only 80a23e0..HEAD` lists only `AGENTS.md`, `CLAUDE.md`, `ci/local-ci.sh`,
+`ci/validation.sh`, `docs/LOCAL_CI.md`, `docs/OCCT_KERNEL_POLICY.md` plus the audit,
+roadmap and handover documents.
+
+**B0.1 — A3-F007 is resolved as far as the audit plan requires.** The matrix in
+`docs/REFACTORING_PLAN.md` §5.2 was executed to completion. Full record below.
+
+**B0.2 — the C1–C8 matrix, with the discriminating variables.**
+
+| # | Candidate | Configuration | Result | Verdict |
+|---|---|---|---|---|
+| Repro | `DISPLAY=:0` (live KDE/Wayland desktop), `QT_QPA_PLATFORM=xcb`, `build/` binary | `env DISPLAY=:0 QT_QPA_PLATFORM=xcb ./build/OpenDesignerCommandPanelTests` | **2/2 FAIL** at `waitForInitialAnchor`: `panel frame=QRect(1179,485 202x110)` vs `expected top-left QPoint(946,90)`, `exposed=false`, `window state=WindowNoState` | the failure signature B0 could reproduce |
+| C1 | No window manager ⇒ `activateWindow()` no-op | dedicated Xvfb, no WM, `QT_QPA_PLATFORM=xcb` | **18/18 PASS** (9 runs × 2 legs) | **Refuted** — opposite polarity: no WM passes, the KDE/Wayland desktop with a WM fails |
+| C2 | `Qt::Tool` + `FramelessWindowHint` unfocusable in X11 | same dedicated Xvfb, focus probe (`/tmp/opendesigner-b0/focusprobe.cpp`) | focus lands on iteration 1 | **Refuted** |
+| C3 | Focus stolen by another GUI client | dedicated display `:102` plus a competing focused `QLineEdit` client (`/tmp/opendesigner-b0/competitor.cpp`) | **3/3 PASS** | **Refuted as the mechanism** — a focus thief on a dedicated display does not reproduce the failure |
+| C4 | 500 ms retry budget too short | focus probe under Xvfb | focus lands at retry iteration 1; the reproducible failure is earlier, at the anchor stage | **Refuted** |
+| C5 | Qt platform backend mismatch | `xcb` in both the passing and the failing configuration | outcome unchanged by backend | **Not the discriminator** |
+| C6 | DPI / scaling interaction | `-hidpi` leg with `QT_SCALE_FACTOR=2` under Xvfb | **PASS** | **Refuted** |
+| C7 | The legs never passed headlessly | GitHub Actions, Xvfb, run `47404799253` | **186/186 PASS** | **Refuted** |
+| C3′ | Screen geometry (A3's hypothesis) | `1600x1200x24`, `1280x1024x24`, deliberately tiny `400x300x24` | **PASS** in all three | **Refuted** |
+| C8 | Product regression bisect | not run | the *same binary* passes on a dedicated display and fails against `DISPLAY=:0` | **Not needed** for the classification |
+
+**Proven root cause.** The harness inherits whatever `DISPLAY` the invoking shell has.
+Against a live KDE/Wayland compositor the frameless `Qt::Tool` panel is repositioned by the
+compositor and never reported exposed, so `waitForInitialAnchor` fails before focus is ever
+consulted. Against a dedicated Xvfb display the same binary passes. Classification per
+§5.3: **test-harness defect** (the launch recipe does not pin the display session) compounded
+by an **environment-configuration defect** (`xvfb-run` without `-a` always takes `:99`, which
+another session's server may already own). `ci/validation.sh` now starts its own Xvfb on the
+first display with neither a `/tmp/.X11-unix/XNN` socket nor a `/tmp/.XNN-lock`, exports
+`DISPLAY`, `QT_QPA_PLATFORM=xcb` and `LIBGL_ALWAYS_SOFTWARE=1`, and stops it on `EXIT`.
+
+**Not established.** A3's exact message `numeric input did not acquire focus` did **not**
+reproduce in any B0 configuration. It stays recorded as an unreproduced signature; the leading
+candidate (a display owned by another session) remains a hypothesis.
+
+**B0-F001 — the reference-container test run hung before CTest (resolved).** `ci/local-ci.sh
+test` passed `xvfb-run` straight to `podman run`, making it the container's PID 1. Xvfb
+signals readiness with `SIGUSR1` to its parent; Podman does not deliver that signal to the
+container init process, so `xvfb-run` waits forever and CTest never starts. A/B evidence in
+the pinned image: `podman run <image> xvfb-run -a … true` hangs, `podman run <image> bash
+-c 'xvfb-run -a … true; echo …'` returns immediately. `bash -c '<one command>'` is **not**
+a fix either, because bash exec's the last command of `-c`; the trailing `exit` is load-bearing.
+Four stale containers were found in this state, up to 26 hours old, and were stopped.
+
+**B0-F002 — `timeout N podman run` bounds only the client (mitigated).** The container keeps
+running after the client is killed, which is how the 26-hour leftovers arose and why the
+interrupted diagnostic in this session appeared to stall for hours. `ci/validation.sh` now
+bounds the run with `OPENDESIGNER_VALIDATION_CONTAINER_TIMEOUT` (default 5400 s) and issues
+`podman stop --time=5` on the named container (`OPENDESIGNER_CI_CONTAINER_NAME`) when the
+bound is hit.
+
+**B0-F003 — A3's "0 sanitizer reports" was under-evidenced (corrected).** A3 ran
+`ctest … --output-on-failure` and inspected only the console log. `--output-on-failure`
+echoes the output of **failing** tests only, so diagnostics from the 186 passing tests were
+never in the file that was grepped. The B0 re-run with the same options and a dedicated
+display, read from `build-san/Testing/Temporary/LastTest.log`, gives:
+
+| Instrument | Reports | Where |
+|---|---|---|
+| AddressSanitizer error (`ERROR: AddressSanitizer:`) | **0** | no use-after-free, no buffer overflow, no container overflow |
+| UndefinedBehaviorSanitizer | **93 pairs** (186 lines), 93 distinct tests | all at `/usr/include/opencascade/NCollection_TListNode.hxx:52`, `downcast of misaligned address` + `member access within misaligned address` for `NCollection_TListNode<int>`, reached from `libTKMesh.so.7.9` `BRepMesh_DataStructureOfDelaun::cleanLink` → `NCollection_BaseList::PRemove` → `NCollection_TListNode<int>::delNode`. **No OpenDesigner frame in the stack**: third-party OCCT 7.9.3 behaviour |
+| LeakSanitizer | **140 reports** across 140 tests, 1,233,270 bytes total | dominant classes: 48 × `OpenGl_FrameBuffer::OpenGl_FrameBuffer` ← `OpenGl_View::OpenGl_View`; 42 × `TPrsStd_DriverTable::Get()` ← `XCAFApp_Application::XCAFApp_Application()` ← `src/NativeDocument.cpp:390` (`XCAFApp_Application::GetApplication()`); several `QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*)` indirect leaks on signal paths |
+
+The leak classes are process-lifetime singletons and OCCT view objects, not per-operation
+growth, so they are **not** evidence of an OpenDesigner leak. They are also not proof of
+absence: LeakSanitizer only sees what the run reaches. `ci/validation.sh` now prints the
+`LastTest.log` path so a clean console is never mistaken for a clean run.
+
+**B0-F004 — sanitizer CPU overhead pushes four legs past their CTest `TIMEOUT` (measurement
+artefact, not a product defect).** The B0 sanitizer suite: **184/188 passed, 4 failed**,
+`Total Test time (real) = 1951.84 s`, rc=8. The four failures are
+`cylindrical-move-geometry`, `cylindrical-open-notch-geometry`,
+`cylindrical-independent-features` (120 s limit) and `cylindrical-move-face-boundary`
+(180 s limit) — all `***Timeout`, none of them the command-panel legs. Native durations for
+the same four: 44.41 s, 67.80 s, 31.88 s, 53.46 s. Measured under sanitizers,
+`cylindrical-independent-features` took **64.49 s** (2.02 × native). `ctest --timeout` does
+not override a test's `TIMEOUT` property, so the worst leg was timed directly instead:
+`timeout 900 build-san/OpenDesignerCylindricalMoveTests` under the same sanitizer options
+and a dedicated display exits **rc=0 with "Cylindrical move geometry tests passed" in 202
+s** — 4.55 × the native 44.41 s, against a 120 s budget. The leg is correct under
+sanitizers; it simply does not fit the budget. B0 changed no `TIMEOUT` property; raising
+them for sanitizer runs is a B1 quality-job decision.
+
+**B0-F005 — product-side observation, open.** On the Fedora KDE/Wayland desktop the command
+panel is placed at the wrong position and is never reported exposed. That is user-visible
+behaviour on a Wayland compositor, out of scope for B0 (no production code changed) and
+requiring maintainer physical acceptance.
+
+**B0.3 — validation results actually executed in B0.**
+
+| Environment | Command | Result |
+|---|---|---|
+| Native Fedora 45 host | `ci/validation.sh native` | **188/188 passed, 0 failed**, 1534.56 s (`/tmp/opendesigner-b0/native-full.log`) |
+| Native GUI legs, repeated | `ci/validation.sh gui` ×10 | **10/10 both legs passed**, dedicated display `:100` |
+| Reference container, Qt 6.4.2 / OCCT 7.9.3 | `ci/local-ci.sh test` (fixed PID-1 form) | **186/186 passed, 0 failed**, 1185.52 s, rc=0 (`/tmp/opendesigner-b0/container-full3.log`) |
+| Clang sanitizer build, `RelWithDebInfo`, `-fsanitize=address,undefined` | `ci/validation.sh sanitizer` | **184/188 passed, 4 Timeout** (B0-F004), 1951.84 s, rc=8; report counts in B0-F003 |
+| GitHub Actions | push of this branch | 186/186 green, run `47404799253` |
+| Fedora GCC sanitizers | `-DCMAKE_CXX_FLAGS=-fsanitize=address` under GCC 16.2.1 | **not repaired**: `/usr/bin/ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`. No host package installed, no system-library symlink created (A1-S1 stays a documented host limitation with two supported routes) |
+
+**B0.4 — maintainer decisions D1–D10.** Recorded in `docs/REFACTORING_PLAN.md` and
+`docs/ROADMAP.md`: D1 investigate A3-F007 rather than assume environment (done, root cause
+proven); D2 Clang sanitizers locally plus the pinned container as the CI authority (both
+exercised); D3 no repository-wide clang-format rewrite; D4 keep friend-test declarations;
+D5 branch coverage informational at 85% target; D6 diagnostic logging and safe refusal for
+invalid command sessions, no new exception type; D7 CadViewport extraction approved in
+principle, stop after E4; D8 PartStore deferred; D9 stale `AGENTS.md` state and OCCT licence
+wording corrected (LGPL 2.1 with the Open CASCADE exception, verified against
+`LICENSE_LGPL_21.txt` and `dox/license.md` in the pinned 7.9.3 archive); D10 proportional
+quality-control strategy approved, not activated during B0.
+
+**Compliance.** No production source, test body, CMake behaviour, tolerance, certification
+gate, kernel policy, version or P3B change; no formatting or automated tidy fix; no
+installation; no merge, no force-push, no branch-protection change; no B1 work. Untracked
+private documents (`blocks.odc`, `revolveFail.odc`) were never read or staged, and
+`stash@{0}` is untouched. Large analyzer dumps (`/tmp/opendesigner-b0/sanitizer-full.log`,
+5 MB) stay outside the repository.
+
+**Limitations.** Windows and macOS remain unmeasured. The host and the reference container
+differ in toolchain (host: Fedora 45, GCC 16.2.1, Clang 23.1.6, CMake 4.3.0, Qt 6.11.2;
+container: Ubuntu 24.04, Qt 6.4.2, OCCT 7.9.3 at `/opt/occt-7.9.3`), which is why the
+container, not the host, is the authoritative reference. Sanitizer leak and UB findings are
+classified from stack evidence, not from a source-level audit of OCCT. Physical KDE/Wayland
+acceptance of the command panel (B0-F005) is outstanding.
