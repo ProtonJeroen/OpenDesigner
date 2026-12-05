@@ -3492,11 +3492,13 @@ not a coupling defect of the kind A2 suspected. Candidate extraction boundaries 
   is confirmed; D3 stays open for the same reason.
   **B0 resolution (2026-12-05):** the failure is reproducible and is a **test-harness
   defect plus an environment-configuration defect**, not a product defect and not an
-  unexplained host difference. `waitForInitialAnchor` polls `QQuickFlickable`'s private
-  `flickTimer`, which is private since Qt 6.5, so it can never observe the anchor on the
-  host's Qt 6.11.2; and the panel lands at (1179,485) instead of (946,90) because the
-  host's Wayland compositor reports `WindowNoState` while the reference CI has no
-  compositor at all. Both legs pass 10/10 on a dedicated X11 display. The panel
+  unexplained host difference. `waitForInitialAnchor` (`tests/CommandPanelTestHelpers.h:15`)
+  polls the panel's `frameGeometry()` against the viewport's global bounds with a 2000 ms
+  budget; on the host the frameless `Qt::Tool` panel is placed at
+  `QRect(1179,485 202x110)` with `exposed=false` and `window state=WindowNoState`, because
+  the harness inherited the invoking shell's `DISPLAY=:0` — a live KDE/Wayland compositor
+  that repositions the panel and never reports it exposed — while the reference CI container
+  has no compositor at all. Both legs pass 10/10 on a dedicated X11 display. The panel
   misplacement itself stays open as **B0-F005** for maintainer physical acceptance.
   Full evidence: `docs/CODE_QUALITY_AUDIT.md` §11.
 - Coverage is measured for lines and branches only; gcovr line coverage was not attempted
@@ -3652,7 +3654,7 @@ green, because their acceptance criteria are measured against the B1 baseline.
 | --- | --- |
 | Branch | `impl/v0.5.7-b0-validation-environment`, baseline `80a23e0` |
 | Commits | `0b3e1f1` host validation runner (`ci/validation.sh` + `docs/LOCAL_CI.md`), `430bb0f` D9 corrections (`AGENTS.md`, `CLAUDE.md`, `docs/OCCT_KERNEL_POLICY.md`), `daad98f` container PID-1 hang fix (`ci/local-ci.sh` + `ci/validation.sh`) |
-| Push state | not pushed at the time of writing; `gh` 2.104.0 is available, so the push and the pull request are the next delivery step |
+| Push state | pushed; **PR #93** opened against `develop` with `gh` 2.104.0 (not merged) |
 | `git diff --name-only 80a23e0..HEAD` | `AGENTS.md`, `CLAUDE.md`, `ci/local-ci.sh`, `ci/validation.sh`, `docs/LOCAL_CI.md`, `docs/OCCT_KERNEL_POLICY.md` — **no `src/`, no `tests/`, no `CMakeLists.txt`** |
 | Uncommitted at the time of writing | `docs/REFACTORING_PLAN.md`, `docs/CODE_QUALITY_AUDIT.md`, `docs/CODE_QUALITY_BASELINE.md`, `docs/ROADMAP.md`, this file, `docs/LOCAL_AI_HANDOVER.md`, `docs/LOCAL_AI_TASK_TIMES.csv` |
 | Preserved | `stash@{0}` (the PR #79 rotation-pivot investigation), the private untracked `blocks.odc` and `revolveFail.odc` (never read, never staged), all pre-existing build directories |
@@ -3667,15 +3669,18 @@ acceptance, the PR itself, and the sanitizer timeout policy that B1 must settle.
 
 ### 33.3 Root cause and technical decisions (verified)
 
-- **A3-F007 — proven, two independent causes.** (1) `waitForInitialAnchor` in
-  `tests/CommandPanelPositionerTest.cpp` polls `QQuickFlickable`'s private `flickTimer`,
-  private since Qt 6.5, so on the host's Qt 6.11.2 it can never observe the anchor. (2)
-  The panel lands at `QRect(1179,485 202x110)` instead of the expected top-left
-  `(946,90)` because the host's KDE/Wayland compositor reports
-  `window state=WindowNoState` and `exposed=false`, while the reference CI container has
-  no compositor at all. Classification: **test-harness defect + environment-configuration
-  defect**. C1/C2/C3/C4/C6/C7/C3′ refuted, C5 not the discriminator, C8 unnecessary. A3's
-  message `numeric input did not acquire focus` never reproduced.
+- **A3-F007 — proven, two independent causes.** (1) The harness inherited the invoking
+  shell's `DISPLAY=:0`, a live KDE/Wayland desktop, instead of a dedicated display; and
+  `xvfb-run` without `-a` always takes `:99`, which that session may already occupy.
+  (2) Against that compositor the frameless `Qt::Tool` panel is repositioned and never
+  reported exposed, so the `waitForInitialAnchor` predicate in
+  `tests/CommandPanelTestHelpers.h:15` — `frameGeometry()` inside the viewport bounds with
+  12 px right and top offsets, 2000 ms budget — never holds:
+  `panel frame=QRect(1179,485 202x110)`, `exposed=false`, `window state=WindowNoState`.
+  The reference CI container has no compositor at all, which is why the same binary passes
+  there. Classification: **test-harness defect + environment-configuration defect**. C1/C2/C3/C4/C6/C7/C3′
+  refuted, C5 not the discriminator, C8 unnecessary. A3's message `numeric input did not
+  acquire focus` never reproduced.
 - **B0-F001 — the container test path was broken, not merely slow.** `ci/local-ci.sh test`
   passed `xvfb-run` as the container's PID 1; Xvfb signals readiness with SIGUSR1 to its
   parent, Podman never delivers that to the container init, so `xvfb-run` waited forever
@@ -3734,8 +3739,8 @@ acceptance, the PR itself, and the sanitizer timeout policy that B1 must settle.
   are OCCT/Qt static and view-construction leaks reached from `src/NativeDocument.cpp:390`.
   None is an OpenDesigner-owned defect, but they must be baselined before B1 can gate on
   sanitizers.
-- GitHub Actions was green (186/186, run `47404799253`) for the pre-B0 baseline; the B0
-  branch has not been pushed, so CI for B0 is **not yet verified**.
+- GitHub Actions was green (186/186, run `47404799253`) for the pre-B0 baseline. The B0
+  branch is pushed; the Actions run for the B0 SHA is recorded in 33.9 below.
 
 ### 33.7 Important findings a fresh session needs
 
@@ -3748,10 +3753,7 @@ acceptance, the PR itself, and the sanitizer timeout policy that B1 must settle.
 
 ### 33.8 Next recommended step
 
-Push `impl/v0.5.7-b0-validation-environment` and open the PR against `develop`
-(`gh` 2.104.0 is authenticated; the PR number referenced in
-`docs/REFACTORING_PLAN.md` §14.1 as "#93" is an assumption that must be verified against
-the created pull request). Then, on maintainer approval of B0, start **B1 — incremental
-quality gates and the committed metric baseline**, whose first two inputs are the sanitizer
-decision from B0-F004 and a baseline for the 233 sanitizer signatures. Do not start B2 or
-any geometry package before B1 is green.
+B0 is delivered as **PR #93** against `develop` (not merged). On maintainer approval of that
+pull request, start **B1 — incremental quality gates and the committed metric baseline**,
+whose first two inputs are the sanitizer decision from B0-F004 and a baseline for the 233
+sanitizer signatures. Do not start B2 or any geometry package before B1 is green.

@@ -1972,7 +1972,8 @@ D3 requirement closed; no B-phase started.
 fix, `docs/LOCAL_CI.md` "Host validation runner", the D9 corrections to `AGENTS.md`,
 `CLAUDE.md` and `docs/OCCT_KERNEL_POLICY.md`, and the B0 records in
 `docs/CODE_QUALITY_AUDIT.md` §11 and `docs/REFACTORING_PLAN.md` §5.5. **No `src/`,
-`tests/` or `CMakeLists.txt` file was modified.**
+`tests/` or `CMakeLists.txt` file was modified.** **Delivered as PR #93 against `develop`**
+(created 2026-12-05, not merged; the maintainer reviews it before B1 is authorised).
 
 **Maintainer decisions D1–D10 approved the direction, not the later packages.** D1:
 investigate A3-F007, do not assume environment. D2: Clang sanitizers locally, the pinned
@@ -2338,7 +2339,7 @@ new version/priority allocation explicitly (see scheduling boundaries above).
 - [ ] **Code Quality & Architecture Audit** — **the next planned development phase**,
   approved to follow PR #88 (recorded 2026-12-04; A1 merged as PR #89, A2 merged as PR
   #90, A3 merged as PR #91, A4 delivered as the prioritisation plan, merged as PR #92;
-  implementation package **B0 is delivered** and awaits maintainer review, B1–B10 are
+  implementation package **B0 is delivered as PR #93** and awaits maintainer review, B1–B10 are
   not started). Scope: official
   `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
   separation and dependency review, static analysis (clang-tidy) and formatting
