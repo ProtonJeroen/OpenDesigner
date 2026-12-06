@@ -180,6 +180,35 @@ No suppressions are used, and only OpenDesigner translation units are
 instrumented — OCCT and Qt are uninstrumented libraries, so this route cannot
 claim dependency-level sanitizer coverage.
 
+### Regenerating the committed quality baseline (B1.1)
+
+The committed baselines in `docs/quality-baseline/` are generated **inside the
+reference container**, because that is the toolchain GitHub Actions runs (clang
+18.1.3). `ci/local-ci.sh quality` stages the tree, configures and builds natively
+to produce the compilation database, then runs `selftest`, `check`, `warnings
+--gate`, `tidy` and `format` in one container, writing the four JSON files to
+`/tmp/opendesigner-ci-san-logs/`. Copy them into the baseline directory:
+
+```bash
+ci/local-ci.sh quality
+cp /tmp/opendesigner-ci-san-logs/{metrics,warnings,tidy,formatting}.json docs/quality-baseline/
+```
+
+Measured inside the container: `check --workers 4` 162 s (99 s on a warm tree),
+`--workers 1` 405 s, `--workers 2` 191 s with byte-identical output, `warnings
+--gate` 80 s, `tidy` 622 s. Worker count changes timing only, never content.
+
+`ci/local-ci.sh container-action` runs an arbitrary command in the same task-owned
+container but does **not** mount `/logs`: an engine run that writes there fails
+loudly with `PermissionError: [Errno 13] Permission denied: '/logs'`. Use
+`--out /build/quality-logs/<name>.json` for ad-hoc container runs.
+
+The Fedora host set under `docs/quality-baseline/comparison/fedora-clang-23.1.6/`
+is regenerated with the same commands against `build-audit/compile_commands.json`
+and is never read by a gate; it exists so a local run can be compared without
+switching environments. See `docs/quality-baseline/README.md` for why the two
+sets cannot be mixed.
+
 ## Minimum dependency enforcement
 
 The CMake check can be probed without building OpenDesigner: a fake OCCT

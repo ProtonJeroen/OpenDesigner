@@ -889,7 +889,10 @@ filter is toolchain-dependent - 23.1.6 prints diagnostics inside headers regardl
 `HeaderFilterRegex` while 18.1.3 hides them unless the pattern matches the absolute path
 passed, and the project's `'^(src|tests)/'` entry matches nothing, so header findings are
 not comparable across the two supported toolchains and only the B1-F016 version guard
-keeps that asymmetry from blocking CI. Both B1-F015/F017 shapes are now a workflow-structure
+keeps that asymmetry from blocking CI. **B1.1 resolves B1-F020**: the project filter is now
+`'(^|/)(src|tests)/'`, which matches the absolute paths `tidy.py` passes on both supported
+toolchains, and the reference-container tidy baseline is regenerated with that filter so
+header findings are covered by the committed baseline. Both B1-F015/F017 shapes are now a workflow-structure
 leg in `tools/quality/selftest.py`, so a recurrence fails locally before it is pushed. Two §13 deliverables
 are **deferred to a follow-up documentation task**: the six
 `docs/architecture/<module>.md` files. The certification index and the per-header context
