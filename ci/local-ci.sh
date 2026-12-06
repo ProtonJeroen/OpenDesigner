@@ -39,6 +39,16 @@ ctest_jobs="${OPENDESIGNER_CI_CTEST_JOBS:-2}"
 san_build_dir="${OPENDESIGNER_CI_SANITIZER_BUILD:-/tmp/opendesigner-ci-san-build}"
 san_log_dir="${OPENDESIGNER_CI_SANITIZER_LOGS:-/tmp/opendesigner-ci-san-logs}"
 san_scale="${OPENDESIGNER_CI_TIMEOUT_SCALE:-5}"
+# B1-F010: the sanitizer driver is selectable, and g++ is the default inside the
+# reference image. Ubuntu 24.04 ships only clang 18.1.3, and that compiler rejects
+# valid code in this project (see the reproducer in docs/CODE_QUALITY_AUDIT.md):
+# std::is_constructible_v<T> evaluates false for a nested class T that has a
+# default member initializer while std::is_default_constructible_v<T> and the
+# __is_constructible builtin both evaluate true, and direct construction of T
+# compiles. GCC 13, which owns the libstdc++ 13 headers used by both compilers,
+# accepts the same code. Override with OPENDESIGNER_CI_SANITIZER_CC=clang++ on a
+# toolchain without the defect (the Fedora host clang builds this project).
+san_cc="${OPENDESIGNER_CI_SANITIZER_CC:-g++}"
 
 # Extra bind mounts for one action, spliced into every container() call. Kept
 # as an array so the sanitizer tree and its log directory can be shared with the
@@ -141,16 +151,18 @@ versions() {
 sanitizer_versions() {
     # B0-F003: the sanitizer route must state its compiler and runtime versions,
     # because a report signature is only comparable with the same toolchain.
-    container bash -c '
-        echo "clang:   $(clang++ --version | head -1)"
-        echo "gcc:     $(g++ --version | head -1)"
-        echo "python:  $(python3 --version)"
-        python3 -c "from clang import cindex; print(\"libclang: cursor-kinds=%d\" % len([n for n in dir(cindex.CursorKind) if n.isupper()]))"
-        echo "occt:    $(grep -m1 "define OCC_VERSION_COMPLETE" /opt/occt-7.9.3/include/opencascade/Standard_Version.hxx)"
-        clang_major="$(clang++ -dumpversion | cut -d. -f1)"
-        ls "/usr/lib/llvm-${clang_major}/lib/clang/${clang_major}/lib/linux" \
-            | sed -n "1,4p" | sed "s/^/asan-runtime: /"
-    '
+    # The selected driver is named first: the classification baseline records
+    # which compiler produced it (B1-F010 makes that a load-bearing detail).
+    container bash -c "
+        echo \"sanitizer driver: ${san_cc}\"
+        echo \"clang:   \$(clang++ --version | head -1)\"
+        echo \"gcc:     \$(g++ --version | head -1)\"
+        echo \"python:  \$(python3 --version)\"
+        python3 -c \"from clang import cindex; print(\\\"libclang: cursor-kinds=%d\\\" % len([n for n in dir(cindex.CursorKind) if n.isupper()]))\"
+        echo \"occt:    \$(grep -m1 \"define OCC_VERSION_COMPLETE\" /opt/occt-7.9.3/include/opencascade/Standard_Version.hxx)\"
+        echo \"asan runtime: \$(g++ -print-file-name=libasan.so)\"
+        echo \"ubsan runtime: \$(g++ -print-file-name=libubsan.so)\"
+    "
 }
 
 sanitizer_workspace() {
@@ -163,13 +175,14 @@ sanitizer_workspace() {
 configure_sanitizer() {
     # Isolated artifact tree (/build-san) and the 5x timeout scale (B0-F004: the
     # measured instrumented overhead is 4.55x the native duration, and `ctest
-    # --timeout` does not override a per-test TIMEOUT property). clang is the
-    # sanitizer driver; only OpenDesigner translation units carry -fsanitize,
-    # the OCCT kernel and Qt libraries in this image are not instrumented.
+    # --timeout` does not override a per-test TIMEOUT property). ${san_cc} is the
+    # sanitizer driver (B1-F010 explains why that is g++ in this image); only
+    # OpenDesigner translation units carry -fsanitize, the OCCT kernel and Qt
+    # libraries in this image are not instrumented.
     container cmake -S /work -B /build-san -G Ninja \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo -DOPENDESIGNER_BUILD_TESTS=ON \
         -DOPENDESIGNER_TEST_TIMEOUT_SCALE="${san_scale}" \
-        -DCMAKE_CXX_COMPILER=clang++ \
+        -DCMAKE_CXX_COMPILER="${san_cc}" \
         -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g" \
         -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
 }

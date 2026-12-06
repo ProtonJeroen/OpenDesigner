@@ -13,6 +13,14 @@ name: Sanitizer
 # lifetime problem inside those libraries is only visible through the frames
 # they expose, not through their own instrumentation. Do not read a clean run here
 # as dependency-level sanitizer coverage.
+#
+# Sanitizer driver: g++ (Ubuntu 13.3.0 in this image). apt on ubuntu-24.04 ships
+# only clang 18.1.3, and that compiler rejects valid code in this project (B1-F010
+# in docs/CODE_QUALITY_AUDIT.md: std::is_constructible_v<T> evaluates false for a
+# nested class T with a default member initializer while std::is_default_constructible_v<T>
+# and the __is_constructible builtin both evaluate true, and T compiles directly).
+# The clang side of the sanitizer evidence therefore comes from the Fedora host
+# route (ci/validation.sh sanitizer), whose clang builds this project cleanly.
 on:
   workflow_dispatch:
     inputs:
@@ -47,12 +55,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Toolchain, Qt and Clang
-        # libclang-rt-N-dev is only *recommended* by clang, and apt's
-        # --no-install-recommends therefore drops the archives -fsanitize=address
-        # links; without them CMake rejects clang++ outright (the failure mode
-        # B0-F004 hit inside the reference image). llvm-N supplies llvm-symbolizer,
-        # which turns raw sanitizer stacks into readable frames.
+      - name: Toolchain, Qt and sanitizer runtime
+        # The driver is g++ (header note). Ubuntu's gcc package carries libasan
+        # and libubsan, so no separate runtime package is required the way clang
+        # needs libclang-rt-N-dev; the probe below asserts the archives exist
+        # before CMake can fail on a missing -fsanitize library (the failure mode
+        # B0-F004 hit inside the reference image).
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -60,13 +68,15 @@ jobs:
             libfreetype-dev libtbb-dev libfontconfig1-dev libx11-dev libxext-dev \
             libxrender-dev libglvnd-dev libglew-dev tcl-dev tk-dev libarchive-dev \
             qt6-base-dev libgl1-mesa-dri libglx-mesa0 libgl1 xauth xvfb \
-            fonts-dejavu-core clang libclang-dev
-          clang_major="$(clang++ -dumpversion | cut -d. -f1)"
-          sudo apt-get install -y --no-install-recommends \
-            "libclang-rt-${clang_major}-dev" "llvm-${clang_major}"
-          echo "clang: $(clang++ --version | head -1)"
-          ls "/usr/lib/llvm-${clang_major}/lib/clang/${clang_major}/lib/linux" \
-            | head -4 | sed 's/^/asan-runtime: /'
+            fonts-dejavu-core
+          echo "g++: $(g++ --version | head -1)"
+          for lib in libasan.so libubsan.so; do
+            path="$(g++ -print-file-name=${lib})"
+            case "${path}" in
+              /*) echo "sanitizer-runtime: ${path}" ;;
+              *) echo "missing ${lib} in the toolchain" >&2; exit 1 ;;
+            esac
+          done
 
       - name: Report the OCCT cache key
         run: |
@@ -103,7 +113,7 @@ jobs:
           cmake -S . -B "$SANITIZER_BUILD" -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo -DOPENDESIGNER_BUILD_TESTS=ON \
             -DOPENDESIGNER_TEST_TIMEOUT_SCALE="${OPENDESIGNER_TEST_TIMEOUT_SCALE}" \
-            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_CXX_COMPILER=g++ \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
             2>&1 | tee /tmp/sanitizer-configure.log
