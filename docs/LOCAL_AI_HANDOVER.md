@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-05 | **Baseline:** `origin/develop` `80a23e0` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`; local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b0-validation-environment` @ `084f45a` plus this session's B0 acceptance-record commit (implementation package **B0 — Reliable Validation Environment — delivered as PR #93, physically accepted 10/10 on Fedora KDE/Wayland and accepted for delivery; PR still open and unmerged**; **B1–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-06 | **Baseline:** `origin/develop` `b9790da` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`, **PR #93 — package B0 — merged** as `b9790da94b6cfab0af6256fa7fc64005226bb43a` (committer date `2026-12-05T19:07:13+01:00`); local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b1-quality-controls` @ `c9c312e` plus this session's B1-F018 / B1-F019 commit (implementation package **B0 — Reliable Validation Environment — delivered as PR #93 and merged by the maintainer**; **B1 — Permanent Incremental Code Quality Controls — implemented, validated and delivered as PR #94, open and unmerged**; **B2–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -540,7 +540,13 @@ reports / 1,235,558 bytes, UBSan 186 reports / 2 signatures at
 AddressSanitizer 0, no suppression file, no confirmed OpenDesigner defect); the quality
 engine at `--workers 2` (**162.1 s**), `check --changed-from origin/develop` (**92.3 s,
 0 mandatory / 0 informational findings**, re-run in 37.8 s after the B1-F013 fix) and
-`selftest` (**24/24**, 67.2 s). **Not
+`selftest` (**31/31 legs**, 62.25 s on the final tree; the 24-leg run took 67.2 s). The
+clang-tidy baseline was regenerated after the B1-F018 identity change (**847.36 s**, 148
+files, 9,498 findings, 1,367 signatures, tiers I 8,292 / M 1,206, one unanalysable file),
+and the two changed-file gates were then demonstrated over `src/CadViewport.cpp` and
+`src/MoveFace.cpp`: both exit 0 with **0 mandatory, 0 new findings** (warnings 7.11 s,
+clang-tidy 42.91 s), where the tidy gate had reported one false new finding before the
+fix. **Not
 executed:** the reference-container sanitizer suite (configured cleanly with 159 multiplied
 `TIMEOUT` budgets, then OOM-killed at `[332/516]` on `tests/MoveFaceTest.cpp` — the
 pipeline's exit 0 came from `tee`, not from the build), the Fedora GCC sanitizer route
@@ -550,3 +556,15 @@ the maintainer's report of `/tmp/split-fn.out` (1.5 GB) and the `forkserver` boo
 `RuntimeError`; the permanent engine's guard was then demonstrated by the self-test leg
 `worker_pool_refuses_unguarded_caller` (60.2 s cap, 70 bytes of output, refused twice,
 measured once).
+
+**GitHub Actions for the B1 branch (2026-12-06, read from `gh run list` / `gh run view`).**
+Three workflows run on every push to the PR branch. Run `47638371282` (`Build`, the
+unchanged `linux` workflow) **completed with success in 31 m 22 s** (10:25:30Z → 10:56:52Z).
+Run `47638371289` (`quality`) **completed with success in 21 m 14 s**: audit-tree build
+658 s, measurement 283 s, the `check` gate 285 s, self-tests 4 s, and the three changed-file
+gates 0 s because PR #94 changes no `src/` or `tests/` file — so the gates are demonstrated
+locally, not in CI, and that gap is listed in `docs/LOCAL_AI_PROGRESS.md` 35.7. Run
+`47638600746` (`sanitizer`) was **still in progress** when this snapshot was written: steps
+1-9 success, including `Install Open CASCADE 7.9.3` at 38 m 43 s, step 10 `Build` running,
+job `timeout-minutes: 240`, `OPENDESIGNER_TEST_TIMEOUT_SCALE: '5'`. Its conclusion must be
+read from `gh run view 47638600746` before any sanitizer-CI claim is made.

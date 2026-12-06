@@ -2087,8 +2087,12 @@ CTest 1,195.68 s. Reference container `bash ci/local-ci.sh test`: **186/186 pass
 CTest 838.55 s, and the `quality` stage in the same image exits 0. Host measurement
 `python3 tools/quality/quality.py measure --workers 2 --out docs/quality-baseline/metrics.json`
 162.1 s; `check --changed-from origin/develop` 92.3 s with **0 mandatory, 0 informational
-findings** scoped against 31 changed files; `selftest` 67.2 s with **24/24 legs passing**.
-Container clang-tidy: `files=148 findings=3559 unique=759 tiers{I:2647,M:902,unclassified:10}
+findings** scoped against 31 changed files; `selftest` **31/31 legs passing** in 62.25 s.
+The changed-file gates re-run against the committed baselines over `src/CadViewport.cpp`
+and `src/MoveFace.cpp` both exit 0 with **0 mandatory, 0 new findings** (compiler warnings
+7.11 s, clang-tidy 42.91 s), after `docs/quality-baseline/tidy.json` was regenerated with
+the corpus-independent `(file, check)` identity (148 files, 9,498 findings, 1,367 signatures,
+tiers I 8,292 / M 1,206, 847.36 s). Container clang-tidy: `files=148 findings=3559 unique=759 tiers{I:2647,M:902,unclassified:10}
 failed_files=23`. Container cleanup: `bash ci/test-container-cleanup.sh` **8/8**.
 Fedora host Clang sanitizer `ci/validation.sh sanitizer`: **187/188 legs passed** in
 2,887.52 s, the sole failure being `command-panel-cross-screen`, which is gated out of the
@@ -2139,7 +2143,14 @@ and failed on the `fork`-defaulting CI image although the engine was correct on 
 `actions/checkout@v4` defaults to `fetch-depth: 1`, so the three changed-file gates could
 not resolve the merge base, printed `fatal: bad object` and exited 0 having analysed
 nothing. The gates now resolve one changed-file list and fail loudly when the base object
-is missing, and a workflow-structure self-test leg encodes both shapes. The
+is missing, and a workflow-structure self-test leg encodes both shapes. `B1-F018` and
+`B1-F019` were found by running those fixed gates over a real changed-file list: a clang-tidy
+signature whose digest covered the whole message set of the analysed corpus made a historical
+`src/CadViewport.h` finding look new in a two-file run, so signatures are now `file:check`
+with the message set compared as a set; and neither gate distinguished an unanalysable corpus
+from a clean one, so `tidy` now exits 2 when no file was analysed and an analysis failure
+absent from the baseline exits 2, while a baselined failure stays visible without blocking.
+The
 **reference-container sanitizer suite was not executed**: the
 build was killed by the host at `[332/516]` (`cc1plus` OOM) with ~3 GB of memory available;
 the configuration step succeeded, and the Fedora host Clang run stays the authoritative

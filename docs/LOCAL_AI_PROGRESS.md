@@ -3905,10 +3905,10 @@ sections 35.5. Re-run the commands there before acting on any claim.
 | Item | Value |
 | --- | --- |
 | Branch | `impl/v0.5.7-b1-quality-controls`, created from `origin/develop` @ `b9790da` after `git fetch origin` confirmed PR #93 merged |
-| Commits at the time of writing | `1a7f21e` measurement engine + baselines + `.clang-tidy`; `5c5eb7a` container ownership and cleanup; `64889d5` reference-container sanitizer route + timeout policy; `0c16eaf` quality CI workflow; `0bcd1d9` sanitizer workflow toolchain fix. This section and the B1 documentation records are the next commit |
-| Working tree at the time of writing | `M docs/CODE_QUALITY_AUDIT.md`, `docs/CODE_QUALITY_BASELINE.md`, `docs/CODING_STANDARDS.md`, `docs/FAST_DIRECT_MODELING_CERTIFICATION.md`, `docs/LOCAL_CI.md`, `docs/LOCAL_AI_HANDOVER.md`, `docs/LOCAL_AI_PROGRESS.md`, `docs/REFACTORING_PLAN.md`, `docs/ROADMAP.md`, `AGENTS.md`, `CLAUDE.md`, `docs/quality-baseline/metrics.json`, `tools/quality/metrics.py`, `tools/quality/quality.py`, `tools/quality/selftest.py` |
+| Commits at the time of writing | 14 commits from `b9790da`: `1a7f21e` measurement engine + baselines + `.clang-tidy`; `5c5eb7a` container ownership and cleanup; `64889d5` reference-container sanitizer route + timeout policy; `0c16eaf` quality CI workflow; `0bcd1d9` sanitizer workflow toolchain fix; `1f35f36` controls and findings documentation; `96c30ea` baseline regeneration with stable identities; `f24b6ac` worker-pool and identity fixes; `b3c93b4` job-level `timeout-minutes`; `d9d41d4` task-times row; `a15af04` quality records; `dfae1da` portable entry-point leg; `d65cf64` single resolved changed-file list; `c9c312e` B1-F015/F016/F017 records. HEAD equals `origin/impl/v0.5.7-b1-quality-controls` at `c9c312e` |
+| Working tree at the time of writing | `M .github/workflows/quality.yml`, `tools/quality/gate.py`, `tools/quality/quality.py`, `tools/quality/selftest.py`, `tools/quality/tidy.py`, `docs/quality-baseline/README.md`, `docs/quality-baseline/tidy.json`, `docs/CODE_QUALITY_AUDIT.md`, `docs/CODE_QUALITY_BASELINE.md`, `docs/REFACTORING_PLAN.md`, `docs/ROADMAP.md`, `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_HANDOVER.md` — the B1-F018 / B1-F019 fix, its regenerated clang-tidy baseline and its records |
 | Protected state | `stash@{0}` intact, backup branches intact, no private `*.odc` file touched or staged, `tools/quality/__pycache__/` gitignored and never staged, no `git add -A` used anywhere in this session |
-| Push / PR | Not pushed at the time of writing; the push and the pull request against `develop` are the delivery step of this section. No merge, no force-push, no branch-protection change |
+| Push / PR | Pushed and opened: PR #94 against `develop`, state OPEN, not draft, `mergeable MERGEABLE`, 43 files, +35,295 / −35 at the time of writing. No merge, no force-push, no branch-protection change |
 
 ### 35.2 Task objective and completion status
 
@@ -3925,7 +3925,7 @@ sections 35.5. Re-run the commands there before acting on any claim.
 | B0-F004 sanitizer timeout policy | **Complete, verified on the Fedora host** — the four cylindrical legs pass at ~202 s against 600/600/600/300 s budgets |
 | Authoritative reference-container sanitizer environment | **Partially complete** — configuration and toolchain probe verified; the suite itself was **not executed** (see 35.6) |
 | Permanent CI quality job | **Complete, pushed** — `.github/workflows/quality.yml`; the normal `linux` workflow untouched |
-| Quality-tool self-tests | **Complete, verified** — 24 legs, 24 passed, 0 failed |
+| Quality-tool self-tests | **Complete, verified** — 31 legs, 31 passed, 0 failed in 62.25 s on the final tree |
 | Multiprocessing reliability recovery (the maintainer's confirmed incident) | **Complete, verified** — see 35.3 |
 | B2 or any production refactoring | **Not started, by instruction** |
 
@@ -3996,7 +3996,9 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
 | --- | --- |
 | `python3 tools/quality/quality.py measure --workers 2 --out docs/quality-baseline/metrics.json` | exit 0, 162.1 s |
 | `python3 tools/quality/quality.py check --changed-from origin/develop` | exit 0, 92.3 s, `0 mandatory, 0 informational findings`, scoped against 31 changed files; re-run after the B1-F013 fix in 37.8 s, same result |
-| `python3 tools/quality/quality.py selftest` | exit 0, 61.7 s, **26 passed, 0 failed** (the 24-leg run before the workflow legs took 67.2 s) |
+| `python3 tools/quality/quality.py selftest` | exit 0, **31 legs, 31 passed, 0 failed**, 62.25 s (`/tmp/b1-selftest18.log`, re-run on the final tree after the B1-F018 identity change; the 24-leg run took 67.2 s and the 26-leg run 61.7 s) |
+| `python3 tools/quality/quality.py tidy --compile-db build-audit/compile_commands.json --workers 2 --out docs/quality-baseline/tidy.json` | exit 0, 847.36 s, 148 files, 9,498 findings, 1,367 signatures, tiers I 8,292 / M 1,206, 1 unanalysable file. Regenerated for the B1-F018 identity change: 415,502 → 500,946 bytes, identical counts |
+| `quality.py warnings --only src/CadViewport.cpp src/MoveFace.cpp --gate` then `quality.py tidy --only … --gate` | both exit 0: warnings 7.11 s `0 mandatory, 0 new findings against warnings.json`; tidy 42.91 s `0 mandatory, 0 new findings against tidy.json`. Before the B1-F018 fix the tidy gate reported 1 new finding for the unchanged `src/CadViewport.h` |
 | `gh run view 47634726958 --log` (quality.yml, third push) | **SUCCESS 14 m 23 s**, 24 legs, OCCT cache hit `occt-7.9.3-ubuntu-24.04-gcc13-fedcbe5e8b9d`; the three changed-file steps printed `fatal: bad object` and exited 0 - see B1-F017 |
 | `gh run view 47633249129` (quality.yml, second push) | failed 8 m 35 s, `23 passed, 1 failed` - the B1-F016 start-method leg |
 | `gh run view 47632356074 47632357171` (first push) | 0 s, failure, **zero jobs** - B1-F015 |
@@ -4029,6 +4031,16 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
   shapes. Lesson for the programme: CI is the only place platform- and
   environment-dependent infrastructure gets falsified, and a gate that analyses nothing
   must never exit 0.
+- **B1-F018 / B1-F019 (resolved, found by running the fixed gates over a real changed-file
+  list):** the clang-tidy identity folded the message-set digest into the key, so a run
+  scoped to two translation units reported a historical `src/CadViewport.h` signature as
+  new - a tier-M instance of the same shape would have blocked a legitimate B2 change.
+  Signatures are now `file:check` with `message_digests` compared as sets (subset =
+  historical, new message at a known pair = new debt), and the committed `tidy.json` was
+  regenerated. Separately, neither gate distinguished an unanalysable corpus from a clean
+  one: `tidy` now exits 2 when no file was analysed, and an analysis failure absent from
+  the baseline exits 2 while a baselined failure prints as `pre-existing analysis failures`
+  without blocking. Two self-test legs per finding encode the shapes.
 - **B1-F014 (resolved by a one-character repair):** the committed B0 row in
   `docs/LOCAL_AI_TASK_TIMES.csv` left its `notes` field unterminated, so appending the
   B1 row made a strict CSV parser merge the two (38 rows, the newest reporting 20
@@ -4044,10 +4056,12 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
 
 ### 35.7 Exact next recommended development step
 
-Push `impl/v0.5.7-b1-quality-controls` normally, open the pull request against `develop`,
-and let the maintainer review it. Recommend enabling `quality` as a required check only
-after that review; do not change branch protection from this session. B2 — command-session
-refactoring, `finishLocal`, `reconstructPlanarRimHole`, `canonicalizeCylindricalCarriers`,
-`moveFeature`, `MainWindow`/`CadViewport` — starts only once B1 is merged. If B1's
-acceptance is revisited first, the single remaining item is the reference-container sanitizer
-suite on a host with enough memory.
+PR #94 is open against `develop` and stays unmerged; the maintainer reviews it. Recommend
+enabling `quality` as a required check only after that review; do not change branch protection
+from this session. B2 — command-session refactoring, `finishLocal`,
+`reconstructPlanarRimHole`, `canonicalizeCylindricalCarriers`, `moveFeature`,
+`MainWindow`/`CadViewport` — starts only once B1 is merged. Two items remain before B1
+acceptance can be called complete: the reference-container sanitizer suite on a host with
+≥ 8 GB free (B1-F010), and a CI pass of the changed-file gates over a real changed
+`src/`/`tests/` file, which PR #94 cannot supply because it changes none - the gates were
+instead demonstrated locally over `src/CadViewport.cpp` and `src/MoveFace.cpp`.

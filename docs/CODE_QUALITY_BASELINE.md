@@ -1247,8 +1247,11 @@ python3 tools/quality/quality.py selftest
 ```
 
 Measured durations on this host: `measure` 78 s (re-run after the B1-F008
-correction), `warnings` 208 s, `tidy` 531 s, `format` 5 s, `selftest` 24 legs
-in 67.2 s. `gate` (`quality.py check`) reports 0 mandatory and 0 informational
+correction), `warnings` 208 s, `tidy` 531 s at the first host run and 847.36 s at the
+regeneration after the B1-F018 identity change (same 148 files, same check set, same
+counts, so the difference is host load rather than measurement scope), `format` 5 s,
+`selftest` 31 legs in 62.25 s (the 24-leg run at 67.2 s predates the five gate-identity
+legs). `gate` (`quality.py check`) reports 0 mandatory and 0 informational
 findings against this baseline in 37.8 s (92.3 s on the first run of this session).
 
 | Measurement | A3 | B1 host | Explanation of the difference |

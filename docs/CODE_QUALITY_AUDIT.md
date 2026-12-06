@@ -1042,3 +1042,60 @@ the guard passed with the key absent. It now matches a YAML key line
 (`line.strip().startswith("fetch-depth: 0")`), and both shapes were verified to fire by
 deleting the key and prepending a root-level `timeout-minutes` to the real file, running
 the leg, and restoring the file.
+
+**B1-F018 - a clang-tidy baseline signature was corpus-dependent, so a scoped run
+reported historical findings as new (resolved).** B1-F017 was fixed by making the CI
+gates run the real engine over the changed files, and that exposed the next layer: the
+gate reported `0 mandatory, 1 new findings against tidy.json` for a pair of files that
+had not changed at all. The documented rule in `docs/quality-baseline/README.md` already
+said a clang-tidy row is a `(file, check)` signature "with the message set carried as a
+16-hex-digit digest", but `tidy.py` had folded that digest into the identity key as
+`file:check:message-digest`, where the digest hashed the sorted set of diagnostic
+messages recorded for that file and check. The implementation therefore contradicted
+its own determinism rule. `src/CadViewport.h :
+readability-inconsistent-declaration-parameter-name` carried `count=12` and digest
+`1b91e5602d3a4c34` in the full-corpus baseline; the same file and check in a run scoped
+to two translation units produced `count=10` and digest `eafafa3e7866edb4`, because
+which messages appear depends on which translation units are analysed. The identity was
+therefore not stable under the corpus, which is exactly the property the baseline
+management requires: a mandatory-tier signature with the same shape would have blocked
+a legitimate B2 change to a file that merely contains an old finding. Fix: the identity
+is now `file:check`, the message set is carried separately in a `message_digests` field,
+and `gate.py` compares those sets - a scoped run whose messages are a subset of the
+baseline's is historical, a baseline row without the key is treated permissively, and a
+genuinely new message at an otherwise known signature is still reported. Two self-test
+legs encode both directions: `t_scoped_signature_subset_is_historical` (full corpus
+reports the signature, scoped run reports a subset, gate exits 0) and
+`t_new_message_at_known_signature` (the subset test must not swallow a new message at
+the same file and check). Measured after the change: the scoped gate over `src/CadViewport.cpp`
+and `src/MoveFace.cpp` went from `0 mandatory, 1 new findings against tidy.json` to
+`0 mandatory, 0 new findings` (42.91 s, 2 files, 378 findings, 41 signatures, tiers I
+282 / M 96), and the warnings gate over the same list reports `0 mandatory, 0 new
+findings` (7.11 s). That header row is now `src/CadViewport.h:readability-inconsistent-declaration-parameter-name`
+with `count=10` and 10 message digests, a subset of the baseline's 12, so it is
+classified historical rather than new. The committed `docs/quality-baseline/tidy.json`
+was regenerated with the new identity in the same package - 148 files, 9,498 findings,
+1,367 signatures, tiers I 8,292 / M 1,206, one unanalysable file, 847.36 s - because
+every one of the 1,367 rows would otherwise read as new; the file grows from 415,502 to
+500,946 bytes because the message digests are now explicit per row. Scope note for a
+later package: the compiler-warning path keeps the message inside its identity
+(`file:flag:message`) and is not exposed to this failure mode, because a narrowed
+corpus can only omit messages at a pair, never invent one.
+
+**B1-F019 - an analyzer that could not process a file produced a clean-looking empty
+report (resolved).** The same CI run `47634726958` showed the second half of the
+anti-pattern B1 was meant to prevent: a gate over a corpus the analyzer could not read
+exited 0 with no findings. Two paths were open. `quality.py tidy` returned 0 whenever
+the changed-file list produced no analysable translation unit, so a typo in the list, a
+file with no compile-database entry, or a stale `build/compile_commands.json` all looked
+like success. Neither the warnings path nor the tidy path compared the run's `failures`
+against the baseline's, so a file that failed to parse - the container run has 23 such
+files, the host corpus has 1 - was invisible in the gate decision. Fix: `tidy` exits 2
+with `tidy: no files analysed` when `files_analysed == 0`; `gate.check_list` gained a
+`failures` argument and exits 2 when a failure signature is absent from the baseline,
+while a failure that is in the baseline prints as `pre-existing analysis failures` and
+stays visible without blocking, so the historical parse errors do not become a permanent
+gate failure. Two self-test legs cover the shapes: `t_analysis_failure_not_clean` (an
+unbaselined failure gives gate exit 2) and `t_known_failure_stays_visible` (a baselined
+failure is carried and the gate exits 0). The rule recorded for the programme: an empty
+result must never be the same exit code as a clean result.
