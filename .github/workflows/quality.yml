@@ -1,0 +1,239 @@
+name: Quality
+# Package B1: permanent incremental code-quality controls (docs/CODE_QUALITY_AUDIT.md
+# section 8, docs/REFACTORING_PLAN.md package B1, approved decision D10).
+#
+# This job is deliberately separate from .github/workflows/build.yml: the normal
+# build and regression workflow stays untouched, so a quality finding never blocks
+# a build result and the critical path of a pull request does not grow by a second
+# full build.
+#
+# What runs here (T0-T2 informational, T3-T4 mandatory after validation per D10):
+#   - the quality-tool self-tests, so the infrastructure proves itself
+#   - the measurement engine (metrics, include graph, architecture boundaries,
+#     protected geometry paths, duplication)
+#   - the no-new-regressions gate against docs/quality-baseline/metrics.json
+#   - compiler-warning and clang-tidy gates, scoped to the files a PR changes
+#
+# What does not run here: the full clang-tidy sweep over all 148 translation units
+# (about 2 s and 315 MB per file), the full sanitizer suite and coverage. Those are
+# local/container operations or .github/workflows/sanitizer.yml (manual or scheduled)
+# and stay out of the pull-request critical path.
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+# Bounded execution: the job must not be able to hang a review. The engine has
+# its own per-file timeouts; this is the outer bound. Worst measured path on the
+# reference toolchain: OCCT restore or build, an audit-tree build, the self-tests,
+# one measurement pass and per-file analysis of the changed files only.
+timeout-minutes: 90
+
+env:
+  # Same pinned geometry kernel as build.yml, and the same cache key formula, so
+  # the two workflows resolve one cached OCCT 7.9.3 installation instead of each
+  # building its own (docs/OCCT_KERNEL_POLICY.md, ci/occt-dependency.sh).
+  OCCT_VERSION: 7.9.3
+  OCCT_INSTALL_PREFIX: /opt/occt-7.9.3
+  OCCT_ARCHIVE_DIR: /home/runner/occt-cache
+  CMAKE_PREFIX_PATH: /opt/occt-7.9.3
+  LD_LIBRARY_PATH: /opt/occt-7.9.3/lib
+  # The audit tree is the compile-database source the engine reads. It is built
+  # rather than only configured, because the database lists generated translation
+  # units that exist only after a build (see the Build step).
+  QUALITY_COMPILE_DB: build-audit/compile_commands.json
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain, Qt and the analyzers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ pkg-config curl ca-certificates procps \
+            libfreetype-dev libtbb-dev libfontconfig1-dev libx11-dev libxext-dev \
+            libxrender-dev libglvnd-dev libglew-dev tcl-dev tk-dev libarchive-dev \
+            qt6-base-dev clang clang-tidy clang-format python3-clang
+          # No libocct-*-dev package anywhere: the pinned kernel is the only
+          # supported geometry kernel and the CMake check rejects anything older.
+          echo "system occt packages: $(dpkg -l 'libocct-*' 2>/dev/null | grep -c '^ii' || true)"
+
+      - name: Record analyzer versions
+        # The committed baseline records the versions it was produced with
+        # (Fedora 45: clang/clang-tidy/clang-format 23.1.6). A different analyzer
+        # version can report different findings, so the difference is stated here
+        # rather than left to confuse a reviewer. Informational only: the gates
+        # are scoped to changed files, which limits what a version change can
+        # surface.
+        run: |
+          echo "clang:        $(clang++ --version | head -1)"
+          echo "clang-tidy:   $(clang-tidy --version | head -1)"
+          echo "clang-format: $(clang-format --version)"
+          echo "python3-clang: $(dpkg-query -W -f='${Version}' python3-clang)"
+          python3 - <<'EOF'
+          import json, pathlib
+          recorded = json.loads(pathlib.Path("docs/quality-baseline/metrics.json").read_text())["tool_versions"]
+          for key in sorted(recorded):
+              print(f"  baseline {key}: {recorded[key]}")
+          EOF
+
+      - name: Private-document isolation guard
+        # Private .odc documents are never committed (AGENTS.md); this guard
+        # fails actionably if one ever reaches the repository.
+        run: |
+          found=$(git ls-files '*.odc' | tee /dev/stderr | wc -l)
+          if [ "${found}" -ne 0 ]; then
+            echo "${found} .odc document(s) are tracked in the repository"; exit 1
+          fi
+          echo "no private documents tracked"
+
+      - name: Report the OCCT cache key
+        # Identical formula to build.yml so both workflows resolve the same key.
+        run: |
+          echo "occt_build_key=occt-${OCCT_VERSION}-ubuntu-24.04-gcc$(g++ -dumpversion)-$(sha256sum ci/occt-dependency.sh | cut -c1-12)" >> "$GITHUB_ENV"
+
+      - name: Prepare the kernel install directory
+        run: sudo mkdir -p "$OCCT_INSTALL_PREFIX" && sudo chown -R "$USER" "$OCCT_INSTALL_PREFIX"
+
+      - name: Cache the pinned OCCT source archive
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/occt-cache
+          key: occt-archive-${{ env.OCCT_VERSION }}-${{ hashFiles('ci/occt-dependency.sh') }}
+
+      - name: Cache the built OCCT ${{ env.OCCT_VERSION }} kernel
+        uses: actions/cache@v4
+        with:
+          path: /opt/occt-7.9.3
+          key: ${{ env.occt_build_key }}
+          restore-keys: occt-${{ env.OCCT_VERSION }}-ubuntu-24.04-
+
+      - name: Install Open CASCADE 7.9.3
+        # ci/occt-dependency.sh is the single dependency definition shared with
+        # the local CI container (ci/Containerfile): same version, same commit,
+        # same sha256, same module set, same exception policy.
+        run: |
+          mkdir -p "$OCCT_ARCHIVE_DIR"
+          OCCT_BUILD_JOBS=4 ci/occt-dependency.sh "$OCCT_INSTALL_PREFIX" /tmp/occt-build
+          grep -m3 -E "OpenCASCADE_(MAJOR|MINOR|MAINTENANCE)_VERSION" \
+            "$OCCT_INSTALL_PREFIX/lib/cmake/opencascade/OpenCASCADEConfig.cmake"
+
+      - name: Configure the audit tree
+        # CMAKE_EXPORT_COMPILE_COMMANDS is what the engine reads: every warning,
+        # clang-tidy and formatting check resolves include paths and flags from
+        # this database, so the analysis sees exactly what the build sees.
+        run: cmake -S . -B build-audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Build the audit tree
+        # The compile database lists generated translation units (Qt AUTOGENTARGET
+        # mocs_compilation.cpp) that only exist after a build. Configuring alone
+        # would make those files unresolvable and the engine would record them
+        # as measurement failures, which is never a clean result. This mirrors
+        # ci/local-ci.sh quality, which configures, compiles and then measures.
+        run: cmake --build build-audit -j 4
+
+      - name: Quality-tool self-tests
+        # The infrastructure proves itself before it is trusted: a synthetic
+        # correctness warning, a synthetic include cycle, a synthetic kernel-to-UI
+        # dependency, a synthetic clang-tidy finding, a complexity increase and a
+        # protected-tolerance change must all be detected, and historical findings
+        # must not block unchanged code.
+        run: python3 tools/quality/quality.py selftest
+
+      - name: Measurement engine
+        run: python3 tools/quality/quality.py measure --compile-db "$QUALITY_COMPILE_DB" --workers 2 --out /tmp/quality-metrics.json
+
+      - name: No-new-regressions gate against the committed baseline
+        # `check` compares the fresh measurement with docs/quality-baseline/
+        # metrics.json. Exit 2 means the measurement itself failed, which is never
+        # treated as a clean result.
+        run: python3 tools/quality/quality.py check --compile-db "$QUALITY_COMPILE_DB" --workers 2
+
+      - name: Changed-file compiler warnings
+        # Incremental policy: only the files this change touches are compiled with
+        # -Wall -Wextra -Wpedantic, and only correctness-class findings are
+        # mandatory. Stylistic findings are printed for the reviewer. The full
+        # 148-file sweep is a local/container operation.
+        if: github.event_name == 'pull_request'
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          echo "merge base: ${base}"
+          mapfile -t files < <(git diff --name-only "${base}" HEAD -- 'src/*' 'tests/*')
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no source or test files changed: warning gate not applicable"
+            exit 0
+          fi
+          echo "changed source files: ${#files[@]}"
+          python3 tools/quality/quality.py warnings --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
+            --only "${files[@]}" --out /tmp/quality-warnings.json
+          python3 - <<'EOF'
+          import json, pathlib
+          payload = json.loads(pathlib.Path("/tmp/quality-warnings.json").read_text())
+          correctness = [w for w in payload["warnings"] if w.get("class") == "correctness"]
+          print(f"  files analysed: {payload['summary']['files_analysed']}")
+          print(f"  warnings: {payload['summary']['open_designer_warnings']} raw, "
+                f"{payload['summary']['unique_open_designer_warnings']} unique")
+          print(f"  correctness-class: {len(correctness)}")
+          for w in correctness[:20]:
+              first = (w.get("lines") or [0])[0]
+              print(f"  {w['file']}:{first} {w['message'][:120]}")
+          for failure in payload["failures"][:10]:
+              print(f"  FAILED {failure}")
+          raise SystemExit(1 if correctness else 0)
+          EOF
+
+      - name: Changed-file clang-tidy findings
+        if: github.event_name == 'pull_request'
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          mapfile -t files < <(git diff --name-only "${base}" HEAD -- 'src/*' 'tests/*')
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no source or test files changed: clang-tidy gate not applicable"
+            exit 0
+          fi
+          echo "changed source files: ${#files[@]}"
+          python3 tools/quality/quality.py tidy --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
+            --only "${files[@]}" --out /tmp/quality-tidy.json
+          python3 - <<'EOF'
+          import json, pathlib
+          payload = json.loads(pathlib.Path("/tmp/quality-tidy.json").read_text())
+          mandatory = [f for f in payload["findings"] if f.get("tier") == "M"]
+          print(f"  findings: {payload['summary']['findings']} total, "
+                f"{payload['summary']['unique_signatures']} unique signatures")
+          print(f"  mandatory tier (M): {len(mandatory)}")
+          for f in mandatory[:20]:
+              first = (f.get("lines") or [0])[0]
+              print(f"  {f['file']}:{first} {f['check']}")
+          for failure in payload["failures"][:10]:
+              print(f"  FAILED {failure}")
+          raise SystemExit(1 if mandatory else 0)
+          EOF
+
+      - name: Formatting deviation on changed files
+        # Advisory only (approved formatting policy): repository-wide formatting
+        # drift is historical and must not block a merge. The numbers are printed
+        # so a reviewer can see whether a change adds deviation, and a developer
+        # can format one region with clang-format -i <file> or the selection
+        # recipe in docs/CODING_STANDARDS.md.
+        if: github.event_name == 'pull_request'
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          mapfile -t files < <(git diff --name-only "${base}" HEAD -- 'src/*' 'tests/*')
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no source or test files changed: formatting check not applicable"
+            exit 0
+          fi
+          python3 tools/quality/quality.py format --only "${files[@]}" --out /tmp/quality-format.json
+
+      - name: Upload quality reports
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-reports
+          path: /tmp/quality-*.json
+          if-no-files-found: ignore
