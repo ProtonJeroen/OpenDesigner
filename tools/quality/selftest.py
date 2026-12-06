@@ -544,6 +544,60 @@ def t_certify_index_idempotent() -> tuple:
     return ok, f"indexes={text.count('## 0. Index')}"
 
 
+def _workflow_problems(workflow_dir: Path) -> list:
+    """Structural problems in the CI workflow files. Text-level guard, not a
+    schema validator: PyYAML is not a dependency of this toolchain and it
+    accepted the invalid root-level `timeout-minutes` key without complaint."""
+    problems = []
+    for path in sorted(workflow_dir.glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        for number, line in enumerate(text.splitlines(), start=1):
+            if line.startswith("timeout-minutes:"):
+                problems.append(f"{path.name}:{number} timeout-minutes at the workflow root")
+        if "git diff --name-only" in text and not any(
+                line.strip().startswith("fetch-depth: 0") for line in text.splitlines()):
+            problems.append(f"{path.name} diffs against a merge base without fetch-depth: 0")
+        if path.name in ("quality.yml", "sanitizer.yml"):
+            if not any(line.startswith("    timeout-minutes:") for line in text.splitlines()):
+                problems.append(f"{path.name} has no job-level timeout-minutes")
+    return problems
+
+
+def t_workflow_guards() -> tuple:
+    """The CI workflows must not repeat the two structural mistakes B1 found
+    only by pushing them. A root-level `timeout-minutes` key is not valid
+    workflow syntax: the run fails with zero jobs and no log (B1-F015). A
+    workflow that diffs against a merge base needs `fetch-depth: 0`, because
+    the default shallow checkout does not contain the base commit, and the
+    gate then analyses nothing while exiting 0 (B1-F017). An empty workflow
+    directory is a failure, not a clean result: a leg that inspects nothing
+    proves nothing."""
+    repo = Path(__file__).resolve().parents[2]
+    workflow_dir = repo / ".github/workflows"
+    found = sorted(workflow_dir.glob("*.yml"))
+    problems = _workflow_problems(workflow_dir)
+    owned = [path.name for path in found if path.name in ("quality.yml", "sanitizer.yml")]
+    if not found:
+        problems.append("no workflow files found: the guard inspected nothing")
+    if len(owned) != 2:
+        problems.append(f"expected quality.yml and sanitizer.yml, found {owned}")
+    return not problems, f"workflows={len(found)} problems={problems or 'none'}"
+
+
+def t_workflow_guard_detects() -> tuple:
+    """The guard above must actually fire on the two shapes it is meant to
+    catch, otherwise it is a comment rather than a control."""
+    root = temp_repo({".github/workflows/quality.yml":
+                      "timeout-minutes: 90\njobs:\n  quality:\n    steps:\n"
+                      "      - run: git diff --name-only \"$base\" HEAD -- 'src/*'\n"})
+    problems = _workflow_problems(Path(root) / ".github/workflows")
+    ok = (len(problems) == 3
+          and any("workflow root" in p for p in problems)
+          and any("fetch-depth" in p for p in problems)
+          and any("job-level" in p for p in problems))
+    return ok, f"problems={len(problems)}"
+
+
 def t_version_guard() -> tuple:
     """A new correctness-class finding is mandatory only when the toolchain
     matches the baseline. Measured fact: clang 18.1.3 and clang 23.1.6 count
@@ -620,4 +674,6 @@ TESTS = (
     ("worker failure falls back without losing files", t_worker_failure_falls_back),
     ("worker stderr logs are removed after the run", t_worker_stderr_logs_removed),
     ("function identities are stable and distinct", t_identity_stability),
+    ("CI workflow structure is valid", t_workflow_guards),
+    ("workflow guard fires on the shapes it catches", t_workflow_guard_detects),
 )

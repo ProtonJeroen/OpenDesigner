@@ -50,7 +50,15 @@ jobs:
     # schema rejects it at the root (B1-F015 in docs/CODE_QUALITY_AUDIT.md).
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - name: Fetch the full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # The changed-file gates diff HEAD against the develop merge base, so
+          # the clone must contain that commit. The default depth of 1 made
+          # `git diff` fail with "fatal: bad object", and the step then reported
+          # "no source or test files changed" and exited 0: three mandatory gates
+          # silently no-oped (B1-F017).
 
       - name: Toolchain, Qt and the analyzers
         run: |
@@ -155,6 +163,25 @@ jobs:
         # treated as a clean result.
         run: python3 tools/quality/quality.py check --compile-db "$QUALITY_COMPILE_DB" --workers 2
 
+      - name: Resolve the changed-file list
+        # One resolution, three consumers. The merge base is computed with
+        # `git merge-base` rather than taken from the API field, because the
+        # base branch tip can move while a PR is open. A missing base object
+        # fails actionably instead of leaving the gates with an empty list: an
+        # empty list is only ever a legitimate result of a diff that ran.
+        if: github.event_name == 'pull_request'
+        run: |
+          base_sha="${{ github.event.pull_request.base.sha }}"
+          if ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null; then
+            echo "base ${base_sha} is not in the fetched history: the checkout step must use fetch-depth: 0" >&2
+            exit 1
+          fi
+          base="$(git merge-base HEAD "${base_sha}")"
+          echo "base tip: ${base_sha}"
+          echo "merge base: ${base}"
+          git diff --name-only "${base}" HEAD -- 'src/*' 'tests/*' > /tmp/quality-changed-files.txt
+          echo "changed source or test files: $(wc -l < /tmp/quality-changed-files.txt)"
+
       - name: Changed-file compiler warnings
         # Incremental policy: only the files this change touches are compiled with
         # -Wall -Wextra -Wpedantic, and only correctness-class findings are
@@ -162,9 +189,11 @@ jobs:
         # 148-file sweep is a local/container operation.
         if: github.event_name == 'pull_request'
         run: |
-          base="${{ github.event.pull_request.base.sha }}"
-          echo "merge base: ${base}"
-          mapfile -t files < <(git diff --name-only "${base}" HEAD -- 'src/*' 'tests/*')
+          if [ ! -f /tmp/quality-changed-files.txt ]; then
+            echo "changed-file list is missing: the resolve step did not run" >&2
+            exit 1
+          fi
+          mapfile -t files < /tmp/quality-changed-files.txt
           if [ "${#files[@]}" -eq 0 ]; then
             echo "no source or test files changed: warning gate not applicable"
             exit 0
@@ -191,8 +220,11 @@ jobs:
       - name: Changed-file clang-tidy findings
         if: github.event_name == 'pull_request'
         run: |
-          base="${{ github.event.pull_request.base.sha }}"
-          mapfile -t files < <(git diff --name-only "${base}" HEAD -- 'src/*' 'tests/*')
+          if [ ! -f /tmp/quality-changed-files.txt ]; then
+            echo "changed-file list is missing: the resolve step did not run" >&2
+            exit 1
+          fi
+          mapfile -t files < /tmp/quality-changed-files.txt
           if [ "${#files[@]}" -eq 0 ]; then
             echo "no source or test files changed: clang-tidy gate not applicable"
             exit 0
@@ -223,18 +255,24 @@ jobs:
         # recipe in docs/CODING_STANDARDS.md.
         if: github.event_name == 'pull_request'
         run: |
-          base="${{ github.event.pull_request.base.sha }}"
-          mapfile -t files < <(git diff --name-only "${base}" HEAD -- 'src/*' 'tests/*')
+          if [ ! -f /tmp/quality-changed-files.txt ]; then
+            echo "changed-file list is missing: the resolve step did not run" >&2
+            exit 1
+          fi
+          mapfile -t files < /tmp/quality-changed-files.txt
           if [ "${#files[@]}" -eq 0 ]; then
             echo "no source or test files changed: formatting check not applicable"
             exit 0
           fi
+          echo "changed source files: ${#files[@]}"
           python3 tools/quality/quality.py format --only "${files[@]}" --out /tmp/quality-format.json
 
       - name: Upload quality reports
+        # Informational, but never silently empty: a missing report means an
+        # analyzer did not run, which is a quality-infrastructure failure.
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: quality-reports
           path: /tmp/quality-*.json
-          if-no-files-found: ignore
+          if-no-files-found: error
