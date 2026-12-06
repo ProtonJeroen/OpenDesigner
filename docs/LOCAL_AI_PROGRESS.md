@@ -4105,8 +4105,8 @@ none - the gates were instead demonstrated locally over `src/CadViewport.cpp` an
 Small focused follow-up to B1, two approved tasks: correct the clang-tidy
 `HeaderFilterRegex` (B1-F020) and align the committed quality baseline with the
 toolchain CI actually uses. No production C++ change, no B2 work. Both tasks
-implemented; validation executed on both supported toolchains; delivery pending
-push and PR.
+implemented; validation executed on both supported toolchains; delivered as
+PR #95 against `develop`, five commits, not merged.
 
 ### 36.2 Root cause and technical decisions
 
@@ -4172,6 +4172,20 @@ Measured 31 in the container against 9 on the host.
 | `python3 tools/quality/quality.py check --workers 2 --out comparison/fedora-clang-23.1.6/metrics.json` | Fedora host vs container baseline | exit 0, `0 mandatory, 0 informational`, `unmeasured corpus files: 9 (carried: 9)`, version-mismatch lines printed as designed, 73 s |
 | `ci/local-ci.sh container-action ... tidy --workers 4 --out /build/quality-logs/tidy2.json --gate` | reference container vs regenerated tidy baseline | `quality gate: 0 mandatory, 0 new findings against tidy.json`, `pre-existing analysis failures: 23`, `by_tier: {'I': 23283, 'M': 1093, 'unclassified': 10}`, 622 s |
 | `podman ps` after each container run | host | empty (B0-F002 cleanup re-validated) |
+| `gh run view --log --job=146215144396` | GitHub Actions, head `9ede289` | Quality run 47691604038 success in 13m42s: `self-tests: 34 passed, 0 failed`, measurement engine and no-new-regressions gate green against the committed baseline, changed-file legs report `no source or test files changed: clang-tidy gate not applicable` |
+
+A fifth commit `accd0dc` followed the CI inspection: the changed-file clang-tidy
+comment in `.github/workflows/quality.yml` still quoted 1206 historical
+mandatory-tier findings, which is the Fedora comparison set, while the file the
+gate compares against now holds 1093. Comment-only change, re-validated by
+`python3 tools/quality/quality.py selftest` on the host (34 passed, 0 failed).
+
+Timing caveat: the `docs/LOCAL_AI_TASK_TIMES.csv` row for this task records
+end `2026-12-06T19:20:23.355Z`, which is when implementation and validation
+finished. Delivery (push, PR #95, CI inspection, `accd0dc`) continued past that
+point. The CSV is append-only, so the row is not rewritten; the wall-clock
+task span is longer than the recorded duration.
+
 
 One invocation error was made and is worth remembering: `container-action` does
 not mount `/logs`, so an ad-hoc run with `--out /logs/...` died with
@@ -4193,7 +4207,9 @@ Use `/build/quality-logs/` for ad-hoc container output.
 
 ### 36.6 Exact next recommended development step
 
-Push the branch, open the PR against `develop`, confirm `Build` and `Quality`
-green on the final head, and hand the review to the maintainer. B2 starts only
-after B1.1 is merged; its first production-code change will be the first real
-changed-file CI validation of the mandatory gates.
+Delivery is done: branch pushed, PR #95 open against `develop`, Quality green on
+`9ede289`. Confirm `Build` and `Quality` green on the final head `accd0dc`, then
+hand the review to the maintainer. B2 starts only after B1.1 is merged; its
+first production-code change will be the first real changed-file CI validation
+of the mandatory gates.
+
