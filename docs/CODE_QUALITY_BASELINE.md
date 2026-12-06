@@ -1223,3 +1223,67 @@ memory was tight during this phase; this changes wall-clock durations only, not 
 | `docs/LOCAL_AI_TASK_TIMES.csv` line 24 field-count defect | Still present, not rewritten (append-only rule). |
 | Stale AGENTS.md "develop HEAD is 5ad48c6" line | Still present, not touched. |
 | D3 mixed-DPI multi-monitor | Open; A3-F007 may share its root cause (A3-H004). |
+
+## 20. Package B1 re-measurement
+
+B1 replaces the one-off A3 analysis scripts with a maintained engine
+(`tools/quality/`) and commits a compact, versioned baseline
+(`docs/quality-baseline/`). The numbers below are the **authoritative** B1
+measurement: Fedora 45 host, clang 23.1.6, g++ 16.2.1, CMake 4.3.0, ninja 1.13.2,
+Python 3.15.2, libclang binding `cursor-kinds=290`, OCCT 7.9.3 in `/lib64`, Qt
+6.11.2. The pinned reference container is a cross-check only, for the reason
+recorded as B1-F005 in `docs/CODE_QUALITY_AUDIT.md`.
+
+Reproduction (host, from the repository root):
+
+```
+cmake -S . -B build-audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build-audit -j4
+python3 tools/quality/quality.py measure --compile-db build-audit/compile_commands.json --workers 2
+python3 tools/quality/quality.py warnings --compile-db build-audit/compile_commands.json --workers 2 --out docs/quality-baseline/warnings.json
+python3 tools/quality/quality.py tidy --compile-db build-audit/compile_commands.json --workers 2 --out docs/quality-baseline/tidy.json
+python3 tools/quality/quality.py format --out docs/quality-baseline/formatting.json
+python3 tools/quality/quality.py selftest
+```
+
+Measured durations on this host: `measure` 78 s (re-run after the B1-F008
+correction), `warnings` 208 s, `tidy` 531 s at the first host run and 847.36 s at the
+regeneration after the B1-F018 identity change (same 148 files, same check set, same
+counts, so the difference is host load rather than measurement scope), `format` 5 s,
+`selftest` 31 legs in 62.25 s on the B1-F018 tree and 60.88 s then 62.26 s on two runs of the
+fixed tree (the 24-leg
+run at 67.2 s predates the five gate-identity legs); the same 31 legs pass in 1.04 s inside
+the reference container, where clang-tidy 18.1.3 starts far faster than the Fedora 23.1.6
+binaries. `gate` (`quality.py check`) reports 0 mandatory and 0 informational
+findings against this baseline in 37.8 s (92.3 s on the first run of this session).
+The same gate on the CI toolchain behaves as the version guard intends: quality run
+`47655703711` for head `55eb081` printed `analyzer versions differ from the baseline`
+(`libclang-python: baseline=cursor-kinds=290 current=cursor-kinds=209`, `clang++: baseline=clang
+version 23.1.6 current=Ubuntu clang version 18.1.3`, `g++: baseline=g++ (GCC) 16.2.1
+current=g++ (Ubuntu 13.3.0)`) and then **0 mandatory, 34 informational findings**, every one
+of them a `new_complexity_breach` marked `version_sensitive=True`. Those 34 rows are not
+treated as new debt and not folded into this baseline: they are the expected consequence of
+comparing a 23.1.6-measured baseline against a 18.1.3 measurement, and they are the reason
+the committed baseline is labelled with the toolchain that produced it.
+
+| Measurement | A3 | B1 host | Explanation of the difference |
+|---|---|---|---|
+| Corpus files | 110 production + 88 test | 110 production + 106 test + 1 tooling | 18 test translation units were added by the PRs merged after A3 (P3B, P3B.2.4, B5, D2 groups). B1 also classifies `tools/quality/quality.py` as tooling. |
+| Production physical / code lines | 24,898 / 22,993 | 24,898 / 22,993 | Identical. An earlier B1 run reported 24,603 code lines because the file-level counter treated comment-only lines as code; the engine now uses the same comment-stripping rule as the function-span counter (recorded as B1-F008). |
+| Test physical / code lines | 27,343 / 25,582 | 28,517 / 26,636 | The 18 added test translation units above; the counting rule is unchanged. |
+| Functions (production / test / total) | 954 / 1,130 / 2,084 | 960 / 1,198 / 2,158 | B1 also counts function definitions declared in `src/*.h` (109) and `tests/*.h` (65); A3 scanned `.cpp` only. |
+| Classes | 251 combined inventory | 161 production + 106 test = 267 | B1 classifies classes by corpus role and counts declarations in headers as well as in `.cpp`. |
+| Functions with cyclomatic complexity > 15 | 87 | 85 | Scope difference above. Not attributed function by function; the B1 figure is the one the gate compares against. |
+| Max nesting depth (functions > 6) | 14 (105) | 9 (16) | **Methodology difference, not a code change.** B1 measures the maximum depth of *nested* control-flow statements along one path, so sequential siblings do not accumulate depth; the A3 counter accumulated across siblings and reported higher figures for the same code. |
+| Functions with more than 5 parameters | 27 | 28 | Scope difference above. |
+| Include graph | 207 edges / 91 nodes, acyclic, max fan-in 23 (`src/CadViewport.h`) | 516 edges / 216 nodes, acyclic, max fan-in 57 (`src/CadViewport.h`) | A3 graphed production `src/` only; B1 graphs the whole corpus, so nodes and edges grow. Acyclicity is preserved, and B1 makes the check permanent. |
+| Kernel/UI boundary | 21 command-layer includes of `CadViewport.h` | 52 upward edges (`L1->L2` 28, `L1->L4` 2, `L4->L5` 22), 17 Qt includes in lower layers | B1 classifies edges by the approved module layer rather than by hand-picked file pairs. |
+| Compiler warnings | 21 unique clang over the 60 production TUs; 172 unique GCC over the full build | 123 occurrences / 41 unique / **0 correctness-class** | Same `-Wall -Wextra -Wpedantic` flags; B1 measures every corpus translation unit through the compile database and separates OpenDesigner diagnostics from third-party ones. |
+| clang-tidy findings | 11,139 | 9,498 occurrences / 1,367 unique signatures, tiers I 8,292 / M 1,206 | Different check set: B1 uses the maintained `config/clang-tidy.yaml` (30 selectors expanding to 309 checks) instead of A3's ad-hoc list. Not a code-quality improvement claim. |
+| Formatting | not measured | 215 of 216 files deviate, 37,145 deviating lines | Advisory only; no repository-wide reformat without separate maintainer approval. |
+| Header context footprint | not measured | 50 headers / 47,597 estimated tokens / largest `src/CadViewport.h` 11,653 | New: `ceil(chars / 4)` estimate, for the ~32K local-model context budget. |
+
+Sanitizer classification, timeout policy and container-cleanup results are in
+`docs/CODE_QUALITY_AUDIT.md` §14-15 and `docs/quality-baseline/sanitizer.json`;
+the A3 §9.4 "0 sanitizer reports" statement stays as written and is superseded,
+not edited.

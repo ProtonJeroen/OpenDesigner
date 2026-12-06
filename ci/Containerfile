@@ -40,4 +40,39 @@ ENV QT_QPA_PLATFORM=xcb
 ENV LIBGL_ALWAYS_SOFTWARE=1
 
 WORKDIR /work
+
+# Package B1: the Clang sanitizer route and the quality engine inside the
+# reference environment (B0-F003, B0-F004). This is a separate layer on purpose:
+# the expensive pinned-kernel layer above stays reusable by any image built before
+# it, so adding the analyzer toolchain never forces a 20-minute OCCT rebuild.
+# clang is the sanitizer driver because the Fedora host's GCC -fsanitize=address
+# runtime does not link (documented in docs/LOCAL_CI.md); keeping the same
+# compiler choice here means the host and reference results are comparable.
+# python3 + python3-clang are the libclang binding tools/quality/ needs.
+# git is required too: the quality engine defines its corpus from
+# `git ls-files`, so the measurement is only reproducible inside the container
+# when git is present (measured: without it, 11 of the 17 quality self-tests
+# fail with FileNotFoundError).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        clang clang-tidy clang-format git python3 python3-clang \
+    && rm -rf /var/lib/apt/lists/*
+
+# The `clang` package does not ship the sanitizer runtime: -fsanitize=address
+# links libclang_rt.asan*.a from the clang resource directory, and in Ubuntu
+# those archives live in libclang-rt-N-dev, which `clang` only *recommends* -
+# so `--no-install-recommends` drops them and CMake rejects the compiler
+# outright. That is what B0-F004 hit: "Check for working CXX compiler:
+# /usr/bin/clang++ - broken" followed by "cannot find .../libclang_rt.asan-x86_64.a".
+# llvm-N is installed as well so llvm-symbolizer is available to turn raw
+# sanitizer stacks into readable frames. Package names follow the installed
+# clang major version, and the final `ls` makes a future layout change fail at
+# image build time instead of at configure time.
+RUN set -eux; \
+    apt-get update; \
+    clang_major="$(clang++ -dumpversion | cut -d. -f1)"; \
+    apt-get install -y --no-install-recommends \
+        "libclang-rt-${clang_major}-dev" "llvm-${clang_major}"; \
+    rm -rf /var/lib/apt/lists/*; \
+    ls "/usr/lib/llvm-${clang_major}/lib/clang/${clang_major}/lib/linux"
+
 CMD ["/bin/bash"]

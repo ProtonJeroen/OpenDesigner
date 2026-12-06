@@ -1694,8 +1694,9 @@ evidence **and** the maintainer approves it.
 - [x] **A3 — Static Analysis and Complexity Baseline** (this record).
 - [x] **A4 — Findings, Priorities and Refactoring Roadmap** (this record).
 - [ ] **A5 — Controlled Behaviour-Preserving Refactoring.** Work packages B0–B10 are
-  specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered and accepted for delivery**
-  (see the B0 record below; PR #93 open and unmerged); B1–B10 are not started.
+  specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered, accepted and merged**
+  (PR #93); **B1 is delivered and under review** (see the B1 record below); B2–B10 are
+  not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
 
@@ -2051,6 +2052,142 @@ the environment the project's sanitizer claims must eventually rest on. None of 
 may be presented as 233 unique defects or 233 unique signatures without deduplication, and
 B0 does not claim full sanitizer acceptance.
 
+### B1 - Permanent Incremental Quality Controls (2026-12-06)
+
+**Branch** `impl/v0.5.7-b1-quality-controls`, baseline `origin/develop` @ `b9790da94b6cfab0af6256fa7fc64005226bb43a`
+(PR #93, B0 merge, merged by the maintainer). **Deliverables:** the measurement engine
+`tools/quality/` (`corpus`, `metrics`, `include_graph`, `boundaries`, `duplication`,
+`formatting`, `compiler_warnings`, `tidy`, `sanitizer_log`, `gate`, `certify_index`,
+`quality.py`, `selftest.py`, `config/clang-format.yaml`), the committed baseline
+`docs/quality-baseline/` (`README.md`, `metrics.json`, `warnings.json`, `tidy.json`,
+`formatting.json`, `sanitizer.json`), `.clang-tidy`, the permanent CI jobs
+`.github/workflows/quality.yml` and `.github/workflows/sanitizer.yml`, task-owned container
+identity `ci/container-ownership.sh` with `ci/test-container-cleanup.sh`, the `quality`,
+`sanitizer` and `cleanup` stages of `ci/local-ci.sh`, `OPENDESIGNER_TEST_TIMEOUT_SCALE` in
+`CMakeLists.txt`, and the certification section index in
+`docs/FAST_DIRECT_MODELING_CERTIFICATION.md`. **No `src/` or `tests/` file was modified**;
+`git diff --name-only b9790da..HEAD` contains no production source.
+
+**What the controls do.** Tier M (correctness-class clang-tidy and compiler warnings) is
+mandatory for **new** code only; tier I is informational; the disabled checks and their
+justification are listed in `docs/quality-baseline/README.md`. Historical findings stay in
+the baseline so unchanged code is never blocked, and the analyzer version is part of the
+measurement: a cross-version comparison is reported as version-sensitive rather than
+blocking (B1-F005). Formatting is advisory - the measured deviation set is
+`files=216 corpus_lines=53415 deviating_files=215 deviating_lines=37144`, which is why no
+formatting gate is on the merge path. Architecture protection is measured, not asserted:
+`cycles=0`, `nodes=216`, `edges=516`, layer sizes `L1=49 L2=17 L3=3 L4=24 L5=17`, and the
+tolerance/certification paths are tracked by occurrence digests
+(`atomic_refusal=11 certification_gate=88 geometric_tolerance=18 kernel_safety=9
+validity_requirement=29`) so a change to a protected path is a reviewable finding rather
+than a silent edit.
+
+**Validation executed.** Native host `ci/validation.sh native`: **188/188 passed, 0 failed**,
+CTest 1,195.68 s. Reference container `bash ci/local-ci.sh test`: **186/186 passed, 0 failed**,
+CTest 838.55 s, and the `quality` stage in the same image exits 0. Host measurement
+`python3 tools/quality/quality.py measure --workers 2 --out docs/quality-baseline/metrics.json`
+162.1 s; `check --changed-from origin/develop` 92.3 s with **0 mandatory, 0 informational
+findings** scoped against 31 changed files; `selftest` **31/31 legs passing** in 60.88 s and
+then 62.26 s on two runs of the fixed host tree and in 1.04 s inside the reference container (the
+24-leg run at 67.2 s predates the five gate-identity legs).
+The changed-file gates re-run against the committed baselines over `src/CadViewport.cpp`
+and `src/MoveFace.cpp` both exit 0 with **0 mandatory, 0 new findings** (compiler warnings
+7.11 s, clang-tidy 42.91 s), after `docs/quality-baseline/tidy.json` was regenerated with
+the corpus-independent `(file, check)` identity (148 files, 9,498 findings, 1,367 signatures,
+tiers I 8,292 / M 1,206, 847.36 s). Container clang-tidy: `files=148 findings=3559 unique=759 tiers{I:2647,M:902,unclassified:10}
+failed_files=23`. Container cleanup: `bash ci/test-container-cleanup.sh` **8/8**.
+Fedora host Clang sanitizer `ci/validation.sh sanitizer`: **187/188 legs passed** in
+2,887.52 s, the sole failure being `command-panel-cross-screen`, which is gated out of the
+CI image for Qt >= 6.11.
+
+**Sanitizer findings (B0-F003 closed at signature level).** From the complete
+`build-san/Testing/Temporary/LastTest.log`: **1,292 report occurrences -> 80 unique stack
+signatures -> 48 distinct issues**. LeakSanitizer 1,106 occurrences / 1,235,558 bytes,
+dominated by process-lifetime OCCT and Qt singletons; UBSan 186 occurrences / 2 signatures,
+both at `/usr/include/opencascade/NCollection_TListNode.hxx:52:6` inside
+`BRepMesh_DataStructureOfDelaun::cleanLink`; AddressSanitizer **0 errors**. No stack has an
+OpenDesigner application frame, no suppression was introduced, and **no confirmed OpenDesigner
+production defect** exists in this evidence. `src/NativeDocument.cpp:390`
+(`XCAFApp_Application::GetApplication()`) is the *caller* of an OCCT singleton allocation,
+not a leak site. Only OpenDesigner translation units are instrumented, so no claim of
+dependency-level sanitizer coverage is made.
+
+**Sanitizer timeout policy (B0-F004 closed).** `OPENDESIGNER_TEST_TIMEOUT_SCALE` (default
+`1`, validated as `^[1-9][0-9]*$`) multiplies every registered `TIMEOUT` property; the
+sanitizer trees configure `=5` against the measured 4.55x overhead. The container reports
+`159 registered TIMEOUT budgets multiplied by 5` against the host's 161, because three
+opt-in legs are not registered in that tree. `ctest --timeout` does not override a per-test
+`TIMEOUT`, which is why the multiplier is applied at configure time.
+
+**Open and documented limits.** B1-F006: the reference container cannot measure the whole
+corpus (no compile database for headers it does not build), so the container quality stage
+runs a manifest-defined corpus. B1-F009: a raw `ctest` on the developer's desktop fails 15
+GUI legs against the live compositor and is not a valid native result. B1-F010: apt's clang
+18.1.3 in the reference image rejects valid `std::optional` + NSDMI `emplace()` code, so
+the container and CI sanitizer driver is `g++` (`OPENDESIGNER_CI_SANITIZER_CC`), with Clang
+kept on the Fedora host route. B1-F011: the engine's worker pool is now bounded - entry-point
+guard, 30 s probe, at most two pools, per-result `--worker-timeout`, serial fallback,
+`worker_failures` reported - after a temporary analysis script without a `__main__` guard
+ran 9 h 39 min and grew a 1.5 GB log under Python 3.15's `forkserver` default. B1-F012:
+function identities embedded a memory address in the A3 methodology and are now built from
+`Type.spelling`, so the committed identities are stable from B1 on and are not comparable
+to A3 identity strings. B1-F013: the bounded worker stderr log was not removed on the
+non-retryable worker-failure path, so a run left `od-quality-workers-*.log` files in the
+temporary directory; the `os.unlink` now runs in a `finally` and a self-test leg asserts
+zero leftovers on both the clean and the failing path. `B1-F014`: the committed B0 row of
+`docs/LOCAL_AI_TASK_TIMES.csv` left its `notes` field unterminated, so appending the B1
+row merged the two records under a strict CSV parser; the closing quote was added without
+changing any recorded character, and the separate malformed row 24 remains untouched.
+`B1-F015`, `B1-F016` and `B1-F017` were all found only by pushing to CI: a root-level
+`timeout-minutes` is not valid workflow syntax and produced two zero-job failed runs with
+no log; the worker entry-point self-test leg had encoded the Fedora `forkserver` default
+and failed on the `fork`-defaulting CI image although the engine was correct on both; and
+`actions/checkout@v4` defaults to `fetch-depth: 1`, so the three changed-file gates could
+not resolve the merge base, printed `fatal: bad object` and exited 0 having analysed
+nothing. The gates now resolve one changed-file list and fail loudly when the base object
+is missing, and a workflow-structure self-test leg encodes both shapes. `B1-F018` and
+`B1-F019` were found by running those fixed gates over a real changed-file list: a clang-tidy
+signature whose digest covered the whole message set of the analysed corpus made a historical
+`src/CadViewport.h` finding look new in a two-file run, so signatures are now `file:check`
+with the message set compared as a set; and neither gate distinguished an unanalysable corpus
+from a clean one, so `tidy` now exits 2 when no file was analysed and an analysis failure
+absent from the baseline exits 2, while a baselined failure stays visible without blocking.
+A third shape came from the CI toolchain itself: quality run `47645991543` for head `1c9142e`
+failed at the scoped clang-tidy self-test leg with `fixture produced no clang-tidy finding`
+although the same suite passed on the host, because clang-tidy 18.1.3 hides diagnostics that
+live inside headers unless `HeaderFilterRegex` matches the path passed while 23.1.6 prints
+them regardless. The fixture now sets `HeaderFilterRegex: '.*'`, the only value measured to
+be toolchain-independent, and the project's own `'^(src|tests)/'` entry is recorded as
+`B1-F020` because it matches none of the absolute paths `tidy.py` passes. The
+**reference-container sanitizer suite was not executed**: the
+build was killed by the host at `[332/516]` (`cc1plus` OOM) with ~3 GB of memory available;
+the configuration step succeeded, and the Fedora host Clang run stays the authoritative
+sanitizer evidence. The six `docs/architecture/<module>.md` files from the A4 plan's §13
+row are **not delivered** and remain a follow-up documentation task.
+The reference-container sanitizer suite **did** complete in CI: manual run `47638600746` of
+`sanitizer.yml` (pinned Ubuntu 24.04 image, OCCT 7.9.3, `clang++ 18.1.3`,
+`-fsanitize=address,undefined`, `OPENDESIGNER_TEST_TIMEOUT_SCALE: 5`) finished in 1 h 58 m 19 s
+with **186/186 tests passed** and `Total Test time (real) = 2541.65 sec`, including the four
+previously timed-out cylindrical legs at 94 s, 132 s, 60 s and 104 s. Its own classification
+counts **2,266 occurrences, 13 unique stacks, 10 distinct issues** (LeakSanitizer 555
+occurrences / 5 signatures / 1,151,608 bytes; UBSan 1,711 / 8 signatures; AddressSanitizer
+0), and one leak cluster carries an application frame at `src/CommandPanelPositioner.cpp:273`
+(260 occurrences, 2,080 bytes, 130 tests) which is recorded as an unresolved ownership
+question for a later package rather than fixed or suppressed. The CI UBSan clusters report
+`<no application frame>` where the Fedora host attributed them to
+`NCollection_TListNode.hxx:52:6`, consistent with the CI OCCT build carrying no debug
+information, so the classification is environment-specific. After the B1-F020 fix, **both
+PR checks are green on head `55eb081`**: quality run `47655703711` (15 m 48 s,
+`self-tests: 31 passed, 0 failed`, corpus gate reporting `0 mandatory, 34 informational
+findings` with every finding marked `version_sensitive=True` because the CI analyzer versions
+differ from the committed baseline) and Build run `47655703773` (41 m 10 s,
+`100% tests passed, 0 tests failed out of 186`, `Total Test time (real) = 1737.82 sec`).
+
+**Next step.** Open the PR against `develop` for maintainer review; do not merge and do not
+enable the quality job as a required check until the maintainer confirms the recommendation
+in `docs/quality-baseline/README.md`. B2 (explicit command-session invariants, the 166
+`bugprone-unchecked-optional-access` findings) starts only after B1 is reviewed and approved.
+
 ## Planned — v0.5.8 Advanced Hole Editing
 
 **Goal:** recognize and independently edit holes from current solid
@@ -2364,8 +2501,9 @@ new version/priority allocation explicitly (see scheduling boundaries above).
 - [ ] **Code Quality & Architecture Audit** — **the next planned development phase**,
   approved to follow PR #88 (recorded 2026-12-04; A1 merged as PR #89, A2 merged as PR
   #90, A3 merged as PR #91, A4 delivered as the prioritisation plan, merged as PR #92;
-  implementation package **B0 is delivered as PR #93, physically accepted 10/10 and accepted
-  for delivery but still unmerged**, B1–B10 are not started). Scope: official
+  implementation package **B0 is delivered as PR #93, physically accepted 10/10 and merged
+  by the maintainer**, and **package B1 (permanent quality controls) is delivered and under
+  review**; B2–B10 are not started). Scope: official
   `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
   separation and dependency review, static analysis (clang-tidy) and formatting
   (clang-format) integrated as automated quality gates, function and file

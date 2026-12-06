@@ -5,6 +5,69 @@ No production/test changes, builds, tests, private-document loads or new benchma
 were performed for this audit. Current exact B-Rep geometry is authoritative;
 construction history, primitive metadata and recipes are not geometric proof.
 
+## 0. Index (read before any partial read)
+
+This document is 9066 lines - roughly three times a local model's context budget, so a partial read is the normal case rather than the exception. The index below is the navigation contract: the third column lists the numeric tolerances a section states, so a section that defines a gate cannot be skipped silently. A change that touches a tolerance, a certification obligation or a refusal boundary must name the section it reviewed.
+
+| Line | Section | Tolerances stated |
+|---:|---|---|
+| 71 | 1. Existing pipeline and evidence boundary |  |
+| 133 | 2. Acceptance-guarantee matrix | 1e-12,1e-6,1e-8 |
+| 189 | 3. Dependencies and scheduling |  |
+| 234 | 4. Narrow reference theorem: what could replace global checks |  |
+| 279 | 5. Counterexamples and existing defenses | 1e-6,1e-8 |
+| 299 | 6. Existing performance evidence (no new measurements) |  |
+| 331 | 7. Exact questions and smallest F1.2 task | 1e-12,1e-6,1e-8 |
+| 377 | F1.2 — Formal complete-product certificate (design only) | 1e-6 |
+| 667 | F1.3A — Whole-section certification design | 1e-6 |
+| 906 | F1.3B — Bounded whole-section verifier contracts |  |
+| 1137 | F2.1 — Isolated line-section experiment results | 1e-6 |
+| 1214 | F2.2 — Independent line evidence consumer results |  |
+| 1322 | F2.3 — Adversarial and metamorphic line-section results | 1e-5,1e-6 |
+| 1422 | F2.4 — Read-only section-to-cap correspondence results | 1e-6 |
+| 1566 | F2.5 — Bounded two-cap and complete wall accounting |  |
+| 1716 | F2.6A — Bounded planar domains and oriented material sides |  |
+| 1899 | F2.6B-R — Minimum Validation Audit | 1e-12,1e-6,1e-8 |
+| 2318 | F2.7A — Box Shadow Validation | 1e-6,1e-7,1e-8 |
+| 2504 | F2.7B — Adversarial Box Shadow Validation |  |
+| 2682 | F2.7C — Tolerance and Parameter Consistency | 1e-6,1e-7,1e-8 |
+| 2876 | F2.8A — Production-Path Shadow Instrumentation |  |
+| 3105 | F2.8B — Invocation-Local Validity Reuse | 1e-12,1e-6 |
+| 3270 | F2.9A — Provisional Preview Architecture Audit | 1e-6 |
+| 3579 | F2.9B — Isolated Box Provisional Preview | 1e-6 |
+| 3697 | F2.9C.1 — Source Binding and Snapshot Identity |  |
+| 3805 | F2.9C.2 — Production Save Snapshot Ownership |  |
+| 3909 | F2.9C.3 — Explicit Provisional Session State |  |
+| 4066 | F2.9D.1 — Opt-In Interactive Box Preview | 1e-6 |
+| 4263 | F2.9D.3 — Move Face Drag Initialization and Performance |  |
+| 4433 | F2.9D.4 — Identity Placement Eligibility After Save/Open | 1e-12,1e-3 |
+| 4582 | F2.9E.1 — Generic B-Rep Provisional Preview Architecture | 1e-6 |
+| 4917 | F2.9E.2 — Shared Candidate Contract and Session Binding |  |
+| 5063 | F2.9E.3 — Shared Planar Reconstruction Stages | 1e-6 |
+| 5270 | F2.9E.4 — Unified Provisional Construction | 1e-6,1e-7 |
+| 5468 | F2.9E.5 — Evaluation-Local Source Validation Reuse | 1e-12,1e-6 |
+| 5697 | F2.9E.6 — Shared Preview Regression and Performance Acceptance | 1e-6,1e-7 |
+| 5968 | F2.9E.6A — Unlocked Acceptance Run Under KDE Inhibition |  |
+| 6098 | F2.9F.1 — Generic Provisional Capability Negotiation | 1e-6,1e-7 |
+| 6320 | F2.9F.2 — Generic Provisional Candidate Validation | 1e-3,1e-6,1e-7 |
+| 6506 | F2.9F.3 — Shared Provisional Reconstruction Dispatch | 1e-6,1e-7 |
+| 6701 | F2.9F.4 — Geometry-Neutral Provider Contract | 1e-6,1e-7 |
+| 6892 | F2.9G.1 — Geometry-Independent Provisional Capability Audit | 1e-3,1e-5,1e-6,1e-7,1e-8 |
+| 7230 | F2.9G.2 — Isolated Geometry-Independent Sweep Clearance Experiment | 1e-3,1e-5,1e-6,1e-7,1e-8 |
+| 7561 | F2.9G.2A — Analytic-Surface Clearance Admission Experiment | 1e-5,1e-6,1e-7 |
+| 7811 | F2.9G.2B — Certified Reconstruction Proof Obligations | 1e-12,1e-5,1e-6,1e-7,1e-8 |
+| 8072 | F2.9G.2C — Near-Coincident Face Safety | 1e-13,1e-5,1e-6,1e-7 |
+| 8342 | F2.9G.3 — Geometry-Independent Clear Sweep Integration | 1e-6,1e-7,1e-8 |
+| 8633 | F2.9G.4 — Multi-Geometry Provisional Preview: Local Acceptance |  |
+| 8829 | F2.9G.5 — Safe Cylindrical Face Unification | 1e-6 |
+| 8995 | F2.9G.5A — Construction-Independent Stacked Cylinder Seams |  |
+
+Regenerate after editing headings:
+
+```bash
+python3 tools/quality/certify_index.py --write
+```
+
 ## 1. Existing pipeline and evidence boundary
 
 Reference: a nonzero axial translation of a planar end cap of a complete invariant

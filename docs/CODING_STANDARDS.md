@@ -316,9 +316,12 @@ existing code in A1.
 
 ## 13. Proposed `.clang-format` (A1 proposal, not applied)
 
-The configuration below is the project's own style expressed in Clang-Format terms. It is
-committed as a **proposal inside this document only**; the file is not added to the repository
-in A1, and no source file is reformatted.
+The configuration below is the project's own style expressed in Clang-Format terms. It was
+committed as a **proposal inside this document only** in A1; package B1 now commits it in
+Clang-Format syntax at `tools/quality/config/clang-format.yaml`, where `quality.py format`
+measures deviations against it. It is still deliberately **not** installed as a repository-root
+`.clang-format`, because that would make every editor reformat files B1 is not allowed to
+touch, and no source file is reformatted by B1.
 
 ```yaml
 BasedOnStyle: Google
@@ -390,3 +393,32 @@ Every AI-authored change in this repository must:
   License" in `docs/OCCT_KERNEL_POLICY.md`) is recorded as an A4 documentation finding for
   maintainer review. The kernel policy itself is not changed.
 
+
+## 16. What package B1 now enforces (measured, not aspirational)
+
+The proposals in sections 11-13 became reproducible infrastructure in package B1: the engine
+lives in `tools/quality/`, the committed baseline in `docs/quality-baseline/`. The standard
+itself did not change; what changed is that compliance is measured instead of asserted, and
+that only *new* findings gate a change.
+
+| Standard | B1 mechanism | Gate behaviour |
+|---|---|---|
+| Section 11 thresholds (80 lines, CCN 15, depth 6, 5 parameters, 1,000-line files) | `quality.py measure` and `quality.py module` report per-function breaches | informational: a newly introduced breach is reported, an existing one is not re-reported |
+| Section 12 convention conflicts | `tools/quality/config/clang-tidy.yaml` tier D disables the contradicting checks | disabled with a written justification in `docs/quality-baseline/README.md` |
+| Section 13 clang-format | `tools/quality/config/clang-format.yaml` plus `quality.py format` | advisory: deviations are reported for changed code, never auto-applied |
+| Sections 6-9 correctness rules (ownership, lifetime, uninitialized values, narrowing) | clang-tidy tier M, and `-Wall -Wextra -Wpedantic` through `quality.py warnings` | mandatory on changed code: a new correctness-class finding fails the gate |
+| Architecture (kernel independence, acyclic includes, tolerance and certification paths) | `quality.py check` | mandatory: a new include cycle, a new kernel-to-UI edge or a changed protected path fails the gate |
+
+**Exception and approval policy.**
+
+- A finding enters the baseline only by regenerating it with the commands recorded in
+  `docs/quality-baseline/README.md`, on the branch that produced it, with the reason stated in
+  the commit message. Baseline JSONs are never hand-edited.
+- A tier M finding on changed code is fixed in the change that introduced it. It is baselined
+  away only when it is demonstrably a false positive, and then the justification is written
+  into `docs/quality-baseline/README.md` so the next session can audit the decision.
+- A repository-wide formatting commit, a geometric tolerance change, a certification-gate
+  change or an OCCT kernel-policy change requires explicit maintainer approval. The protected
+  path check makes such a change visible rather than silent; it does not prove correctness.
+- Historical findings stay in the baseline. Unchanged code is never blocked by them, and
+  moved source lines do not create new findings because identities are content-hashed.

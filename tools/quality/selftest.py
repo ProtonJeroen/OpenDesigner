@@ -1,0 +1,797 @@
+"""Self-tests for the quality infrastructure itself (B1 section 15).
+
+Every test runs against a synthetic temporary repository, never against the
+production sources: the infrastructure is proven to detect things without
+committing deliberately broken code. Run with:
+
+    python3 tools/quality/quality.py selftest
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import multiprocessing
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import boundaries  # noqa: E402
+import compiler_warnings as warnings  # noqa: E402
+import corpus  # noqa: E402
+import duplication  # noqa: E402
+import formatting  # noqa: E402
+import gate  # noqa: E402
+import include_graph  # noqa: E402
+import metrics  # noqa: E402
+import tidy  # noqa: E402
+
+CLANG = "/usr/bin/clang++"
+
+
+def temp_repo(files: dict) -> str:
+    root = tempfile.mkdtemp(prefix="od-quality-selftest-")
+    for path, text in files.items():
+        target = os.path.join(root, path)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        Path(target).write_text(text, encoding="utf-8")
+    git(root, "init", "-q")
+    git(root, "-c", "user.email=self@test", "-c", "user.name=self", "add", "-A")
+    git(root, "-c", "user.email=self@test", "-c", "user.name=self",
+        "commit", "-q", "-m", "selftest")
+    return root
+
+
+def git(root: str, *args: str) -> None:
+    subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, check=True)
+
+
+def compile_db(root: str, cpp_paths: tuple) -> str:
+    directory = os.path.join(root, "build-audit")
+    os.makedirs(directory, exist_ok=True)
+    entries = []
+    for relative in cpp_paths:
+        absolute = os.path.join(root, relative)
+        entries.append({"directory": root, "file": absolute,
+                        "command": f"{CLANG} -std=c++20 -c {absolute} -o {absolute}.o"})
+    path = os.path.join(directory, "compile_commands.json")
+    Path(path).write_text(json.dumps(entries), encoding="utf-8")
+    return path
+
+
+def skeleton(**detail_overrides) -> dict:
+    report = {
+        "metrics": {"files": {"production": 3, "test": 0, "tooling": 0}},
+        "detail": {
+            "cycles": [],
+            "upward_edges": [],
+            "boundary_findings": [],
+            "protected_paths": {name: [] for name in boundaries.PROTECTED},
+            "functions_over_threshold": [],
+            "duplicate_blocks": [],
+        },
+    }
+    report["detail"].update(copy.deepcopy(detail_overrides))
+    return report
+
+
+def write_json(path: str, payload: dict) -> str:
+    Path(path).write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def breach(file: str, qualified: str, cyclomatic: int = 20, physical_lines: int = 90,
+           nesting: int = 7, params: int = 6) -> dict:
+    return {"identity": f"{file}:{qualified}:deadbeef0000", "file": file, "qualified": qualified,
+            "start_line": 1, "physical_lines": physical_lines, "cyclomatic": cyclomatic,
+            "nesting": nesting, "params": params}
+
+
+def protected(file: str, line: int, digest: str) -> dict:
+    return {"file": file, "line": line, "hash": digest}
+
+
+def gate_with(report: dict, baseline: dict) -> tuple:
+    root = tempfile.mkdtemp(prefix="od-quality-selftest-gate-")
+    path = write_json(os.path.join(root, "metrics.json"), baseline)
+    buffer = __import__("io").StringIO()
+    previous = sys.stdout
+    sys.stdout = buffer
+    try:
+        status = gate.check(report, path, root=root)
+    finally:
+        sys.stdout = previous
+    return status, buffer.getvalue()
+
+
+def run() -> int:
+    results = []
+    # The scratch trees built below are their own git repositories. An inherited
+    # OPENDESIGNER_QUALITY_CORPUS_MANIFEST - ci/local-ci.sh exports it for the
+    # reference-container run, where the staged tree has no .git - would point
+    # every scratch tree at the wrong file list, so it is cleared here and
+    # restored afterwards. The manifest route has its own self-test.
+    inherited = os.environ.pop(corpus.CORPUS_MANIFEST_ENV, None)
+    try:
+        for name, function in TESTS:
+            try:
+                ok, detail = function()
+            except Exception as exc:  # noqa: BLE001 - the self-test reports, not raises
+                ok, detail = False, f"raised {type(exc).__name__}: {exc}"
+            results.append((name, ok, detail))
+    finally:
+        if inherited is not None:
+            os.environ[corpus.CORPUS_MANIFEST_ENV] = inherited
+    print("quality infrastructure self-tests")
+    for name, ok, detail in results:
+        print(f"  {'PASS' if ok else 'FAIL'} {name}: {detail}")
+    failed = [name for name, ok, _ in results if not ok]
+    print(f"self-tests: {len(results) - len(failed)} passed, {len(failed)} failed")
+    return 1 if failed else 0
+
+
+# --------------------------------------------------------------------------- tests
+
+
+def t_cycle_detected() -> tuple:
+    root = temp_repo({"src/a.h": '#include "b.h"\n',
+                      "src/b.h": '#include "a.h"\n',
+                      "src/main.cpp": '#include "a.h"\nint main() { return 0; }\n'})
+    graph = include_graph.measure(corpus.build_corpus(root))
+    report = skeleton(cycles=graph["cycles"])
+    status, output = gate_with(report, skeleton())
+    ok = len(graph["cycles"]) == 1 and status == 1 and "new_include_cycle" in output
+    return ok, f"cycles={len(graph['cycles'])} gate={status}"
+
+
+def t_upward_edge_detected() -> tuple:
+    root = temp_repo({"src/CadViewport.h": "class CadViewport {};\n",
+                      "src/Kernel.cpp": '#include "CadViewport.h"\nint main() { return 0; }\n',
+                      "src/Kernel.h": "\n"})
+    corpus_obj = corpus.build_corpus(root)
+    graph = include_graph.measure(corpus_obj)
+    bounds = boundaries.measure(corpus_obj, graph)
+    report = skeleton(upward_edges=bounds["upward_edges"])
+    status, output = gate_with(report, skeleton())
+    ok = bounds["upward_edges"] and status == 1 and "new_upward_include_edge" in output
+    layers = {edge["from_layer"] for edge in bounds["upward_edges"]}
+    return ok, f"edges={len(bounds['upward_edges'])} layers={sorted(layers)} gate={status}"
+
+
+def t_qt_include_detected() -> tuple:
+    root = temp_repo({"src/Kernel.cpp": '#include <QWidget>\nint main() { return 0; }\n'})
+    corpus_obj = corpus.build_corpus(root)
+    bounds = boundaries.measure(corpus_obj, include_graph.measure(corpus_obj))
+    report = skeleton(boundary_findings=bounds["findings"])
+    status, output = gate_with(report, skeleton())
+    ok = bounds["findings"] and status == 1 and "qt_include_in_kernel_layer" in output
+    return ok, f"findings={len(bounds['findings'])} gate={status}"
+
+
+def t_protected_change_detected() -> tuple:
+    report = skeleton(protected_paths={"geometric_tolerance": [protected("src/G.cpp", 3, "aaaa") ]})
+    baseline = skeleton(protected_paths={"geometric_tolerance": [protected("src/G.cpp", 3, "bbbb")]})
+    status, output = gate_with(report, baseline)
+    ok = status == 1 and "protected_path_change" in output
+    return ok, f"gate={status}"
+
+
+def t_line_shift_not_a_finding() -> tuple:
+    report = skeleton(protected_paths={"geometric_tolerance": [protected("src/G.cpp", 9, "aaaa")]})
+    baseline = skeleton(protected_paths={"geometric_tolerance": [protected("src/G.cpp", 3, "aaaa")]})
+    status, output = gate_with(report, baseline)
+    return status == 0 and "protected_path_change" not in output, f"gate={status}"
+
+
+def t_complexity_informational() -> tuple:
+    report = skeleton(functions_over_threshold=[breach("src/New.cpp", "newFunction")])
+    status, output = gate_with(report, skeleton())
+    return status == 0 and "new_complexity_breach" in output, f"gate={status}"
+
+
+def t_historical_does_not_block() -> tuple:
+    state = skeleton(
+        cycles=[["src/a.h", "src/b.h"]],
+        upward_edges=[{"from": "src/A.cpp", "to": "src/CadViewport.h",
+                       "from_layer": "L4", "to_layer": "L5"}],
+        boundary_findings=[{"file": "src/A.cpp", "layer": "L4", "finding": "historical"}],
+        protected_paths={"geometric_tolerance": [protected("src/G.cpp", 3, "aaaa")]},
+        functions_over_threshold=[breach("src/Old.cpp", "oldFunction")],
+        duplicate_blocks=[{"window": 12, "tokens": 12, "files": ["src/a.cpp", "src/b.cpp"],
+                           "occurrences": 2, "first_lines": []}],
+    )
+    status, output = gate_with(copy.deepcopy(state), copy.deepcopy(state))
+    return status == 0 and "0 mandatory, 0 informational" in output, f"gate={status}"
+
+
+def t_measurement_failure_not_clean() -> tuple:
+    report = skeleton()
+    report["measurement_failures"] = ["src/x.cpp: parse failed"]
+    status, _ = gate_with(report, skeleton())
+    return status == 2, f"gate={status}"
+
+
+def t_warning_detected() -> tuple:
+    root = temp_repo({"src/Bad.cpp": "int main() { int value; if (value) { return 1; } return 0; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/Bad.cpp",)))
+    payload = warnings.measure(corpus_obj, db, workers=1)
+    correctness = [row for row in payload["warnings"] if row["class"] == "correctness"]
+    baseline = write_json(os.path.join(root, "warnings.json"), {"warnings": []})
+    status = gate.check_list(payload["warnings"], baseline)
+    ok = payload["summary"]["open_designer_warnings"] > 0 and correctness and status == 1
+    return ok, (f"warnings={payload['summary']['open_designer_warnings']} "
+                f"correctness={len(correctness)} gate={status}")
+
+
+def t_tidy_detected() -> tuple:
+    root = temp_repo({
+        # The fixture uses the same machine-readable tier table as the project's
+        # .clang-tidy, so the self-test exercises the real parser contract.
+        ".clang-tidy": ("---\nChecks: >-\n  -*,\n  cppcoreguidelines-init-variables,\n"
+                        "  readability-identifier-length,\n"
+                        "# tier: M  cppcoreguidelines-*\n# tier: I  readability-*\n"
+                        "# tier: D  readability-identifier-length\n"),
+        "src/Bad.cpp": ("int main() { int value; return value; }\n"),
+    })
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/Bad.cpp",)))
+    payload = tidy.measure(corpus_obj, db, jobs=1)
+    mandatory = [row for row in payload["findings"] if row["tier"] == "M"]
+    baseline = write_json(os.path.join(root, "tidy.json"), {"findings": []})
+    status = gate.check_list(payload["findings"], baseline, class_key="tier")
+    ok = payload["findings"] and mandatory and status == 1
+    return ok, (f"findings={payload['summary']['findings']} tierM={len(mandatory)} "
+                f"gate={status} checks={payload['summary']['checks_configured']}")
+
+
+def t_analysis_failure_not_clean() -> tuple:
+    # A file the analyzer could not process yields no findings for that file.
+    # If that failure is not already recorded in the baseline, the run must not
+    # look clean: an empty report from a broken analyzer is a measurement failure
+    # (exit 2), not a pass.
+    root = temp_repo({"src/A.cpp": "int main() { return 0; }\n",
+                      "src/Missing.cpp": "int main() { return 0; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp",)))
+    payload = warnings.measure(corpus_obj, db, workers=1)
+    baseline = write_json(os.path.join(root, "warnings.json"),
+                          {"warnings": [], "failures": []})
+    status = gate.check_list(payload["warnings"], baseline,
+                             failures=payload["failures"])
+    ok = bool(payload["failures"]) and status == 2
+    return ok, f"failures={len(payload['failures'])} gate={status}"
+
+
+def t_known_failure_stays_visible() -> tuple:
+    # The same failure, already recorded in the baseline, is counted on every
+    # run but does not block: this is what keeps the one corpus file that has
+    # no compile-database entry from failing every merge, while keeping it
+    # visible instead of silently dropped.
+    root = temp_repo({"src/A.cpp": "int main() { return 0; }\n",
+                      "src/Missing.cpp": "int main() { return 0; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp",)))
+    payload = warnings.measure(corpus_obj, db, workers=1)
+    if not payload["failures"]:
+        return False, "fixture produced no analysis failure to carry"
+    baseline = write_json(os.path.join(root, "warnings.json"),
+                          {"warnings": [], "failures": payload["failures"]})
+    status = gate.check_list(payload["warnings"], baseline,
+                             failures=payload["failures"])
+    return status == 0, f"carried={len(payload['failures'])} gate={status}"
+
+
+def t_historical_finding_in_touched_file() -> tuple:
+    # The changed-file gates analyse whole files, not changed lines. A PR that
+    # touches a file carrying historical findings must not be blocked by them:
+    # the finding identity is in the baseline, so it is not new debt.
+    root = temp_repo({"src/Touch.cpp": "int main() { int value; if (value) { return 1; } return 0; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/Touch.cpp",)))
+    payload = warnings.measure(corpus_obj, db, workers=1)
+    if not payload["warnings"]:
+        return False, "fixture produced no warning to carry"
+    baseline = write_json(os.path.join(root, "warnings.json"),
+                          {"warnings": payload["warnings"],
+                           "failures": payload["failures"]})
+    status = gate.check_list(payload["warnings"], baseline,
+                             failures=payload["failures"])
+    return status == 0, (f"warnings={payload['summary']['open_designer_warnings']} "
+                         f"gate={status}")
+
+
+def t_scoped_signature_subset_is_historical() -> tuple:
+    # The clang-tidy identity is (file, check) and the messages at that pair
+    # are compared as a set. A run scoped to fewer translation units sees a
+    # subset of the messages a full-corpus run saw - measured on the real
+    # corpus: src/CadViewport.h has 12 recorded occurrences, a run over two
+    # translation units sees 10. The narrowed run must not report the
+    # historical signature as new debt.
+    root = temp_repo({
+        # HeaderFilterRegex is not optional here, and its value must match the
+        # path clang-tidy prints. tidy.py analyses with absolute paths, so an
+        # anchored '^(src|tests)/' matches nothing. Measured truth table for
+        # this fixture: no entry -> clang-tidy 23.1.6 shows 2 header findings,
+        # 18.1.3 shows 0; anchored '^(src|tests)/' -> 0 on both; '.*' -> 2 on
+        # both. '.*' is therefore the only toolchain-independent choice, and
+        # tidy.py already restricts reported findings to src/ and tests/ itself.
+        ".clang-tidy": ("---\nChecks: >-\n  -*,\n  readability-inconsistent-declaration-parameter-name,\n"
+                        "HeaderFilterRegex: '.*'\n"
+                        "# tier: M  readability-*\n"),
+        "src/Shared.h": "int adjust(int width);\nint adjust(int height);\n",
+        "src/One.cpp": '#include "Shared.h"\nint main() { return adjust(1); }\n',
+        "src/Two.cpp": '#include "Shared.h"\nint main() { return adjust(2); }\n',
+    })
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/One.cpp", "src/Two.cpp")))
+    full = tidy.measure(corpus_obj, db, jobs=1)
+    if not full["findings"]:
+        return False, ("fixture produced no clang-tidy finding: "
+                       f"files_analysed={full['summary']['files_analysed']} "
+                       f"checks_enabled={full['summary']['checks_enabled']} "
+                       f"failures={full['failures'] or 'none'}")
+    baseline = write_json(os.path.join(root, "tidy.json"),
+                          {"findings": full["findings"], "failures": full["failures"]})
+    scoped_db = corpus.read_compile_db(compile_db(root, ("src/One.cpp",)))
+    scoped = tidy.measure(corpus_obj, scoped_db, only=("src/One.cpp",), jobs=1)
+    status = gate.check_list(scoped["findings"], baseline, class_key="tier",
+                             failures=scoped["failures"])
+    ok = status == 0
+    return ok, (f"full={full['summary']['findings']} scoped={scoped['summary']['findings']} "
+                f"gate={status}")
+
+
+def t_new_message_at_known_signature() -> tuple:
+    # Same (file, check) identity, one message the baseline has never recorded:
+    # that is new debt even though the signature itself is historical.
+    row = {"identity": "src/Shared.h:readability-x", "file": "src/Shared.h",
+           "check": "readability-x", "tier": "M", "count": 2, "lines": [3],
+           "message_digests": ["aaaa1111aaaa", "bbbb2222bbbb"]}
+    root = tempfile.mkdtemp(prefix="od-quality-selftest-")
+    baseline = write_json(os.path.join(root, "tidy.json"),
+                          {"findings": [dict(row, message_digests=["aaaa1111aaaa"])],
+                           "failures": []})
+    subset = gate.check_list([dict(row, message_digests=["aaaa1111aaaa"])], baseline,
+                             class_key="tier")
+    extended = gate.check_list([row], baseline, class_key="tier")
+    return subset == 0 and extended == 1, f"subset={subset} extended={extended}"
+
+
+def t_missing_tools_actionable() -> tuple:
+    root = temp_repo({"src/A.cpp": "int main() { return 0; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp",)))
+    messages = []
+    saved = os.environ.get("PATH")
+    os.environ["PATH"] = ""
+    try:
+        for name, call in (
+            ("warnings", lambda: warnings.measure(corpus_obj, db, workers=1)),
+            ("tidy", lambda: tidy.measure(corpus_obj, db, jobs=1)),
+            ("format", lambda: formatting.measure(corpus_obj)),
+        ):
+            try:
+                call()
+                messages.append(f"{name}: no error")
+            except RuntimeError as exc:
+                messages.append(f"{name}: {str(exc)[:60]}")
+    finally:
+        os.environ["PATH"] = saved
+    ok = all("no error" not in message for message in messages)
+    return ok, "; ".join(messages)
+
+
+def t_deterministic() -> tuple:
+    root = temp_repo({"src/A.cpp": "int main() { int v = 1; if (v) { return 1; } return 0; }\n",
+                      "src/B.cpp": "int other() { return 2; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp", "src/B.cpp")))
+    first = _summary(corpus_obj, db)
+    second = _summary(corpus_obj, db)
+    graph_a = json.dumps(include_graph.measure(corpus_obj)["summary"], sort_keys=True)
+    graph_b = json.dumps(include_graph.measure(corpus_obj)["summary"], sort_keys=True)
+    ok = (json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+          and graph_a == graph_b)
+    return ok, f"identical={ok}"
+
+
+def _summary(corpus_obj, db: dict) -> dict:
+    measured = metrics.measure_corpus(corpus_obj, db, workers=1)
+    return metrics.summarize(measured["functions"], measured["classes"], corpus_obj)
+
+
+def t_documentation_only_change() -> tuple:
+    state = skeleton(functions_over_threshold=[breach("src/Old.cpp", "oldFunction")])
+    root = tempfile.mkdtemp(prefix="od-quality-selftest-gate-")
+    path = write_json(os.path.join(root, "metrics.json"), copy.deepcopy(state))
+    buffer = __import__("io").StringIO()
+    previous = sys.stdout
+    sys.stdout = buffer
+    try:
+        status = gate.check(copy.deepcopy(state), path,
+                            changed_files={"docs/ROADMAP.md"}, root=root)
+    finally:
+        sys.stdout = previous
+    output = buffer.getvalue()
+    return status == 0 and "0 mandatory, 0 informational" in output, f"gate={status}"
+
+
+def t_duplication_detected() -> tuple:
+    block = "\n".join(f"    value{index} = index * 2 + offset;"
+                      for index in range(14)) + "\n"
+    root = temp_repo({"src/A.cpp": f"void first() {{\n{block}}}\n",
+                      "src/B.cpp": f"void second() {{\n{block}}}\n"})
+    payload = duplication.measure(corpus.build_corpus(root))
+    ok = (payload["summary"]["cross_file_windows"] >= 1
+          and payload["summary"]["duplicated_lines"] >= 14)
+    return ok, (f"windows={payload['summary']['cross_file_windows']} "
+                f"lines={payload['summary']['duplicated_lines']}")
+
+
+def t_formatting_deviation() -> tuple:
+    config = ("---\nBasedOnStyle: Google\nIndentWidth: 4\nColumnLimit: 100\n...\n")
+    root = temp_repo({"tools/quality/config/clang-format.yaml": config,
+                      "src/A.cpp": "int  main( ) {   return 0; }\n"})
+    payload = formatting.measure(corpus.build_corpus(root))
+    ok = payload["summary"]["deviating_files"] == 1 and payload["summary"]["deviating_lines"] > 0
+    return ok, (f"deviating_files={payload['summary']['deviating_files']} "
+                f"lines={payload['summary']['deviating_lines']}")
+
+
+def t_header_footprint_measured() -> tuple:
+    root = temp_repo({"src/Big.h": "// " + "x" * 4000 + "\n", "src/Small.h": "// tiny\n"})
+    payload = metrics.header_footprint(corpus.build_corpus(root))
+    ok = (payload["summary"]["headers"] == 2
+          and payload["headers"][0]["file"] == "src/Big.h"
+          and payload["headers"][0]["estimated_tokens"]
+          > payload["headers"][1]["estimated_tokens"])
+    return ok, (f"headers={payload['summary']['headers']} "
+                f"largest={payload['headers'][0]['file']}")
+
+
+def _failing_measure(payload):
+    """Module-level worker body for :func:`t_worker_failure_falls_back`.
+
+    It must be importable by name: spawn and forkserver start methods pickle the
+    worker function by qualified name, so a local closure cannot reach a worker.
+    """
+    if payload[1] == "src/Bad.cpp":
+        raise MemoryError("simulated worker death")
+    return (payload[1], [], [], "")
+
+
+def t_worker_entrypoint_guard() -> tuple:
+    """B1-F011: an unguarded entry point must fail fast, not recurse.
+
+    A script that starts a worker pool at import time makes a spawn or forkserver
+    child re-import it and start another pool. Observed consequence: 9 h 39 min
+    of CPU and 1.5 GB of stderr. Two things are proven here: the engine's own
+    entry-point check refuses, and an end-to-end unguarded run stays bounded and
+    still measures every file. On start methods that re-import the entry point
+    (`spawn`, `forkserver`) the pool failure is recorded and the serial fallback
+    is used; on `fork` the pool works, so the assertion on the failure count is
+    start-method aware rather than host-specific.
+    """
+    root = temp_repo({"src/A.cpp": "int main() { int v = 1; if (v) { return 1; } return 0; }\n"})
+    db_path = compile_db(root, ("src/A.cpp",))
+    tool_dir = os.path.dirname(os.path.abspath(__file__))
+    script = os.path.join(root, "unguarded.py")
+    Path(script).write_text(
+        "import sys, types\n"
+        f"sys.path.insert(0, {tool_dir!r})\n"
+        "import corpus, metrics\n"
+        "saved = sys.modules['__main__']\n"
+        "fake = types.ModuleType('__main__'); fake.__name__ = '__mp_main__'\n"
+        "sys.modules['__main__'] = fake\n"
+        "try:\n"
+        "    metrics._assert_safe_worker_entrypoint()\n"
+        "    print('guard_refused=False')\n"
+        "except RuntimeError as exc:\n"
+        "    print('guard_refused=True', 'unsafe multiprocessing entry point' in str(exc))\n"
+        "finally:\n"
+        "    sys.modules['__main__'] = saved\n"
+        f"root = {root!r}\n"
+        "c = corpus.build_corpus(root)\n"
+        f"db = corpus.read_compile_db({db_path!r})\n"
+        "m = metrics.measure_corpus(c, db, workers=2)\n"
+        "print('measured', __name__, len(m['functions']), len(m['worker_failures']))\n", encoding="utf-8")
+    started = time.monotonic()
+    proc = subprocess.run([sys.executable, script], capture_output=True, text=True,
+                          timeout=300)
+    elapsed = time.monotonic() - started
+    output = proc.stdout + proc.stderr
+    measured = [line for line in proc.stdout.splitlines()
+                if line.startswith("measured __main__")]
+    failures = int(measured[0].split()[3]) if measured else -1
+    # The worker-failure count is start-method dependent, and that difference is
+    # expected rather than a defect: `fork` does not re-import `__main__` in the
+    # child, so an unguarded pool succeeds there and records no failure, while
+    # `spawn` and `forkserver` re-import it, the engine's entry-point check
+    # kills the worker and the parent records the failure before falling back
+    # to serial measurement. The boundedness assertions hold on every method.
+    start_method = multiprocessing.get_start_method()
+    expected_failures = 1 if start_method in ("spawn", "forkserver") else 0
+    ok = ("guard_refused=True True" in proc.stdout
+          and len(measured) == 1
+          and measured[0].split()[2] == "1"
+          and failures >= expected_failures
+          and elapsed < 120.0
+          and len(output) < 262144)
+    return ok, (f"start_method={start_method} worker_failures={failures} "
+                f"expected_min={expected_failures} seconds={elapsed:.1f} "
+                f"output_bytes={len(output)}")
+
+
+def t_parallel_matches_serial() -> tuple:
+    """One worker and several workers must produce identical records.
+
+    Worker dispatch must not change any record: the corpus order and the stable
+    function identities are rebuilt in the parent, and the signature must be a
+    real type string rather than a bound-method repr, which embeds a memory
+    address and made identities differ between processes (B1-F012).
+    """
+    root = temp_repo({"src/A.cpp": "int main() { int v = 1; if (v) { return 1; } return 0; }\n",
+                      "src/B.cpp": "int other() { for (int i = 0; i < 3; ++i) { if (i) { return i; } } return 0; }\n",
+                      "src/C.cpp": "int third() { return 3; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp", "src/B.cpp", "src/C.cpp")))
+    serial = metrics.measure_corpus(corpus_obj, db, workers=1)
+    parallel = metrics.measure_corpus(corpus_obj, db, workers=3)
+    second = metrics.measure_corpus(corpus_obj, db, workers=2)
+    same_functions = ([record.identity for record in parallel["functions"]]
+                      == [record.identity for record in serial["functions"]])
+    same_classes = ([record.identity for record in parallel["classes"]]
+                    == [record.identity for record in serial["classes"]])
+    stable_second = ([record.identity for record in second["functions"]]
+                     == [record.identity for record in serial["functions"]])
+    address_free = all("bound method" not in record.signature and "0x" not in record.identity
+                       for record in parallel["functions"])
+    ok = (same_functions and same_classes and stable_second and address_free
+          and parallel["worker_failures"] == []
+          and len(parallel["functions"]) == 3)
+    return ok, (f"functions={len(parallel['functions'])} identical={same_functions} "
+                f"stable={stable_second} address_free={address_free} "
+                f"worker_failures={len(parallel['worker_failures'])}")
+
+
+def t_worker_failure_falls_back() -> tuple:
+    """A worker that dies must not lose files or loop: the rest is measured in
+    the parent and the failure is recorded in the report."""
+    root = temp_repo({"src/A.cpp": "int main() { return 0; }\n",
+                      "src/Bad.cpp": "int bad() { return 1; }\n",
+                      "src/C.cpp": "int third() { return 3; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp", "src/Bad.cpp", "src/C.cpp")))
+    payloads = [(root, relative, os.path.join(root, relative), [], root)
+                for relative in corpus_obj.measured]
+    results, failures = metrics._measure_parallel(payloads, 2, measure_fn=_failing_measure)
+    covered = sorted(result[0] for result in results)
+    reported = [result[0] for result in results if result[3]]
+    ok = (covered == sorted(corpus_obj.measured)
+          and len(failures) == 1
+          and reported == ["src/Bad.cpp"]
+          and "MemoryError" in failures[0])
+    return ok, (f"covered={len(covered)} failures={len(failures)} "
+                f"reported={reported or 'none'}")
+
+
+def _quiet_measure(payload):
+    """Module-level worker body for :func:`t_worker_stderr_logs_removed`.
+
+    Succeeds for every payload, so the pool loop takes its clean exit path.
+    Importable by name for the spawn and forkserver start methods.
+    """
+    return (payload[1], [], [], "")
+
+
+def t_worker_stderr_logs_removed() -> tuple:
+    """B1-F011: the bounded worker stderr log must not survive the run.
+
+    The incident grew a log to 1.5 GB. The engine redirects worker stderr to
+    one file per pool and reports only a 1 KB excerpt, so that file must be
+    removed on every exit path: clean completion and the non-retryable worker
+    failure that leaves the pool loop early.
+    """
+    root = temp_repo({"src/A.cpp": "int main() { return 0; }\n",
+                      "src/Bad.cpp": "int bad() { return 1; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    payloads = [(root, relative, os.path.join(root, relative), [], root)
+                for relative in corpus_obj.measured]
+    with tempfile.TemporaryDirectory(prefix="od-quality-tmp-") as scratch:
+        original = tempfile.gettempdir
+        tempfile.gettempdir = lambda: scratch
+        try:
+            clean = metrics._measure_parallel(payloads, 2, measure_fn=_quiet_measure)
+            failing = metrics._measure_parallel(payloads, 2, measure_fn=_failing_measure)
+        finally:
+            tempfile.gettempdir = original
+        leftovers = sorted(name for name in os.listdir(scratch)
+                           if name.startswith("od-quality-workers-"))
+    ok = (leftovers == [] and clean[1] == [] and len(failing[1]) == 1
+          and "MemoryError" in failing[1][0])
+    return ok, (f"leftover_logs={len(leftovers)} clean_failures={len(clean[1])} "
+                f"failure_recorded={failing[1] != []}")
+
+
+def t_identity_stability() -> tuple:
+    """Function identities must be stable across runs and across workers, and
+    must distinguish overloads. The A3 methodology stringified a bound method,
+    so every identity embedded a memory address (B1-F012); a signature read that
+    silently returns the empty string is the mirror-image defect, because then
+    every function of a file collapses onto one identity."""
+    root = temp_repo({"src/IdentityProbe.cpp":
+                      "int value(int a) { return a; }\n"
+                      "int value(double a) { return 1; }\n"
+                      "int value(int a, int b) { return a + b; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/IdentityProbe.cpp",)))
+    serial = metrics.measure_corpus(corpus_obj, db, workers=1)["functions"]
+    parallel = metrics.measure_corpus(corpus_obj, db, workers=2)["functions"]
+    identities = sorted(record.identity for record in serial)
+    empty_hash = metrics._signature_hash("")
+    distinct = len(set(identities)) == len(identities) == 3
+    stable = identities == sorted(record.identity for record in parallel)
+    clean = not any(empty_hash in identity or "0x" in identity for identity in identities)
+    ok = distinct and stable and clean
+    return ok, (f"identities={len(identities)} distinct={distinct} "
+                f"stable={stable} no_address_or_empty={clean}")
+
+
+def t_certify_index_idempotent() -> tuple:
+    root = temp_repo({"docs/FAST_DIRECT_MODELING_CERTIFICATION.md":
+                      "# Certification\n\nintro\n\n## 1. First\n\nuses 1e-6 tolerance\n\n"
+                      "## 2. Second\n\nplain text\n"})
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "certify_index.py")
+    doc = os.path.join(root, "docs/FAST_DIRECT_MODELING_CERTIFICATION.md")
+    for _ in range(2):
+        subprocess.run([sys.executable, tool, "--root", root, "--write"],
+                       capture_output=True, text=True, check=True)
+    text = Path(doc).read_text(encoding="utf-8")
+    ok = text.count("## 0. Index") == 1 and "| 1e-6 |" in text
+    return ok, f"indexes={text.count('## 0. Index')}"
+
+
+def _workflow_problems(workflow_dir: Path) -> list:
+    """Structural problems in the CI workflow files. Text-level guard, not a
+    schema validator: PyYAML is not a dependency of this toolchain and it
+    accepted the invalid root-level `timeout-minutes` key without complaint."""
+    problems = []
+    for path in sorted(workflow_dir.glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        for number, line in enumerate(text.splitlines(), start=1):
+            if line.startswith("timeout-minutes:"):
+                problems.append(f"{path.name}:{number} timeout-minutes at the workflow root")
+        if "git diff --name-only" in text and not any(
+                line.strip().startswith("fetch-depth: 0") for line in text.splitlines()):
+            problems.append(f"{path.name} diffs against a merge base without fetch-depth: 0")
+        if path.name in ("quality.yml", "sanitizer.yml"):
+            if not any(line.startswith("    timeout-minutes:") for line in text.splitlines()):
+                problems.append(f"{path.name} has no job-level timeout-minutes")
+    return problems
+
+
+def t_workflow_guards() -> tuple:
+    """The CI workflows must not repeat the two structural mistakes B1 found
+    only by pushing them. A root-level `timeout-minutes` key is not valid
+    workflow syntax: the run fails with zero jobs and no log (B1-F015). A
+    workflow that diffs against a merge base needs `fetch-depth: 0`, because
+    the default shallow checkout does not contain the base commit, and the
+    gate then analyses nothing while exiting 0 (B1-F017). An empty workflow
+    directory is a failure, not a clean result: a leg that inspects nothing
+    proves nothing."""
+    repo = Path(__file__).resolve().parents[2]
+    workflow_dir = repo / ".github/workflows"
+    found = sorted(workflow_dir.glob("*.yml"))
+    problems = _workflow_problems(workflow_dir)
+    owned = [path.name for path in found if path.name in ("quality.yml", "sanitizer.yml")]
+    if not found:
+        problems.append("no workflow files found: the guard inspected nothing")
+    if len(owned) != 2:
+        problems.append(f"expected quality.yml and sanitizer.yml, found {owned}")
+    return not problems, f"workflows={len(found)} problems={problems or 'none'}"
+
+
+def t_workflow_guard_detects() -> tuple:
+    """The guard above must actually fire on the two shapes it is meant to
+    catch, otherwise it is a comment rather than a control."""
+    root = temp_repo({".github/workflows/quality.yml":
+                      "timeout-minutes: 90\njobs:\n  quality:\n    steps:\n"
+                      "      - run: git diff --name-only \"$base\" HEAD -- 'src/*'\n"})
+    problems = _workflow_problems(Path(root) / ".github/workflows")
+    ok = (len(problems) == 3
+          and any("workflow root" in p for p in problems)
+          and any("fetch-depth" in p for p in problems)
+          and any("job-level" in p for p in problems))
+    return ok, f"problems={len(problems)}"
+
+
+def t_version_guard() -> tuple:
+    """A new correctness-class finding is mandatory only when the toolchain
+    matches the baseline. Measured fact: clang 18.1.3 and clang 23.1.6 count
+    different decision points for identical source, and a different compiler
+    emits a different diagnostic set, so a cross-version comparison would
+    invent regressions. The gate must say so instead of blocking."""
+    root = temp_repo({
+        "docs/quality-baseline/metrics.json": json.dumps(
+            {"tool_versions": {"clang++": "Clang 23.1.6",
+                               "libclang-python": "cursor-kinds=290"}}),
+        "docs/quality-baseline/warnings.json": json.dumps({"warnings": []}),
+    })
+    baseline_path = os.path.join(root, "docs/quality-baseline/warnings.json")
+    new_finding = [{"identity": "src/Widget.cpp:-Wuninitialized", "file": "src/Widget.cpp",
+                    "lines": [12], "flag": "-Wuninitialized", "class": "correctness",
+                    "message": "uninitialized"}]
+    same = gate.check_list(new_finding, baseline_path,
+                           current_versions={"clang++": "Clang 23.1.6",
+                                             "libclang-python": "cursor-kinds=290"})
+    other = gate.check_list(new_finding, baseline_path,
+                            current_versions={"clang++": "Clang 18.1.3",
+                                              "libclang-python": "cursor-kinds=209"})
+    ok = same == 1 and other == 0
+    return ok, f"matching_exit={same} mismatched_exit={other}"
+
+
+def t_corpus_manifest() -> tuple:
+    root = temp_repo({"src/A.cpp": "#include \"A.h\"\nint main() { return f(); }\n",
+                      "src/A.h": "int f();\n"})
+    manifest = os.path.join(root, "corpus-manifest.txt")
+    Path(manifest).write_text("src/A.cpp\nsrc/A.h\n", encoding="utf-8")
+    os.environ[corpus.CORPUS_MANIFEST_ENV] = manifest
+    try:
+        measured = corpus.build_corpus(root)
+    finally:
+        os.environ.pop(corpus.CORPUS_MANIFEST_ENV, None)
+    Path(manifest).write_text("src/A.cpp\nsrc/Missing.cpp\n", encoding="utf-8")
+    os.environ[corpus.CORPUS_MANIFEST_ENV] = manifest
+    try:
+        corpus.build_corpus(root)
+        refused = False
+    except RuntimeError:
+        refused = True
+    finally:
+        os.environ.pop(corpus.CORPUS_MANIFEST_ENV, None)
+    ok = (measured.source.startswith("manifest:")
+          and sorted(measured.production) == ["src/A.cpp", "src/A.h"]
+          and refused)
+    return ok, f"source={measured.source} production={len(measured.production)} missing_refused={refused}"
+
+
+TESTS = (
+    ("circular dependency detected", t_cycle_detected),
+    ("kernel to UI dependency detected", t_upward_edge_detected),
+    ("Qt include in kernel layer detected", t_qt_include_detected),
+    ("protected tolerance change detected", t_protected_change_detected),
+    ("source line shift is not a finding", t_line_shift_not_a_finding),
+    ("complexity increase is informational", t_complexity_informational),
+    ("historical findings do not block", t_historical_does_not_block),
+    ("failed measurement is not clean", t_measurement_failure_not_clean),
+    ("new correctness warning detected", t_warning_detected),
+    ("toolchain mismatch downgrades cross-version findings", t_version_guard),
+    ("new clang-tidy finding detected", t_tidy_detected),
+    ("analysis failure is not a clean report", t_analysis_failure_not_clean),
+    ("baseline-known analysis failure stays visible", t_known_failure_stays_visible),
+    ("historical finding in a touched file does not block", t_historical_finding_in_touched_file),
+    ("scoped clang-tidy run is a subset of the baseline", t_scoped_signature_subset_is_historical),
+    ("new message at a known clang-tidy signature is new debt", t_new_message_at_known_signature),
+    ("missing tools produce actionable errors", t_missing_tools_actionable),
+    ("repeated measurement is identical", t_deterministic),
+    ("documentation-only change is clean", t_documentation_only_change),
+    ("cross-file duplication detected", t_duplication_detected),
+    ("formatting deviation measured", t_formatting_deviation),
+    ("header context footprint measured", t_header_footprint_measured),
+    ("certification index is idempotent", t_certify_index_idempotent),
+    ("corpus manifest defines the corpus", t_corpus_manifest),
+    ("unguarded multiprocessing entry point fails fast", t_worker_entrypoint_guard),
+    ("parallel measurement matches serial", t_parallel_matches_serial),
+    ("worker failure falls back without losing files", t_worker_failure_falls_back),
+    ("worker stderr logs are removed after the run", t_worker_stderr_logs_removed),
+    ("function identities are stable and distinct", t_identity_stability),
+    ("CI workflow structure is valid", t_workflow_guards),
+    ("workflow guard fires on the shapes it catches", t_workflow_guard_detects),
+)

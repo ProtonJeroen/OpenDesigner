@@ -530,12 +530,20 @@ the pinned image: `podman run <image> xvfb-run -a … true` hangs, `podman run <
 a fix either, because bash exec's the last command of `-c`; the trailing `exit` is load-bearing.
 Four stale containers were found in this state, up to 26 hours old, and were stopped.
 
-**B0-F002 — `timeout N podman run` bounds only the client (mitigated).** The container keeps
+**B0-F002 — `timeout N podman run` bounds only the client (resolved in B1).** The container keeps
 running after the client is killed, which is how the 26-hour leftovers arose and why the
 interrupted diagnostic in this session appeared to stall for hours. `ci/validation.sh` now
 bounds the run with `OPENDESIGNER_VALIDATION_CONTAINER_TIMEOUT` (default 5400 s) and issues
 `podman stop --time=5` on the named container (`OPENDESIGNER_CI_CONTAINER_NAME`) when the
-bound is hit.
+bound is hit. B1 replaced the single named container with task-owned identity:
+`ci/container-ownership.sh` derives a unique `opendesigner-<task>-<pid>-<nonce>` name per
+task, records the container id in a per-task state file, and `ci/validation.sh` and
+`ci/local-ci.sh` install an `EXIT`/`INT`/`TERM` trap that stops and removes **only** ids
+recorded in that file. `bash ci/test-container-cleanup.sh` passes **8/8** (normal exit,
+command failure, timeout, INT, TERM, concurrent independent sessions, foreign-container
+preservation, idempotent cleanup), and a live bounded run of `ci/local-ci.sh image` under
+`timeout 280` left no task-owned container running while the pre-existing
+`opendesigner-windows-*` and `opendesigner-ci68` containers stayed untouched.
 
 **B0-F003 — A3's "0 sanitizer reports" was under-evidenced (corrected).** A3 ran
 `ctest … --output-on-failure` and inspected only the console log. `--output-on-failure`
@@ -554,6 +562,34 @@ growth, so they are **not** evidence of an OpenDesigner leak. They are also not 
 absence: LeakSanitizer only sees what the run reaches. `ci/validation.sh` now prints the
 `LastTest.log` path so a clean console is never mistaken for a clean run.
 
+**B1-F003 — the B0-F003 baseline is now classified at signature level (resolved as a
+measurement task).** `python3 tools/quality/quality.py sanitize --log
+build-san/Testing/Temporary/LastTest.log` groups every report by sanitizer category,
+error type, stack signature and first application frame. The B1 reference run
+(`ci/local-ci.sh sanitizer`, 188 legs) gives **1,292 report occurrences → 80 unique stack
+signatures → 48 distinct issues**: LeakSanitizer 1,106 occurrences / 78 signatures /
+1,235,558 bytes, UBSan 186 occurrences / 2 signatures, AddressSanitizer **0** errors.
+The B0 figures reconcile: 93 "pairs" are the 186 UBSan heads, 140 → 141 leak-summary
+rows, 1,233,270 → 1,235,558 bytes. Classification by evidence, not by library of origin:
+**no cluster has an allocation origin inside `src/` or `tests/`, so B1 confirms zero
+OpenDesigner production defects in this run** — while explicitly not claiming absence
+outside what the run reached. The clusters are OCCT viewer and frame-buffer objects created
+from `CadViewport::initializeViewer()` (one per GUI leg, and growth per
+`refreshActivePart()` call), Qt/KF6 object lifetime on signal paths, and the OCCT
+process-lifetime `XCAFApp_Application` / `TPrsStd_DriverTable` singleton reached from
+`src/NativeDocument.cpp:390` (75 occurrences, 8 bytes each, exactly one per leg). The
+accumulation probe distinguishes process-lifetime from growth: `native-document-roundtrip`
+leaks 1 block / 8 bytes and 14 of 16 source-independence legs stay constant at 2 blocks /
+2,048 bytes, so repeated document open/close does **not** accumulate. The two UBSan
+signatures are both at `/usr/include/opencascade/NCollection_TListNode.hxx:52:6`
+(`downcast of misaligned address` and `member access within misaligned address` for
+`NCollection_TListNode<int>`) reached through `BRepMesh_IncrementalMesh::Perform` and
+`BRepMesh_Delaun::deleteTriangle` / `cleanLink`, with **every frame inside
+`/lib64/libTKernel.so.7.9` and `/lib64/libTKMesh.so.7.9`** — the host OCCT build, not
+`/opt/occt-7.9.3`. They are third-party findings, reported and left visible: **no
+suppression was introduced**, and only OpenDesigner translation units are instrumented,
+so dependency-level sanitizer coverage is not claimed.
+
 **B0-F004 — sanitizer CPU overhead pushes four legs past their CTest `TIMEOUT` (measurement
 artefact, not a product defect).** The B0 sanitizer suite: **184/188 passed, 4 failed**,
 `Total Test time (real) = 1951.84 s`, rc=8. The four failures are
@@ -568,6 +604,19 @@ and a dedicated display exits **rc=0 with "Cylindrical move geometry tests passe
 s** — 4.55 × the native 44.41 s, against a 120 s budget. The leg is correct under
 sanitizers; it simply does not fit the budget. B0 changed no `TIMEOUT` property; raising
 them for sanitizer runs is a B1 quality-job decision.
+
+**B1-F004 — the sanitizer timeout budget is now explicit and configurable (resolved).**
+`CMakeLists.txt` declares the cache variable `OPENDESIGNER_TEST_TIMEOUT_SCALE` (default
+`1`, rejected unless it matches `^[1-9][0-9]*$`) and multiplies **all 161** registered
+`TIMEOUT` properties by it; `ci/validation.sh` and `ci/local-ci.sh` configure the
+sanitizer tree with `=5`, justified by the measured 4.55 × overhead. Normal native and
+CI budgets stay at their registered values, no budget is unlimited, and no `add_test(`
+was added, so the registered test-name counts in `AGENTS.md` stay accurate. Re-run of the
+full sanitizer suite on the Fedora host under the scaled budgets: **188 legs, 187 passed,
+1 failed, `Total Test time (real) = 2887.52 s`** — the four previously timed-out
+cylindrical legs now pass, and the single failure is
+`command-panel-cross-screen`, which is gated out of the CI image and needs a
+multi-display setup (see the B1 validation table), not a sanitizer regression.
 
 **B0-F005 — product-side observation, closed for the tested desktop configuration (2026-12-05).**
 On the Fedora KDE/Wayland desktop the command panel is placed at the wrong position and is
@@ -646,6 +695,17 @@ be introduced indiscriminately. **Full sanitizer acceptance is not claimed.** B1
 and classify these reports, decide the sanitizer `TIMEOUT` budget or scope, and settle the
 container-termination policy before gating on any of it.
 
+**Closed by B1, with evidence.** All three carry-forward items are resolved as measurement
+and infrastructure work, recorded in the B1 section at the end of this document: B0-F002 by
+task-owned container identity plus trap-based cleanup (`bash ci/test-container-cleanup.sh`
+**8/8**), B0-F003 by signature-level classification (**1,292 occurrences → 80 signatures →
+48 issues**, no suppression introduced, no OpenDesigner allocation origin found), B0-F004 by
+the `OPENDESIGNER_TEST_TIMEOUT_SCALE` policy (**188 legs, 187 passed** under the scaled
+budgets). The Fedora GCC sanitizer link failure stays a documented unsupported host route;
+the reference-container sanitizer run is part of the B1 validation set at the end of this
+document. The
+remaining open items are listed there, not here.
+
 **Compliance.** No production source, test body, CMake behaviour, tolerance, certification
 gate, kernel policy, version or P3B change; no formatting or automated tidy fix; no
 installation; no merge, no force-push, no branch-protection change; no B1 work. Untracked
@@ -661,3 +721,417 @@ classified from stack evidence, not from a source-level audit of OCCT. Physical 
 acceptance of the command panel (B0-F005) was **completed 2026-12-05 for the tested desktop
 configuration** (10/10 PASS, §11 B0.5); mixed-DPI multi-monitor (D3), Windows and macOS stay
 unvalidated, and the sanitizer carry-forward items above stay open.
+
+## 15. Package B1 findings
+
+**B1-F005 — the analyzer version is part of the measurement (resolved as policy).**
+Identical source measured with two clang releases gives different complexity
+numbers. `SketchProfileValidator::validate` in `src/SketchProfileValidation.cpp`
+measures cyclomatic **67** with clang 23.1.6 (Fedora 45 host) and **127** with clang
+18.1.3 (pinned Ubuntu 24.04 reference container) at identical `physical_lines` and
+`start_line`. The decision-node breakdown shows why: 36 `IF_STMT` + 22 `FOR_STMT`
++ 4 `CONDITIONAL_OPERATOR` + 2 `CATCH` + 1 `DO` + 1 `WHILE` = 66 on the host, against
+79 + 29 + 6 `CXX_FOR_RANGE_STMT` + 8 + 2 + 1 + 1 = 126 in the container, over 5,343
+AST nodes instead of 1,666. Every extra node has a distinct `(kind, line, column)`
+inside the measured file, so the engine is not double counting: the older binding
+represents more of the statement tree explicitly (range-for becomes an explicit
+counter loop, more sub-expressions become statements). Corpus-wide effect: functions
+2,158 vs 2,045, classes 267 vs 218, `ccn>15` production 85 vs 127, max nesting 9 vs
+11, clang-tidy findings 9,498 vs 3,559 with 309 vs 243 enabled checks.
+
+Resolution: the committed baseline is environment-tagged and the host measurement
+is authoritative for analyzer-dependent numbers (see
+`docs/quality-baseline/README.md`); `gate._version_mismatch` compares the recorded
+`tool_versions` before any comparison and downgrades complexity deltas and new
+correctness-class static findings to `version_sensitive` information when they
+differ, while architecture cycles, upward include edges, boundary findings,
+protected-path hashes and corpus counts stay mandatory because they have no
+analyzer dependency. The libclang binding is recorded as a
+`cursor-kinds=<n>` fingerprint (290 host, 209 container) because the module
+exposes no `__version__`. Self-test leg
+`toolchain mismatch downgrades cross-version findings` proves both directions.
+
+**B1-F006 — the reference container cannot measure the whole corpus (open, documented).**
+15 corpus files have no compile-database entry in the container's CMake
+configuration (`tests/experimental/Section*.{cpp,h}` and
+`tests/MainWindowTestHelpers.h`), so the container measures 164 of 179 files with
+records; clang-tidy reports `failed_files=23` there against `failed_files=1` on the
+host (the host's single failure is `tests/experimental/BoxShadowObservation.cpp`,
+gated off by `OPENDESIGNER_ENABLE_BOX_SHADOW`). The experimental group is gated out
+of the CI image for Boost.Multiprecision header reasons, which is a dependency-policy
+decision outside B1. Consequence: the container is authoritative for **build and
+regression acceptance** (pinned OCCT 7.9.3, Ubuntu reference toolchain) and is a
+**cross-check for quality numbers**; the host is authoritative for those. Recorded,
+not fixed.
+
+**B1-F007 — `ci/Containerfile` needed `git` for the quality stage (resolved).**
+Without it, 11 of 17 self-test legs failed with `FileNotFoundError: 'git'`, because
+the corpus is defined by `git ls-files` and the self-tests build scratch git
+repositories. The analyzer layer now installs `git`; the image rebuilt with the
+cached OCCT layer reused (new image id `7e221d3ce18a`).
+
+**Container quality stage, measured.** `bash ci/local-ci.sh quality` completed with
+`QUALITY_EXIT=0` and left no task-owned container behind (`podman ps` empty afterwards,
+foreign `opendesigner-*` containers preserved), which re-validates B0-F002 in the
+quality path. Container numbers recorded as cross-check: clang-tidy
+`files_analysed=148, findings=3559, unique_signatures=759, by_tier {I: 2647, M: 902,
+unclassified: 10}, failed_files=23`; clang-format
+`files=216, corpus_lines=53415, deviating_files=215, deviating_lines=37144`.
+
+**B1-F008 — the file-level code-line counter counted comment-only lines (resolved
+inside B1).** `metrics.line_counts()` used `line.strip()` only, so the corpus
+"code lines" figure included blank-comment and banner lines: production came out at
+24,603 against A3's 22,993 for an identical 24,898 physical lines. The counter now
+reuses `_code_lines()`, the same comment-stripping rule the function-span metric
+already used, and production code lines reproduce A3's 22,993 exactly. Found by
+comparing the B1 baseline against the A3 figures rather than by inspection: a
+metric that disagrees with the previous measurement of the same corpus is a
+defect in the measurement until proven otherwise. `metrics.json` was regenerated
+(78 s) and the committed baseline carries the corrected figures.
+
+**B1-F009 — a raw `ctest` run on the developer's desktop is not a valid native
+result (documented, not a code defect).** Running `ctest -j2` directly in `build/`
+finished in 1,414.79 s with 173/188 passing and 15 failures, all GUI legs
+(`command-panel-positioning`, `delete-part-sessions`, `profile-revolution-sessions`,
+`profile-extrusion-sessions`, `sketch-ellipse-drawing`, `sketch-projection-sessions`,
+`command-panel-sessions`, the HiDPI `viewport-pixel-scaling-*` legs and their HiDPI
+pairs). `build/Testing/Temporary/LastTest.log` shows the cause directly:
+`anchor timeout: ... expected frame top-left=QPoint(978,143) ... platform="xcb"
+dpr=2` - the compositor of the live desktop session repositions windows, exactly
+the case `ci/validation.sh` documents at the top of the file. The authoritative
+native result therefore comes from `ci/validation.sh native`, which starts its own
+Xvfb on a verified-free display; the raw run is recorded here so a future session
+does not mistake those 15 failures for regressions.
+
+**B1-F010 — clang 18.1.3 rejects valid code in this project; the reference-container
+sanitizer route uses g++ (route decision, upstream defect open).**
+The container sanitizer route configured cleanly and then failed at
+`src/CadViewport.cpp:305` (`commandSession_.emplace();`) with
+`candidate template ignored: requirement 'is_constructible_v<CadViewport::CommandSession>'
+was not satisfied [with _Args = <>]`. Three facts establish that this is a toolchain
+defect and not an OpenDesigner defect:
+
+1. It is not a sanitizer effect: the identical command line without
+   `-fsanitize=address,undefined` fails the same way, and the native container
+   build with `g++ 13.3.0` compiles the same translation unit.
+2. It is not project-specific. This reproduces on 12 lines with no project code:
+
+   ```cpp
+   #include <optional>
+   class Widget {
+   public:
+       void go();
+   private:
+       struct Inner { int x = 0; };
+       std::optional<Inner> holder_;
+   };
+   void Widget::go() { holder_.emplace(); }
+   ```
+
+3. The library contradicts itself on the same type in the same scope:
+   `std::is_default_constructible_v<Inner>` is **true**, the `__is_constructible`
+   builtin is **true**, `Inner direct;` compiles, and `holder_.emplace(Inner{})`
+   compiles - but `std::is_constructible_v<Inner>` is **false**. libstdc++ 13
+   implements both traits through the same `__is_constructible_impl`, and the
+   standard requires `is_constructible<T>::value == is_default_constructible<T>::value`,
+   so the false answer is the defect. GCC 13, which owns those headers, evaluates
+   both as true.
+
+The trigger conditions were isolated by varying one property at a time: a
+**default member initializer** is required (`struct Inner { int x; };` compiles),
+the `std::optional<T>` must be a **data member of the enclosing class** (a local
+`std::optional<Widget::Inner>` in the same member function compiles), the nested
+class may be **public or private** (access is irrelevant), and the failure is
+independent of `-std=c++17/20/23` and of `-fsanitize`. Ubuntu 24.04's apt provides
+only clang 18 (`apt-cache search '^clang'` lists `clang`, `clang-18`, `clang-format`,
+`clang-tidy`), so no apt-pinned clang avoids it, and adding an LLVM package
+repository would break the reference dependency policy in `AGENTS.md`.
+
+Decision: the sanitizer driver is selectable
+(`OPENDESIGNER_CI_SANITIZER_CC`, default `g++`) in `ci/local-ci.sh`, and
+`.github/workflows/sanitizer.yml` configures with `-DCMAKE_CXX_COMPILER=g++`. The
+clang side of the sanitizer evidence stays with the Fedora host route
+(`ci/validation.sh sanitizer`), whose clang compiles this project cleanly. No
+production source was changed to satisfy the defect: a one-line
+`emplace(CommandSession{})` workaround would have touched the command-session code
+that package B2 owns, for the benefit of one broken compiler.
+
+**B1-F011 - the quality engine's worker pool can recurse into itself (resolved,
+with bounded failure handling).**
+The temporary analysis script used to split the function-count measurement ran for
+9 h 39 min and its log `/tmp/split-fn.out` grew to 1.5 GB. The cause was not in
+the engine but in the caller: it called `metrics.measure_corpus(..., workers=2)`
+at module level with no `if __name__ == "__main__":` guard. Python 3.15.2 selects
+`forkserver` as the default start method (`multiprocessing.get_start_method()`),
+so the forkserver child re-imports the main module, which starts another pool,
+which starts another child. `/tmp/split-fn-error.log` shows the recursion
+directly - `spawn._fixup_main_from_path` -> `measure_corpus` -> `Pool` ->
+`_repopulate_pool` -> `RuntimeError: An attempt has been made to start a new
+process before the current process has finished its bootstrapping phase` -
+followed by `resource_tracker: 6 leaked semaphore objects`. The permanent engine
+was then audited for the same shape: `tools/quality/quality.py` has a `__main__`
+guard, and `compiler_warnings.py` and `tidy.py` use
+`concurrent.futures.ThreadPoolExecutor`, which has no re-import hazard; only
+`metrics.py` used `multiprocessing.Pool`.
+
+Three bounds now make a broken pool fail fast instead of hanging (B1 section 15
+requirement that a failed analyzer cannot silently succeed, and the recovery
+instruction that failed workers must not cause replacement loops or unbounded
+logs):
+
+1. `_assert_safe_worker_entrypoint()` refuses to start workers when the entry
+   point cannot be re-imported. Two signals are needed: the spawn path replaces
+   `sys.modules["__main__"]` with a module named `__mp_main__`, while the forkserver
+   path only runs the module body under that name, so the call stack is also
+   walked for a frame whose `__name__` is `__mp_main__`.
+2. A pool must deliver one no-op probe task within 30 s before the corpus is
+   dispatched, so a start-method or entry-point defect is discovered before
+   216 files are queued.
+3. At most two pools are created, a pool is retried only for
+   `multiprocessing.pool.TimeoutError`, `OSError` or `EOFError`, and each
+   individual result waits `--worker-timeout` seconds (default 600). Anything
+   unfinished when a pool is retired is measured in the parent, so every corpus
+   file is still covered exactly once and the output stays deterministic.
+   While a pool runs, the process' standard error is redirected to
+   `/tmp/od-quality-workers-<pid>-<n>.log`, deleted afterwards, with a 1 KB
+   excerpt in the report - so a child that dies repeatedly cannot grow the
+   caller's log. Failures land in a `worker_failures` key in the JSON report and
+   in a `WORKER FAILURES` line of the summary; they are never swallowed.
+
+Measured with `python3 tools/quality/quality.py selftest`: 24 legs, 24 passed,
+0 failed (67.2 s on this host). The four worker-pool legs are the unguarded entry
+point, parallel-equals-serial (`functions=3 identical=True stable=True address_free=True
+worker_failures=0`), worker-failure fallback (`covered=3 failures=1 reported=['src/Bad.cpp']`)
+and worker-stderr-log removal (`leftover_logs=0 clean_failures=0 failure_recorded=True`,
+see B1-F013).
+The guard leg is itself the reliability evidence: 60.1 s wall clock (two 30 s
+probe timeouts), 70 bytes of output, and the corpus still measured serially
+(`measured __main__ 1 2`) - bounded time, bounded log, no recursion.
+
+Interruption modes that are not handled automatically: a `KeyboardInterrupt`
+during a pool run is not caught by the `except Exception` handler, so the run
+aborts rather than falling back. The `finally` block still restores standard
+error and calls `pool.terminate()` plus `pool.join()`, so no worker process
+survives an interrupted run; the caller simply has no report. A `SIGKILL` of the
+quality process itself leaves the pool's children to be reaped by the operating
+system - the engine cannot intercept it.
+
+**B1-F012 - function identities embedded a memory address (resolved).**
+The A3 methodology, inherited by the B1 engine, built the function signature as
+`str(node.type.get_canonical().pretty_printed or "")`. In the installed libclang
+Python bindings `Type.pretty_printed` is a *method* that requires a policy
+argument, so the expression stringified the bound method object:
+`<bound method Type.pretty_printed of <clang.cindex.Type object at 0x7f...>>`.
+The signature therefore contained a heap address, which means (a) identities
+changed between runs, breaking the incremental comparison and the rename mapping,
+and (b) functions measured in different worker processes could receive identical
+identities - measured with `workers=3`, three distinct functions collapsed onto
+one identity. The mirror-image defect is equally bad: reading an attribute that
+does not exist returns nothing, and after the first correction all 113 identities
+in `docs/quality-baseline/metrics.json` hashed the empty string
+(`da39a3ee5e6b` = `sha1("")[:12]`), i.e. every function of a file shared one
+identity.
+
+The installed bindings expose the type as `Type.spelling`
+(`bool (const int &, bool, Integration, Result &, int &, InputValidity)` for
+`measure` in `src/BRepMeasurement.cpp`), while older generations expose
+`Type.name` and a `pretty_printed` property. `_pretty_signature` now tries
+`spelling`, then `name`, then `pretty_printed` as property or method, and takes
+the first non-empty string. The self-test leg `function identities are stable
+and distinct` measures three overloads serially and with two workers and asserts
+that the identities are distinct, identical between the two runs, and contain
+neither `0x` nor the empty-signature hash. Consequence for the baseline: the
+identity strings in `docs/quality-baseline/metrics.json` are not comparable to
+the A3 identity strings by construction, and are stable from B1 onwards.
+
+**B1-F013 - the bounded worker stderr log survived the run (resolved).**
+The cleanup of `/tmp/od-quality-workers-<pid>-<n>.log` sat after the retry decision
+rather than in a `finally` block, so the path that breaks out of the pool loop - a
+non-retryable worker failure such as the simulated `MemoryError` - skipped it. Measured
+consequence: ten zero-byte `od-quality-workers-*.log` files left in `/tmp` after a
+self-test run. The consequence is bounded per run, but it is exactly the class of
+unbounded temporary-file growth that B1-F011 produced at 1.5 GB, and it would have
+accumulated across CI runs. The `os.unlink` now runs in a `finally` around the
+failure bookkeeping, so it executes on clean completion, on the retry path, on the
+non-retryable break and on an interruption. The self-test leg `worker stderr logs
+are removed after the run` points `tempfile.gettempdir` at a scratch directory,
+runs one clean pool and one pool that dies with `MemoryError`, and asserts zero
+leftover `od-quality-workers-*` files while still recording the failure
+(`leftover_logs=0 clean_failures=0 failure_recorded=True`). A real
+`check --changed-from origin/develop` run afterwards also leaves none.
+
+**B1-F014 - the task-time log could not be parsed past its last row (resolved by a
+one-character repair).** `docs/LOCAL_AI_TASK_TIMES.csv` row 38, the B0 physical-acceptance
+row committed in package B0, ends its `notes` field without the closing double quote.
+While that row was the last line of the file the defect was invisible, but appending the
+B1 row made a strict CSV parser merge the two rows: `csv.reader` returned 38 rows with
+the newest record reporting 20 fields instead of 10. Repair applied: the missing closing
+quote was added at the end of that row, changing no recorded character of the historical
+entry. This is a deliberate, stated exception to the file's append-only rule - the
+alternative was a machine-readable log whose newest row could not be read. The separate
+pre-existing defect on line 24 (34 fields, unquoted commas in an older row) is **not**
+touched, as recorded when it was first found. After the repair the file parses to 39
+rows with line 24 the only malformed entry.
+
+**B1-F015 - both new workflow files were rejected by the workflow-file schema (resolved
+in CI, pending the confirming run).** The first push of the B1 branch produced two runs,
+`47632356074` for `.github/workflows/quality.yml` and `47632357171` for
+`.github/workflows/sanitizer.yml`, each 0 s, conclusion `failure`,
+**zero jobs**, run name falling back to the file path, and `gh run view` reporting
+"This run likely failed because of a workflow file issue." A run with no jobs is the
+signature of a schema rejection rather than a step failure, and it also explains the
+impossible trigger: `quality.yml` declares `push: branches: [develop]` and
+`sanitizer.yml` declares no push trigger at all, yet both fired on a push to the feature
+branch. Both files carried `timeout-minutes` at the workflow root, which is a **job**
+property; `sanitizer.yml` additionally carried an unquoted integer in workflow-level
+`env` (`OPENDESIGNER_TEST_TIMEOUT_SCALE: 5`), where the schema expects strings. Fix:
+`timeout-minutes` moved under `jobs.quality` (90) and `jobs.sanitizer` (240), and the
+scale quoted as `'5'`. `PyYAML` accepted the files before the fix, which is why the
+defect survived local review: the project has no workflow-schema check, and the
+self-tests cover the Python engine only. The confirming CI run is recorded in
+`docs/LOCAL_AI_HANDOVER.md` section 13 once it completes. A workflow-schema validation
+leg for `tools/quality/selftest.py` is the recommended follow-up so this class of
+failure cannot recur silently.
+
+**B1-F016 - a self-test leg encoded host-specific multiprocessing behaviour (resolved).**
+The B1-F011 leg asserted that an unguarded worker-spawning script records at least one
+worker failure. That holds on the Fedora host, where Python 3.15 defaults to `forkserver`
+and the child re-imports the entry point, but not on the reference CI image, where Python
+3.12 defaults to `fork`, the child does not re-import it and the pool simply works: the
+CI run `47633249129` reported `measured __main__ 1 0` and the leg failed with
+`23 passed, 1 failed`. The engine behaved correctly on both platforms; the assertion was
+the defect. The leg is now start-method aware (`expected_min=1` for `spawn`/`forkserver`,
+`0` for `fork`) and prints `start_method`, `worker_failures` and `expected_min` so the
+platform difference is visible in the report rather than hidden. Re-measured on the host:
+24 legs, 24 passed, 0 failed, 67.7 s wall clock, with the leg itself taking 60.1 s because
+the engine probes and then retries one bounded pool before falling back to serial
+measurement. The lesson recorded for the quality programme: a self-test that encodes a
+platform default is a portability trap, and CI is the only place that class of trap is
+caught.
+
+**B1-F017 - the CI changed-file gates analysed nothing and exited 0 (resolved).**
+The quality run `47634726958` that reported SUCCESS is where this was found: all
+three changed-file steps printed `merge base: b9790da…` followed by
+`fatal: bad object b9790da94b6cfab0af6256fa7fc64005226bb43a`, then
+`no source or test files changed: … not applicable`, and exited 0. `actions/checkout@v4`
+defaults to `fetch-depth: 1`, so the develop merge base is not in the clone and the
+diff fails; the empty list was then indistinguishable from a documentation-only change.
+The mandatory warning, clang-tidy and formatting gates therefore verified nothing on
+the run that was being used as evidence, and the `quality-reports` artifact contained
+one file for the same reason. This is the exact anti-pattern the package was asked to
+prevent: a failed analyzer producing a successful empty report. Fixed in three parts:
+the checkout step now uses `fetch-depth: 0`; a single `Resolve the changed-file list`
+step checks the base object with `git cat-file -e`, computes `git merge-base HEAD
+<base_sha>` instead of trusting the API tip (which moves while a PR is open), writes
+`/tmp/quality-changed-files.txt` and fails with an actionable message if the base is
+absent; the three gates read that file and exit 1 when it is missing, while an empty
+list remains a legitimate `not applicable`. The artifact step now uses
+`if-no-files-found: error`. Two self-test legs encode the shapes: `CI workflow
+structure is valid` inspects the real `.github/workflows` directory and
+`workflow guard fires on the shapes it catches` proves the guard fires on a synthetic
+workflow with a root-level `timeout-minutes` and a merge-base diff without
+`fetch-depth: 0`. The guard is text-level, not a schema validator: PyYAML is not a
+dependency of this toolchain and it accepted the invalid root-level key of B1-F015
+without complaint. Recording note: the first version of the guard used
+`Path(__file__).resolve().parents[1]`, which pointed at `tools/` and reported
+`workflows=0 problems=none` - a leg inspecting nothing, passing. The leg now fails
+explicitly when the workflow directory is empty, because that is the same defect one
+level down. A second recording note: the guard's first fetch-depth test was a substring
+search, and the resolve step's own error message contains the text `fetch-depth: 0`, so
+the guard passed with the key absent. It now matches a YAML key line
+(`line.strip().startswith("fetch-depth: 0")`), and both shapes were verified to fire by
+deleting the key and prepending a root-level `timeout-minutes` to the real file, running
+the leg, and restoring the file.
+
+**B1-F018 - a clang-tidy baseline signature was corpus-dependent, so a scoped run
+reported historical findings as new (resolved).** B1-F017 was fixed by making the CI
+gates run the real engine over the changed files, and that exposed the next layer: the
+gate reported `0 mandatory, 1 new findings against tidy.json` for a pair of files that
+had not changed at all. The documented rule in `docs/quality-baseline/README.md` already
+said a clang-tidy row is a `(file, check)` signature "with the message set carried as a
+16-hex-digit digest", but `tidy.py` had folded that digest into the identity key as
+`file:check:message-digest`, where the digest hashed the sorted set of diagnostic
+messages recorded for that file and check. The implementation therefore contradicted
+its own determinism rule. `src/CadViewport.h :
+readability-inconsistent-declaration-parameter-name` carried `count=12` and digest
+`1b91e5602d3a4c34` in the full-corpus baseline; the same file and check in a run scoped
+to two translation units produced `count=10` and digest `eafafa3e7866edb4`, because
+which messages appear depends on which translation units are analysed. The identity was
+therefore not stable under the corpus, which is exactly the property the baseline
+management requires: a mandatory-tier signature with the same shape would have blocked
+a legitimate B2 change to a file that merely contains an old finding. Fix: the identity
+is now `file:check`, the message set is carried separately in a `message_digests` field,
+and `gate.py` compares those sets - a scoped run whose messages are a subset of the
+baseline's is historical, a baseline row without the key is treated permissively, and a
+genuinely new message at an otherwise known signature is still reported. Two self-test
+legs encode both directions: `t_scoped_signature_subset_is_historical` (full corpus
+reports the signature, scoped run reports a subset, gate exits 0) and
+`t_new_message_at_known_signature` (the subset test must not swallow a new message at
+the same file and check). Measured after the change: the scoped gate over `src/CadViewport.cpp`
+and `src/MoveFace.cpp` went from `0 mandatory, 1 new findings against tidy.json` to
+`0 mandatory, 0 new findings` (42.91 s, 2 files, 378 findings, 41 signatures, tiers I
+282 / M 96), and the warnings gate over the same list reports `0 mandatory, 0 new
+findings` (7.11 s). That header row is now `src/CadViewport.h:readability-inconsistent-declaration-parameter-name`
+with `count=10` and 10 message digests, a subset of the baseline's 12, so it is
+classified historical rather than new. The committed `docs/quality-baseline/tidy.json`
+was regenerated with the new identity in the same package - 148 files, 9,498 findings,
+1,367 signatures, tiers I 8,292 / M 1,206, one unanalysable file, 847.36 s - because
+every one of the 1,367 rows would otherwise read as new; the file grows from 415,502 to
+500,946 bytes because the message digests are now explicit per row. Scope note for a
+later package: the compiler-warning path keeps the message inside its identity
+(`file:flag:message`) and is not exposed to this failure mode, because a narrowed
+corpus can only omit messages at a pair, never invent one.
+
+**B1-F019 - an analyzer that could not process a file produced a clean-looking empty
+report (resolved).** The same CI run `47634726958` showed the second half of the
+anti-pattern B1 was meant to prevent: a gate over a corpus the analyzer could not read
+exited 0 with no findings. Two paths were open. `quality.py tidy` returned 0 whenever
+the changed-file list produced no analysable translation unit, so a typo in the list, a
+file with no compile-database entry, or a stale `build/compile_commands.json` all looked
+like success. Neither the warnings path nor the tidy path compared the run's `failures`
+against the baseline's, so a file that failed to parse - the container run has 23 such
+files, the host corpus has 1 - was invisible in the gate decision. Fix: `tidy` exits 2
+with `tidy: no files analysed` when `files_analysed == 0`; `gate.check_list` gained a
+`failures` argument and exits 2 when a failure signature is absent from the baseline,
+while a failure that is in the baseline prints as `pre-existing analysis failures` and
+stays visible without blocking, so the historical parse errors do not become a permanent
+gate failure. Two self-test legs cover the shapes: `t_analysis_failure_not_clean` (an
+unbaselined failure gives gate exit 2) and `t_known_failure_stays_visible` (a baselined
+failure is carried and the gate exits 0). The rule recorded for the programme: an empty
+result must never be the same exit code as a clean result.
+
+**B1-F020 - clang-tidy's header filter behaves differently in the two supported toolchains,
+and a self-test fixture depended on the 23.1.6 behaviour (fixture resolved, configuration
+recorded).** Quality run `47645991543` for head `1c9142e` failed with
+`FAIL scoped clang-tidy run is a subset of the baseline: fixture produced no clang-tidy
+finding` and skipped every later step, while the identical suite passed on the Fedora host.
+Reproduced side by side in both supported environments with the same fixture and the same
+invocation shape `tidy.py` uses (absolute file path, `-config-file`, flags after `--`):
+
+| `HeaderFilterRegex` | clang-tidy 23.1.6 (Fedora host) | clang-tidy 18.1.3 (reference container and CI) |
+|---|---|---|
+| absent | 2 header findings | 0 |
+| `'^(src\|tests)/'` | 0 | 0 |
+| `'.*'` | 2 | 2 |
+
+Two consequences follow from that table. (1) The fixture asserted a subset property over
+findings inside a shared header; clang-tidy 23.1.6 prints those anyway, 18.1.3 hides them
+unless the filter matches, so the fixture produced zero findings and the leg could not
+test anything. Fixed by giving the fixture `HeaderFilterRegex: '.*'`, the only value in
+the table that is toolchain-independent; attribution is unchanged because `tidy.py`
+discards any finding whose path is not under `src/` or `tests/` after parsing. The leg's
+failure message now carries `files_analysed`, `checks_enabled` and the run's failures, so
+an analyzer-version difference is diagnosable instead of a bare "no finding". The leg
+passes in both environments with the same evidence: `full=2 scoped=1 gate=0`. (2) The
+project's own `.clang-tidy` sets `HeaderFilterRegex: '^(src|tests)/'`, and `tidy.py`
+passes absolute paths, so that pattern matches nothing: the header findings in
+`docs/quality-baseline/tidy.json` (12 at `src/CadViewport.h`) exist only because 23.1.6
+prints definition-versus-declaration diagnostics in headers regardless of the filter, and
+the same corpus under 18.1.3 yields no header findings at all. What stops that asymmetry
+from producing false mandatory findings in CI is the version guard from B1-F016: the
+container run records `clang++: baseline=Clang 23.1.6 current=Clang 18.1.3` and reports
+cross-version findings as version-sensitive rather than blocking. Not changed in B1,
+because making header findings comparable across toolchains means regenerating the
+committed baseline; the recommendation for a later package is a pattern that matches the
+paths actually passed, for example `'/(src|tests)/'`, with a baseline regenerated in both
+toolchains.

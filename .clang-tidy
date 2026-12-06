@@ -1,0 +1,129 @@
+# OpenDesigner clang-tidy policy - package B1.
+#
+# This file is the single source of truth for which checks run. The tier table
+# below is machine-readable: tools/quality/tidy.py parses every "# tier:" line
+# and assigns each reported check to Tier M, Tier I or Tier D. Free-text
+# justifications follow at the bottom.
+#
+# There is deliberately no WarningsAsErrors entry: the approved D10 policy keeps
+# static analysis informational in B1. 11,139 historical findings exist; the
+# quality gate compares against docs/quality-baseline/tidy.json instead of failing
+# on them. Fixes are never applied automatically.
+#
+# Reproduce with:  python3 tools/quality/quality.py tidy --json <out>
+#
+# tier: M  bugprone-*
+# tier: M  cert-*
+# tier: M  nullability
+# tier: M  misc-throw-by-value-catch-by-reference
+# tier: M  misc-non-copyable-objects
+# tier: M  misc-uniqueptr-reset-release
+# tier: M  misc-multiple-inheritance
+# tier: M  misc-new-delete-overloads
+# tier: M  misc-unconventional-assign-operator
+# tier: M  misc-redundant-expression
+# tier: M  misc-static-initialization-cycle
+# tier: M  misc-header-include-cycle
+# tier: M  misc-coroutine-hostile-raii
+# tier: M  misc-override-with-different-visibility
+# tier: M  misc-no-recursion
+# tier: M  cppcoreguidelines-init-variables
+# tier: M  cppcoreguidelines-rvalue-reference-param-not-moved
+# tier: M  cppcoreguidelines-noexcept-move-operations
+# tier: I  misc-*
+# tier: I  readability-*
+# tier: I  performance-*
+# tier: I  modernize-*
+# tier: D  bugprone-std-exception-baseclass
+# tier: D  readability-braces-around-statements
+# tier: D  readability-identifier-length
+# tier: D  readability-trailing-return-type
+# tier: D  modernize-use-trailing-return-type
+# tier: D  readability-magic-numbers
+# tier: D  readability-implicit-bool-conversion
+# tier: D  misc-include-cleaner
+
+Checks: >-
+  -*,
+  bugprone-*,
+  cert-*,
+  nullability,
+  misc-*,
+  readability-*,
+  performance-*,
+  modernize-*,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-rvalue-reference-param-not-moved,
+  cppcoreguidelines-noexcept-move-operations,
+  -bugprone-std-exception-baseclass,
+  -readability-braces-around-statements,
+  -readability-identifier-length,
+  -readability-trailing-return-type,
+  -modernize-use-trailing-return-type,
+  -readability-magic-numbers,
+  -readability-implicit-bool-conversion,
+  -misc-include-cleaner
+
+# Only findings inside OpenDesigner's own sources are reported; system and
+# third-party headers are analysed but not attributed to this project.
+HeaderFilterRegex: '^(src|tests)/'
+
+FormatStyle: llvm
+
+# Tier D justifications, measured in the A3 audit with clang-tidy 23.1.6:
+#
+#   bugprone-std-exception-baseclass        67 findings, all false positives: OCCT
+#                                           Standard_Failure does not derive from
+#                                           std::exception, and the project catches it
+#                                           through OCCT's own handler chain.
+#   readability-braces-around-statements    Part of the 8,262-finding convention block.
+#                                           The project writes single-statement bodies
+#                                           on one line; CODING_STANDARDS requires braces
+#                                           only around compound statements.
+#   readability-identifier-length           Geometry code uses short mathematical names
+#                                           (i, u, v, x, y, z, t) by design.
+#   readability-trailing-return-type and
+#   modernize-use-trailing-return-type      The project uses leading return types
+#                                           throughout; CODING_STANDARDS records this as
+#                                           convention, not debt.
+#   readability-magic-numbers               Geometric tolerances (1e-6, 1e-7, 1e-8, 1e-12)
+#                                           are policy values documented in docs/ROADMAP.md
+#                                           and must stay visible at the call site.
+#   readability-implicit-bool-conversion    High-volume stylistic rewrites with no
+#                                           demonstrated defect; kept out of Tier I so
+#                                           that B1's informational set stays reviewable.
+#   misc-include-cleaner                    Reports includes as unused when they arrive
+#                                           transitively through OCCT and Qt umbrella
+#                                           headers; the project's include policy is a
+#                                           documented convention, and the volume would
+#                                           bury the Tier I signal that matters.
+#
+# bugprone-unchecked-optional-access stays enabled on purpose: 166 findings, structurally
+# false-positive against OCCT handle lifetimes but pointing at a real implicit invariant
+# in the command-session layer. It is Tier M by glob, reported informationally in B1;
+# the corrective work belongs to B2 and must not be mixed into this package.
+#
+# Two families are deliberately not enabled, rather than disabled one by one:
+#
+#   clang-analyzer-*   Deep path-sensitive analysis. Measured on this host: 4 min
+#                     for src/NativeDocument.cpp alone, against about 2 s for the
+#                     enabled set, so a full-corpus run costs hours and does not
+#                     fit the CI budget. Its first hits are OCCT idioms, for
+#                     example gp_XYZ.hxx:90 "(&x)[theIndex - 1]" reported as an
+#                     out-of-range field access. The correctness class it covers
+#                     is already watched by the sanitizer route (ci/validation.sh
+#                     sanitizer), which finds the same defect classes on executed
+#                     paths at a fraction of the cost. Run it ad hoc when a
+#                     lifetime question needs answering:
+#                       clang-tidy -p build-audit/compile_commands.json \
+#                         -checks='clang-analyzer-*' src/File.cpp
+#   cppcoreguidelines-*  Only the three checks that report the Tier M classes this
+#                     policy cares about are enabled (uninitialized variables,
+#                     rvalue-reference parameters never moved, missing noexcept on
+#                     move operations). The rest of the family is stylistic for
+#                     this codebase: cppcoreguidelines-narrowing-conversions fires
+#                     throughout OCCT coordinate arithmetic, cppcoreguidelines-avoid-c-arrays
+#                     conflicts with the fixed-size numeric arrays the geometry code
+#                     uses, and the ownership-flavoured checks assume std::unique_ptr
+#                     semantics where the project uses OCCT's reference-counted
+#                     opencascade::handle by design.

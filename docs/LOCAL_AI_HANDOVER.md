@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-05 | **Baseline:** `origin/develop` `80a23e0` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`; local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b0-validation-environment` @ `084f45a` plus this session's B0 acceptance-record commit (implementation package **B0 — Reliable Validation Environment — delivered as PR #93, physically accepted 10/10 on Fedora KDE/Wayland and accepted for delivery; PR still open and unmerged**; **B1–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-06 | **Baseline:** `origin/develop` `b9790da` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`, **PR #93 — package B0 — merged** as `b9790da94b6cfab0af6256fa7fc64005226bb43a` (committer date `2026-12-05T19:07:13+01:00`); local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b1-quality-controls` @ `1c9142e` plus this session's B1-F020 self-test fix commit (PR #94 head after the scoped clang-tidy fixture correction) (implementation package **B0 — Reliable Validation Environment — delivered as PR #93 and merged by the maintainer**; **B1 — Permanent Incremental Code Quality Controls — implemented, validated and delivered as PR #94, open and unmerged**; **B2–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -220,6 +220,27 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 10. At handoff, leave a clean or precisely described working tree, with no unsupported success claims.
 
 ## 12. Immediate next investigation
+
+**As of 2026-12-06 package B1 — permanent incremental quality controls — is delivered and
+under review** on `impl/v0.5.7-b1-quality-controls` (baseline `b9790da`, the merge of PR #93).
+The permanent engine is `tools/quality/` (`quality.py measure|check|selftest`, libclang
+`metrics.py`, `architecture.py`, `warnings.py`, `tidy.py`, `format.py`, `sanitizer.py`), with
+the versioned reference baseline in `docs/quality-baseline/` (`metrics.json`,
+`warnings.json`, `tidy.json`, `sanitizer.json`, `SUMMARY.md`) and `.clang-tidy` at the repo
+root. Commands, tiers and policies live in `docs/CODE_QUALITY_BASELINE.md` §10 — do not
+restate them here. What a fresh session must know first: the engine refuses to run on a
+worker pool unless the caller is a `__main__` with the `if __name__ == "__main__":` guard
+(**B1-F011**, the 9 h 39 min / 1.5 GB orphan incident), worker stderr goes to a bounded
+temporary log with a serial fallback and a `worker_failures` key (**B1-F012**, address-bearing
+function identities — the committed baseline's 113 function identities are address-free and
+are **not** string-comparable to A3's), the container sanitizer route now uses the pinned
+Ubuntu **g++** driver because that image has no Clang sanitizer runtime (**B1-F010**), and
+the container sanitizer **suite was not executed** — it OOM-killed at `[332/516]` on
+`tests/MoveFaceTest.cpp`, so the authoritative sanitizer evidence remains the Fedora host
+Clang run (**187/188 legs**, sole failure `command-panel-cross-screen`, gated out of CI for
+Qt ≥ 6.11). Quality-tool self-tests: **24/24**. Container cleanup tests: **8/8**. B2 is
+not authorised until the maintainer reviews and merges the B1 pull request. The two
+paragraphs below are the pre-B1 state, kept for history.
 
 **As of 2026-12-05 package B0 is delivered and accepted for delivery** on
 `impl/v0.5.7-b0-validation-environment` (`ci/validation.sh`, the `ci/local-ci.sh` PID-1 fix,
@@ -502,3 +523,82 @@ success — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1718.26 s`**, zero `
 or `***Failed` lines in the 300,280-byte job log, `command-panel-positioning` at 1.41 s
 and `command-panel-positioning-hidpi` at 1.52 s, kernel line
 `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3`.
+
+**B1 provenance (2026-12-06).** Executed in this session family and read from the recorded
+logs: the native full suite `ci/validation.sh native` (**188/188 PASS**, ctest 1,195.68 s);
+the container full suite `bash ci/local-ci.sh test` (**186/186 PASS**, ctest 838.55 s) with
+the container quality stage at exit 0; the container clang-tidy run (**148 files, 3,559
+findings, 759 unique signatures, M 902 / I 2,647 / unclassified 10, 23 files with parse
+errors**) and clang-format scan (**216 files, 53,415 corpus lines, 215 deviating files,
+37,144 deviating lines**); the container cleanup tests `bash ci/test-container-cleanup.sh`
+(**8/8**); the Fedora host Clang sanitizer suite `ci/validation.sh sanitizer` (**187/188
+legs passed**, 2,887.52 s) with the four previously timed cylindrical legs passing at 202.05
+/ 202.05 / 202.05 / 202.06 s against budgets of 600 / 600 / 600 / 300 s; the full sanitizer
+log classification (**1,292 occurrences → 80 signatures → 48 issues**, LeakSanitizer 1,106
+reports / 1,235,558 bytes, UBSan 186 reports / 2 signatures at
+`NCollection_TListNode.hxx:52:6` inside `BRepMesh_DataStructureOfDelaun::cleanLink`,
+AddressSanitizer 0, no suppression file, no confirmed OpenDesigner defect); the quality
+engine at `--workers 2` (**162.1 s**, and a dedicated serial-versus-parallel proof on the
+final tree: `--workers 1` **330.65 s** versus `--workers 2` **137.02 s**, both exit 0, with
+the two whole JSON documents equal apart from `generated_utc`, `tool_versions`,
+`duration_seconds` and `elapsed_seconds`), `check --changed-from origin/develop` (**92.3 s,
+0 mandatory / 0 informational findings**, re-run in 37.8 s after the B1-F013 fix) and
+`selftest` (**31/31 legs**, 60.88 s then 62.26 s on two runs of the fixed tree; the 24-leg run
+took 67.2 s), plus
+the same suite inside the pinned reference container (**31/31 legs**, 1.04 s). The
+clang-tidy baseline was regenerated after the B1-F018 identity change (**847.36 s**, 148
+files, 9,498 findings, 1,367 signatures, tiers I 8,292 / M 1,206, one unanalysable file),
+and the two changed-file gates were then demonstrated over `src/CadViewport.cpp` and
+`src/MoveFace.cpp`: both exit 0 with **0 mandatory, 0 new findings** (warnings 7.11 s,
+clang-tidy 42.91 s), where the tidy gate had reported one false new finding before the
+fix. **Not
+executed locally:** the reference-container sanitizer suite (configured cleanly with 159 multiplied
+`TIMEOUT` budgets, then OOM-killed at `[332/516]` on `tests/MoveFaceTest.cpp` — the
+pipeline's exit 0 came from `tee`, not from the build), the Fedora GCC sanitizer route
+(still unsupported by design), Windows and macOS, and any physical KDE/Wayland acceptance
+of the quality tooling. The same pinned dependency set did run the complete sanitizer suite
+in CI (run `47638600746`, 186/186 legs, 2,541.65 s), so the remaining gap is host memory
+rather than the route itself. The multiprocessing incident itself is third-party-confirmed by
+the maintainer's report of `/tmp/split-fn.out` (1.5 GB) and the `forkserver` bootstrapping
+`RuntimeError`; the permanent engine's guard was then demonstrated by the self-test leg
+`worker_pool_refuses_unguarded_caller` (60.2 s cap, 70 bytes of output, refused twice,
+measured once).
+
+**GitHub Actions for the B1 branch (2026-12-06, read from `gh run list` / `gh run view`
+and the downloaded logs).**
+Three workflows run on every push to the PR branch. Run `47638371282` (`Build`, the
+unchanged `linux` workflow) **completed with success in 31 m 22 s** (10:25:30Z → 10:56:52Z).
+Run `47638371289` (`quality`) **completed with success in 21 m 14 s**: audit-tree build
+658 s, measurement 283 s, the `check` gate 285 s, self-tests 4 s, and the three changed-file
+gates 0 s because PR #94 changes no `src/` or `tests/` file — so the gates are demonstrated
+locally, not in CI, and that gap is listed in `docs/LOCAL_AI_PROGRESS.md` 35.7. Run
+`47638600746` (`sanitizer`) **completed with success in 1 h 58 m 19 s** (10:28:14Z →
+12:26:33Z): `-fsanitize=address,undefined`, `OPENDESIGNER_TEST_TIMEOUT_SCALE: 5`, the
+registered suite at **100% tests passed, 0 tests failed out of 186** with `Total Test time
+(real) = 2541.65 sec`, and the four previously timed cylindrical legs passing at 94 / 132 /
+60 / 104 s. Its own classification step reported **2,266 report occurrences, 13 unique
+stacks, 10 distinct issues** (LeakSanitizer 555 / 5 signatures / 2 clusters / 1,151,608 B,
+UBSan 1,711 / 8 signatures). One LeakSanitizer cluster carries an application frame:
+`CommandPanelPositioner::eventFilter(QObject*, QEvent*) src/CommandPanelPositioner.cpp:273`
+(x260, 2,080 B, 130 tests) — a candidate for a later corrective package, not fixed in B1.
+The CI UBSan clusters show `<no application frame>` where the Fedora host run attributed
+them to `NCollection_TListNode.hxx:52:6`, which is consistent with the CI OCCT build
+carrying no debug information; that correspondence is an observation, not a verified
+mapping, and it means the sanitizer classification is environment-specific.
+The next push (head `1c9142e`) produced Build run `47645991546` **success** and quality
+run `47645991543` **failure**: 30 of 31 self-test legs passed and the sole failure was
+`FAIL scoped clang-tidy run is a subset of the baseline: fixture produced no clang-tidy
+finding`, after which the remaining quality steps were skipped. The cause is **B1-F020**
+(header-findings depend on `HeaderFilterRegex` and clang-tidy 18.1.3 hides them), and the
+fixture in `tools/quality/selftest.py` now sets `HeaderFilterRegex: '.*'` with the measured
+truth table in a comment; the leg passes in both supported environments. The fix landed as
+`fbfee86` (with the timing row as `55eb081`), and on that head both PR checks are green:
+quality run `47655703711` **success in 15 m 48 s** with `self-tests: 31 passed, 0 failed`,
+and Build run `47655703773` **success in 41 m 10 s** with **100% tests passed, 0 tests
+failed out of 186** and `Total Test time (real) = 1737.82 sec`. That quality run is also the
+first direct evidence of the B1-F016 version guard doing its job on a cross-toolchain diff:
+the corpus gate printed `analyzer versions differ from the baseline` (`libclang-python:
+baseline=cursor-kinds=290 current=cursor-kinds=209`, `clang++: baseline=clang version 23.1.6
+current=Ubuntu clang version 18.1.3`, `g++: baseline=g++ (GCC) 16.2.1 current=g++ (Ubuntu
+13.3.0)`) and then **0 mandatory, 34 informational findings**, every one of them
+`new_complexity_breach ... version_sensitive=True`.

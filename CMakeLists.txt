@@ -771,3 +771,48 @@ if(OPENDESIGNER_BUILD_TESTS)
     set_tests_properties(move-face-stacked-cylinder-compatibility move-face-stacked-cylinder-compatibility-hidpi PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     set_tests_properties(move-face-stacked-cylinder-compatibility-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2")
 endif()
+
+# ---------------------------------------------------------------------------
+# Test timeout policy (B0-F004).
+#
+# Every TIMEOUT above is calibrated for a native build. Instrumented builds run
+# measurably slower: the Clang sanitizer route measured 4.55x the native duration
+# on the four cylindrical regressions that timed out (cylindrical-move-geometry,
+# cylindrical-open-notch-geometry, cylindrical-independent-features,
+# cylindrical-move-face-boundary). A native-calibrated budget kills those tests
+# during instrumentation, which looks like a regression but is not one.
+#
+# ctest --timeout does not override a per-test TIMEOUT property, so the policy is
+# applied here at registration instead. Scale 1 leaves every budget exactly as
+# written, so normal native and CI runs are unaffected; the sanitizer route configures
+# with -DOPENDESIGNER_TEST_TIMEOUT_SCALE=5, which is the measured 4.55x rounded up.
+# Budgets stay finite: this scales protection, it does not remove it.
+# ---------------------------------------------------------------------------
+if(OPENDESIGNER_BUILD_TESTS)
+    set(OPENDESIGNER_TEST_TIMEOUT_SCALE "1" CACHE STRING
+        "Multiplier applied to every registered test TIMEOUT (sanitizer builds use 5)")
+
+    if(NOT OPENDESIGNER_TEST_TIMEOUT_SCALE MATCHES "^[1-9][0-9]*$")
+        message(FATAL_ERROR
+            "OPENDESIGNER_TEST_TIMEOUT_SCALE must be a positive integer, got "
+            "'${OPENDESIGNER_TEST_TIMEOUT_SCALE}'")
+    endif()
+
+    if(NOT OPENDESIGNER_TEST_TIMEOUT_SCALE STREQUAL "1")
+        get_property(opendesigner_registered_tests DIRECTORY PROPERTY TESTS)
+        set(opendesigner_scaled_count 0)
+        foreach(opendesigner_test IN LISTS opendesigner_registered_tests)
+            get_property(opendesigner_timeout TEST "${opendesigner_test}" PROPERTY TIMEOUT)
+            if(opendesigner_timeout MATCHES "^[1-9][0-9]*$")
+                math(EXPR opendesigner_scaled_timeout
+                     "${opendesigner_timeout} * ${OPENDESIGNER_TEST_TIMEOUT_SCALE}")
+                set_tests_properties("${opendesigner_test}"
+                                     PROPERTIES TIMEOUT ${opendesigner_scaled_timeout})
+                math(EXPR opendesigner_scaled_count "${opendesigner_scaled_count} + 1")
+            endif()
+        endforeach()
+        message(STATUS
+            "Test timeout policy: ${opendesigner_scaled_count} registered TIMEOUT budgets "
+            "multiplied by ${OPENDESIGNER_TEST_TIMEOUT_SCALE} (instrumented build)")
+    endif()
+endif()
