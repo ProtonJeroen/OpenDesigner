@@ -972,3 +972,23 @@ alternative was a machine-readable log whose newest row could not be read. The s
 pre-existing defect on line 24 (34 fields, unquoted commas in an older row) is **not**
 touched, as recorded when it was first found. After the repair the file parses to 39
 rows with line 24 the only malformed entry.
+
+**B1-F015 - both new workflow files were rejected by the workflow-file schema (resolved
+in CI, pending the confirming run).** The first push of the B1 branch produced two runs,
+`47632356074` for `.github/workflows/quality.yml` and `47632357171` for
+`.github/workflows/sanitizer.yml`, each 0 s, conclusion `failure`,
+**zero jobs**, run name falling back to the file path, and `gh run view` reporting
+"This run likely failed because of a workflow file issue." A run with no jobs is the
+signature of a schema rejection rather than a step failure, and it also explains the
+impossible trigger: `quality.yml` declares `push: branches: [develop]` and
+`sanitizer.yml` declares no push trigger at all, yet both fired on a push to the feature
+branch. Both files carried `timeout-minutes` at the workflow root, which is a **job**
+property; `sanitizer.yml` additionally carried an unquoted integer in workflow-level
+`env` (`OPENDESIGNER_TEST_TIMEOUT_SCALE: 5`), where the schema expects strings. Fix:
+`timeout-minutes` moved under `jobs.quality` (90) and `jobs.sanitizer` (240), and the
+scale quoted as `'5'`. `PyYAML` accepted the files before the fix, which is why the
+defect survived local review: the project has no workflow-schema check, and the
+self-tests cover the Python engine only. The confirming CI run is recorded in
+`docs/LOCAL_AI_HANDOVER.md` section 13 once it completes. A workflow-schema validation
+leg for `tools/quality/selftest.py` is the recommended follow-up so this class of
+failure cannot recur silently.

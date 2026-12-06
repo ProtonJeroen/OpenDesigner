@@ -867,7 +867,7 @@ distinct issues**, 0 confirmed OpenDesigner production defects, no suppression i
 B0-F004 is resolved by the `OPENDESIGNER_TEST_TIMEOUT_SCALE` policy (default `1`, `5` for
 sanitizer trees). The measurement engine, its committed baseline and the CI quality job are
 described in `docs/quality-baseline/README.md` and `docs/CODE_QUALITY_BASELINE.md`, and the
-B1 findings register B1-F003 to B1-F014 is in `docs/CODE_QUALITY_AUDIT.md` §11. Four of
+B1 findings register B1-F003 to B1-F015 is in `docs/CODE_QUALITY_AUDIT.md` §11. Five of
 those findings change what a later package may assume: **B1-F010** makes the sanitizer
 driver environment-dependent (g++ in the pinned container, Clang on the Fedora host) because
 apt's clang 18.1.3 rejects valid code; **B1-F011** bounds the engine's worker pool after a
@@ -875,7 +875,10 @@ temporary script without a `__main__` guard ran 9 h 39 min under Python 3.15's `
 default; **B1-F012** makes function identities address-free, so the committed identities are
 stable from B1 onwards and are not comparable to A3 identity strings; **B1-F013** keeps the
 per-pool worker stderr log removed on every exit path, so a quality run leaves no temporary
-file behind. Two §13 deliverables
+file behind; **B1-F015** records that the workflow-file schema rejects `timeout-minutes` at
+the workflow root, which turned both new CI jobs into zero-job failed runs on the first push
+and was invisible to `PyYAML`, so a workflow-schema leg in `tools/quality/selftest.py` is
+the recommended follow-up. Two §13 deliverables
 are **deferred to a follow-up documentation task**: the six
 `docs/architecture/<module>.md` files. The certification index and the per-header context
 footprint from the same §13 row are delivered. The **reference-container sanitizer suite

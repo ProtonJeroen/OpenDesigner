@@ -32,8 +32,6 @@ on:
     # Weekly, outside the working hours of a normal review cycle.
     - cron: '17 3 * * 1'
 
-timeout-minutes: 240
-
 env:
   OCCT_VERSION: 7.9.3
   OCCT_INSTALL_PREFIX: /opt/occt-7.9.3
@@ -47,11 +45,18 @@ env:
   # B0-F004: the measured instrumented overhead is 4.55x, so every registered
   # CTest TIMEOUT property is multiplied by 5 at configure time. `ctest --timeout`
   # does not override a per-test TIMEOUT property, hence the CMake-side scale.
-  OPENDESIGNER_TEST_TIMEOUT_SCALE: 5
+  # Quoted: workflow-level `env` values are strings in the workflow-file schema.
+  OPENDESIGNER_TEST_TIMEOUT_SCALE: '5'
 
 jobs:
   sanitizer:
     runs-on: ubuntu-24.04
+    # Bounded execution, set at job level: `timeout-minutes` is a job property and
+    # the workflow-file schema rejects it at the root (B1-F015 in
+    # docs/CODE_QUALITY_AUDIT.md). 240 minutes covers the OCCT restore or build,
+    # the instrumented build of all 516 targets and the full registered suite at
+    # the 5x timeout scale.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 

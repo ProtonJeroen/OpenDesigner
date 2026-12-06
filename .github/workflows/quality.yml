@@ -25,12 +25,6 @@ on:
     branches: [develop]
   workflow_dispatch:
 
-# Bounded execution: the job must not be able to hang a review. The engine has
-# its own per-file timeouts; this is the outer bound. Worst measured path on the
-# reference toolchain: OCCT restore or build, an audit-tree build, the self-tests,
-# one measurement pass and per-file analysis of the changed files only.
-timeout-minutes: 90
-
 env:
   # Same pinned geometry kernel as build.yml, and the same cache key formula, so
   # the two workflows resolve one cached OCCT 7.9.3 installation instead of each
@@ -48,6 +42,13 @@ env:
 jobs:
   quality:
     runs-on: ubuntu-24.04
+    # Bounded execution: the job must not be able to hang a review. The engine has
+    # its own per-file timeouts; this is the outer bound. Worst measured path on the
+    # reference toolchain: OCCT restore or build, an audit-tree build, the self-tests,
+    # one measurement pass and per-file analysis of the changed files only.
+    # Set at job level: `timeout-minutes` is a job property, and the workflow-file
+    # schema rejects it at the root (B1-F015 in docs/CODE_QUALITY_AUDIT.md).
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
