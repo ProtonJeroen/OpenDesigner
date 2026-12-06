@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -340,6 +341,181 @@ def t_header_footprint_measured() -> tuple:
                 f"largest={payload['headers'][0]['file']}")
 
 
+def _failing_measure(payload):
+    """Module-level worker body for :func:`t_worker_failure_falls_back`.
+
+    It must be importable by name: spawn and forkserver start methods pickle the
+    worker function by qualified name, so a local closure cannot reach a worker.
+    """
+    if payload[1] == "src/Bad.cpp":
+        raise MemoryError("simulated worker death")
+    return (payload[1], [], [], "")
+
+
+def t_worker_entrypoint_guard() -> tuple:
+    """B1-F011: an unguarded entry point must fail fast, not recurse.
+
+    A script that starts a worker pool at import time makes a spawn or forkserver
+    child re-import it and start another pool. Observed consequence: 9 h 39 min
+    of CPU and 1.5 GB of stderr. Two things are proven here: the engine's own
+    entry-point check refuses, and an end-to-end unguarded run stays bounded and
+    still measures every file through the serial fallback.
+    """
+    root = temp_repo({"src/A.cpp": "int main() { int v = 1; if (v) { return 1; } return 0; }\n"})
+    db_path = compile_db(root, ("src/A.cpp",))
+    tool_dir = os.path.dirname(os.path.abspath(__file__))
+    script = os.path.join(root, "unguarded.py")
+    Path(script).write_text(
+        "import sys, types\n"
+        f"sys.path.insert(0, {tool_dir!r})\n"
+        "import corpus, metrics\n"
+        "saved = sys.modules['__main__']\n"
+        "fake = types.ModuleType('__main__'); fake.__name__ = '__mp_main__'\n"
+        "sys.modules['__main__'] = fake\n"
+        "try:\n"
+        "    metrics._assert_safe_worker_entrypoint()\n"
+        "    print('guard_refused=False')\n"
+        "except RuntimeError as exc:\n"
+        "    print('guard_refused=True', 'unsafe multiprocessing entry point' in str(exc))\n"
+        "finally:\n"
+        "    sys.modules['__main__'] = saved\n"
+        f"root = {root!r}\n"
+        "c = corpus.build_corpus(root)\n"
+        f"db = corpus.read_compile_db({db_path!r})\n"
+        "m = metrics.measure_corpus(c, db, workers=2)\n"
+        "print('measured', __name__, len(m['functions']), len(m['worker_failures']))\n", encoding="utf-8")
+    started = time.monotonic()
+    proc = subprocess.run([sys.executable, script], capture_output=True, text=True,
+                          timeout=300)
+    elapsed = time.monotonic() - started
+    output = proc.stdout + proc.stderr
+    measured = [line for line in proc.stdout.splitlines()
+                if line.startswith("measured __main__")]
+    ok = ("guard_refused=True True" in proc.stdout
+          and len(measured) == 1
+          and measured[0].split()[2] == "1"
+          and int(measured[0].split()[3]) >= 1
+          and elapsed < 120.0
+          and len(output) < 262144)
+    return ok, (f"seconds={elapsed:.1f} output_bytes={len(output)} "
+                f"stdout={proc.stdout.splitlines()[-3:]!r}")
+
+
+def t_parallel_matches_serial() -> tuple:
+    """One worker and several workers must produce identical records.
+
+    Worker dispatch must not change any record: the corpus order and the stable
+    function identities are rebuilt in the parent, and the signature must be a
+    real type string rather than a bound-method repr, which embeds a memory
+    address and made identities differ between processes (B1-F012).
+    """
+    root = temp_repo({"src/A.cpp": "int main() { int v = 1; if (v) { return 1; } return 0; }\n",
+                      "src/B.cpp": "int other() { for (int i = 0; i < 3; ++i) { if (i) { return i; } } return 0; }\n",
+                      "src/C.cpp": "int third() { return 3; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp", "src/B.cpp", "src/C.cpp")))
+    serial = metrics.measure_corpus(corpus_obj, db, workers=1)
+    parallel = metrics.measure_corpus(corpus_obj, db, workers=3)
+    second = metrics.measure_corpus(corpus_obj, db, workers=2)
+    same_functions = ([record.identity for record in parallel["functions"]]
+                      == [record.identity for record in serial["functions"]])
+    same_classes = ([record.identity for record in parallel["classes"]]
+                    == [record.identity for record in serial["classes"]])
+    stable_second = ([record.identity for record in second["functions"]]
+                     == [record.identity for record in serial["functions"]])
+    address_free = all("bound method" not in record.signature and "0x" not in record.identity
+                       for record in parallel["functions"])
+    ok = (same_functions and same_classes and stable_second and address_free
+          and parallel["worker_failures"] == []
+          and len(parallel["functions"]) == 3)
+    return ok, (f"functions={len(parallel['functions'])} identical={same_functions} "
+                f"stable={stable_second} address_free={address_free} "
+                f"worker_failures={len(parallel['worker_failures'])}")
+
+
+def t_worker_failure_falls_back() -> tuple:
+    """A worker that dies must not lose files or loop: the rest is measured in
+    the parent and the failure is recorded in the report."""
+    root = temp_repo({"src/A.cpp": "int main() { return 0; }\n",
+                      "src/Bad.cpp": "int bad() { return 1; }\n",
+                      "src/C.cpp": "int third() { return 3; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp", "src/Bad.cpp", "src/C.cpp")))
+    payloads = [(root, relative, os.path.join(root, relative), [], root)
+                for relative in corpus_obj.measured]
+    results, failures = metrics._measure_parallel(payloads, 2, measure_fn=_failing_measure)
+    covered = sorted(result[0] for result in results)
+    reported = [result[0] for result in results if result[3]]
+    ok = (covered == sorted(corpus_obj.measured)
+          and len(failures) == 1
+          and reported == ["src/Bad.cpp"]
+          and "MemoryError" in failures[0])
+    return ok, (f"covered={len(covered)} failures={len(failures)} "
+                f"reported={reported or 'none'}")
+
+
+def _quiet_measure(payload):
+    """Module-level worker body for :func:`t_worker_stderr_logs_removed`.
+
+    Succeeds for every payload, so the pool loop takes its clean exit path.
+    Importable by name for the spawn and forkserver start methods.
+    """
+    return (payload[1], [], [], "")
+
+
+def t_worker_stderr_logs_removed() -> tuple:
+    """B1-F011: the bounded worker stderr log must not survive the run.
+
+    The incident grew a log to 1.5 GB. The engine redirects worker stderr to
+    one file per pool and reports only a 1 KB excerpt, so that file must be
+    removed on every exit path: clean completion and the non-retryable worker
+    failure that leaves the pool loop early.
+    """
+    root = temp_repo({"src/A.cpp": "int main() { return 0; }\n",
+                      "src/Bad.cpp": "int bad() { return 1; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    payloads = [(root, relative, os.path.join(root, relative), [], root)
+                for relative in corpus_obj.measured]
+    with tempfile.TemporaryDirectory(prefix="od-quality-tmp-") as scratch:
+        original = tempfile.gettempdir
+        tempfile.gettempdir = lambda: scratch
+        try:
+            clean = metrics._measure_parallel(payloads, 2, measure_fn=_quiet_measure)
+            failing = metrics._measure_parallel(payloads, 2, measure_fn=_failing_measure)
+        finally:
+            tempfile.gettempdir = original
+        leftovers = sorted(name for name in os.listdir(scratch)
+                           if name.startswith("od-quality-workers-"))
+    ok = (leftovers == [] and clean[1] == [] and len(failing[1]) == 1
+          and "MemoryError" in failing[1][0])
+    return ok, (f"leftover_logs={len(leftovers)} clean_failures={len(clean[1])} "
+                f"failure_recorded={failing[1] != []}")
+
+
+def t_identity_stability() -> tuple:
+    """Function identities must be stable across runs and across workers, and
+    must distinguish overloads. The A3 methodology stringified a bound method,
+    so every identity embedded a memory address (B1-F012); a signature read that
+    silently returns the empty string is the mirror-image defect, because then
+    every function of a file collapses onto one identity."""
+    root = temp_repo({"src/IdentityProbe.cpp":
+                      "int value(int a) { return a; }\n"
+                      "int value(double a) { return 1; }\n"
+                      "int value(int a, int b) { return a + b; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/IdentityProbe.cpp",)))
+    serial = metrics.measure_corpus(corpus_obj, db, workers=1)["functions"]
+    parallel = metrics.measure_corpus(corpus_obj, db, workers=2)["functions"]
+    identities = sorted(record.identity for record in serial)
+    empty_hash = metrics._signature_hash("")
+    distinct = len(set(identities)) == len(identities) == 3
+    stable = identities == sorted(record.identity for record in parallel)
+    clean = not any(empty_hash in identity or "0x" in identity for identity in identities)
+    ok = distinct and stable and clean
+    return ok, (f"identities={len(identities)} distinct={distinct} "
+                f"stable={stable} no_address_or_empty={clean}")
+
+
 def t_certify_index_idempotent() -> tuple:
     root = temp_repo({"docs/FAST_DIRECT_MODELING_CERTIFICATION.md":
                       "# Certification\n\nintro\n\n## 1. First\n\nuses 1e-6 tolerance\n\n"
@@ -425,4 +601,9 @@ TESTS = (
     ("header context footprint measured", t_header_footprint_measured),
     ("certification index is idempotent", t_certify_index_idempotent),
     ("corpus manifest defines the corpus", t_corpus_manifest),
+    ("unguarded multiprocessing entry point fails fast", t_worker_entrypoint_guard),
+    ("parallel measurement matches serial", t_parallel_matches_serial),
+    ("worker failure falls back without losing files", t_worker_failure_falls_back),
+    ("worker stderr logs are removed after the run", t_worker_stderr_logs_removed),
+    ("function identities are stable and distinct", t_identity_stability),
 )

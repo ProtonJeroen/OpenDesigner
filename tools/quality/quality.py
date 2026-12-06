@@ -58,10 +58,11 @@ def write_json(path: str, payload: dict) -> None:
         handle.write("\n")
 
 
-def measure(root: str, compile_db: str, workers: int) -> dict:
+def measure(root: str, compile_db: str, workers: int, worker_timeout: float = 600.0) -> dict:
     corpus_obj = corpus.build_corpus(root)
     db = corpus.read_compile_db(compile_db)
-    measured = metrics.measure_corpus(corpus_obj, db, workers=workers)
+    measured = metrics.measure_corpus(corpus_obj, db, workers=workers,
+                                      result_timeout=worker_timeout)
     graph = include_graph.measure(corpus_obj)
     bounds = boundaries.measure(corpus_obj, graph)
     dup = duplication.measure(corpus_obj)
@@ -74,6 +75,7 @@ def measure(root: str, compile_db: str, workers: int) -> dict:
         "duplicates": dup["summary"],
         "header_footprint": foot["summary"],
         "measurement_failures": measured["failures"],
+        "worker_failures": measured["worker_failures"],
         "detail": {
             "functions_over_threshold": metrics.over_threshold(measured["functions"]),
             "per_file": metrics.per_file(measured["functions"]),
@@ -106,6 +108,10 @@ def print_summary(report: dict) -> None:
                 print(f"    {key}: {inner}")
             else:
                 print(f"    {key}={value}")
+    if report.get("worker_failures"):
+        print(f"  WORKER FAILURES: {len(report['worker_failures'])}")
+        for failure in report["worker_failures"]:
+            print(f"    {failure}")
     if report["measurement_failures"]:
         print(f"  MEASUREMENT FAILURES: {len(report['measurement_failures'])}")
         for failure in report["measurement_failures"][:10]:
@@ -127,6 +133,9 @@ def main(argv: list) -> int:
         "measure", "check", "warnings", "tidy", "format", "sanitize", "module", "selftest"])
     parser.add_argument("--compile-db", default=COMPILE_DB)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--worker-timeout", type=float, default=600.0,
+                       help="bounded wait for one worker result, in seconds"
+                       " (B1: a dead worker must not hang or loop)")
     parser.add_argument("--path", dest="path")
     parser.add_argument("--out", dest="out")
     parser.add_argument("--changed-from", dest="changed_from")
@@ -215,7 +224,8 @@ def main(argv: list) -> int:
             print(f"module: no corpus file starts with {prefix!r}", file=sys.stderr)
             return 2
         db = corpus.read_compile_db(compile_db)
-        measured = metrics.measure_corpus(view, db, workers=args.workers)
+        measured = metrics.measure_corpus(view, db, workers=args.workers,
+                                        result_timeout=args.worker_timeout)
         print(f"module {prefix}: {len(view.measured)} files, "
               f"{len(measured['functions'])} functions, {len(measured['classes'])} classes")
         for row in metrics.per_file(measured["functions"]):
@@ -233,7 +243,7 @@ def main(argv: list) -> int:
             return 2
         return 0
 
-    report = measure(root, compile_db, args.workers)
+    report = measure(root, compile_db, args.workers, args.worker_timeout)
     out = args.out or os.path.join(root, BASELINE_DIR, "metrics.json")
     if args.command == "measure":
         print_summary(report)

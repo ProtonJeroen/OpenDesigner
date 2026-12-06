@@ -26,6 +26,7 @@ docs/quality-baseline/README.md rather than hidden.
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -99,6 +100,43 @@ def _signature_hash(signature: str) -> str:
 
     normalised = " ".join(signature.split())
     return hashlib.sha1(normalised.encode("utf-8")).hexdigest()[:12]
+
+
+def _pretty_signature(node) -> str:
+    """Canonical return-and-parameter type of a callable, as a stable string.
+
+    The binding generation matters. The libclang Python bindings installed here
+    expose the type as ``Type.spelling`` and require an argument for
+    ``Type.pretty_printed``; older generations expose ``Type.name`` and a
+    ``pretty_printed`` property. The A3 script read ``get_canonical().pretty_printed``
+    without calling it, which stringifies to
+    ``<bound method Type.pretty_printed of <... at 0x7f...>>``: the signature -
+    and therefore the function identity built from it - embedded a memory address,
+    so identities differed between runs and collided across worker processes
+    (B1-F012). Reading an attribute that does not exist would repeat the defect
+    in the opposite direction, emptying every signature, so all three spellings
+    are tried in order and the first non-empty string wins.
+    """
+    type_object = getattr(node, "type", None)
+    if type_object is None:
+        return ""
+    for attribute in ("spelling", "name"):
+        try:
+            value = getattr(type_object, attribute, None)
+        except Exception:
+            continue
+        if isinstance(value, str) and value:
+            return " ".join(value.split())
+    try:
+        pretty = type_object.pretty_printed
+    except Exception:
+        return ""
+    if callable(pretty):
+        try:
+            pretty = pretty()
+        except Exception:
+            return ""
+    return " ".join(str(pretty or "").split())
 
 
 def _extent_lines(node) -> tuple[int, int] | None:
@@ -316,11 +354,8 @@ def measure_translation_unit(
                 text_cache[relative] = lines
             name = _node_name(node)
             qualified = _qualified_name(node, parents)
-            signature = ""
-            try:
-                signature = str(node.type.get_canonical().pretty_printed or "")
-            except Exception:
-                signature = ""
+            signature = _pretty_signature(node)
+
             functions.append(
                 FunctionRecord(
                     file=relative,
@@ -430,14 +465,163 @@ def _measure_one(payload: tuple):
     return (relative, functions, classes, "")
 
 
-def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 4):
-    """Measure every corpus file exactly once.
+def _assert_safe_worker_entrypoint() -> None:
+    """Refuse to start workers when the entry point cannot be re-imported safely.
 
-    Returns the function and class records plus the list of files that could not
-    be parsed. A file that cannot be parsed is reported, never silently dropped.
+    Spawn and forkserver start methods re-import the program's main module in
+    the child. If that module starts a worker pool at import time, each child
+    starts another pool, which starts another child: the run never terminates
+    and its log grows without bound. Python reports this as
+    ``RuntimeError: An attempt has been made to start a new process before the
+    current process has finished its bootstrapping phase``, but only after the
+    recursion has already produced output.
+
+    Two signals identify that situation: the spawn path replaces
+    ``sys.modules["__main__"]`` with a module named ``__mp_main__``, while the
+    forkserver path only runs the module body with that name, so the call stack
+    is also walked. Either way the engine fails fast with an actionable message
+    instead of recursing. The start method itself is deliberately left alone:
+    the defect is the missing ``if __name__ == "__main__":`` guard in the caller.
+    """
+    main_module = sys.modules.get("__main__")
+    if main_module is not None and getattr(main_module, "__name__", None) == "__mp_main__":
+        raise RuntimeError(
+            "unsafe multiprocessing entry point: the main module "
+            f"{getattr(main_module, '__file__', '<unknown>')} runs worker-spawning code at "
+            "import time, so every worker would re-import it and start another pool. "
+            'Move that code under `if __name__ == "__main__":` in the calling script.')
+    frame = sys._getframe()
+    while frame is not None:
+        if frame.f_globals.get("__name__") == "__mp_main__":
+            raise RuntimeError(
+                "unsafe multiprocessing entry point: "
+                f"{frame.f_globals.get('__file__', '<unknown>')} runs worker-spawning code at "
+                "import time, so every worker would re-import it and start another pool. "
+                'Move that code under `if __name__ == "__main__":` in the calling script.')
+        frame = frame.f_back
+
+
+def _probe_task() -> None:
+    """No-op task used to prove a pool can deliver one result before dispatching
+    the corpus. Module-level so spawn and forkserver can pickle it by name.
+    """
+    return None
+
+
+def _measure_parallel(payloads: list, workers: int, measure_fn=_measure_one,
+                      probe_timeout: float = 30.0, result_timeout: float = 600.0,
+                      max_pools: int = 2):
+    """Run the worker body across processes with bounded failure handling.
+
+    Returns ``(results, worker_failures)``. Three bounds keep a broken pool from
+    turning into an overnight hang (see B1-F011):
+
+    * at most ``max_pools`` pools are created, and a pool is only retried for a
+      timeout or operating-system failure, so a dead worker cannot be replaced
+      forever;
+    * each pool first has to deliver one no-op probe task within ``probe_timeout``
+      seconds, which is the cheap way to discover a start-method or entry-point
+      defect before the whole corpus is dispatched; real results then wait
+      ``result_timeout`` seconds;
+    * while a pool runs, the process' standard error is redirected to a bounded
+      log file, so a child that dies repeatedly cannot grow the caller's log
+      without limit; a 1 KB excerpt is reported instead.
+
+    Anything not finished when a pool is retired is measured in the parent, so
+    every corpus file is still covered exactly once and the output stays
+    deterministic. Worker failures are reported, never swallowed.
     """
     import multiprocessing as mp
+    import multiprocessing.pool
+    import tempfile
 
+    _assert_safe_worker_entrypoint()
+    results: list = []
+    worker_failures: list[str] = []
+    pools = 0
+    while payloads and pools < max_pools:
+        pools += 1
+        log_path = os.path.join(tempfile.gettempdir(),
+                                f"od-quality-workers-{os.getpid()}-{pools}.log")
+        console = os.dup(2)
+        handle = open(log_path, "w", encoding="utf-8", errors="replace")
+        pool = None
+        pending = []
+        error: BaseException | None = None
+        try:
+            os.dup2(handle.fileno(), 2)
+            pool = mp.Pool(processes=min(workers, len(payloads)))
+            pool.apply_async(_probe_task).get(timeout=probe_timeout)
+            pending = [pool.apply_async(measure_fn, (payload,)) for payload in payloads]
+            for result in pending:
+                results.append(result.get(timeout=result_timeout))
+            payloads = []
+        except Exception as exc:
+            error = exc
+        finally:
+            # Runs on every exit path, including KeyboardInterrupt: the workers
+            # of this pool are always terminated and joined, so an interrupted
+            # quality run cannot leave processes behind. The failure bookkeeping
+            # is deliberately outside the finally block - Python 3.14+ warns
+            # about control flow inside finally, and the retry decision belongs
+            # with the loop.
+            os.dup2(console, 2)
+            os.close(console)
+            handle.close()
+            if pool is not None:
+                pool.terminate()
+                pool.join()
+        try:
+            if error is not None:
+                completed = {result[0] for result in results}
+                remaining = [payload for payload in payloads if payload[1] not in completed]
+                excerpt = ""
+                try:
+                    with open(log_path, encoding="utf-8", errors="replace") as log:
+                        excerpt = log.read(4096).strip()
+                except OSError:
+                    pass
+                worker_failures.append(
+                    f"{type(error).__name__}: {error} ({len(remaining)} files fall back to "
+                    f"serial measurement; worker stderr: {excerpt[:1000] or 'empty'})")
+                payloads = remaining
+                if not isinstance(error, (multiprocessing.pool.TimeoutError, OSError, EOFError)):
+                    break
+        finally:
+            # The bounded stderr log is removed on every path, including the
+            # non-retryable failure that breaks out of the pool loop and an
+            # interruption: a finished quality run must leave no per-run file
+            # behind in the temporary directory.
+            try:
+                os.unlink(log_path)
+            except OSError:
+                pass
+    if payloads:
+        results.extend(_call_measure(measure_fn, payload) for payload in payloads)
+    return results, worker_failures
+
+
+def _call_measure(measure_fn, payload: tuple):
+    """Serial worker body with the failure shape of :func:`_measure_one`.
+
+    Used for the fallback pass: a file that cannot be measured is reported as a
+    failure record rather than aborting the whole corpus.
+    """
+    try:
+        return measure_fn(payload)
+    except Exception as exc:
+        return (payload[1], [], [], f"worker failed: {exc}")
+
+
+def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 4,
+                   result_timeout: float = 600.0, max_pools: int = 2):
+    """Measure every corpus file exactly once.
+
+    Returns the function and class records, the list of files that could not be
+    parsed, and the list of worker failures. A file that cannot be parsed is
+    reported, never silently dropped, and a worker that fails degrades to
+    serial measurement rather than aborting or looping.
+    """
     repo_root = corpus_obj.repo_root
     root = str(repo_root).rstrip("/") + "/"
     # Headers have no compile-database entry, so the reference flags come from the
@@ -471,10 +655,11 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
     classes: list[ClassRecord] = []
     failures: list[str] = []
     if workers > 1:
-        with mp.Pool(processes=workers) as pool:
-            results = pool.map(_measure_one, payloads, chunksize=4)
+        results, worker_failures = _measure_parallel(
+            payloads, workers, result_timeout=result_timeout, max_pools=max_pools)
     else:
         results = [_measure_one(payload) for payload in payloads]
+        worker_failures = []
 
     for relative, file_functions, file_classes, error in results:
         if error:
@@ -488,7 +673,8 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
         record.identity = f"{record.file}:{record.qualified}:{_signature_hash(record.signature)}"
     for record in classes:
         record.identity = f"{record.file}:{record.name}:{_signature_hash(record.name)}"
-    return {"functions": functions, "classes": classes, "failures": failures}
+    return {"functions": functions, "classes": classes, "failures": failures,
+            "worker_failures": worker_failures}
 
 
 def reference_args_for_header(
