@@ -48,14 +48,25 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Toolchain, Qt and Clang
+        # libclang-rt-N-dev is only *recommended* by clang, and apt's
+        # --no-install-recommends therefore drops the archives -fsanitize=address
+        # links; without them CMake rejects clang++ outright (the failure mode
+        # B0-F004 hit inside the reference image). llvm-N supplies llvm-symbolizer,
+        # which turns raw sanitizer stacks into readable frames.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             cmake ninja-build g++ pkg-config curl ca-certificates procps \
             libfreetype-dev libtbb-dev libfontconfig1-dev libx11-dev libxext-dev \
             libxrender-dev libglvnd-dev libglew-dev tcl-dev tk-dev libarchive-dev \
-            qt6-base-dev clang libclang-dev
+            qt6-base-dev libgl1-mesa-dri libglx-mesa0 libgl1 xauth xvfb \
+            fonts-dejavu-core clang libclang-dev
+          clang_major="$(clang++ -dumpversion | cut -d. -f1)"
+          sudo apt-get install -y --no-install-recommends \
+            "libclang-rt-${clang_major}-dev" "llvm-${clang_major}"
           echo "clang: $(clang++ --version | head -1)"
+          ls "/usr/lib/llvm-${clang_major}/lib/clang/${clang_major}/lib/linux" \
+            | head -4 | sed 's/^/asan-runtime: /'
 
       - name: Report the OCCT cache key
         run: |
@@ -84,15 +95,19 @@ jobs:
 
       - name: Configure the sanitizer tree
         # RelWithDebInfo keeps the frames the classifier needs; the sanitizer
-        # flags apply to OpenDesigner sources only.
+        # flags apply to OpenDesigner sources only. The timeout-policy line is
+        # echoed from the configure output so the run states, in its own log,
+        # how many budgets were scaled and by what factor.
         run: |
+          set -o pipefail
           cmake -S . -B "$SANITIZER_BUILD" -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo -DOPENDESIGNER_BUILD_TESTS=ON \
             -DOPENDESIGNER_TEST_TIMEOUT_SCALE="${OPENDESIGNER_TEST_TIMEOUT_SCALE}" \
             -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g" \
-            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-          grep -m1 "Test timeout policy" "$SANITIZER_BUILD/CMakeFiles/CMakeConfigureLog.yaml" || true
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+            2>&1 | tee /tmp/sanitizer-configure.log
+          grep -m1 "Test timeout policy" /tmp/sanitizer-configure.log
 
       - name: Build
         run: cmake --build "$SANITIZER_BUILD" -j4
