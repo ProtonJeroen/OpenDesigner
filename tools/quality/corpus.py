@@ -254,7 +254,6 @@ def tool_versions() -> dict[str, str]:
         ("clang-format", "--version"),
         ("g++", "--version"),
         ("cmake", "--version"),
-        ("python", "--version"),
     ):
         binary = shutil.which(name)
         if not binary:
@@ -276,4 +275,13 @@ def tool_versions() -> dict[str, str]:
             versions[name] = "error"
 
     versions["python-executable"] = sys.executable
+    # The interpreter that produced a measurement is the one running this process,
+    # not whatever `python` happens to be on PATH: the reference container ships
+    # only `python3`, which left `python: missing` in the B1 baseline.
+    try:
+        proc = subprocess.run([sys.executable, "--version"], capture_output=True,
+                              text=True, timeout=30, check=False)
+        versions["python"] = (proc.stdout or proc.stderr).splitlines()[0].strip()
+    except Exception:  # pragma: no cover - environment dependent
+        versions["python"] = "error"
     return versions

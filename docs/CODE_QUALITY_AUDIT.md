@@ -751,18 +751,34 @@ analyzer dependency. The libclang binding is recorded as a
 exposes no `__version__`. Self-test leg
 `toolchain mismatch downgrades cross-version findings` proves both directions.
 
-**B1-F006 — the reference container cannot measure the whole corpus (open, documented).**
-15 corpus files have no compile-database entry in the container's CMake
-configuration (`tests/experimental/Section*.{cpp,h}` and
-`tests/MainWindowTestHelpers.h`), so the container measures 164 of 179 files with
-records; clang-tidy reports `failed_files=23` there against `failed_files=1` on the
-host (the host's single failure is `tests/experimental/BoxShadowObservation.cpp`,
-gated off by `OPENDESIGNER_ENABLE_BOX_SHADOW`). The experimental group is gated out
-of the CI image for Boost.Multiprecision header reasons, which is a dependency-policy
-decision outside B1. Consequence: the container is authoritative for **build and
-regression acceptance** (pinned OCCT 7.9.3, Ubuntu reference toolchain) and is a
-**cross-check for quality numbers**; the host is authoritative for those. Recorded,
-not fixed.
+**B1-F006 — the reference container cannot measure the whole corpus (open, documented;
+made visible in B1.1).** 22 corpus files produce neither a function nor a class record
+in the container while the Fedora host measures records for all of them: the 18
+`tests/experimental/Section*.{cpp,h}` files, which have no compile-database entry there
+because the group is gated out of the CI image for Boost.Multiprecision header reasons
+(a dependency-policy decision outside B1), plus `src/MainWindow.h`,
+`src/NativeDocument.h`, `src/SketchProjectionPanel.h` and
+`tests/MainWindowTestHelpers.h`, which are parsed with the include flags of one chosen
+production translation unit and fail to resolve the Qt headers under the container's
+Qt 6.4.2 layout. 15 of the 22 hold exactly 113 functions, which is the whole
+function-count delta between the two toolchains (2,158 host, 2,045 container); the other
+7 contribute class records only. clang-tidy reports `failed_files=23` there against
+`failed_files=1` on the host (the host's single failure is
+`tests/experimental/BoxShadowObservation.cpp`, gated off by
+`OPENDESIGNER_ENABLE_BOX_SHADOW`). The parse failure is silent in `index.parse`, so
+nothing in the engine raised.
+
+B1.1 makes the hole impossible to read as a clean measurement: `metrics.measure_corpus`
+now returns `unmeasured_files` (corpus files with no record and no error), `quality.py
+measure|check|module` prints them, the committed baseline carries them, and the gate
+reports `unmeasured corpus files: 31 (carried from the baseline: 31)` in the reference
+container against `9` on the host. Self-test leg
+`zero-record corpus file is reported` proves both the new-file and the carried case.
+The underlying cause stays open: the experimental group's dependency policy, and the
+header reference-flag selection, which is the recommended next corrective step.
+Consequence: the container is authoritative for **build and regression acceptance**
+(pinned OCCT 7.9.3, Ubuntu reference toolchain) and, since B1.1, for the **committed
+quality baseline**; the host stays a cross-check and the more complete local measurement.
 
 **B1-F007 — `ci/Containerfile` needed `git` for the quality stage (resolved).**
 Without it, 11 of 17 self-test legs failed with `FileNotFoundError: 'git'`, because
@@ -1101,8 +1117,7 @@ failure is carried and the gate exits 0). The rule recorded for the programme: a
 result must never be the same exit code as a clean result.
 
 **B1-F020 - clang-tidy's header filter behaves differently in the two supported toolchains,
-and a self-test fixture depended on the 23.1.6 behaviour (fixture resolved, configuration
-recorded).** Quality run `47645991543` for head `1c9142e` failed with
+and a self-test fixture depended on the 23.1.6 behaviour (resolved in package B1.1).** Quality run `47645991543` for head `1c9142e` failed with
 `FAIL scoped clang-tidy run is a subset of the baseline: fixture produced no clang-tidy
 finding` and skipped every later step, while the identical suite passed on the Fedora host.
 Reproduced side by side in both supported environments with the same fixture and the same
@@ -1130,8 +1145,136 @@ prints definition-versus-declaration diagnostics in headers regardless of the fi
 the same corpus under 18.1.3 yields no header findings at all. What stops that asymmetry
 from producing false mandatory findings in CI is the version guard from B1-F016: the
 container run records `clang++: baseline=Clang 23.1.6 current=Clang 18.1.3` and reports
-cross-version findings as version-sensitive rather than blocking. Not changed in B1,
-because making header findings comparable across toolchains means regenerating the
-committed baseline; the recommendation for a later package is a pattern that matches the
-paths actually passed, for example `'/(src|tests)/'`, with a baseline regenerated in both
-toolchains.
+cross-version findings as version-sensitive rather than blocking. **Resolved in
+package B1.1**: the project `.clang-tidy` now sets `HeaderFilterRegex:
+'(^|/)(src|tests)/'`, which matches the absolute paths `tidy.py` passes on both
+supported toolchains while still excluding third-party headers, and the committed
+tidy baseline is regenerated inside the reference container with that filter.
+Measured effect on the same corpus: 7 unique signatures inside project headers
+(7 headers) before, **118 unique signatures inside 44 project headers** after,
+largest `src/BRepSweepClearance.h` at 9 rows, then `tests/experimental/BoxShadowValidator.h`
+at 8 and `src/CadViewport.h` at 6. A single translation unit shows the same effect:
+`src/NativeDocument.cpp` on the Fedora host reports **116** diagnostics with the old
+filter and **163** with the corrected one, the extra 47 attributed to
+`src/SketchGeometry.h` (43) and `src/ConstructionGeometry.h` (4). The replacement is not `'.*'`: the filter is
+also the third-party boundary a developer reads in the configuration file, so
+`(^|/)(src|tests)/` is used and `tidy.py` keeps its realpath post-filter as the
+enforcement layer. Self-test legs `project header filter reports headers` and
+`third-party header excluded` pin both directions in both environments.
+
+## 16. Package B1.1 record (2026-12-06)
+
+Snapshot: branch `fix/v0.5.7-b1.1-quality-baseline-alignment`, baseline
+`7faf609` = `origin/develop` after the maintainer merged PR #94. Worktree
+`/home/Jeroen/OpenDesigner-develop`. Every figure below was produced by a command
+run in this session; nothing is carried over from the B1 record without being
+re-measured where the claim depends on it.
+
+**B1.1-F001 - the committed baseline came from a toolchain CI does not use, which
+switched the mandatory static-analysis gate off in CI (resolved).** Since B1,
+every quality run on GitHub printed the version guard firing:
+`libclang-python: baseline=cursor-kinds=290 current=cursor-kinds=209`,
+`clang++: baseline=clang version 23.1.6 current=Ubuntu clang version 18.1.3`,
+`g++: baseline=g++ (GCC) 16.2.1 current=g++ (Ubuntu 13.3.0)`. That is the intended
+behaviour of B1-F016 for a genuine cross-toolchain comparison, but here the
+mismatch was permanent: the baseline was generated on Fedora 45 while the
+reference container and CI both run clang 18.1.3. The consequence is that on
+CI every new complexity breach and every new correctness-class clang-tidy
+finding was reported as `version_sensitive=True` information instead of blocking,
+so the mandatory half of the tidy and complexity gates verified nothing in the
+environment that actually reviews pull requests. Resolution: the four
+analyzer-dependent baselines are regenerated inside the reference container
+with `ci/local-ci.sh quality`, and the Fedora measurements are kept unchanged
+under `docs/quality-baseline/comparison/fedora-clang-23.1.6/` for local
+comparison. After the transition the container gate prints no version-mismatch
+lines at all and reports `quality gate: 0 mandatory, 0 informational findings`.
+
+**B1.1-F002 - `tool_versions` recorded `python: "missing"` inside the reference
+container (resolved).** `corpus.tool_versions()` probed `python` on `PATH`, which
+the Ubuntu 24.04 image does not provide; the engine itself runs on the
+interpreter that invoked it. It now probes `sys.executable --version`, so the
+container baseline records `python: Python 3.12.3` and `python-executable:
+/usr/bin/python3`, and the host records `Python 3.15.2`. A baseline that
+misreports its own interpreter is a reproducibility defect in the measurement
+engine, not a cosmetic one: the version guard compares these fields.
+
+**B1.1-F003 - the libclang traversal divergence between the two supported
+toolchains is larger than the A3 sample suggested (open, documented).**
+`src/SketchOverdraw.cpp` / `overdrawCandidates` measures **18** decision nodes on
+the host and **47** in the container for the same function body. The whole
+translation unit walks 338,502 AST nodes with 6 range-for statements and 0
+unknown cursor kinds on the host, against 354,177 nodes with 12 range-for
+statements and 908 `UNKNOWN_CURSOR_KIND:Unknown template argument kind 153|154`
+in the container. A synthetic template-heavy probe compiled by both toolchains
+produces identical trees, so the divergence appears only in the project's
+deeper instantiation trees and **18.1.3 is the more complete measurement**.
+Corpus-wide effect: functions 2,158 host vs 2,045 container, classes 267 vs
+218, `ccn>15` production 85 vs 127, max nesting 9 vs 11. One consequence that
+matters for the gates: a function identity is `file:qualified_name:_signature_hash`
+and the digest covers the measured body, so identities are toolchain-dependent -
+`finishLocal` carries `3bf992f2ab24` on the host and `75d7ba03ffb1` in the
+container. Baselines from different toolchains can therefore never be compared
+row by row, which is why the two sets live in separate directories.
+
+**B1.1-F004 - corpus files that produce no records were invisible to the engine
+(visibility resolved, coverage gap open).** The engine counted functions and
+classes per file and reported nothing when a file yielded neither, so a file
+that silently failed to parse looked identical to a file with no functions.
+`metrics.py` now returns `unmeasured_files` (corpus files with no function record,
+no class record and no recorded error), `quality.py check` prints
+`unmeasured corpus files: N (carried from the baseline: M)`, and the gate reports
+a newly unmeasured file as informational `unmeasured_corpus_file`. Measured:
+**31** such files in the reference container against **9** on host. The
+22-file gap is 18 `tests/experimental/Section*` files (11 `.cpp` units with no
+compile-database entry in the container configuration, plus the 7 headers those
+units own) and `src/MainWindow.h`, `src/NativeDocument.h`,
+`src/SketchProjectionPanel.h` and `tests/MainWindowTestHelpers.h`, whose
+includes fail to resolve under container Qt 6.4.2. 15 of those 22 hold exactly
+113 functions, which is the whole function-count difference in B1.1-F003; the
+other 7 contribute class records only. The recommended fix - giving those headers
+a reference include flag so libclang resolves them - is the next measurement-engine
+step, not part of B1.1.
+
+**B1.1-F005 - 23 corpus files cannot be analysed in the reference container
+(carried in the baseline, visible, not blocking).** `warnings.json` and
+`tidy.json` both record `failed_files: 23` of `files_analysed: 148`: 10
+production translation units (`src/CadViewport.cpp`, `src/ConstructionTools.cpp`,
+`src/SketchConstructionTools.cpp`, `src/SketchDrawing.cpp`, `src/SketchExtendTools.cpp`,
+`src/SketchOverdrawTools.cpp`, `src/SketchProfileExtrusionTools.cpp`,
+`src/SketchProjectionTools.cpp`, `src/SketchTools.cpp`, `src/SketchTrimTools.cpp`) fail to compile under clang 18.1.3 with the B1-F010
+`std::is_constructible_v` defect, and 13 have no compile-database entry in the
+container configuration (11 `tests/experimental/Section*` units,
+`tests/CommandPanelCrossScreenTest.cpp` which needs Qt >= 6.11, and
+`tests/experimental/BoxShadowObservation.cpp` which needs
+`-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON`). Per B1-F019 these stay in the baseline,
+so they print `pre-existing analysis failures: 23` and do not block, while a
+new unanalysable file exits 2. The 10 compile failures are a real coverage hole
+in the reference environment and are the reason B1-F010's reproducer stays in
+this document.
+
+### Validation executed in B1.1
+
+| Command | Environment | Result |
+|---|---|---|
+| `python3 tools/quality/quality.py selftest` | Fedora host, clang 23.1.6 | `self-tests: 34 passed, 0 failed` |
+| `ci/local-ci.sh quality` | reference container, clang 18.1.3 | `quality exit status: 0`; `self-tests: 34 passed, 0 failed`; `check` gate, `warnings --gate`, `tidy`, `format` all regenerated |
+| `ci/local-ci.sh container-action ... check --workers 4` | reference container, against the regenerated baseline | exit 0, `0 mandatory, 0 informational`, `unmeasured corpus files: 31 (carried from the baseline: 31)`, 99 s |
+| `python3 tools/quality/quality.py check --workers 2 --out comparison/fedora-clang-23.1.6/metrics.json` | Fedora host against the container baseline | exit 0, `0 mandatory, 0 informational`, `unmeasured corpus files: 9 (carried: 9)`, version-mismatch lines printed as designed, 73 s |
+| `ci/local-ci.sh container-action ... tidy --workers 4 --out /build/quality-logs/tidy2.json --gate` | reference container, against the regenerated tidy baseline | `quality gate: 0 mandatory, 0 new findings against tidy.json`, `pre-existing analysis failures: 23`, `by_tier: {'I': 23283, 'M': 1093, 'unclassified': 10}`, 622 s |
+| `clang-tidy -p build-audit/compile_commands.json -config-file <old/new filter>` on `src/NativeDocument.cpp` | Fedora host | 116 diagnostics with the old filter, 163 with the corrected one, the extra 47 in `src/SketchGeometry.h` (43) and `src/ConstructionGeometry.h` (4) |
+| `podman ps` after each container run | host | empty: task-owned containers removed (B0-F002 re-validated) |
+
+### Remaining limitations after B1.1
+
+- 31 zero-record corpus files in the reference container, 22 of them a genuine
+  coverage gap against the host (B1.1-F004).
+- 23 unanalysable files carried in the baseline, 10 of them the B1-F010 clang
+  18.1.3 compile defect (B1.1-F005).
+- Analyzer-dependent measurements are not comparable across toolchains at row
+  level (B1.1-F003); the version guard remains the only cross-version rule.
+- The first genuine changed-file CI validation of the mandatory gates still
+  needs a real production-code change; it is an explicit B2 acceptance
+  requirement rather than something B1.1 can demonstrate without touching
+  production code.
+- `sanitizer.json` remains a Fedora-host artifact: the reference-container
+  sanitizer suite was not executed in B1 and is not re-run in B1.1.

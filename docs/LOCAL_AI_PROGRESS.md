@@ -4092,3 +4092,124 @@ none - the gates were instead demonstrated locally over `src/CadViewport.cpp` an
 `src/MoveFace.cpp`. The B1-F020 fixture correction has landed as `fbfee86` and **both the
 `Build` and `quality` workflows are green on head `55eb081`** (quality `47655703711`, Build
 `47655703773`), so the review can start.
+
+## 36. Code Quality & Architecture Improvement — Package B1.1 (2026-12-06, quality baseline alignment)
+
+**Snapshot:** 2026-12-06 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` |
+**Branch:** `fix/v0.5.7-b1.1-quality-baseline-alignment` @ baseline `7faf609`
+(`origin/develop` after the maintainer merged PR #94) | **Audience:** Mistral Vibe |
+**Verified by execution in this session:** sections 36.3-36.5.
+
+### 36.1 Task objective and completion status
+
+Small focused follow-up to B1, two approved tasks: correct the clang-tidy
+`HeaderFilterRegex` (B1-F020) and align the committed quality baseline with the
+toolchain CI actually uses. No production C++ change, no B2 work. Both tasks
+implemented; validation executed on both supported toolchains; delivered as
+PR #95 against `develop`, five commits, not merged.
+
+### 36.2 Root cause and technical decisions
+
+**B1.1-F001.** The B1 baseline was generated on the Fedora 45 host (clang 23.1.6)
+while the reference container and GitHub Actions run clang 18.1.3. Every CI
+quality run therefore printed the B1-F016 version guard firing, and every
+complexity or tier-M clang-tidy delta was downgraded to
+`version_sensitive=True` information. The mandatory half of the static-analysis
+gate verified nothing in the reviewing environment. Decision: regenerate the
+four analyzer-dependent baselines inside the reference container with
+`ci/local-ci.sh quality`, and keep the Fedora set under
+`docs/quality-baseline/comparison/fedora-clang-23.1.6/` for local comparison.
+`sanitizer.json` stays a Fedora-host artifact (the reference-container sanitizer
+suite was never executed).
+
+**B1-F020.** `HeaderFilterRegex: '^(src|tests)/'` never matched, because
+`tidy.py` passes absolute paths. Replacement `'(^|/)(src|tests)/'` rather than
+the proposed `'/(src|tests)/'`: the anchored alternation also matches a
+repository-relative path if a future caller passes one, and it cannot match a
+path that merely contains `/src/` deeper inside a third-party prefix the way
+`'.*'` would. Third-party exclusion is enforced independently by `tidy.py`'s
+realpath post-filter, so the config pattern is documentation plus first-line
+defence, not the only boundary. Measured effect on the real corpus: header
+signatures went from 7 rows in 7 headers (host, old filter) to **118 rows in 44
+headers** (container, new filter), largest `src/BRepSweepClearance.h` at 9.
+
+**B1.1-F002.** `corpus.tool_versions()` probed `python` on `PATH`; the Ubuntu
+24.04 image has only `python3`, so the container baseline recorded
+`python: "missing"`. It now probes `sys.executable`, recording `Python 3.12.3`
+in the container and `Python 3.15.2` on the host.
+
+**B1.1-F004.** Files that produced neither a function nor a class record were
+invisible. `metrics.measure_corpus` now returns `unmeasured_files`; `quality.py
+check` prints `unmeasured corpus files: N (carried from the baseline: M)`; the
+gate reports a newly unmeasured file as informational `unmeasured_corpus_file`.
+Measured 31 in the container against 9 on the host.
+
+### 36.3 Files changed and why
+
+| File | Change |
+| --- | --- |
+| `.clang-tidy` | `HeaderFilterRegex` corrected to `'(^|/)(src|tests)/'` with a justification comment recording the measured truth table. |
+| `tools/quality/corpus.py` | `tool_versions()` probes `sys.executable` instead of `PATH python`. |
+| `tools/quality/metrics.py` | `measure_corpus` returns `unmeasured_files`. |
+| `tools/quality/quality.py` | `check` carries and prints `unmeasured_files`; `module` prints an informational zero-record count. |
+| `tools/quality/gate.py` | Informational `unmeasured_corpus_file` finding plus the carried-from-baseline count line. |
+| `tools/quality/selftest.py` | Legs `project header filter reports headers`, `third-party header excluded`, `zero-record file visible` (34 legs total). |
+| `docs/quality-baseline/{metrics,warnings,tidy,formatting}.json` | Regenerated inside the reference container (clang 18.1.3). |
+| `docs/quality-baseline/comparison/fedora-clang-23.1.6/` | The Fedora host set, moved out of the gate path by `git mv` and re-measured for `metrics.json`. |
+| `docs/CODE_QUALITY_AUDIT.md` | B1-F020 closed with measured evidence; new §16 B1.1 record with findings B1.1-F001…F005. |
+| `docs/CODE_QUALITY_BASELINE.md` | §20 re-labelled as the host comparison set; new §21 authoritative container baseline with a side-by-side table. |
+| `docs/quality-baseline/README.md` | Files table, regeneration commands, authority flipped to the container, tier M table with both columns, B1-F020 resolution. |
+| `docs/LOCAL_CI.md` | Baseline regeneration route, measured durations, the `/logs` mount caveat. |
+| `docs/REFACTORING_PLAN.md`, `docs/ROADMAP.md`, `docs/LOCAL_AI_HANDOVER.md` | B1-F020 wording corrected (the committed fixture uses `'(^|/)(src|tests)/'`, not `'.*'`) and B1.1 recorded. |
+
+### 36.4 Commands executed with results
+
+| Command | Environment | Result |
+| --- | --- | --- |
+| `python3 tools/quality/quality.py selftest` | Fedora host, clang 23.1.6 | `self-tests: 34 passed, 0 failed` |
+| `ci/local-ci.sh quality` | reference container, clang 18.1.3 | `quality exit status: 0`; `self-tests: 34 passed, 0 failed`; four baselines regenerated |
+| `ci/local-ci.sh container-action ... check --workers 4` | reference container vs regenerated baseline | exit 0, `0 mandatory, 0 informational`, `unmeasured corpus files: 31 (carried from the baseline: 31)`, 99 s |
+| `python3 tools/quality/quality.py check --workers 2 --out comparison/fedora-clang-23.1.6/metrics.json` | Fedora host vs container baseline | exit 0, `0 mandatory, 0 informational`, `unmeasured corpus files: 9 (carried: 9)`, version-mismatch lines printed as designed, 73 s |
+| `ci/local-ci.sh container-action ... tidy --workers 4 --out /build/quality-logs/tidy2.json --gate` | reference container vs regenerated tidy baseline | `quality gate: 0 mandatory, 0 new findings against tidy.json`, `pre-existing analysis failures: 23`, `by_tier: {'I': 23283, 'M': 1093, 'unclassified': 10}`, 622 s |
+| `podman ps` after each container run | host | empty (B0-F002 cleanup re-validated) |
+| `gh run view --log --job=146215144396` | GitHub Actions, head `9ede289` | Quality run 47691604038 success in 13m42s: `self-tests: 34 passed, 0 failed`, measurement engine and no-new-regressions gate green against the committed baseline, changed-file legs report `no source or test files changed: clang-tidy gate not applicable` |
+
+A fifth commit `accd0dc` followed the CI inspection: the changed-file clang-tidy
+comment in `.github/workflows/quality.yml` still quoted 1206 historical
+mandatory-tier findings, which is the Fedora comparison set, while the file the
+gate compares against now holds 1093. Comment-only change, re-validated by
+`python3 tools/quality/quality.py selftest` on the host (34 passed, 0 failed).
+
+Timing caveat: the `docs/LOCAL_AI_TASK_TIMES.csv` row for this task records
+end `2026-12-06T19:20:23.355Z`, which is when implementation and validation
+finished. Delivery (push, PR #95, CI inspection, `accd0dc`) continued past that
+point. The CSV is append-only, so the row is not rewritten; the wall-clock
+task span is longer than the recorded duration.
+
+
+One invocation error was made and is worth remembering: `container-action` does
+not mount `/logs`, so an ad-hoc run with `--out /logs/...` died with
+`PermissionError: [Errno 13] Permission denied: '/logs'` before the gate ran.
+Use `/build/quality-logs/` for ad-hoc container output.
+
+### 36.5 Remaining problems and known limitations
+
+- 31 zero-record corpus files in the reference container, 22 of them a real
+  coverage gap against the host (B1.1-F004); the fix is a reference include
+  flag for those headers, not part of B1.1.
+- 23 files unanalysable in the reference container, 10 of them the B1-F010
+  clang 18.1.3 `std::is_constructible_v` defect (B1.1-F005).
+- Analyzer-dependent identities and counts are toolchain-dependent
+  (B1.1-F003); the version guard remains the only cross-version rule, and the
+  two baseline sets must never be mixed.
+- The first genuine changed-file CI validation of the mandatory gates still
+  needs a real production-code change: an explicit B2 acceptance requirement.
+
+### 36.6 Exact next recommended development step
+
+Delivery is done: branch pushed, PR #95 open against `develop`, Quality green on
+`9ede289`. Confirm `Build` and `Quality` green on the final head `accd0dc`, then
+hand the review to the maintainer. B2 starts only after B1.1 is merged; its
+first production-code change will be the first real changed-file CI validation
+of the mandatory gates.
+

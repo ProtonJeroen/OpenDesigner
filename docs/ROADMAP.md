@@ -2156,9 +2156,11 @@ A third shape came from the CI toolchain itself: quality run `47645991543` for h
 failed at the scoped clang-tidy self-test leg with `fixture produced no clang-tidy finding`
 although the same suite passed on the host, because clang-tidy 18.1.3 hides diagnostics that
 live inside headers unless `HeaderFilterRegex` matches the path passed while 23.1.6 prints
-them regardless. The fixture now sets `HeaderFilterRegex: '.*'`, the only value measured to
-be toolchain-independent, and the project's own `'^(src|tests)/'` entry is recorded as
-`B1-F020` because it matches none of the absolute paths `tidy.py` passes. The
+them regardless. The fixture now sets `HeaderFilterRegex: '(^|/)(src|tests)/'`, which matches
+the absolute paths `tidy.py` passes on both supported toolchains, and the project's own
+`'^(src|tests)/'` entry - which matched none of those paths - is recorded as `B1-F020`;
+**package B1.1 applies that pattern to the project `.clang-tidy` and regenerates the
+reference-container tidy baseline with it**. The
 **reference-container sanitizer suite was not executed**: the
 build was killed by the host at `[332/516]` (`cc1plus` OOM) with ~3 GB of memory available;
 the configuration step succeeded, and the Fedora host Clang run stays the authoritative
@@ -2187,6 +2189,54 @@ differ from the committed baseline) and Build run `47655703773` (41 m 10 s,
 enable the quality job as a required check until the maintainer confirms the recommendation
 in `docs/quality-baseline/README.md`. B2 (explicit command-session invariants, the 166
 `bugprone-unchecked-optional-access` findings) starts only after B1 is reviewed and approved.
+
+### Package B1.1 — quality baseline alignment (2026-12-06)
+
+**Branch `fix/v0.5.7-b1.1-quality-baseline-alignment`, baseline `7faf609` (the merge of PR
+#94).** A focused follow-up to the merged B1: two tasks, no production C++ change.
+
+- **B1-F020 resolved.** The project `.clang-tidy` `HeaderFilterRegex` is now
+  `'(^|/)(src|tests)/'`. The B1 fixture pattern `'.*'` was a temporary diagnostic and is
+  not committed; the chosen pattern matches both the absolute paths `tidy.py` passes and a
+  repository-relative path, without matching a third-party path that merely contains `/src/`.
+  Measured on the real corpus: header signatures went from **7 rows in 7 headers** (Fedora
+  clang 23.1.6, old filter) to **118 rows in 44 headers** (reference container clang 18.1.3,
+  new filter), largest `src/BRepSweepClearance.h` at 9. Third-party exclusion is enforced
+  independently by `tidy.py`'s realpath post-filter, and is now covered by a self-test leg
+  that asserts a Qt header produces no record.
+- **Baseline authority moved to the reference container.** The committed B1 baseline had been
+  generated on the Fedora 45 host (clang 23.1.6) while CI and the reference container run
+  clang 18.1.3, so every CI run fired the B1-F016 version guard and downgraded every
+  complexity and tier-M clang-tidy delta to `version_sensitive=True` information: the
+  mandatory half of the static-analysis gate verified nothing in the reviewing environment.
+  `metrics.json`, `warnings.json`, `tidy.json` and `formatting.json` are regenerated inside
+  `ci/local-ci.sh quality`; the Fedora set is kept under
+  `docs/quality-baseline/comparison/fedora-clang-23.1.6/`. `sanitizer.json` stays a Fedora
+  host artifact, since the reference-container sanitizer suite was never executed.
+- **Three engine findings closed.** `B1.1-F002`: `corpus.tool_versions()` probed `python`
+  on `PATH`, which the Ubuntu 24.04 image does not have, so the container baseline recorded
+  `python: "missing"`; it now probes `sys.executable`. `B1.1-F004`: files with neither a
+  function nor a class record were invisible; `metrics.measure_corpus` now returns
+  `unmeasured_files`, reported as **31** in the container against **9** on the host, and a
+  newly unmeasured file is an informational gate finding. `B1.1-F003` records that libclang
+  traversal itself diverges between the two toolchains - `src/SketchOverdrawTools.cpp` yields
+  **18** `overdrawCandidates` under clang 18.1.3 against **47** under 23.1.6, with 908
+  `UNKNOWN_CURSOR_KIND:Unknown template argument kind 153|154` skips on the older libclang -
+  so function identity hashes are toolchain-dependent and the two baseline sets must never
+  be mixed. `B1.1-F005` records the **23** files unanalysable in the container (10 of them
+  the B1-F010 clang 18.1.3 `std::is_constructible_v` defect) as carried baseline context.
+- **Validation.** Quality-tool self-tests **34/34** on the Fedora host and **34/34** in the
+  reference container; the container corpus gate against the regenerated baseline reports
+  **0 mandatory, 0 informational findings** with `unmeasured corpus files: 31 (carried from
+  the baseline: 31)`; the Fedora host measuring against the container baseline also exits
+  **0** with the version guard firing as designed. Container cleanup re-verified: `podman
+  ps` empty after every run.
+
+**Remaining B1.1 limitations.** 22 of the 31 zero-record container files are a genuine
+coverage gap against the host; the first genuine changed-file CI validation of the mandatory
+gates still needs a real production-code change and is an explicit **B2 acceptance
+requirement**. **Next step:** push, open the PR, confirm `Build` and `Quality` green on the
+final head, and hand the review to the maintainer; B2 starts only after B1.1 is merged.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
@@ -2502,8 +2552,9 @@ new version/priority allocation explicitly (see scheduling boundaries above).
   approved to follow PR #88 (recorded 2026-12-04; A1 merged as PR #89, A2 merged as PR
   #90, A3 merged as PR #91, A4 delivered as the prioritisation plan, merged as PR #92;
   implementation package **B0 is delivered as PR #93, physically accepted 10/10 and merged
-  by the maintainer**, and **package B1 (permanent quality controls) is delivered and under
-  review**; B2–B10 are not started). Scope: official
+  by the maintainer**, **package B1 (permanent quality controls) is delivered and merged as
+  PR #94**, and **package B1.1 (quality baseline alignment) is delivered and under review**;
+  B2–B10 are not started). Scope: official
   `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
   separation and dependency review, static analysis (clang-tidy) and formatting
   (clang-format) integrated as automated quality gates, function and file

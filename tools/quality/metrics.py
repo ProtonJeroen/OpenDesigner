@@ -618,9 +618,10 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
     """Measure every corpus file exactly once.
 
     Returns the function and class records, the list of files that could not be
-    parsed, and the list of worker failures. A file that cannot be parsed is
-    reported, never silently dropped, and a worker that fails degrades to
-    serial measurement rather than aborting or looping.
+    parsed, the list of worker failures, and the list of corpus files that
+    produced no records at all. A file that cannot be parsed is reported, never
+    silently dropped, and a worker that fails degrades to serial measurement
+    rather than aborting or looping.
     """
     repo_root = corpus_obj.repo_root
     root = str(repo_root).rstrip("/") + "/"
@@ -661,6 +662,16 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
         results = [_measure_one(payload) for payload in payloads]
         worker_failures = []
 
+    # A file that parses without an error yet yields neither a function nor a
+    # class is a hole in the measurement rather than a clean result: libclang
+    # can fail to resolve a file's includes without raising, which happens for
+    # headers parsed with reference flags and for files with no compile-database
+    # entry. Declaration-only files legitimately produce no records, so these
+    # files are reported separately from `failures` and never counted as parse
+    # failures.
+    unmeasured = sorted(relative for relative, file_functions, file_classes, error in results
+                        if not error and not file_functions and not file_classes)
+
     for relative, file_functions, file_classes, error in results:
         if error:
             failures.append(f"{relative}: {error}")
@@ -674,7 +685,7 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
     for record in classes:
         record.identity = f"{record.file}:{record.name}:{_signature_hash(record.name)}"
     return {"functions": functions, "classes": classes, "failures": failures,
-            "worker_failures": worker_failures}
+            "worker_failures": worker_failures, "unmeasured_files": unmeasured}
 
 
 def reference_args_for_header(

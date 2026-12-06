@@ -64,9 +64,19 @@ Checks: >-
   -readability-implicit-bool-conversion,
   -misc-include-cleaner
 
-# Only findings inside OpenDesigner's own sources are reported; system and
-# third-party headers are analysed but not attributed to this project.
-HeaderFilterRegex: '^(src|tests)/'
+# Only findings inside OpenDesigner's own sources are attributed to this project.
+# The regex is matched against the path clang-tidy prints for the diagnostic, which
+# is absolute when tools/quality/tidy.py analyses with absolute paths and repo-relative
+# when a developer runs clang-tidy from the repository root. Measured on both supported
+# toolchains (Fedora Clang 23.1.6 and the reference container Clang 18.1.3): the previous
+# anchored '^(src|tests)/' matched nothing at all, so no header finding was ever reported
+# (B1-F020). '(^|/)(src|tests)/' reports project headers under both path representations
+# and still excludes Qt, OCCT and system headers, whose paths carry no src or tests
+# segment. Attribution is enforced a second time by tools/quality/tidy.py, which resolves
+# each reported path and keeps only files under src/ or tests/ inside this repository:
+# a regex cannot exclude a third-party header that happens to live in a directory named
+# src, so that post-filter is the layer that keeps vendor headers out of the baseline.
+HeaderFilterRegex: '(^|/)(src|tests)/'
 
 FormatStyle: llvm
 

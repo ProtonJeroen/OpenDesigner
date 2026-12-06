@@ -221,6 +221,22 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 
 ## 12. Immediate next investigation
 
+**As of 2026-12-06 package B1.1 — quality baseline alignment — is implemented and delivered
+for review** on `fix/v0.5.7-b1.1-quality-baseline-alignment` (baseline `7faf609`, the merge of
+PR #94). It resolves **B1-F020** and the baseline-authority problem the B1 review left open,
+and it supersedes three numbers in the B1 paragraph below: quality-tool self-tests are now
+**34/34** on both toolchains, the authoritative baseline is the **reference-container clang
+18.1.3** set rather than the Fedora host set, and the Fedora set lives under
+`docs/quality-baseline/comparison/fedora-clang-23.1.6/`. Two facts a fresh session must not
+re-derive: the committed `.clang-tidy` filter is `'(^|/)(src|tests)/'` — the B1 fixture
+pattern `'.*'` was a temporary diagnostic, and third-party exclusion is enforced by
+`tidy.py`'s realpath post-filter, not by the config pattern alone; and analyzer-dependent
+counts, tier-M totals and function identity hashes are **toolchain-dependent**, so the two
+baseline sets must never be mixed and the B1-F016 version guard is the only cross-version
+rule. Full detail is `docs/CODE_QUALITY_AUDIT.md` §16 and `docs/CODE_QUALITY_BASELINE.md`
+§21 — do not restate it here. B2 is not authorised until the maintainer reviews and merges
+the B1.1 pull request. The two paragraphs below are the pre-B1.1 state, kept for history.
+
 **As of 2026-12-06 package B1 — permanent incremental quality controls — is delivered and
 under review** on `impl/v0.5.7-b1-quality-controls` (baseline `b9790da`, the merge of PR #93).
 The permanent engine is `tools/quality/` (`quality.py measure|check|selftest`, libclang
@@ -590,7 +606,7 @@ run `47645991543` **failure**: 30 of 31 self-test legs passed and the sole failu
 `FAIL scoped clang-tidy run is a subset of the baseline: fixture produced no clang-tidy
 finding`, after which the remaining quality steps were skipped. The cause is **B1-F020**
 (header-findings depend on `HeaderFilterRegex` and clang-tidy 18.1.3 hides them), and the
-fixture in `tools/quality/selftest.py` now sets `HeaderFilterRegex: '.*'` with the measured
+fixture in `tools/quality/selftest.py` now sets `HeaderFilterRegex: '(^|/)(src|tests)/'` with the measured
 truth table in a comment; the leg passes in both supported environments. The fix landed as
 `fbfee86` (with the timing row as `55eb081`), and on that head both PR checks are green:
 quality run `47655703711` **success in 15 m 48 s** with `self-tests: 31 passed, 0 failed`,

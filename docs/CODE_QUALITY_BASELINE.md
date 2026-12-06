@@ -1228,11 +1228,16 @@ memory was tight during this phase; this changes wall-clock durations only, not 
 
 B1 replaces the one-off A3 analysis scripts with a maintained engine
 (`tools/quality/`) and commits a compact, versioned baseline
-(`docs/quality-baseline/`). The numbers below are the **authoritative** B1
-measurement: Fedora 45 host, clang 23.1.6, g++ 16.2.1, CMake 4.3.0, ninja 1.13.2,
+(`docs/quality-baseline/`). The numbers below are the B1 measurement as produced
+on the Fedora 45 host: clang 23.1.6, g++ 16.2.1, CMake 4.3.0, ninja 1.13.2,
 Python 3.15.2, libclang binding `cursor-kinds=290`, OCCT 7.9.3 in `/lib64`, Qt
-6.11.2. The pinned reference container is a cross-check only, for the reason
-recorded as B1-F005 in `docs/CODE_QUALITY_AUDIT.md`.
+6.11.2. **Package B1.1 moved the authoritative baseline to the pinned reference
+container** (clang 18.1.3), the toolchain GitHub Actions uses, and kept these
+host figures under `docs/quality-baseline/comparison/fedora-clang-23.1.6/`; see
+§21 for the authoritative figures and §16 of `docs/CODE_QUALITY_AUDIT.md` for
+why the host set cannot be used as the CI baseline. The reason the container
+was a "cross-check only" in B1 (B1-F005) is itself recorded as resolved for
+measurement purposes in B1.1.
 
 Reproduction (host, from the repository root):
 
@@ -1287,3 +1292,51 @@ Sanitizer classification, timeout policy and container-cleanup results are in
 `docs/CODE_QUALITY_AUDIT.md` §14-15 and `docs/quality-baseline/sanitizer.json`;
 the A3 §9.4 "0 sanitizer reports" statement stays as written and is superseded,
 not edited.
+
+## 21. Package B1.1 authoritative baseline (reference container)
+
+The committed gate baselines in `docs/quality-baseline/` are now generated
+inside the pinned reference container (`ci/Containerfile`: Ubuntu 24.04, Qt 6.4.2,
+OCCT 7.9.3, clang / clang-tidy / clang-format 18.1.3, CMake 3.28.3, ninja 1.11.1,
+g++ 13.3.0, Python 3.12.3, libclang binding `cursor-kinds=209`) - the same toolchain
+GitHub Actions runs. The Fedora host figures in §20 stay as the comparison set.
+
+Reproduction (from the repository root):
+
+```
+ci/local-ci.sh quality
+cp /tmp/opendesigner-ci-san-logs/{metrics,warnings,tidy,formatting}.json docs/quality-baseline/
+```
+
+Measured durations inside the container: `check --workers 4` 162 s (99 s on a
+warm tree), `--workers 1` 405 s, `--workers 2` 191 s with byte-identical output
+(md5 `7c81a4093b2b5445db8fa77cdff86c4e`), `warnings --gate` 80 s, `tidy` 622 s.
+
+| Quantity | Reference container 18.1.3 (committed) | Fedora host 23.1.6 (§20) |
+| --- | --- | --- |
+| Corpus files (production / test / tooling) | 110 / 106 / 1 | 110 / 106 / 1 |
+| Physical lines (production / test / total) | 24,898 / 28,517 / 53,415 | identical |
+| Code lines (production / test / total) | 22,993 / 26,636 / 49,629 | identical |
+| Functions (production / test / total) | 959 / 1,086 / 2,045 | 960 / 1,198 / 2,158 |
+| Classes (production / total) | 154 / 218 | 161 / 267 |
+| Functions `ccn > 15` (production / test) | 127 / 47 | 85 / 18 |
+| Max cyclomatic (production), mean | 127, 7.89 | 72, 5.86 |
+| Nesting `> 6` production, max, mean | 25, 11, 1.73 | 16, 9, 1.37 |
+| Functions `> 80` lines (production / test), max | 47 / 85, 542 | 47 / 88, 542 |
+| Parameters `> 5` production, max | 28, 10 | 28, 10 |
+| Include graph (edges / nodes / cycles / max fan-in) | 516 / 216 / 0 / 57 `src/CadViewport.h` | 516 / 216 / 0 / 57 |
+| Cross-file duplication (spans / lines / files) | 8 / 192 / 2 | 8 / 192 / 2 |
+| Header footprint (headers / estimated tokens / largest) | 50 / 47,597 / 11,653 `src/CadViewport.h` | identical |
+| Architecture layers (L1-L5) and upward edges | 49 / 17 / 3 / 24 / 17, 52 upward | identical |
+| Protected-path occurrences (tolerance / certification / refusal / validity / kernel safety) | 18 / 88 / 11 / 9 / 29 | identical |
+| Compiler warnings (occurrences / unique / correctness-class) | 133 / 51 / 0 | 123 / 41 / 0 |
+| clang-tidy (findings / unique signatures / tier M / tier I) | 24,386 / 870 / 1,093 / 23,283 | 9,498 / 1,367 / 1,206 / 8,292 |
+| clang-tidy checks (configured / enabled) | 30 / 243 | 30 / 309 |
+| Analysis failures carried in the baseline | 23 of 148 analysed | 1 of 148 |
+| Formatting (files / clean / deviating files / deviating lines) | 216 / 1 / 215 / 37,144 | identical |
+| Zero-record corpus files (`unmeasured_files`) | 31 | 9 |
+
+The rows that differ are exactly the analyzer-version-dependent ones; corpus,
+line, graph, duplication, footprint, boundary and formatting measurements are
+identical in both environments, which is what makes the split defensible.
+`sanitizer.json` is unchanged and remains a Fedora-host artifact.

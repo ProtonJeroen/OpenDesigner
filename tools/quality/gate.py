@@ -278,6 +278,17 @@ def check(report: dict, baseline_path: str, changed_files: set | None = None,
             informational.append({"kind": "corpus_file_count_change", "class": key,
                                   "old": old_count, "new": new_count})
 
+    # Coverage: a corpus file that produced neither a function nor a class record
+    # without an error is a hole in the measurement. A file that was already
+    # unmeasured in the baseline is carried; one that became unmeasured now is
+    # informational, because it is usually a toolchain or include-path effect
+    # rather than a code defect.
+    old_unmeasured = set(baseline.get("unmeasured_files", []))
+    new_unmeasured = sorted(report.get("unmeasured_files", []))
+    for relative in new_unmeasured:
+        if relative not in old_unmeasured:
+            informational.append({"kind": "unmeasured_corpus_file", "file": relative})
+
     # Scoping is an annotation, not a filter: a finding in an unchanged file is
     # still reported, because a stale baseline must not hide it.
     if changed_files is not None:
@@ -294,6 +305,10 @@ def check(report: dict, baseline_path: str, changed_files: set | None = None,
         print(f"  informational {finding['kind']}: " + ", ".join(
             f"{k}={v}" for k, v in sorted(finding.items())
             if k not in ("kind", "examples")))
+    if new_unmeasured:
+        carried_unmeasured = len([row for row in new_unmeasured if row in old_unmeasured])
+        print(f"  unmeasured corpus files: {len(new_unmeasured)} "
+              f"(carried from the baseline: {carried_unmeasured})")
     if changed_files is not None:
         print(f"  scoped against {len(changed_files)} changed files")
     return 1 if mandatory else 0

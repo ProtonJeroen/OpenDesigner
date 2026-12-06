@@ -115,7 +115,7 @@
    "total_lines": 439
   },
   {
-   "deviating_lines": 1391,
+   "deviating_lines": 1390,
    "file": "src/CadViewport.cpp",
    "status": "deviating",
    "total_lines": 3437
@@ -1303,7 +1303,7 @@
   "config": "tools/quality/config/clang-format.yaml",
   "corpus_lines": 53415,
   "deviating_files": 215,
-  "deviating_lines": 37145,
+  "deviating_lines": 37144,
   "errors": 0,
   "files": 216
  }
