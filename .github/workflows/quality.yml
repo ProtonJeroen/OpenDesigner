@@ -199,23 +199,13 @@ jobs:
             exit 0
           fi
           echo "changed source files: ${#files[@]}"
+          # --gate compares the scoped run against docs/quality-baseline/warnings.json
+          # by finding identity, so a historical warning in a file this PR happens
+          # to touch is not reported as new debt. Only findings absent from the
+          # baseline count, and only correctness-class ones are mandatory. Exit 2
+          # means the analysis itself failed, which is never a clean result.
           python3 tools/quality/quality.py warnings --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
-            --only "${files[@]}" --out /tmp/quality-warnings.json
-          python3 - <<'EOF'
-          import json, pathlib
-          payload = json.loads(pathlib.Path("/tmp/quality-warnings.json").read_text())
-          correctness = [w for w in payload["warnings"] if w.get("class") == "correctness"]
-          print(f"  files analysed: {payload['summary']['files_analysed']}")
-          print(f"  warnings: {payload['summary']['open_designer_warnings']} raw, "
-                f"{payload['summary']['unique_open_designer_warnings']} unique")
-          print(f"  correctness-class: {len(correctness)}")
-          for w in correctness[:20]:
-              first = (w.get("lines") or [0])[0]
-              print(f"  {w['file']}:{first} {w['message'][:120]}")
-          for failure in payload["failures"][:10]:
-              print(f"  FAILED {failure}")
-          raise SystemExit(1 if correctness else 0)
-          EOF
+            --only "${files[@]}" --out /tmp/quality-warnings.json --gate
 
       - name: Changed-file clang-tidy findings
         if: github.event_name == 'pull_request'
@@ -230,22 +220,14 @@ jobs:
             exit 0
           fi
           echo "changed source files: ${#files[@]}"
+          # Same incremental contract as the warning gate: findings are matched
+          # against docs/quality-baseline/tidy.json by identity, so the 1206
+          # historical mandatory-tier findings in the corpus do not block a PR
+          # that touches the files carrying them. Only a finding the baseline
+          # has never seen is mandatory, and only when the analyzer versions
+          # match the baseline that produced it.
           python3 tools/quality/quality.py tidy --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
-            --only "${files[@]}" --out /tmp/quality-tidy.json
-          python3 - <<'EOF'
-          import json, pathlib
-          payload = json.loads(pathlib.Path("/tmp/quality-tidy.json").read_text())
-          mandatory = [f for f in payload["findings"] if f.get("tier") == "M"]
-          print(f"  findings: {payload['summary']['findings']} total, "
-                f"{payload['summary']['unique_signatures']} unique signatures")
-          print(f"  mandatory tier (M): {len(mandatory)}")
-          for f in mandatory[:20]:
-              first = (f.get("lines") or [0])[0]
-              print(f"  {f['file']}:{first} {f['check']}")
-          for failure in payload["failures"][:10]:
-              print(f"  FAILED {failure}")
-          raise SystemExit(1 if mandatory else 0)
-          EOF
+            --only "${files[@]}" --out /tmp/quality-tidy.json --gate
 
       - name: Formatting deviation on changed files
         # Advisory only (approved formatting policy): repository-wide formatting
