@@ -109,7 +109,7 @@ def gate_with(report: dict, baseline: dict) -> tuple:
     return status, buffer.getvalue()
 
 
-def run() -> int:
+def run(out: str = "") -> int:
     results = []
     # The scratch trees built below are their own git repositories. An inherited
     # OPENDESIGNER_QUALITY_CORPUS_MANIFEST - ci/local-ci.sh exports it for the
@@ -132,6 +132,15 @@ def run() -> int:
         print(f"  {'PASS' if ok else 'FAIL'} {name}: {detail}")
     failed = [name for name, ok, _ in results if not ok]
     print(f"self-tests: {len(results) - len(failed)} passed, {len(failed)} failed")
+    if out:
+        # ci/local-ci.sh and the CI quality job both pass --out for this command,
+        # so the machine-readable result has to be written: a console-only
+        # self-test run leaves no artifact to compare against later.
+        write_json(out, {"generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                         "summary": {"tests": len(results), "passed": len(results) - len(failed),
+                                     "failed": len(failed), "failures": failed},
+                         "results": [{"name": name, "ok": ok, "detail": detail}
+                                     for name, ok, detail in results]})
     return 1 if failed else 0
 
 
@@ -214,6 +223,30 @@ def t_measurement_failure_not_clean() -> tuple:
     report["measurement_failures"] = ["src/x.cpp: parse failed"]
     status, _ = gate_with(report, skeleton())
     return status == 2, f"gate={status}"
+
+
+def t_zero_record_file_visible() -> tuple:
+    """A corpus file that parses without an error yet yields neither a function
+    nor a class must be listed, so an incomplete measurement can never be read
+    as clean. A file already listed in the baseline is carried rather than
+    reported as new debt."""
+    root = temp_repo({"src/Records.cpp": "int probeValue() { return 1; }\n",
+                      "src/NoRecords.cpp": "int probeGlobal = 1;\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/Records.cpp", "src/NoRecords.cpp")))
+    measured = metrics.measure_corpus(corpus_obj, db, workers=1)
+    listed = measured["unmeasured_files"]
+    report = skeleton()
+    report["unmeasured_files"] = listed
+    status, output = gate_with(report, skeleton())
+    new_ok = status == 0 and "unmeasured_corpus_file" in output
+    baseline = skeleton()
+    baseline["unmeasured_files"] = listed
+    carried_status, carried_output = gate_with(report, baseline)
+    carried_ok = (carried_status == 0 and "unmeasured_corpus_file" not in carried_output
+                  and "carried from the baseline: 1" in carried_output)
+    ok = listed == ["src/NoRecords.cpp"] and new_ok and carried_ok
+    return ok, (f"unmeasured={listed} new_gate={status} carried_gate={carried_status}")
 
 
 def t_warning_detected() -> tuple:
@@ -317,12 +350,14 @@ def t_scoped_signature_subset_is_historical() -> tuple:
         # HeaderFilterRegex is not optional here, and its value must match the
         # path clang-tidy prints. tidy.py analyses with absolute paths, so an
         # anchored '^(src|tests)/' matches nothing. Measured truth table for
-        # this fixture: no entry -> clang-tidy 23.1.6 shows 2 header findings,
-        # 18.1.3 shows 0; anchored '^(src|tests)/' -> 0 on both; '.*' -> 2 on
-        # both. '.*' is therefore the only toolchain-independent choice, and
-        # tidy.py already restricts reported findings to src/ and tests/ itself.
+        # this fixture on both supported toolchains (Fedora Clang 23.1.6 and
+        # the reference container Clang 18.1.3): no entry -> 2 findings on
+        # 23.1.6, 0 on 18.1.3; anchored '^(src|tests)/' -> 0 on both; '.*'
+        # and the project's '(^|/)(src|tests)/' -> 2 on both. The fixture
+        # therefore uses the project's own value so it cannot drift from
+        # .clang-tidy.
         ".clang-tidy": ("---\nChecks: >-\n  -*,\n  readability-inconsistent-declaration-parameter-name,\n"
-                        "HeaderFilterRegex: '.*'\n"
+                        "HeaderFilterRegex: '(^|/)(src|tests)/'\n"
                         "# tier: M  readability-*\n"),
         "src/Shared.h": "int adjust(int width);\nint adjust(int height);\n",
         "src/One.cpp": '#include "Shared.h"\nint main() { return adjust(1); }\n',
@@ -361,6 +396,77 @@ def t_new_message_at_known_signature() -> tuple:
                              class_key="tier")
     extended = gate.check_list([row], baseline, class_key="tier")
     return subset == 0 and extended == 1, f"subset={subset} extended={extended}"
+
+
+def t_project_header_filter_reports_headers() -> tuple:
+    # B1-F020 regression guard: HeaderFilterRegex is matched against the path
+    # clang-tidy prints, which is absolute when tidy.py analyses. The project's
+    # previous anchored '^(src|tests)/' matched nothing, so findings in project
+    # headers were invisible: measured on the real corpus, src/NativeDocument.cpp
+    # reported 116 diagnostics with the old filter and 163 with the project's
+    # current value, the extra 47 sitting in src/SketchGeometry.h and
+    # src/ConstructionGeometry.h. This fixture fails if that coverage is lost.
+    project_filter = ""
+    repo_root = os.path.dirname(os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__))))
+    for line in open(os.path.join(repo_root, tidy.CONFIG), encoding="utf-8"):
+        if line.startswith("HeaderFilterRegex:"):
+            project_filter = line.split(":", 1)[1].strip().strip("'\"")
+    if not project_filter:
+        return False, "no HeaderFilterRegex in the project .clang-tidy"
+    root = temp_repo({
+        # The fixture copies the project's value rather than restating it, so
+        # the two cannot drift apart.
+        ".clang-tidy": ("---\nChecks: >-\n  -*,\n  readability-inconsistent-declaration-parameter-name,\n"
+                        f"HeaderFilterRegex: '{project_filter}'\n"
+                        "# tier: M  readability-*\n"),
+        "src/Shared.h": "int adjust(int width);\nint adjust(int height);\n",
+        "src/One.cpp": '#include "Shared.h"\nint main() { return adjust(1); }\n',
+    })
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/One.cpp",)))
+    payload = tidy.measure(corpus_obj, db, jobs=1)
+    header_rows = [row for row in payload["findings"] if row["file"].endswith(".h")]
+    ok = bool(header_rows)
+    return ok, (f"project_filter={project_filter} findings={payload['summary']['findings']} "
+                f"header_rows={len(header_rows)} failures={payload['failures'] or 'none'}")
+
+
+def t_third_party_header_excluded() -> tuple:
+    # A header outside src/ and tests/ must never enter the project baseline,
+    # even when the path regex admits it: a vendor tree can legitimately live
+    # in a directory named src, so no regex can do this job. The raw clang-tidy
+    # run proves the vendor findings are emitted; tidy.measure must drop them
+    # through its realpath post-filter, which is what keeps third-party noise
+    # out of the baseline without hiding project headers.
+    root = temp_repo({
+        ".clang-tidy": ("---\nChecks: >-\n  -*,\n  readability-inconsistent-declaration-parameter-name,\n"
+                        "HeaderFilterRegex: '(^|/)(src|tests)/'\n"
+                        "# tier: M  readability-*\n"),
+        "src/Shared.h": "int adjust(int width);\nint adjust(int height);\n",
+        "vendor/Vendor.h": "int vendorAdjust(int width);\nint vendorAdjust(int height);\n",
+        "deps/src/Dep.h": "int depAdjust(int width);\nint depAdjust(int height);\n",
+        "src/One.cpp": ('#include "Shared.h"\n#include "../vendor/Vendor.h"\n'
+                        '#include "../deps/src/Dep.h"\n'
+                        "int main() { return adjust(1) + vendorAdjust(2) + depAdjust(3); }\n"),
+    })
+    absolute = os.path.join(root, "src/One.cpp")
+    raw = subprocess.run(["clang-tidy", "-quiet", "-config-file",
+                          os.path.join(root, ".clang-tidy"), absolute, "--",
+                          CLANG, "-std=c++20", "-c", absolute, "-o", absolute + ".o"],
+                         capture_output=True, text=True, timeout=120, check=False)
+    raw_text = raw.stdout + raw.stderr
+    raw_vendor = [path for path in ("vendor/Vendor.h", "deps/src/Dep.h")
+                  if path in raw_text]
+    if not raw_vendor:
+        return False, f"fixture produced no third-party finding to exclude: {raw_text[:200]}"
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/One.cpp",)))
+    payload = tidy.measure(corpus_obj, db, jobs=1)
+    files = sorted({row["file"] for row in payload["findings"]})
+    leaked = [path for path in files if not path.startswith(("src/", "tests/"))]
+    ok = not leaked and any(path.endswith(".h") for path in files)
+    return ok, f"raw_third_party={raw_vendor} reported={files} leaked={leaked}"
 
 
 def t_missing_tools_actionable() -> tuple:
@@ -771,6 +877,7 @@ TESTS = (
     ("complexity increase is informational", t_complexity_informational),
     ("historical findings do not block", t_historical_does_not_block),
     ("failed measurement is not clean", t_measurement_failure_not_clean),
+    ("zero-record corpus file is reported", t_zero_record_file_visible),
     ("new correctness warning detected", t_warning_detected),
     ("toolchain mismatch downgrades cross-version findings", t_version_guard),
     ("new clang-tidy finding detected", t_tidy_detected),
@@ -779,6 +886,8 @@ TESTS = (
     ("historical finding in a touched file does not block", t_historical_finding_in_touched_file),
     ("scoped clang-tidy run is a subset of the baseline", t_scoped_signature_subset_is_historical),
     ("new message at a known clang-tidy signature is new debt", t_new_message_at_known_signature),
+    ("project header filter reports project headers", t_project_header_filter_reports_headers),
+    ("third-party header findings stay out of the baseline", t_third_party_header_excluded),
     ("missing tools produce actionable errors", t_missing_tools_actionable),
     ("repeated measurement is identical", t_deterministic),
     ("documentation-only change is clean", t_documentation_only_change),
