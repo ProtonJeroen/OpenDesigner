@@ -2087,7 +2087,9 @@ CTest 1,195.68 s. Reference container `bash ci/local-ci.sh test`: **186/186 pass
 CTest 838.55 s, and the `quality` stage in the same image exits 0. Host measurement
 `python3 tools/quality/quality.py measure --workers 2 --out docs/quality-baseline/metrics.json`
 162.1 s; `check --changed-from origin/develop` 92.3 s with **0 mandatory, 0 informational
-findings** scoped against 31 changed files; `selftest` **31/31 legs passing** in 62.25 s.
+findings** scoped against 31 changed files; `selftest` **31/31 legs passing** in 60.88 s and
+then 62.26 s on two runs of the fixed host tree and in 1.04 s inside the reference container (the
+24-leg run at 67.2 s predates the five gate-identity legs).
 The changed-file gates re-run against the committed baselines over `src/CadViewport.cpp`
 and `src/MoveFace.cpp` both exit 0 with **0 mandatory, 0 new findings** (compiler warnings
 7.11 s, clang-tidy 42.91 s), after `docs/quality-baseline/tidy.json` was regenerated with
@@ -2150,7 +2152,13 @@ signature whose digest covered the whole message set of the analysed corpus made
 with the message set compared as a set; and neither gate distinguished an unanalysable corpus
 from a clean one, so `tidy` now exits 2 when no file was analysed and an analysis failure
 absent from the baseline exits 2, while a baselined failure stays visible without blocking.
-The
+A third shape came from the CI toolchain itself: quality run `47645991543` for head `1c9142e`
+failed at the scoped clang-tidy self-test leg with `fixture produced no clang-tidy finding`
+although the same suite passed on the host, because clang-tidy 18.1.3 hides diagnostics that
+live inside headers unless `HeaderFilterRegex` matches the path passed while 23.1.6 prints
+them regardless. The fixture now sets `HeaderFilterRegex: '.*'`, the only value measured to
+be toolchain-independent, and the project's own `'^(src|tests)/'` entry is recorded as
+`B1-F020` because it matches none of the absolute paths `tidy.py` passes. The
 **reference-container sanitizer suite was not executed**: the
 build was killed by the host at `[332/516]` (`cc1plus` OOM) with ~3 GB of memory available;
 the configuration step succeeded, and the Fedora host Clang run stays the authoritative

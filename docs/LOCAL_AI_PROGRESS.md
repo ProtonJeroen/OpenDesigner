@@ -3905,16 +3905,16 @@ sections 35.5. Re-run the commands there before acting on any claim.
 | Item | Value |
 | --- | --- |
 | Branch | `impl/v0.5.7-b1-quality-controls`, created from `origin/develop` @ `b9790da` after `git fetch origin` confirmed PR #93 merged |
-| Commits at the time of writing | 14 commits from `b9790da`: `1a7f21e` measurement engine + baselines + `.clang-tidy`; `5c5eb7a` container ownership and cleanup; `64889d5` reference-container sanitizer route + timeout policy; `0c16eaf` quality CI workflow; `0bcd1d9` sanitizer workflow toolchain fix; `1f35f36` controls and findings documentation; `96c30ea` baseline regeneration with stable identities; `f24b6ac` worker-pool and identity fixes; `b3c93b4` job-level `timeout-minutes`; `d9d41d4` task-times row; `a15af04` quality records; `dfae1da` portable entry-point leg; `d65cf64` single resolved changed-file list; `c9c312e` B1-F015/F016/F017 records. HEAD equals `origin/impl/v0.5.7-b1-quality-controls` at `c9c312e` |
-| Working tree at the time of writing | `M .github/workflows/quality.yml`, `tools/quality/gate.py`, `tools/quality/quality.py`, `tools/quality/selftest.py`, `tools/quality/tidy.py`, `docs/quality-baseline/README.md`, `docs/quality-baseline/tidy.json`, `docs/CODE_QUALITY_AUDIT.md`, `docs/CODE_QUALITY_BASELINE.md`, `docs/REFACTORING_PLAN.md`, `docs/ROADMAP.md`, `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_HANDOVER.md` — the B1-F018 / B1-F019 fix, its regenerated clang-tidy baseline and its records |
+| Commits at the time of writing | 17 commits from `b9790da`: `1a7f21e` measurement engine + baselines + `.clang-tidy`; `5c5eb7a` container ownership and cleanup; `64889d5` reference-container sanitizer route + timeout policy; `0c16eaf` quality CI workflow; `0bcd1d9` sanitizer workflow toolchain fix; `1f35f36` controls and findings documentation; `96c30ea` baseline regeneration with stable identities; `f24b6ac` worker-pool and identity fixes; `b3c93b4` job-level `timeout-minutes`; `d9d41d4` task-times row; `a15af04` quality records; `dfae1da` portable entry-point leg; `d65cf64` single resolved changed-file list; `c9c312e` B1-F015/F016/F017 records; `eda4354` corpus-independent tidy signatures + untrusted-run refusal (B1-F018) and the regenerated baseline; `cb0aa7f` changed-file gates through the baseline-aware engine (B1-F019); `1c9142e` B1-F018 / B1-F019 records and handover refresh. HEAD equals `origin/impl/v0.5.7-b1-quality-controls` at `1c9142e4f340ff8e1a2f7d004a49c563e93db1e4` |
+| Working tree at the time of writing | `M tools/quality/selftest.py`, `M docs/CODE_QUALITY_AUDIT.md`, `M docs/CODE_QUALITY_BASELINE.md`, `M docs/REFACTORING_PLAN.md`, `M docs/ROADMAP.md`, `M docs/quality-baseline/README.md`, `M docs/LOCAL_AI_HANDOVER.md`, `M docs/LOCAL_AI_PROGRESS.md` — the B1-F020 scoped clang-tidy self-test fix and its records, pending the delivery commit |
 | Protected state | `stash@{0}` intact, backup branches intact, no private `*.odc` file touched or staged, `tools/quality/__pycache__/` gitignored and never staged, no `git add -A` used anywhere in this session |
-| Push / PR | Pushed and opened: PR #94 against `develop`, state OPEN, not draft, `mergeable MERGEABLE`, 43 files, +35,295 / −35 at the time of writing. No merge, no force-push, no branch-protection change |
+| Push / PR | Pushed and opened: PR #94 against `develop`, state OPEN, not draft, `mergeable MERGEABLE`, 43 files, +41,749 / −36 at head `1c9142e`. No merge, no force-push, no branch-protection change |
 
 ### 35.2 Task objective and completion status
 
 | Objective | Status |
 | --- | --- |
-| Reproducible measurement engine under `tools/quality/` with JSON + human summary, stable identities, deterministic ordering, recorded tool versions | **Complete, verified** — `measure` at `--workers 2` in 162.1 s, exit 0 |
+| Reproducible measurement engine under `tools/quality/` with JSON + human summary, stable identities, deterministic ordering, recorded tool versions | **Complete, verified** — `measure` at `--workers 2` in 162.1 s, exit 0; a dedicated serial-versus-parallel proof on the final tree: `--workers 1` 330.65 s versus `--workers 2` 137.02 s, both exit 0, whole JSON documents equal apart from `generated_utc`, `tool_versions`, `duration_seconds` and `elapsed_seconds` |
 | Versioned reference baseline under `docs/quality-baseline/` | **Complete, verified** — `metrics.json`, `warnings.json`, `tidy.json`, `sanitizer.json`, `SUMMARY.md` committed; no analyzer dumps or absolute paths |
 | Incremental compiler-warning controls with a maintained baseline and no blanket `-Werror` | **Complete, verified** — `warnings.py` + `docs/quality-baseline/warnings.json`; `check --changed-from origin/develop` reported 0 new findings |
 | clang-tidy tiers M / I / D with `.clang-tidy` and a maintained baseline | **Complete, verified** — container run 148 files, 3,559 findings, 759 unique signatures, M 902 / I 2,647 / unclassified 10 |
@@ -3923,9 +3923,9 @@ sections 35.5. Re-run the commands there before acting on any claim.
 | B0-F002 container termination and cleanup | **Complete, verified** — `ci/test-container-cleanup.sh` 8/8 |
 | B0-F003 sanitizer baseline, deduplicated and classified | **Complete, verified** — 1,292 occurrences → 80 signatures → 48 issues from `build-san/Testing/Temporary/LastTest.log` |
 | B0-F004 sanitizer timeout policy | **Complete, verified on the Fedora host** — the four cylindrical legs pass at ~202 s against 600/600/600/300 s budgets |
-| Authoritative reference-container sanitizer environment | **Partially complete** — configuration and toolchain probe verified; the suite itself was **not executed** (see 35.6) |
+| Authoritative reference-container sanitizer environment | **Green in CI, blocked locally** — configuration and toolchain probe verified locally; the suite could not be built locally (host OOM at `[332/516]`, see 35.6), but the same pinned dependency set ran the complete registered sanitizer suite in CI run `47638600746`: **186/186 passed**, `Total Test time (real) = 2541.65 sec`, `-fsanitize=address,undefined`, `OPENDESIGNER_TEST_TIMEOUT_SCALE: 5`, the four previously timed cylindrical legs passing at 94 / 132 / 60 / 104 s |
 | Permanent CI quality job | **Complete, pushed** — `.github/workflows/quality.yml`; the normal `linux` workflow untouched |
-| Quality-tool self-tests | **Complete, verified** — 31 legs, 31 passed, 0 failed in 62.25 s on the final tree |
+| Quality-tool self-tests | **Complete, verified in both supported environments** — 31 legs, 31 passed, 0 failed in 60.88 s and then 62.26 s on two runs of the fixed Fedora host tree, and 1.04 s inside the pinned reference container; CI quality run `47645991543` at head `1c9142e` failed one leg (**B1-F020**, the scoped clang-tidy fixture) and the correction is the current working-tree change |
 | Multiprocessing reliability recovery (the maintainer's confirmed incident) | **Complete, verified** — see 35.3 |
 | B2 or any production refactoring | **Not started, by instruction** |
 
@@ -3996,7 +3996,11 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
 | --- | --- |
 | `python3 tools/quality/quality.py measure --workers 2 --out docs/quality-baseline/metrics.json` | exit 0, 162.1 s |
 | `python3 tools/quality/quality.py check --changed-from origin/develop` | exit 0, 92.3 s, `0 mandatory, 0 informational findings`, scoped against 31 changed files; re-run after the B1-F013 fix in 37.8 s, same result |
-| `python3 tools/quality/quality.py selftest` | exit 0, **31 legs, 31 passed, 0 failed**, 62.25 s (`/tmp/b1-selftest18.log`, re-run on the final tree after the B1-F018 identity change; the 24-leg run took 67.2 s and the 26-leg run 61.7 s) |
+| `python3 tools/quality/quality.py selftest` | exit 0, **31 legs, 31 passed, 0 failed**, 60.88 s (`/tmp/b1-selftest19.log`) and 62.26 s (`/tmp/b1-selftest-final.log`, the run on the tree as committed with the B1-F020 fix); the earlier 62.25 s run was `/tmp/b1-selftest18.log`, the 24-leg run 67.2 s, the 26-leg run 61.7 s |
+| `podman run --rm -e PYTHONDONTWRITEBYTECODE=1 -v /home/Jeroen/OpenDesigner-develop:/repo:z localhost/opendesigner-ci-occt793 bash -c "cd /repo && python3 tools/quality/quality.py selftest"` | exit 0, **31 legs, 31 passed, 0 failed**, 1.04 s (`/tmp/b1-selftest-container2.log`) — the same suite under clang-tidy 18.1.3. The leg's failure itself was observed only in CI; its mechanism was reproduced in the container by the `HeaderFilterRegex` truth table (`/tmp/hf-truth.sh`), which showed 0 header findings under 18.1.3 without a filter |
+| `python3 tools/quality/quality.py measure --workers 1 --out /tmp/m-w1.json` then `--workers 2 --out /tmp/m-w2.json` | both exit 0; 330.65 s versus 137.02 s; whole-document comparison excluding `generated_utc`, `tool_versions`, `duration_seconds`, `elapsed_seconds` → equal, no differing keys |
+| `gh run view 47638600746 --log` (sanitizer.yml) | **success**, 10:28:14Z → 12:26:33Z (1 h 58 m 19 s), `-fsanitize=address,undefined`, `OPENDESIGNER_TEST_TIMEOUT_SCALE: 5`, **100% tests passed, 0 tests failed out of 186**, `Total Test time (real) = 2541.65 sec`; classification step: 2,266 occurrences, 13 unique stacks, 10 distinct issues (LeakSanitizer 555 / 5 signatures / 1,151,608 B, UBSan 1,711 / 8 signatures) |
+| `gh run view 47645991543 --log` (quality.yml at head `1c9142e`) | **failure**: `30 self-tests passed, 1 failed`, the sole failure `FAIL scoped clang-tidy run is a subset of the baseline: fixture produced no clang-tidy finding`, later steps skipped. `gh run view 47645991546` (Build) at the same head: **success** |
 | `python3 tools/quality/quality.py tidy --compile-db build-audit/compile_commands.json --workers 2 --out docs/quality-baseline/tidy.json` | exit 0, 847.36 s, 148 files, 9,498 findings, 1,367 signatures, tiers I 8,292 / M 1,206, 1 unanalysable file. Regenerated for the B1-F018 identity change: 415,502 → 500,946 bytes, identical counts |
 | `quality.py warnings --only src/CadViewport.cpp src/MoveFace.cpp --gate` then `quality.py tidy --only … --gate` | both exit 0: warnings 7.11 s `0 mandatory, 0 new findings against warnings.json`; tidy 42.91 s `0 mandatory, 0 new findings against tidy.json`. Before the B1-F018 fix the tidy gate reported 1 new finding for the unchanged `src/CadViewport.h` |
 | `gh run view 47634726958 --log` (quality.yml, third push) | **SUCCESS 14 m 23 s**, 24 legs, OCCT cache hit `occt-7.9.3-ubuntu-24.04-gcc13-fedcbe5e8b9d`; the three changed-file steps printed `fatal: bad object` and exited 0 - see B1-F017 |
@@ -4012,10 +4016,12 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
 
 ### 35.6 Remaining problems and known limitations
 
-- **B1-F010 (open):** the reference-container sanitizer suite has never completed. The
-  configuration and the g++ driver are verified; the build was killed by the host under memory
-  pressure at `[332/516]`. The pipeline's exit 0 came from `tee`, so exit codes must be read
-  per stage. Re-run on a host with ≥ 8 GB free, sequentially.
+- **B1-F010 (open locally, green in CI):** the reference-container sanitizer suite has never
+  completed on this host. The configuration and the g++ driver are verified; the build was
+  killed by the host under memory pressure at `[332/516]`. The pipeline's exit 0 came from
+  `tee`, so exit codes must be read per stage. The same pinned dependency set did complete
+  the suite in CI run `47638600746` (**186/186**, 2,541.65 s), so the remaining gap is host
+  memory, not the route. A local re-run needs a host with ≥ 8 GB free, sequentially.
 - **B1-F011 / B1-F012 / B1-F013:** recorded as quality-infrastructure reliability findings;
   the entry-point guard, the address-free identities and the unconditional worker-log
   cleanup are in place, but any future temporary analysis script must carry its
@@ -4041,6 +4047,18 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
   one: `tidy` now exits 2 when no file was analysed, and an analysis failure absent from
   the baseline exits 2 while a baselined failure prints as `pre-existing analysis failures`
   without blocking. Two self-test legs per finding encode the shapes.
+- **B1-F020 (resolved in the fixture, open as a baseline question):** the scoped clang-tidy
+  self-test leg failed only in CI. `tools/quality/tidy.py` passes absolute `.cpp` paths, so
+  findings inside headers depend on clang-tidy's header filter, and the truth table measured
+  in both supported environments is: no `HeaderFilterRegex` → 2 header findings on clang-tidy
+  23.1.6 and 0 on 18.1.3; `HeaderFilterRegex: '^(src|tests)/'` → 0 on both; `'.*'` → 2 on
+  both. The fixture therefore relied on 23.1.6's unfiltered header output. The leg's fixture
+  now sets `HeaderFilterRegex: '.*'` and passes in both environments (31/31, 62.26 s host,
+  1.04 s container). The project's own `.clang-tidy` line 69 pattern `'^(src|tests)/'` matches
+  none of the paths actually passed, so the 12 `src/CadViewport.h` rows in the committed
+  `tidy.json` are a 23.1.6-only artefact; only the B1-F016 version guard keeps that from
+  producing false mandatory findings in CI. Recommendation for a later package: `'/(src|tests)/'`
+  plus a baseline regenerated in both toolchains.
 - **B1-F014 (resolved by a one-character repair):** the committed B0 row in
   `docs/LOCAL_AI_TASK_TIMES.csv` left its `notes` field unterminated, so appending the
   B1 row made a strict CSV parser merge the two (38 rows, the newest reporting 20
@@ -4050,9 +4068,13 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
 - Six `docs/architecture/<module>.md` files named by the audit were not delivered in B1.
 - The Fedora GCC sanitizer link failure remains unsupported by design; Windows, macOS and
   D3 mixed-DPI remain unvalidated.
-- No confirmed OpenDesigner production defect was found in the sanitizer evidence, so no
-  corrective package is proposed; unresolved ownership questions stay listed in
-  `docs/CODE_QUALITY_BASELINE.md` §10.
+- No confirmed OpenDesigner production defect was found in the Fedora host sanitizer evidence,
+  so no corrective package is proposed; unresolved ownership questions stay listed in
+  `docs/CODE_QUALITY_BASELINE.md` §10. The CI sanitizer classification is a different
+  environment and does surface one application frame in a leak stack —
+  `CommandPanelPositioner::eventFilter(QObject*, QEvent*) src/CommandPanelPositioner.cpp:273`,
+  260 occurrences, 2,080 bytes, 130 tests — recorded as an unresolved ownership question for
+  a later package, not fixed in B1 and not suppressed.
 
 ### 35.7 Exact next recommended development step
 
@@ -4061,7 +4083,9 @@ enabling `quality` as a required check only after that review; do not change bra
 from this session. B2 — command-session refactoring, `finishLocal`,
 `reconstructPlanarRimHole`, `canonicalizeCylindricalCarriers`, `moveFeature`,
 `MainWindow`/`CadViewport` — starts only once B1 is merged. Two items remain before B1
-acceptance can be called complete: the reference-container sanitizer suite on a host with
-≥ 8 GB free (B1-F010), and a CI pass of the changed-file gates over a real changed
-`src/`/`tests/` file, which PR #94 cannot supply because it changes none - the gates were
-instead demonstrated locally over `src/CadViewport.cpp` and `src/MoveFace.cpp`.
+acceptance can be called complete: a local reference-container sanitizer run on a host with
+≥ 8 GB free (B1-F010, already green in CI run `47638600746`), and a CI pass of the changed-file
+gates over a real changed `src/`/`tests/` file, which PR #94 cannot supply because it changes
+none - the gates were instead demonstrated locally over `src/CadViewport.cpp` and
+`src/MoveFace.cpp`. The B1-F020 fixture correction must land and both the `Build` and `quality`
+workflows must be green on that head before the review starts.

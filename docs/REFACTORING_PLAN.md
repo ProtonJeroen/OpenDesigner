@@ -867,7 +867,7 @@ distinct issues**, 0 confirmed OpenDesigner production defects, no suppression i
 B0-F004 is resolved by the `OPENDESIGNER_TEST_TIMEOUT_SCALE` policy (default `1`, `5` for
 sanitizer trees). The measurement engine, its committed baseline and the CI quality job are
 described in `docs/quality-baseline/README.md` and `docs/CODE_QUALITY_BASELINE.md`, and the
-B1 findings register B1-F003 to B1-F019 is in `docs/CODE_QUALITY_AUDIT.md` §11. Eight of
+B1 findings register B1-F003 to B1-F020 is in `docs/CODE_QUALITY_AUDIT.md` §11. Nine of
 those findings change what a later package may assume: **B1-F010** makes the sanitizer
 driver environment-dependent (g++ in the pinned container, Clang on the Fedora host) because
 apt's clang 18.1.3 rejects valid code; **B1-F011** bounds the engine's worker pool after a
@@ -884,7 +884,12 @@ verifying nothing on a run that reported SUCCESS; **B1-F018** makes tidy signatu
 corpus-independent (`file:check` plus a compared message set), so a scoped run cannot
 report a historical finding as new and block a legitimate B2 change; **B1-F019** makes an
 empty analysable corpus and an unbaselined analyzer failure gate failures with exit 2, so
-an empty report is never a clean report. Both B1-F015/F017 shapes are now a workflow-structure
+an empty report is never a clean report; **B1-F020** records that clang-tidy's header
+filter is toolchain-dependent - 23.1.6 prints diagnostics inside headers regardless of
+`HeaderFilterRegex` while 18.1.3 hides them unless the pattern matches the absolute path
+passed, and the project's `'^(src|tests)/'` entry matches nothing, so header findings are
+not comparable across the two supported toolchains and only the B1-F016 version guard
+keeps that asymmetry from blocking CI. Both B1-F015/F017 shapes are now a workflow-structure
 leg in `tools/quality/selftest.py`, so a recurrence fails locally before it is pushed. Two §13 deliverables
 are **deferred to a follow-up documentation task**: the six
 `docs/architecture/<module>.md` files. The certification index and the per-header context

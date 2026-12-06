@@ -314,7 +314,15 @@ def t_scoped_signature_subset_is_historical() -> tuple:
     # translation units sees 10. The narrowed run must not report the
     # historical signature as new debt.
     root = temp_repo({
+        # HeaderFilterRegex is not optional here, and its value must match the
+        # path clang-tidy prints. tidy.py analyses with absolute paths, so an
+        # anchored '^(src|tests)/' matches nothing. Measured truth table for
+        # this fixture: no entry -> clang-tidy 23.1.6 shows 2 header findings,
+        # 18.1.3 shows 0; anchored '^(src|tests)/' -> 0 on both; '.*' -> 2 on
+        # both. '.*' is therefore the only toolchain-independent choice, and
+        # tidy.py already restricts reported findings to src/ and tests/ itself.
         ".clang-tidy": ("---\nChecks: >-\n  -*,\n  readability-inconsistent-declaration-parameter-name,\n"
+                        "HeaderFilterRegex: '.*'\n"
                         "# tier: M  readability-*\n"),
         "src/Shared.h": "int adjust(int width);\nint adjust(int height);\n",
         "src/One.cpp": '#include "Shared.h"\nint main() { return adjust(1); }\n',
@@ -324,7 +332,10 @@ def t_scoped_signature_subset_is_historical() -> tuple:
     db = corpus.read_compile_db(compile_db(root, ("src/One.cpp", "src/Two.cpp")))
     full = tidy.measure(corpus_obj, db, jobs=1)
     if not full["findings"]:
-        return False, "fixture produced no clang-tidy finding"
+        return False, ("fixture produced no clang-tidy finding: "
+                       f"files_analysed={full['summary']['files_analysed']} "
+                       f"checks_enabled={full['summary']['checks_enabled']} "
+                       f"failures={full['failures'] or 'none'}")
     baseline = write_json(os.path.join(root, "tidy.json"),
                           {"findings": full["findings"], "failures": full["failures"]})
     scoped_db = corpus.read_compile_db(compile_db(root, ("src/One.cpp",)))

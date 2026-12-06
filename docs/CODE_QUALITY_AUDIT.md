@@ -1099,3 +1099,39 @@ gate failure. Two self-test legs cover the shapes: `t_analysis_failure_not_clean
 unbaselined failure gives gate exit 2) and `t_known_failure_stays_visible` (a baselined
 failure is carried and the gate exits 0). The rule recorded for the programme: an empty
 result must never be the same exit code as a clean result.
+
+**B1-F020 - clang-tidy's header filter behaves differently in the two supported toolchains,
+and a self-test fixture depended on the 23.1.6 behaviour (fixture resolved, configuration
+recorded).** Quality run `47645991543` for head `1c9142e` failed with
+`FAIL scoped clang-tidy run is a subset of the baseline: fixture produced no clang-tidy
+finding` and skipped every later step, while the identical suite passed on the Fedora host.
+Reproduced side by side in both supported environments with the same fixture and the same
+invocation shape `tidy.py` uses (absolute file path, `-config-file`, flags after `--`):
+
+| `HeaderFilterRegex` | clang-tidy 23.1.6 (Fedora host) | clang-tidy 18.1.3 (reference container and CI) |
+|---|---|---|
+| absent | 2 header findings | 0 |
+| `'^(src\|tests)/'` | 0 | 0 |
+| `'.*'` | 2 | 2 |
+
+Two consequences follow from that table. (1) The fixture asserted a subset property over
+findings inside a shared header; clang-tidy 23.1.6 prints those anyway, 18.1.3 hides them
+unless the filter matches, so the fixture produced zero findings and the leg could not
+test anything. Fixed by giving the fixture `HeaderFilterRegex: '.*'`, the only value in
+the table that is toolchain-independent; attribution is unchanged because `tidy.py`
+discards any finding whose path is not under `src/` or `tests/` after parsing. The leg's
+failure message now carries `files_analysed`, `checks_enabled` and the run's failures, so
+an analyzer-version difference is diagnosable instead of a bare "no finding". The leg
+passes in both environments with the same evidence: `full=2 scoped=1 gate=0`. (2) The
+project's own `.clang-tidy` sets `HeaderFilterRegex: '^(src|tests)/'`, and `tidy.py`
+passes absolute paths, so that pattern matches nothing: the header findings in
+`docs/quality-baseline/tidy.json` (12 at `src/CadViewport.h`) exist only because 23.1.6
+prints definition-versus-declaration diagnostics in headers regardless of the filter, and
+the same corpus under 18.1.3 yields no header findings at all. What stops that asymmetry
+from producing false mandatory findings in CI is the version guard from B1-F016: the
+container run records `clang++: baseline=Clang 23.1.6 current=Clang 18.1.3` and reports
+cross-version findings as version-sensitive rather than blocking. Not changed in B1,
+because making header findings comparable across toolchains means regenerating the
+committed baseline; the recommendation for a later package is a pattern that matches the
+paths actually passed, for example `'/(src|tests)/'`, with a baseline regenerated in both
+toolchains.

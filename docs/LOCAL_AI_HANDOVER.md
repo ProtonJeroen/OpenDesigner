@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-06 | **Baseline:** `origin/develop` `b9790da` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`, **PR #93 — package B0 — merged** as `b9790da94b6cfab0af6256fa7fc64005226bb43a` (committer date `2026-12-05T19:07:13+01:00`); local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b1-quality-controls` @ `c9c312e` plus this session's B1-F018 / B1-F019 commit (implementation package **B0 — Reliable Validation Environment — delivered as PR #93 and merged by the maintainer**; **B1 — Permanent Incremental Code Quality Controls — implemented, validated and delivered as PR #94, open and unmerged**; **B2–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-06 | **Baseline:** `origin/develop` `b9790da` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`, **PR #93 — package B0 — merged** as `b9790da94b6cfab0af6256fa7fc64005226bb43a` (committer date `2026-12-05T19:07:13+01:00`); local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b1-quality-controls` @ `1c9142e` plus this session's B1-F020 self-test fix commit (PR #94 head after the scoped clang-tidy fixture correction) (implementation package **B0 — Reliable Validation Environment — delivered as PR #93 and merged by the maintainer**; **B1 — Permanent Incremental Code Quality Controls — implemented, validated and delivered as PR #94, open and unmerged**; **B2–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -538,33 +538,57 @@ log classification (**1,292 occurrences → 80 signatures → 48 issues**, LeakS
 reports / 1,235,558 bytes, UBSan 186 reports / 2 signatures at
 `NCollection_TListNode.hxx:52:6` inside `BRepMesh_DataStructureOfDelaun::cleanLink`,
 AddressSanitizer 0, no suppression file, no confirmed OpenDesigner defect); the quality
-engine at `--workers 2` (**162.1 s**), `check --changed-from origin/develop` (**92.3 s,
+engine at `--workers 2` (**162.1 s**, and a dedicated serial-versus-parallel proof on the
+final tree: `--workers 1` **330.65 s** versus `--workers 2` **137.02 s**, both exit 0, with
+the two whole JSON documents equal apart from `generated_utc`, `tool_versions`,
+`duration_seconds` and `elapsed_seconds`), `check --changed-from origin/develop` (**92.3 s,
 0 mandatory / 0 informational findings**, re-run in 37.8 s after the B1-F013 fix) and
-`selftest` (**31/31 legs**, 62.25 s on the final tree; the 24-leg run took 67.2 s). The
+`selftest` (**31/31 legs**, 60.88 s then 62.26 s on two runs of the fixed tree; the 24-leg run
+took 67.2 s), plus
+the same suite inside the pinned reference container (**31/31 legs**, 1.04 s). The
 clang-tidy baseline was regenerated after the B1-F018 identity change (**847.36 s**, 148
 files, 9,498 findings, 1,367 signatures, tiers I 8,292 / M 1,206, one unanalysable file),
 and the two changed-file gates were then demonstrated over `src/CadViewport.cpp` and
 `src/MoveFace.cpp`: both exit 0 with **0 mandatory, 0 new findings** (warnings 7.11 s,
 clang-tidy 42.91 s), where the tidy gate had reported one false new finding before the
 fix. **Not
-executed:** the reference-container sanitizer suite (configured cleanly with 159 multiplied
+executed locally:** the reference-container sanitizer suite (configured cleanly with 159 multiplied
 `TIMEOUT` budgets, then OOM-killed at `[332/516]` on `tests/MoveFaceTest.cpp` — the
 pipeline's exit 0 came from `tee`, not from the build), the Fedora GCC sanitizer route
 (still unsupported by design), Windows and macOS, and any physical KDE/Wayland acceptance
-of the quality tooling. The multiprocessing incident itself is third-party-confirmed by
+of the quality tooling. The same pinned dependency set did run the complete sanitizer suite
+in CI (run `47638600746`, 186/186 legs, 2,541.65 s), so the remaining gap is host memory
+rather than the route itself. The multiprocessing incident itself is third-party-confirmed by
 the maintainer's report of `/tmp/split-fn.out` (1.5 GB) and the `forkserver` bootstrapping
 `RuntimeError`; the permanent engine's guard was then demonstrated by the self-test leg
 `worker_pool_refuses_unguarded_caller` (60.2 s cap, 70 bytes of output, refused twice,
 measured once).
 
-**GitHub Actions for the B1 branch (2026-12-06, read from `gh run list` / `gh run view`).**
+**GitHub Actions for the B1 branch (2026-12-06, read from `gh run list` / `gh run view`
+and the downloaded logs).**
 Three workflows run on every push to the PR branch. Run `47638371282` (`Build`, the
 unchanged `linux` workflow) **completed with success in 31 m 22 s** (10:25:30Z → 10:56:52Z).
 Run `47638371289` (`quality`) **completed with success in 21 m 14 s**: audit-tree build
 658 s, measurement 283 s, the `check` gate 285 s, self-tests 4 s, and the three changed-file
 gates 0 s because PR #94 changes no `src/` or `tests/` file — so the gates are demonstrated
 locally, not in CI, and that gap is listed in `docs/LOCAL_AI_PROGRESS.md` 35.7. Run
-`47638600746` (`sanitizer`) was **still in progress** when this snapshot was written: steps
-1-9 success, including `Install Open CASCADE 7.9.3` at 38 m 43 s, step 10 `Build` running,
-job `timeout-minutes: 240`, `OPENDESIGNER_TEST_TIMEOUT_SCALE: '5'`. Its conclusion must be
-read from `gh run view 47638600746` before any sanitizer-CI claim is made.
+`47638600746` (`sanitizer`) **completed with success in 1 h 58 m 19 s** (10:28:14Z →
+12:26:33Z): `-fsanitize=address,undefined`, `OPENDESIGNER_TEST_TIMEOUT_SCALE: 5`, the
+registered suite at **100% tests passed, 0 tests failed out of 186** with `Total Test time
+(real) = 2541.65 sec`, and the four previously timed cylindrical legs passing at 94 / 132 /
+60 / 104 s. Its own classification step reported **2,266 report occurrences, 13 unique
+stacks, 10 distinct issues** (LeakSanitizer 555 / 5 signatures / 2 clusters / 1,151,608 B,
+UBSan 1,711 / 8 signatures). One LeakSanitizer cluster carries an application frame:
+`CommandPanelPositioner::eventFilter(QObject*, QEvent*) src/CommandPanelPositioner.cpp:273`
+(x260, 2,080 B, 130 tests) — a candidate for a later corrective package, not fixed in B1.
+The CI UBSan clusters show `<no application frame>` where the Fedora host run attributed
+them to `NCollection_TListNode.hxx:52:6`, which is consistent with the CI OCCT build
+carrying no debug information; that correspondence is an observation, not a verified
+mapping, and it means the sanitizer classification is environment-specific.
+The next push (head `1c9142e`) produced Build run `47645991546` **success** and quality
+run `47645991543` **failure**: 30 of 31 self-test legs passed and the sole failure was
+`FAIL scoped clang-tidy run is a subset of the baseline: fixture produced no clang-tidy
+finding`, after which the remaining quality steps were skipped. The cause is **B1-F020**
+(header-findings depend on `HeaderFilterRegex` and clang-tidy 18.1.3 hides them), and the
+fixture in `tools/quality/selftest.py` now sets `HeaderFilterRegex: '.*'` with the measured
+truth table in a comment; the leg passes in both supported environments.

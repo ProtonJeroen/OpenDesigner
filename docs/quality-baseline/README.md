@@ -161,6 +161,16 @@ counts stay mandatory because they do not depend on the analyzer version.
 `selftest` leg `toolchain mismatch downgrades cross-version findings` proves
 both directions of that rule.
 
+One asymmetry is not covered by the version guard and is recorded as B1-F020:
+clang-tidy 23.1.6 prints diagnostics that live inside headers regardless of
+`HeaderFilterRegex`, while 18.1.3 hides them unless the pattern matches the path
+passed. `tidy.py` passes absolute paths, so the project's
+`HeaderFilterRegex: '^(src|tests)/'` matches nothing and the header rows in
+`tidy.json` (12 at `src/CadViewport.h`) are a 23.1.6-only feature of the baseline.
+A later package that wants header findings comparable across toolchains should
+change the pattern to one that matches the paths actually passed, for example
+`'/(src|tests)/'`, and regenerate the baseline in both environments.
+
 To reproduce the container numbers as a like-for-like baseline, run
 `ci/local-ci.sh quality` and commit the resulting JSON from that environment
 under a separate directory; do not mix the two environments in one baseline.
