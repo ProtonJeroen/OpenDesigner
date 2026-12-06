@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import json
+import multiprocessing
 import os
 import subprocess
 import sys
@@ -359,7 +360,10 @@ def t_worker_entrypoint_guard() -> tuple:
     child re-import it and start another pool. Observed consequence: 9 h 39 min
     of CPU and 1.5 GB of stderr. Two things are proven here: the engine's own
     entry-point check refuses, and an end-to-end unguarded run stays bounded and
-    still measures every file through the serial fallback.
+    still measures every file. On start methods that re-import the entry point
+    (`spawn`, `forkserver`) the pool failure is recorded and the serial fallback
+    is used; on `fork` the pool works, so the assertion on the failure count is
+    start-method aware rather than host-specific.
     """
     root = temp_repo({"src/A.cpp": "int main() { int v = 1; if (v) { return 1; } return 0; }\n"})
     db_path = compile_db(root, ("src/A.cpp",))
@@ -391,14 +395,24 @@ def t_worker_entrypoint_guard() -> tuple:
     output = proc.stdout + proc.stderr
     measured = [line for line in proc.stdout.splitlines()
                 if line.startswith("measured __main__")]
+    failures = int(measured[0].split()[3]) if measured else -1
+    # The worker-failure count is start-method dependent, and that difference is
+    # expected rather than a defect: `fork` does not re-import `__main__` in the
+    # child, so an unguarded pool succeeds there and records no failure, while
+    # `spawn` and `forkserver` re-import it, the engine's entry-point check
+    # kills the worker and the parent records the failure before falling back
+    # to serial measurement. The boundedness assertions hold on every method.
+    start_method = multiprocessing.get_start_method()
+    expected_failures = 1 if start_method in ("spawn", "forkserver") else 0
     ok = ("guard_refused=True True" in proc.stdout
           and len(measured) == 1
           and measured[0].split()[2] == "1"
-          and int(measured[0].split()[3]) >= 1
+          and failures >= expected_failures
           and elapsed < 120.0
           and len(output) < 262144)
-    return ok, (f"seconds={elapsed:.1f} output_bytes={len(output)} "
-                f"stdout={proc.stdout.splitlines()[-3:]!r}")
+    return ok, (f"start_method={start_method} worker_failures={failures} "
+                f"expected_min={expected_failures} seconds={elapsed:.1f} "
+                f"output_bytes={len(output)}")
 
 
 def t_parallel_matches_serial() -> tuple:

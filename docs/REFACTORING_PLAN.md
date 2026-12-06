@@ -867,7 +867,7 @@ distinct issues**, 0 confirmed OpenDesigner production defects, no suppression i
 B0-F004 is resolved by the `OPENDESIGNER_TEST_TIMEOUT_SCALE` policy (default `1`, `5` for
 sanitizer trees). The measurement engine, its committed baseline and the CI quality job are
 described in `docs/quality-baseline/README.md` and `docs/CODE_QUALITY_BASELINE.md`, and the
-B1 findings register B1-F003 to B1-F015 is in `docs/CODE_QUALITY_AUDIT.md` §11. Five of
+B1 findings register B1-F003 to B1-F016 is in `docs/CODE_QUALITY_AUDIT.md` §11. Five of
 those findings change what a later package may assume: **B1-F010** makes the sanitizer
 driver environment-dependent (g++ in the pinned container, Clang on the Fedora host) because
 apt's clang 18.1.3 rejects valid code; **B1-F011** bounds the engine's worker pool after a

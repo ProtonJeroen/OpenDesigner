@@ -992,3 +992,19 @@ self-tests cover the Python engine only. The confirming CI run is recorded in
 `docs/LOCAL_AI_HANDOVER.md` section 13 once it completes. A workflow-schema validation
 leg for `tools/quality/selftest.py` is the recommended follow-up so this class of
 failure cannot recur silently.
+
+**B1-F016 - a self-test leg encoded host-specific multiprocessing behaviour (resolved).**
+The B1-F011 leg asserted that an unguarded worker-spawning script records at least one
+worker failure. That holds on the Fedora host, where Python 3.15 defaults to `forkserver`
+and the child re-imports the entry point, but not on the reference CI image, where Python
+3.12 defaults to `fork`, the child does not re-import it and the pool simply works: the
+CI run `47633249129` reported `measured __main__ 1 0` and the leg failed with
+`23 passed, 1 failed`. The engine behaved correctly on both platforms; the assertion was
+the defect. The leg is now start-method aware (`expected_min=1` for `spawn`/`forkserver`,
+`0` for `fork`) and prints `start_method`, `worker_failures` and `expected_min` so the
+platform difference is visible in the report rather than hidden. Re-measured on the host:
+24 legs, 24 passed, 0 failed, 67.7 s wall clock, with the leg itself taking 60.1 s because
+the engine probes and then retries one bounded pool before falling back to serial
+measurement. The lesson recorded for the quality programme: a self-test that encodes a
+platform default is a portability trap, and CI is the only place that class of trap is
+caught.
