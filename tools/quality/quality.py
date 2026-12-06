@@ -76,6 +76,7 @@ def measure(root: str, compile_db: str, workers: int, worker_timeout: float = 60
         "header_footprint": foot["summary"],
         "measurement_failures": measured["failures"],
         "worker_failures": measured["worker_failures"],
+        "unmeasured_files": measured["unmeasured_files"],
         "detail": {
             "functions_over_threshold": metrics.over_threshold(measured["functions"]),
             "per_file": metrics.per_file(measured["functions"]),
@@ -116,6 +117,11 @@ def print_summary(report: dict) -> None:
         print(f"  MEASUREMENT FAILURES: {len(report['measurement_failures'])}")
         for failure in report["measurement_failures"][:10]:
             print(f"    {failure}")
+    if report.get("unmeasured_files"):
+        print(f"  UNMEASURED FILES: {len(report['unmeasured_files'])} corpus files "
+              "produced no function or class record")
+        for relative in report["unmeasured_files"][:10]:
+            print(f"    {relative}")
 
 
 def changed_files(root: str, revision: str) -> set:
@@ -149,7 +155,7 @@ def main(argv: list) -> int:
 
     if args.command == "selftest":
         import selftest
-        return selftest.run()
+        return selftest.run(args.out or "")
 
     if args.command == "sanitize":
         if not args.log:
@@ -243,6 +249,10 @@ def main(argv: list) -> int:
             print(f"    {row['file']}:{row['start_line']} {row['qualified'][:64]} "
                   f"lines={row['physical_lines']} ccn={row['cyclomatic']} "
                   f"nesting={row['nesting']} params={row['params']}")
+        if measured["unmeasured_files"]:
+            print(f"  UNMEASURED: {len(measured['unmeasured_files'])} files produced no records")
+            for relative in measured["unmeasured_files"][:10]:
+                print(f"    {relative}")
         if measured["failures"]:
             print(f"  MEASUREMENT FAILURES: {len(measured['failures'])}", file=sys.stderr)
             return 2
