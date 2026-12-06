@@ -221,6 +221,27 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 
 ## 12. Immediate next investigation
 
+**As of 2026-12-06 package B1 — permanent incremental quality controls — is delivered and
+under review** on `impl/v0.5.7-b1-quality-controls` (baseline `b9790da`, the merge of PR #93).
+The permanent engine is `tools/quality/` (`quality.py measure|check|selftest`, libclang
+`metrics.py`, `architecture.py`, `warnings.py`, `tidy.py`, `format.py`, `sanitizer.py`), with
+the versioned reference baseline in `docs/quality-baseline/` (`metrics.json`,
+`warnings.json`, `tidy.json`, `sanitizer.json`, `SUMMARY.md`) and `.clang-tidy` at the repo
+root. Commands, tiers and policies live in `docs/CODE_QUALITY_BASELINE.md` §10 — do not
+restate them here. What a fresh session must know first: the engine refuses to run on a
+worker pool unless the caller is a `__main__` with the `if __name__ == "__main__":` guard
+(**B1-F011**, the 9 h 39 min / 1.5 GB orphan incident), worker stderr goes to a bounded
+temporary log with a serial fallback and a `worker_failures` key (**B1-F012**, address-bearing
+function identities — the committed baseline's 113 function identities are address-free and
+are **not** string-comparable to A3's), the container sanitizer route now uses the pinned
+Ubuntu **g++** driver because that image has no Clang sanitizer runtime (**B1-F010**), and
+the container sanitizer **suite was not executed** — it OOM-killed at `[332/516]` on
+`tests/MoveFaceTest.cpp`, so the authoritative sanitizer evidence remains the Fedora host
+Clang run (**187/188 legs**, sole failure `command-panel-cross-screen`, gated out of CI for
+Qt ≥ 6.11). Quality-tool self-tests: **24/24**. Container cleanup tests: **8/8**. B2 is
+not authorised until the maintainer reviews and merges the B1 pull request. The two
+paragraphs below are the pre-B1 state, kept for history.
+
 **As of 2026-12-05 package B0 is delivered and accepted for delivery** on
 `impl/v0.5.7-b0-validation-environment` (`ci/validation.sh`, the `ci/local-ci.sh` PID-1 fix,
 the D9 documentation corrections, and the B0 records in `docs/CODE_QUALITY_AUDIT.md` §11 /
@@ -502,3 +523,30 @@ success — 186/186 PASS, 0 FAIL, `Total Test time (real) = 1718.26 s`**, zero `
 or `***Failed` lines in the 300,280-byte job log, `command-panel-positioning` at 1.41 s
 and `command-panel-positioning-hidpi` at 1.52 s, kernel line
 `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3`.
+
+**B1 provenance (2026-12-06).** Executed in this session family and read from the recorded
+logs: the native full suite `ci/validation.sh native` (**188/188 PASS**, ctest 1,195.68 s);
+the container full suite `bash ci/local-ci.sh test` (**186/186 PASS**, ctest 838.55 s) with
+the container quality stage at exit 0; the container clang-tidy run (**148 files, 3,559
+findings, 759 unique signatures, M 902 / I 2,647 / unclassified 10, 23 files with parse
+errors**) and clang-format scan (**216 files, 53,415 corpus lines, 215 deviating files,
+37,144 deviating lines**); the container cleanup tests `bash ci/test-container-cleanup.sh`
+(**8/8**); the Fedora host Clang sanitizer suite `ci/validation.sh sanitizer` (**187/188
+legs passed**, 2,887.52 s) with the four previously timed cylindrical legs passing at 202.05
+/ 202.05 / 202.05 / 202.06 s against budgets of 600 / 600 / 600 / 300 s; the full sanitizer
+log classification (**1,292 occurrences → 80 signatures → 48 issues**, LeakSanitizer 1,106
+reports / 1,235,558 bytes, UBSan 186 reports / 2 signatures at
+`NCollection_TListNode.hxx:52:6` inside `BRepMesh_DataStructureOfDelaun::cleanLink`,
+AddressSanitizer 0, no suppression file, no confirmed OpenDesigner defect); the quality
+engine at `--workers 2` (**162.1 s**), `check --changed-from origin/develop` (**92.3 s,
+0 mandatory / 0 informational findings**, re-run in 37.8 s after the B1-F013 fix) and
+`selftest` (**24/24**, 67.2 s). **Not
+executed:** the reference-container sanitizer suite (configured cleanly with 159 multiplied
+`TIMEOUT` budgets, then OOM-killed at `[332/516]` on `tests/MoveFaceTest.cpp` — the
+pipeline's exit 0 came from `tee`, not from the build), the Fedora GCC sanitizer route
+(still unsupported by design), Windows and macOS, and any physical KDE/Wayland acceptance
+of the quality tooling. The multiprocessing incident itself is third-party-confirmed by
+the maintainer's report of `/tmp/split-fn.out` (1.5 GB) and the `forkserver` bootstrapping
+`RuntimeError`; the permanent engine's guard was then demonstrated by the self-test leg
+`worker_pool_refuses_unguarded_caller` (60.2 s cap, 70 bytes of output, refused twice,
+measured once).

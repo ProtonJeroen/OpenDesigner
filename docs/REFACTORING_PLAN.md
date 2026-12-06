@@ -857,12 +857,31 @@ PR #93 @ `084f45a`): A3-F007 root-caused and reclassified, A1-S1 reclassified wi
 sanitizer routes, `ci/validation.sh` committed, the D9 corrections landed, the full suites green
 in the native and reference-container environments, GitHub Actions green on the PR head, and the
 maintainer's physical round on the Fedora KDE/Wayland desktop **10/10 PASS** closing B0-F005.
-See §5.5 and `docs/CODE_QUALITY_AUDIT.md` §11. **B1–B10 remain unstarted.** PR #93 is not
-merged, and B1 must first take in the B0 carry-forward items: container termination and
-cleanup (B0-F002), deduplication and classification of the 93 UBSan report pairs and 140
-LeakSanitizer reports (B0-F003 — not 233 unique defects), the four sanitizer `TIMEOUT`
-overruns (B0-F004), the unrepaired Fedora GCC sanitizer link, and an authoritative
-reference-container sanitizer run.
+See §5.5 and `docs/CODE_QUALITY_AUDIT.md` §11. **PR #93 has since been merged by the maintainer.**
+
+**B1 is in progress** on branch `impl/v0.5.7-b1-quality-controls` and has taken in the
+carry-forward items: B0-F002 is resolved by task-owned container identity plus bounded
+`EXIT`/`INT`/`TERM` cleanup (`ci/container-ownership.sh`, `bash ci/test-container-cleanup.sh`
+**8/8**); B0-F003 is resolved at signature level (**1,292 occurrences → 80 unique stacks → 48
+distinct issues**, 0 confirmed OpenDesigner production defects, no suppression introduced);
+B0-F004 is resolved by the `OPENDESIGNER_TEST_TIMEOUT_SCALE` policy (default `1`, `5` for
+sanitizer trees). The measurement engine, its committed baseline and the CI quality job are
+described in `docs/quality-baseline/README.md` and `docs/CODE_QUALITY_BASELINE.md`, and the
+B1 findings register B1-F003 to B1-F014 is in `docs/CODE_QUALITY_AUDIT.md` §11. Four of
+those findings change what a later package may assume: **B1-F010** makes the sanitizer
+driver environment-dependent (g++ in the pinned container, Clang on the Fedora host) because
+apt's clang 18.1.3 rejects valid code; **B1-F011** bounds the engine's worker pool after a
+temporary script without a `__main__` guard ran 9 h 39 min under Python 3.15's `forkserver`
+default; **B1-F012** makes function identities address-free, so the committed identities are
+stable from B1 onwards and are not comparable to A3 identity strings; **B1-F013** keeps the
+per-pool worker stderr log removed on every exit path, so a quality run leaves no temporary
+file behind. Two §13 deliverables
+are **deferred to a follow-up documentation task**: the six
+`docs/architecture/<module>.md` files. The certification index and the per-header context
+footprint from the same §13 row are delivered. The **reference-container sanitizer suite
+has not been executed** - the build was killed by host memory pressure at `[332/516]` -
+so the Fedora host Clang run remains the authoritative sanitizer evidence. **B2-B10
+remain unstarted.**
 
 ### 14.2 Dependency graph
 

@@ -97,6 +97,49 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
   `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW`, default `OFF`) are gated
   out of the CI image.
 
+## Permanent quality controls (package B1)
+
+`tools/quality/` is the reproducible measurement engine and `docs/quality-baseline/` holds
+the committed baseline it gates against. `docs/quality-baseline/README.md` carries the full
+policy (enabled checks, exclusions, regeneration commands); these are the day-to-day commands.
+
+```bash
+# one module or file, compact output sized for the ~32K local-model context budget
+python3 tools/quality/quality.py module src/BRepReconstruction
+python3 tools/quality/quality.py warnings --only src/FilletGeometry.cpp
+python3 tools/quality/quality.py tidy     --only src/FilletGeometry.cpp
+python3 tools/quality/quality.py format   --only src/FilletGeometry.cpp
+
+# architecture: include cycles, kernel-to-UI edges, changed tolerance/certification paths
+python3 tools/quality/quality.py check --changed-from origin/develop
+
+# full measurement against the committed baseline, and the engine's own self-tests
+python3 tools/quality/quality.py check --compile-db build/compile_commands.json
+python3 tools/quality/quality.py selftest
+
+# whole-environment routes
+ci/validation.sh quality      # native Fedora host
+ci/local-ci.sh quality        # pinned OCCT 7.9.3 reference container
+ci/local-ci.sh sanitizer      # sanitizer suite + log classification (g++ driver in the container, B1-F010)
+ci/local-ci.sh cleanup        # stop only the containers this task owns
+```
+
+- The compile database comes from a configure with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`;
+  `ci/validation.sh native` and `ci/local-ci.sh test` produce one.
+- Gate exit codes: `0` clean, `1` new mandatory finding, `2` measurement failure. A failed
+  analyzer never reports success, and a missing tool prints an actionable error.
+- Tier M (correctness) findings block new code; tier I is informational; disabled checks
+  and their justification are listed in `docs/quality-baseline/README.md`.
+- Baseline JSONs are regenerated with the commands in that README, never hand-edited.
+  Historical findings stay in the baseline so unchanged code is not blocked.
+- The measurement engine's worker pool is bounded: `--workers N` with
+  `--worker-timeout` (default 600 s). A pool that fails is reported under
+  `worker_failures` and the remaining files are measured serially, so a broken
+  pool degrades to a slower run rather than hanging or looping.
+- Formatting is advisory: format the region you changed, never the whole repository.
+- Sanitizer runs use `OPENDESIGNER_TEST_TIMEOUT_SCALE=5` (measured 4.55x overhead);
+  normal native and CI budgets stay at their registered values.
+
 ## Reporting
 Every report states: branch and SHA; exact build and test commands with PASS/FAIL counts;
 tests intentionally not run; changed files; remaining manual (GUI, Fedora KDE/Wayland, HiDPI)

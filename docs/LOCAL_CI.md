@@ -31,6 +31,16 @@ ci/local-ci.sh image
 # configure + build + full registered CTest suite inside the container
 ci/local-ci.sh test
 
+# package B1 quality engine inside the reference environment
+ci/local-ci.sh quality
+
+# sanitizer build + full registered suite + log classification
+# (driver: g++ in the reference image, clang++ on the Fedora host - see B1-F010)
+ci/local-ci.sh sanitizer
+
+# stop only the containers this task owns (B0-F002)
+ci/local-ci.sh cleanup
+
 # both, or an interactive shell in the reference environment
 ci/local-ci.sh all
 ci/local-ci.sh shell
@@ -54,6 +64,16 @@ Overrides (all optional): `OPENDESIGNER_CI_IMAGE`, `OPENDESIGNER_CI_STAGE`,
   build is offline; otherwise `ci/occt-dependency.sh` downloads it with retries.
 - Nothing generated is committed: images, build trees and the archive cache live
   under `/tmp`.
+- **Task-owned containers (B0-F002).** Every container this runner starts is
+  named from a run identity (`OPENDESIGNER_CI_RUN_ID`, default `pid-$$`) and its
+  id is captured in a cidfile. `ci/container-ownership.sh` stops exactly that
+  identity on normal exit, on `TERM`/`INT` and after a bounded timeout, then
+  verifies no task-owned container is still running. Unrelated containers,
+  images, host processes and live X11 lock files are never touched, which is
+  why `timeout N podman run` alone was not sufficient: killing the Podman client
+  leaves the container (and its Xvfb) running. `ci/test-container-cleanup.sh`
+  exercises normal completion, command failure, timeout, interrupt and two
+  concurrent sessions against `ubuntu:24.04` without building OpenDesigner.
 
 ## Native Fedora reference environment
 
@@ -117,10 +137,48 @@ the same binary against the live KDE/XWayland session fails 2 of 2 at
 Qt reports the window as never exposed. Plain `xvfb-run` without `-a` always takes
 `:99`, so a stale server on that number silently changes what the test attaches to.
 
-Sanitizers use Clang: `-fsanitize=address` under the host GCC 16.2.1 fails at link time
-with `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`. No host package is installed and
-no system library is symlinked; the reference container remains the authoritative CI
-sanitizer environment.
+Sanitizers use Clang: `-fsanitize=address` under the host GCC 16.2.1 fails at link
+time with `ld.bfd: cannot find /usr/lib64/libasan.so.8.0.0`. No host package is
+installed and no system library is symlinked; the reference container is the
+authoritative CI sanitizer environment and carries `clang`, `clang-tidy`,
+`clang-format` and `python3-clang` in a layer added **after** the pinned-kernel
+layer, so installing the analyzer toolchain never forces a 20-minute OCCT rebuild.
+
+**Sanitizer driver per environment (B1-F010).** The driver is selectable:
+`ci/local-ci.sh` uses `OPENDESIGNER_CI_SANITIZER_CC` (default `g++`) and
+`.github/workflows/sanitizer.yml` configures `-DCMAKE_CXX_COMPILER=g++`, because
+apt on `ubuntu-24.04` ships only clang 18.1.3 and that compiler rejects valid
+code in this project (`std::optional` of a nested class with a default member
+initializer; the 12-line reproducer is in `docs/CODE_QUALITY_AUDIT.md`). The
+Fedora host route `ci/validation.sh sanitizer` keeps Clang, which compiles this
+project cleanly, and is the authoritative sanitizer evidence so far. `sanitizer_versions()`
+prints the selected driver plus the `libasan.so` and `libubsan.so` paths, because
+a report signature is only comparable within one toolchain.
+
+### Sanitizer timeout budget (B0-F004)
+
+The instrumented legs measured **4.55x** the native duration, which pushed
+`cylindrical-move-geometry`, `cylindrical-open-notch-geometry`,
+`cylindrical-independent-features` and `cylindrical-move-face-boundary` past their
+registered budgets. `CMakeLists.txt` therefore declares a cache variable
+`OPENDESIGNER_TEST_TIMEOUT_SCALE` (default `1`, rejected unless it matches
+`^[1-9][0-9]*$`) that multiplies every registered `TIMEOUT` property — 161 of
+them. `ci/validation.sh` and `ci/local-ci.sh` configure the sanitizer tree with
+`=5`. `ctest --timeout` does **not** override a per-test `TIMEOUT`, so the
+multiplier has to be applied at configure time. No test was skipped, no assertion
+weakened and no `add_test(` added: the registered test-name counts are unchanged.
+
+### Sanitizer findings (B0-F003)
+
+The console summary is not enough: sanitizer diagnostics from tests that still
+pass only appear in `build-san/Testing/Temporary/LastTest.log`.
+`python3 tools/quality/quality.py sanitize --log <that file>` classifies the
+complete log into occurrences, unique stack signatures and distinct issues.
+The measured B1 run and the classification of every cluster are recorded in
+`docs/quality-baseline/README.md` and `docs/quality-baseline/sanitizer.json`.
+No suppressions are used, and only OpenDesigner translation units are
+instrumented — OCCT and Qt are uninstrumented libraries, so this route cannot
+claim dependency-level sanitizer coverage.
 
 ## Minimum dependency enforcement
 

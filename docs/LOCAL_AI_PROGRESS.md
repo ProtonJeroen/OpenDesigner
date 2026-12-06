@@ -3892,3 +3892,148 @@ production-code change.
   sanitizer claims must eventually rest on it.
 - No indiscriminate sanitizer suppression was added, and full sanitizer acceptance is not
   claimed.
+
+## 35. Code Quality & Architecture Improvement — Package B1 (2026-12-06, implemented and validated; delivered as an open pull request)
+
+**Snapshot:** 2026-12-06 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:**
+`impl/v0.5.7-b1-quality-controls` @ baseline `b9790da` (`origin/develop` tip, the merge of
+PR #93) | **Audience:** Mistral Vibe | **Verified by execution in this session family:**
+sections 35.5. Re-run the commands there before acting on any claim.
+
+### 35.1 Git and working-tree status (verified)
+
+| Item | Value |
+| --- | --- |
+| Branch | `impl/v0.5.7-b1-quality-controls`, created from `origin/develop` @ `b9790da` after `git fetch origin` confirmed PR #93 merged |
+| Commits at the time of writing | `1a7f21e` measurement engine + baselines + `.clang-tidy`; `5c5eb7a` container ownership and cleanup; `64889d5` reference-container sanitizer route + timeout policy; `0c16eaf` quality CI workflow; `0bcd1d9` sanitizer workflow toolchain fix. This section and the B1 documentation records are the next commit |
+| Working tree at the time of writing | `M docs/CODE_QUALITY_AUDIT.md`, `docs/CODE_QUALITY_BASELINE.md`, `docs/CODING_STANDARDS.md`, `docs/FAST_DIRECT_MODELING_CERTIFICATION.md`, `docs/LOCAL_CI.md`, `docs/LOCAL_AI_HANDOVER.md`, `docs/LOCAL_AI_PROGRESS.md`, `docs/REFACTORING_PLAN.md`, `docs/ROADMAP.md`, `AGENTS.md`, `CLAUDE.md`, `docs/quality-baseline/metrics.json`, `tools/quality/metrics.py`, `tools/quality/quality.py`, `tools/quality/selftest.py` |
+| Protected state | `stash@{0}` intact, backup branches intact, no private `*.odc` file touched or staged, `tools/quality/__pycache__/` gitignored and never staged, no `git add -A` used anywhere in this session |
+| Push / PR | Not pushed at the time of writing; the push and the pull request against `develop` are the delivery step of this section. No merge, no force-push, no branch-protection change |
+
+### 35.2 Task objective and completion status
+
+| Objective | Status |
+| --- | --- |
+| Reproducible measurement engine under `tools/quality/` with JSON + human summary, stable identities, deterministic ordering, recorded tool versions | **Complete, verified** — `measure` at `--workers 2` in 162.1 s, exit 0 |
+| Versioned reference baseline under `docs/quality-baseline/` | **Complete, verified** — `metrics.json`, `warnings.json`, `tidy.json`, `sanitizer.json`, `SUMMARY.md` committed; no analyzer dumps or absolute paths |
+| Incremental compiler-warning controls with a maintained baseline and no blanket `-Werror` | **Complete, verified** — `warnings.py` + `docs/quality-baseline/warnings.json`; `check --changed-from origin/develop` reported 0 new findings |
+| clang-tidy tiers M / I / D with `.clang-tidy` and a maintained baseline | **Complete, verified** — container run 148 files, 3,559 findings, 759 unique signatures, M 902 / I 2,647 / unclassified 10 |
+| Incremental formatting policy, no repository-wide reformat | **Complete, verified as a scan** — 216 files, 53,415 corpus lines, 215 deviating files, 37,144 deviating lines; zero formatting-only changes to production files |
+| Architecture protection: cycles, layer boundaries, protected geometry paths | **Complete, verified** — 0 cycles over 216 nodes / 516 edges; L1-L5 boundary counts; protected-path counts recorded |
+| B0-F002 container termination and cleanup | **Complete, verified** — `ci/test-container-cleanup.sh` 8/8 |
+| B0-F003 sanitizer baseline, deduplicated and classified | **Complete, verified** — 1,292 occurrences → 80 signatures → 48 issues from `build-san/Testing/Temporary/LastTest.log` |
+| B0-F004 sanitizer timeout policy | **Complete, verified on the Fedora host** — the four cylindrical legs pass at ~202 s against 600/600/600/300 s budgets |
+| Authoritative reference-container sanitizer environment | **Partially complete** — configuration and toolchain probe verified; the suite itself was **not executed** (see 35.6) |
+| Permanent CI quality job | **Complete, pushed** — `.github/workflows/quality.yml`; the normal `linux` workflow untouched |
+| Quality-tool self-tests | **Complete, verified** — 24 legs, 24 passed, 0 failed |
+| Multiprocessing reliability recovery (the maintainer's confirmed incident) | **Complete, verified** — see 35.3 |
+| B2 or any production refactoring | **Not started, by instruction** |
+
+### 35.3 Root cause and technical decisions
+
+**The orphaned analysis process (the maintainer's incident).** `/tmp/split-fn-count.py`
+called `metrics.measure_corpus(c, db, workers=2)` at module level with no
+`if __name__ == "__main__":` guard. Under Python 3.15.2 the default start method on Linux
+is `forkserver`, so every worker re-imported the module, re-entered `measure_corpus`, and
+tried to start its own pool before finishing its bootstrapping phase —
+`RuntimeError: An attempt has been made to start a new process before the current process
+has finished its bootstrapping phase` — for 9 h 39 min, growing `/tmp/split-fn.out` to
+1.5 GB and leaking six counting semaphores. The permanent engine was audited and had the
+same class of defect. Decisions: refuse rather than conceal — `_assert_safe_worker_entrypoint()`
+checks `__main__.__spec__ is None` and walks the stack for the `if __name__ == "__main__":`
+frame, and raises with the reproduction recipe; at most two pools are ever alive; a worker
+result is bounded by `--worker-timeout` (default 600 s) and only
+`multiprocessing.pool.TimeoutError`/`OSError`/`EOFError` trigger a retry, so a deterministically
+failing TU falls back to the serial path instead of being replaced indefinitely; worker
+stderr is redirected to `/tmp/od-quality-workers-<pid>-<n>.log`, deleted after measurement,
+and only a 1 KB excerpt is kept; failures are reported under a `worker_failures` key so an
+empty report can never look successful. The global start method was **not** changed.
+
+**Function identities (B1-F012).** The first correction removed address-bearing text
+(`0x7f…`) from signatures, which collapsed 113 functions to `sha1("")[:12]` = `da39a3ee5e6b`.
+The libclang-python bindings expose `Type.spelling` (a property) and no `Type.name`;
+`Type.pretty_printed` is a method needing a policy argument. `_pretty_signature` now takes
+the first non-empty of `spelling`, `name`, or a `pretty_printed` call, and the regenerated
+baseline has 113 unique address-free identities. Identity strings are therefore **not**
+comparable to A3's; compare counts and thresholds instead.
+
+**Worker stderr log cleanup (B1-F013).** The `os.unlink` of the per-pool
+`/tmp/od-quality-workers-<pid>-<n>.log` sat after the retry decision, so the
+non-retryable worker-failure path — the `break` out of the pool loop — skipped it.
+Ten zero-byte files were measured in `/tmp` after self-test runs. The unlink now
+runs in a `finally` around the failure bookkeeping, so it executes on clean
+completion, on the retry path, on the non-retryable break and on an interruption.
+The new self-test leg `worker stderr logs are removed after the run` points
+`tempfile.gettempdir` at a scratch directory and asserts `leftover_logs=0` for both
+a clean pool and a pool that dies with `MemoryError`; a real `check` run afterwards
+also leaves none.
+
+**Sanitizer driver (B1-F010).** The pinned Ubuntu 24.04 image has no Clang sanitizer runtime,
+so `OPENDESIGNER_CI_SANITIZER_CC` defaults to `g++` inside the container while the Fedora
+host keeps Clang (Fedora's GCC `-fsanitize=address` does not link). `sanitizer_versions()`
+prints the driver and the resolved `libasan`/`libubsan` paths.
+
+### 35.4 Files changed and why
+
+- `tools/quality/{quality,metrics,architecture,warnings,tidy,format,sanitizer,selftest}.py`
+  — the engine, the tier policies and the self-tests; `metrics.py`/`quality.py`/`selftest.py`
+  additionally carry the worker-pool guard, the retry and serial-fallback policy, the
+  bounded stderr handling, the `_pretty_signature` fix and the new `identity_stability` leg.
+- `docs/quality-baseline/*` — the committed reference baseline; `metrics.json` regenerated
+  after the identity fix.
+- `.clang-tidy` — the maintained tier configuration at the repo root.
+- `ci/local-ci.sh`, `ci/test-container-cleanup.sh`, `ci/validation.sh`,
+  `.github/workflows/quality.yml`, `.github/workflows/sanitizer.yml` — container ownership
+  and cleanup, the sanitizer route, the timeout policy and the CI jobs.
+- `docs/CODE_QUALITY_AUDIT.md` (the B1-F001…B1-F014 register), `docs/CODE_QUALITY_BASELINE.md`
+  (§10 permanent commands), `docs/CODING_STANDARDS.md`, `docs/FAST_DIRECT_MODELING_CERTIFICATION.md`,
+  `docs/LOCAL_CI.md`, `docs/REFACTORING_PLAN.md`, `docs/ROADMAP.md`, this file and
+  `docs/LOCAL_AI_HANDOVER.md`, `AGENTS.md`, `CLAUDE.md` — the documentation duties of the package.
+
+### 35.5 Commands actually executed, with results (verified)
+
+| Command | Result |
+| --- | --- |
+| `python3 tools/quality/quality.py measure --workers 2 --out docs/quality-baseline/metrics.json` | exit 0, 162.1 s |
+| `python3 tools/quality/quality.py check --changed-from origin/develop` | exit 0, 92.3 s, `0 mandatory, 0 informational findings`, scoped against 31 changed files; re-run after the B1-F013 fix in 37.8 s, same result |
+| `python3 tools/quality/quality.py selftest` | exit 0, 67.2 s, **24 passed, 0 failed** |
+| `bash ci/validation.sh native` | **188/188 PASS**, ctest 1,195.68 s |
+| `bash ci/local-ci.sh test` | **186/186 PASS**, ctest 838.55 s; container quality stage `QUALITY_EXIT=0` |
+| `bash ci/test-container-cleanup.sh` | **8/8 PASS** |
+| `bash ci/validation.sh sanitizer` | 188 legs, **187 passed**, 2,887.52 s; sole failure `command-panel-cross-screen` (Qt ≥ 6.11, gated out of CI) |
+| `python3 tools/quality/sanitizer.py classify …` | 1,292 occurrences → 80 signatures → 48 issues; LeakSanitizer 1,106 / 1,235,558 bytes; UBSan 186 / 2 signatures; AddressSanitizer 0 |
+| `bash ci/local-ci.sh sanitizer` (container) | configured, `159 registered TIMEOUT budgets multiplied by 5`; build OOM-killed at `[332/516]` on `tests/MoveFaceTest.cpp` — **not a pass** |
+| `bash ci/local-ci.sh diagnostics` | `sanitizer driver: g++`, `/usr/lib/gcc/x86_64-linux-gnu/13/libasan.so`, `libclang: cursor-kinds=209`, `OCC_VERSION_COMPLETE "7.9.3"` |
+
+### 35.6 Remaining problems and known limitations
+
+- **B1-F010 (open):** the reference-container sanitizer suite has never completed. The
+  configuration and the g++ driver are verified; the build was killed by the host under memory
+  pressure at `[332/516]`. The pipeline's exit 0 came from `tee`, so exit codes must be read
+  per stage. Re-run on a host with ≥ 8 GB free, sequentially.
+- **B1-F011 / B1-F012 / B1-F013:** recorded as quality-infrastructure reliability findings;
+  the entry-point guard, the address-free identities and the unconditional worker-log
+  cleanup are in place, but any future temporary analysis script must carry its
+  own `__main__` guard and an explicit `timeout`.
+- **B1-F014 (resolved by a one-character repair):** the committed B0 row in
+  `docs/LOCAL_AI_TASK_TIMES.csv` left its `notes` field unterminated, so appending the
+  B1 row made a strict CSV parser merge the two (38 rows, the newest reporting 20
+  fields). The closing quote was added without changing any recorded character, a
+  stated exception to the file's append-only rule; the separate 34-field defect on
+  line 24 remains untouched.
+- Six `docs/architecture/<module>.md` files named by the audit were not delivered in B1.
+- The Fedora GCC sanitizer link failure remains unsupported by design; Windows, macOS and
+  D3 mixed-DPI remain unvalidated.
+- No confirmed OpenDesigner production defect was found in the sanitizer evidence, so no
+  corrective package is proposed; unresolved ownership questions stay listed in
+  `docs/CODE_QUALITY_BASELINE.md` §10.
+
+### 35.7 Exact next recommended development step
+
+Push `impl/v0.5.7-b1-quality-controls` normally, open the pull request against `develop`,
+and let the maintainer review it. Recommend enabling `quality` as a required check only
+after that review; do not change branch protection from this session. B2 — command-session
+refactoring, `finishLocal`, `reconstructPlanarRimHole`, `canonicalizeCylindricalCarriers`,
+`moveFeature`, `MainWindow`/`CadViewport` — starts only once B1 is merged. If B1's
+acceptance is revisited first, the single remaining item is the reference-container sanitizer
+suite on a host with enough memory.
