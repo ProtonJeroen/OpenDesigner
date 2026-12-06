@@ -2619,20 +2619,40 @@
   },
   "functions_over_threshold": [
    {
-    "cyclomatic": 16,
+    "cyclomatic": 19,
+    "file": "src/BRepCertification.cpp",
+    "identity": "src/BRepCertification.cpp:correspondImpl:5933988b765c",
+    "nesting": 6,
+    "params": 5,
+    "physical_lines": 53,
+    "qualified": "correspondImpl",
+    "start_line": 355
+   },
+   {
+    "cyclomatic": 18,
     "file": "src/BRepInvariantExtrusion.cpp",
     "identity": "src/BRepInvariantExtrusion.cpp:moveEllipticalCap:aacdee7c7847",
-    "nesting": 2,
+    "nesting": 3,
     "params": 5,
     "physical_lines": 51,
     "qualified": "moveEllipticalCap",
     "start_line": 149
    },
    {
-    "cyclomatic": 28,
+    "cyclomatic": 21,
+    "file": "src/BRepInvariantExtrusion.cpp",
+    "identity": "src/BRepInvariantExtrusion.cpp:recognize:3ab0526c2f04",
+    "nesting": 5,
+    "params": 4,
+    "physical_lines": 60,
+    "qualified": "recognize",
+    "start_line": 87
+   },
+   {
+    "cyclomatic": 57,
     "file": "src/BRepInvariantSupport.cpp",
     "identity": "src/BRepInvariantSupport.cpp:invariantSpline:ece1a8a32c0b",
-    "nesting": 3,
+    "nesting": 4,
     "params": 3,
     "physical_lines": 118,
     "qualified": "invariantSpline",
@@ -2649,10 +2669,30 @@
     "start_line": 114
    },
    {
-    "cyclomatic": 29,
+    "cyclomatic": 17,
+    "file": "src/BRepProvisionalNegotiation.h",
+    "identity": "src/BRepProvisionalNegotiation.h:constructPlanarMove:b3bcf5521d60",
+    "nesting": 3,
+    "params": 4,
+    "physical_lines": 39,
+    "qualified": "constructPlanarMove",
+    "start_line": 150
+   },
+   {
+    "cyclomatic": 20,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:analyzeNeighborhood:5f4120d25831",
+    "nesting": 4,
+    "params": 5,
+    "physical_lines": 45,
+    "qualified": "analyzeNeighborhood",
+    "start_line": 133
+   },
+   {
+    "cyclomatic": 55,
     "file": "src/BRepReconstruction.cpp",
     "identity": "src/BRepReconstruction.cpp:canonicalizeCylindricalCarriers:14f0a364f454",
-    "nesting": 3,
+    "nesting": 4,
     "params": 2,
     "physical_lines": 169,
     "qualified": "canonicalizeCylindricalCarriers",
@@ -2669,27 +2709,27 @@
     "start_line": 1026
    },
    {
-    "cyclomatic": 16,
+    "cyclomatic": 19,
     "file": "src/BRepReconstruction.cpp",
     "identity": "src/BRepReconstruction.cpp:finishImpl:9fbf6045490b",
-    "nesting": 4,
+    "nesting": 5,
     "params": 7,
     "physical_lines": 46,
     "qualified": "finishImpl",
     "start_line": 976
    },
    {
-    "cyclomatic": 7,
+    "cyclomatic": 21,
     "file": "src/BRepReconstruction.cpp",
-    "identity": "src/BRepReconstruction.cpp:finishLocal:3bf992f2ab24",
-    "nesting": 2,
+    "identity": "src/BRepReconstruction.cpp:finishLocal:75d7ba03ffb1",
+    "nesting": 3,
     "params": 10,
     "physical_lines": 42,
     "qualified": "finishLocal",
     "start_line": 206
    },
    {
-    "cyclomatic": 30,
+    "cyclomatic": 35,
     "file": "src/BRepReconstruction.cpp",
     "identity": "src/BRepReconstruction.cpp:movePlanarLocal:2e42795e2c0e",
     "nesting": 4,
@@ -2699,7 +2739,7 @@
     "start_line": 586
    },
    {
-    "cyclomatic": 13,
+    "cyclomatic": 14,
     "file": "src/BRepReconstruction.cpp",
     "identity": "src/BRepReconstruction.cpp:normalize:47d4c7913f36",
     "nesting": 7,
@@ -2709,24 +2749,44 @@
     "start_line": 744
    },
    {
-    "cyclomatic": 6,
+    "cyclomatic": 9,
     "file": "src/BRepReconstruction.cpp",
     "identity": "src/BRepReconstruction.cpp:planPlanarSweep:8bd2e2c90fa7",
-    "nesting": 1,
+    "nesting": 2,
     "params": 6,
     "physical_lines": 33,
     "qualified": "planPlanarSweep",
     "start_line": 529
    },
    {
-    "cyclomatic": 40,
+    "cyclomatic": 65,
     "file": "src/BRepReconstruction.cpp",
     "identity": "src/BRepReconstruction.cpp:rebuildPlanar:b141a2951e6e",
-    "nesting": 5,
+    "nesting": 7,
     "params": 5,
     "physical_lines": 160,
     "qualified": "rebuildPlanar",
     "start_line": 1030
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:splineExtrusion:a6d0ce2dd72c",
+    "nesting": 4,
+    "params": 3,
+    "physical_lines": 41,
+    "qualified": "splineExtrusion",
+    "start_line": 82
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:stackedCylinderSeams:83e17685f3a1",
+    "nesting": 5,
+    "params": 2,
+    "physical_lines": 39,
+    "qualified": "stackedCylinderSeams",
+    "start_line": 704
    },
    {
     "cyclomatic": 16,
@@ -2739,9 +2799,9 @@
     "start_line": 81
    },
    {
-    "cyclomatic": 25,
+    "cyclomatic": 32,
     "file": "src/BooleanOperations.cpp",
-    "identity": "src/BooleanOperations.cpp:calculateBoolean:acf84b812ebf",
+    "identity": "src/BooleanOperations.cpp:calculateBoolean:8975240f6899",
     "nesting": 4,
     "params": 5,
     "physical_lines": 117,
@@ -2759,7 +2819,7 @@
     "start_line": 122
    },
    {
-    "cyclomatic": 22,
+    "cyclomatic": 25,
     "file": "src/CadViewport.cpp",
     "identity": "src/CadViewport.cpp:applyPrimitivePull:3a979ea6971b",
     "nesting": 4,
@@ -2769,7 +2829,7 @@
     "start_line": 2357
    },
    {
-    "cyclomatic": 18,
+    "cyclomatic": 26,
     "file": "src/CadViewport.cpp",
     "identity": "src/CadViewport.cpp:beginArrowDrag:c47993845d78",
     "nesting": 2,
@@ -2779,7 +2839,7 @@
     "start_line": 1954
    },
    {
-    "cyclomatic": 17,
+    "cyclomatic": 22,
     "file": "src/CadViewport.cpp",
     "identity": "src/CadViewport.cpp:beginFaceDrag:c47993845d78",
     "nesting": 2,
@@ -2789,17 +2849,27 @@
     "start_line": 1886
    },
    {
-    "cyclomatic": 16,
+    "cyclomatic": 17,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:beginRotationDrag:c47993845d78",
+    "nesting": 3,
+    "params": 1,
+    "physical_lines": 49,
+    "qualified": "beginRotationDrag",
+    "start_line": 2691
+   },
+   {
+    "cyclomatic": 35,
     "file": "src/CadViewport.cpp",
     "identity": "src/CadViewport.cpp:closeCommandSession:e70556a04327",
-    "nesting": 2,
+    "nesting": 4,
     "params": 1,
     "physical_lines": 105,
     "qualified": "closeCommandSession",
     "start_line": 480
    },
    {
-    "cyclomatic": 19,
+    "cyclomatic": 20,
     "file": "src/CadViewport.cpp",
     "identity": "src/CadViewport.cpp:confirmCommandSession:be085f8b0599",
     "nesting": 3,
@@ -2819,17 +2889,17 @@
     "start_line": 585
    },
    {
-    "cyclomatic": 14,
+    "cyclomatic": 40,
     "file": "src/CadViewport.cpp",
     "identity": "src/CadViewport.cpp:importDocumentSnapshot:4a3c8e70b668",
-    "nesting": 2,
+    "nesting": 4,
     "params": 2,
     "physical_lines": 153,
     "qualified": "importDocumentSnapshot",
     "start_line": 1733
    },
    {
-    "cyclomatic": 23,
+    "cyclomatic": 26,
     "file": "src/CadViewport.cpp",
     "identity": "src/CadViewport.cpp:mouseMoveEvent:cfe8230a8bb7",
     "nesting": 7,
@@ -2839,7 +2909,7 @@
     "start_line": 3203
    },
    {
-    "cyclomatic": 58,
+    "cyclomatic": 78,
     "file": "src/CadViewport.cpp",
     "identity": "src/CadViewport.cpp:mousePressEvent:cfe8230a8bb7",
     "nesting": 6,
@@ -2849,7 +2919,7 @@
     "start_line": 2788
    },
    {
-    "cyclomatic": 17,
+    "cyclomatic": 23,
     "file": "src/CadViewport.cpp",
     "identity": "src/CadViewport.cpp:pullSelectedFace:be085f8b0599",
     "nesting": 3,
@@ -2867,6 +2937,36 @@
     "physical_lines": 94,
     "qualified": "recognizePullPrimitive",
     "start_line": 1638
+   },
+   {
+    "cyclomatic": 24,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:refreshActivePart:e70556a04327",
+    "nesting": 8,
+    "params": 1,
+    "physical_lines": 66,
+    "qualified": "refreshActivePart",
+    "start_line": 3338
+   },
+   {
+    "cyclomatic": 19,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:restorePullChange:8f651d544a37",
+    "nesting": 2,
+    "params": 2,
+    "physical_lines": 30,
+    "qualified": "restorePullChange",
+    "start_line": 2509
+   },
+   {
+    "cyclomatic": 21,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:setShowWorkplanes:e70556a04327",
+    "nesting": 5,
+    "params": 1,
+    "physical_lines": 41,
+    "qualified": "setShowWorkplanes",
+    "start_line": 686
    },
    {
     "cyclomatic": 2,
@@ -2889,10 +2989,10 @@
     "start_line": 2997
    },
    {
-    "cyclomatic": 11,
+    "cyclomatic": 36,
     "file": "src/CommandPanelPositioner.cpp",
     "identity": "src/CommandPanelPositioner.cpp:eventFilter:0464ebaccf9d",
-    "nesting": 3,
+    "nesting": 5,
     "params": 2,
     "physical_lines": 97,
     "qualified": "eventFilter",
@@ -2909,17 +3009,17 @@
     "start_line": 184
    },
    {
-    "cyclomatic": 48,
+    "cyclomatic": 56,
     "file": "src/ConstructionGeometry.cpp",
     "identity": "src/ConstructionGeometry.cpp:build:6a89549265cf",
-    "nesting": 5,
+    "nesting": 7,
     "params": 3,
     "physical_lines": 129,
     "qualified": "build",
     "start_line": 233
    },
    {
-    "cyclomatic": 17,
+    "cyclomatic": 20,
     "file": "src/ConstructionGeometry.cpp",
     "identity": "src/ConstructionGeometry.cpp:resolve:9ea54d56f6d7",
     "nesting": 6,
@@ -2929,7 +3029,27 @@
     "start_line": 178
    },
    {
-    "cyclomatic": 21,
+    "cyclomatic": 16,
+    "file": "src/ConstructionTools.cpp",
+    "identity": "src/ConstructionTools.cpp:captureConstructionReference:c47993845d78",
+    "nesting": 3,
+    "params": 1,
+    "physical_lines": 44,
+    "qualified": "captureConstructionReference",
+    "start_line": 336
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/ConstructionTools.cpp",
+    "identity": "src/ConstructionTools.cpp:closeConstructionSession:e70556a04327",
+    "nesting": 5,
+    "params": 1,
+    "physical_lines": 33,
+    "qualified": "closeConstructionSession",
+    "start_line": 441
+   },
+   {
+    "cyclomatic": 25,
     "file": "src/ConstructionTools.cpp",
     "identity": "src/ConstructionTools.cpp:constructionMousePress:4024c509da00",
     "nesting": 5,
@@ -2939,27 +3059,37 @@
     "start_line": 509
    },
    {
-    "cyclomatic": 16,
+    "cyclomatic": 23,
+    "file": "src/ConstructionTools.cpp",
+    "identity": "src/ConstructionTools.cpp:previewConstruction:0444501adc71",
+    "nesting": 3,
+    "params": 0,
+    "physical_lines": 61,
+    "qualified": "previewConstruction",
+    "start_line": 380
+   },
+   {
+    "cyclomatic": 35,
     "file": "src/ConstructionTools.cpp",
     "identity": "src/ConstructionTools.cpp:startConstruction:68624a324244",
-    "nesting": 4,
+    "nesting": 6,
     "params": 2,
     "physical_lines": 73,
     "qualified": "startConstruction",
     "start_line": 238
    },
    {
-    "cyclomatic": 32,
+    "cyclomatic": 59,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:moveBoundaryBoss:ba625c21de5d",
-    "nesting": 3,
+    "nesting": 5,
     "params": 7,
     "physical_lines": 115,
     "qualified": "moveBoundaryBoss",
     "start_line": 1183
    },
    {
-    "cyclomatic": 27,
+    "cyclomatic": 35,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:moveClippedBossPlane:37276084b90c",
     "nesting": 4,
@@ -2969,17 +3099,17 @@
     "start_line": 1420
    },
    {
-    "cyclomatic": 72,
+    "cyclomatic": 113,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:moveFeature:19daa37e4e2a",
-    "nesting": 5,
+    "nesting": 6,
     "params": 4,
     "physical_lines": 291,
     "qualified": "moveFeature",
     "start_line": 70
    },
    {
-    "cyclomatic": 29,
+    "cyclomatic": 51,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:moveLocalBoss:8a364e1a7f43",
     "nesting": 4,
@@ -2989,7 +3119,7 @@
     "start_line": 1299
    },
    {
-    "cyclomatic": 26,
+    "cyclomatic": 40,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:moveLocalHole:b8cc09a79d0e",
     "nesting": 4,
@@ -2999,7 +3129,7 @@
     "start_line": 722
    },
    {
-    "cyclomatic": 42,
+    "cyclomatic": 65,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:moveLocalNotch:2e4227ba2221",
     "nesting": 4,
@@ -3009,7 +3139,7 @@
     "start_line": 1034
    },
    {
-    "cyclomatic": 60,
+    "cyclomatic": 68,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:moveSelected:19daa37e4e2a",
     "nesting": 6,
@@ -3019,7 +3149,7 @@
     "start_line": 396
    },
    {
-    "cyclomatic": 58,
+    "cyclomatic": 66,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:moveWithExterior:1f45f1fc44ae",
     "nesting": 5,
@@ -3029,7 +3159,7 @@
     "start_line": 569
    },
    {
-    "cyclomatic": 57,
+    "cyclomatic": 77,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:reconstructPlanarRimHole:6cf2ff791f02",
     "nesting": 4,
@@ -3039,7 +3169,7 @@
     "start_line": 818
    },
    {
-    "cyclomatic": 46,
+    "cyclomatic": 56,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:resizeRadiusCertified:eea920c7ed8a",
     "nesting": 5,
@@ -3049,7 +3179,7 @@
     "start_line": 1537
    },
    {
-    "cyclomatic": 18,
+    "cyclomatic": 24,
     "file": "src/DebugExport.cpp",
     "identity": "src/DebugExport.cpp:exportDebugModel:f5a8c5258334",
     "nesting": 5,
@@ -3059,9 +3189,9 @@
     "start_line": 77
    },
    {
-    "cyclomatic": 19,
+    "cyclomatic": 23,
     "file": "src/DeleteFaceGeometry.cpp",
-    "identity": "src/DeleteFaceGeometry.cpp:featureVolume:f9b96ec87942",
+    "identity": "src/DeleteFaceGeometry.cpp:featureVolume:9d329de122b1",
     "nesting": 5,
     "params": 3,
     "physical_lines": 50,
@@ -3069,10 +3199,10 @@
     "start_line": 88
    },
    {
-    "cyclomatic": 18,
+    "cyclomatic": 39,
     "file": "src/DeleteFaceGeometry.cpp",
-    "identity": "src/DeleteFaceGeometry.cpp:removeNative:1ca378a5db41",
-    "nesting": 4,
+    "identity": "src/DeleteFaceGeometry.cpp:removeNative:ede3c613bf6a",
+    "nesting": 8,
     "params": 4,
     "physical_lines": 95,
     "qualified": "removeNative",
@@ -3099,27 +3229,27 @@
     "start_line": 275
    },
    {
-    "cyclomatic": 9,
+    "cyclomatic": 20,
     "file": "src/EdgeBlendFeatures.cpp",
     "identity": "src/EdgeBlendFeatures.cpp:changeSupport:ab883a75f8f1",
-    "nesting": 2,
+    "nesting": 4,
     "params": 10,
     "physical_lines": 38,
     "qualified": "changeSupport",
     "start_line": 396
    },
    {
-    "cyclomatic": 11,
+    "cyclomatic": 18,
     "file": "src/EdgeBlendFeatures.cpp",
     "identity": "src/EdgeBlendFeatures.cpp:create:c67d7d7ca000",
-    "nesting": 3,
+    "nesting": 5,
     "params": 8,
     "physical_lines": 35,
     "qualified": "create",
     "start_line": 471
    },
    {
-    "cyclomatic": 33,
+    "cyclomatic": 35,
     "file": "src/EdgeBlendFeatures.cpp",
     "identity": "src/EdgeBlendFeatures.cpp:decode:2c80a8eb0820",
     "nesting": 6,
@@ -3149,7 +3279,7 @@
     "start_line": 524
    },
    {
-    "cyclomatic": 23,
+    "cyclomatic": 29,
     "file": "src/EdgeBlendFeatures.cpp",
     "identity": "src/EdgeBlendFeatures.cpp:recover:16020d770d7e",
     "nesting": 7,
@@ -3159,7 +3289,7 @@
     "start_line": 177
    },
    {
-    "cyclomatic": 29,
+    "cyclomatic": 34,
     "file": "src/EdgeBlendFeatures.cpp",
     "identity": "src/EdgeBlendFeatures.cpp:recoverConical:16020d770d7e",
     "nesting": 3,
@@ -3169,10 +3299,10 @@
     "start_line": 322
    },
    {
-    "cyclomatic": 3,
+    "cyclomatic": 5,
     "file": "src/EdgeBlendFeatures.cpp",
-    "identity": "src/EdgeBlendFeatures.cpp:remove:8203fb95d6a7",
-    "nesting": 1,
+    "identity": "src/EdgeBlendFeatures.cpp:remove:9b70ff4b4d9a",
+    "nesting": 2,
     "params": 6,
     "physical_lines": 9,
     "qualified": "remove",
@@ -3189,20 +3319,30 @@
     "start_line": 529
    },
    {
-    "cyclomatic": 9,
+    "cyclomatic": 24,
     "file": "src/FaceTransformGeometry.cpp",
     "identity": "src/FaceTransformGeometry.cpp:draft:bb7aeafad267",
-    "nesting": 3,
+    "nesting": 5,
     "params": 6,
     "physical_lines": 90,
     "qualified": "draft",
     "start_line": 76
    },
    {
-    "cyclomatic": 58,
+    "cyclomatic": 18,
+    "file": "src/FilletGeometry.cpp",
+    "identity": "src/FilletGeometry.cpp:apply:4a25f2044f28",
+    "nesting": 5,
+    "params": 4,
+    "physical_lines": 57,
+    "qualified": "apply",
+    "start_line": 16
+   },
+   {
+    "cyclomatic": 107,
     "file": "src/MainWindow.cpp",
     "identity": "src/MainWindow.cpp:MainWindow:6f7b28389201",
-    "nesting": 8,
+    "nesting": 9,
     "params": 1,
     "physical_lines": 542,
     "qualified": "MainWindow",
@@ -3219,7 +3359,7 @@
     "start_line": 179
    },
    {
-    "cyclomatic": 42,
+    "cyclomatic": 43,
     "file": "src/MoveFace.cpp",
     "identity": "src/MoveFace.cpp:previewMoveFace:3a979ea6971b",
     "nesting": 6,
@@ -3230,6 +3370,16 @@
    },
    {
     "cyclomatic": 17,
+    "file": "src/MoveFace.cpp",
+    "identity": "src/MoveFace.cpp:startMoveFace:d811b7a5909c",
+    "nesting": 2,
+    "params": 3,
+    "physical_lines": 73,
+    "qualified": "startMoveFace",
+    "start_line": 253
+   },
+   {
+    "cyclomatic": 19,
     "file": "src/MoveFaceGeometry.cpp",
     "identity": "src/MoveFaceGeometry.cpp:move:b1abe67163b3",
     "nesting": 3,
@@ -3269,9 +3419,19 @@
     "start_line": 527
    },
    {
+    "cyclomatic": 18,
+    "file": "src/NativeDocument.cpp",
+    "identity": "src/NativeDocument.cpp:putSketches:afa1fe904daf",
+    "nesting": 11,
+    "params": 2,
+    "physical_lines": 44,
+    "qualified": "putSketches",
+    "start_line": 270
+   },
+   {
     "cyclomatic": 17,
     "file": "src/NativeDocument.cpp",
-    "identity": "src/NativeDocument.cpp:readConstructions:e3ad534f32f7",
+    "identity": "src/NativeDocument.cpp:readConstructions:ab0f10ee92f0",
     "nesting": 4,
     "params": 3,
     "physical_lines": 52,
@@ -3279,17 +3439,17 @@
     "start_line": 217
    },
    {
-    "cyclomatic": 36,
+    "cyclomatic": 40,
     "file": "src/NativeDocument.cpp",
-    "identity": "src/NativeDocument.cpp:readSketches:d6ab7389652b",
-    "nesting": 5,
+    "identity": "src/NativeDocument.cpp:readSketches:2b882ed4f353",
+    "nesting": 6,
     "params": 4,
     "physical_lines": 74,
     "qualified": "readSketches",
     "start_line": 314
    },
    {
-    "cyclomatic": 22,
+    "cyclomatic": 25,
     "file": "src/NativeDocument.cpp",
     "identity": "src/NativeDocument.cpp:save:5de2a270b365",
     "nesting": 3,
@@ -3309,9 +3469,29 @@
     "start_line": 57
    },
    {
-    "cyclomatic": 49,
+    "cyclomatic": 24,
+    "file": "src/NativeDocument.cpp",
+    "identity": "src/NativeDocument.cpp:validateSnapshot:68ce8a640056",
+    "nesting": 4,
+    "params": 1,
+    "physical_lines": 43,
+    "qualified": "validateSnapshot",
+    "start_line": 396
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/PartPresentation.h",
+    "identity": "src/PartPresentation.h:PartPresentation::geometricFilletFaces:728dcd31c18c",
+    "nesting": 6,
+    "params": 1,
+    "physical_lines": 30,
+    "qualified": "PartPresentation::geometricFilletFaces",
+    "start_line": 117
+   },
+   {
+    "cyclomatic": 92,
     "file": "src/PlanarFaceDeletion.cpp",
-    "identity": "src/PlanarFaceDeletion.cpp:rebuild:1ca378a5db41",
+    "identity": "src/PlanarFaceDeletion.cpp:rebuild:ede3c613bf6a",
     "nesting": 6,
     "params": 4,
     "physical_lines": 201,
@@ -3319,7 +3499,7 @@
     "start_line": 58
    },
    {
-    "cyclomatic": 31,
+    "cyclomatic": 38,
     "file": "src/ProvisionalBoxPreview.h",
     "identity": "src/ProvisionalBoxPreview.h:boxShape:26febec81901",
     "nesting": 3,
@@ -3349,14 +3529,24 @@
     "start_line": 297
    },
    {
-    "cyclomatic": 21,
+    "cyclomatic": 63,
     "file": "src/ReferencePicking.cpp",
-    "identity": "src/ReferencePicking.cpp:pickReference:99fa5c417c0d",
-    "nesting": 5,
+    "identity": "src/ReferencePicking.cpp:pickReference:22bd9818542a",
+    "nesting": 10,
     "params": 3,
     "physical_lines": 113,
     "qualified": "pickReference",
     "start_line": 48
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/ReferencePicking.cpp",
+    "identity": "src/ReferencePicking.cpp:updateMoveDirectionControls:be085f8b0599",
+    "nesting": 6,
+    "params": 0,
+    "physical_lines": 34,
+    "qualified": "updateMoveDirectionControls",
+    "start_line": 203
    },
    {
     "cyclomatic": 17,
@@ -3369,7 +3559,17 @@
     "start_line": 289
    },
    {
-    "cyclomatic": 25,
+    "cyclomatic": 16,
+    "file": "src/SelectionContext.cpp",
+    "identity": "src/SelectionContext.cpp:previewPrimitivePull:3a979ea6971b",
+    "nesting": 4,
+    "params": 1,
+    "physical_lines": 39,
+    "qualified": "previewPrimitivePull",
+    "start_line": 510
+   },
+   {
+    "cyclomatic": 34,
     "file": "src/SelectionContext.cpp",
     "identity": "src/SelectionContext.cpp:selectionContext:b6b8c342c476",
     "nesting": 5,
@@ -3379,7 +3579,7 @@
     "start_line": 31
    },
    {
-    "cyclomatic": 18,
+    "cyclomatic": 20,
     "file": "src/SelectionContext.cpp",
     "identity": "src/SelectionContext.cpp:startPrimitivePull:be085f8b0599",
     "nesting": 4,
@@ -3387,6 +3587,16 @@
     "physical_lines": 62,
     "qualified": "startPrimitivePull",
     "start_line": 439
+   },
+   {
+    "cyclomatic": 21,
+    "file": "src/SketchConstruction.cpp",
+    "identity": "src/SketchConstruction.cpp:commonTangents:e9f5ec15a05a",
+    "nesting": 4,
+    "params": 5,
+    "physical_lines": 62,
+    "qualified": "commonTangents",
+    "start_line": 83
    },
    {
     "cyclomatic": 14,
@@ -3399,17 +3609,37 @@
     "start_line": 47
    },
    {
-    "cyclomatic": 32,
+    "cyclomatic": 20,
+    "file": "src/SketchConstructionPanel.cpp",
+    "identity": "src/SketchConstructionPanel.cpp:SketchConstructionPanel:8922331e9119",
+    "nesting": 3,
+    "params": 3,
+    "physical_lines": 44,
+    "qualified": "SketchConstructionPanel",
+    "start_line": 14
+   },
+   {
+    "cyclomatic": 40,
     "file": "src/SketchConstructionTools.cpp",
     "identity": "src/SketchConstructionTools.cpp:refreshSketchConstruction:e70556a04327",
-    "nesting": 7,
+    "nesting": 8,
     "params": 1,
     "physical_lines": 83,
     "qualified": "refreshSketchConstruction",
     "start_line": 62
    },
    {
-    "cyclomatic": 37,
+    "cyclomatic": 21,
+    "file": "src/SketchConstructionTools.cpp",
+    "identity": "src/SketchConstructionTools.cpp:sketchConstructionMove:c47993845d78",
+    "nesting": 6,
+    "params": 1,
+    "physical_lines": 33,
+    "qualified": "sketchConstructionMove",
+    "start_line": 145
+   },
+   {
+    "cyclomatic": 40,
     "file": "src/SketchCurveEditor.cpp",
     "identity": "src/SketchCurveEditor.cpp:editSketchCurve:7c355ffbd65c",
     "nesting": 3,
@@ -3419,7 +3649,7 @@
     "start_line": 18
    },
    {
-    "cyclomatic": 28,
+    "cyclomatic": 32,
     "file": "src/SketchCurveOperations.cpp",
     "identity": "src/SketchCurveOperations.cpp:adapt:ad8ecdb7add6",
     "nesting": 3,
@@ -3429,9 +3659,9 @@
     "start_line": 53
    },
    {
-    "cyclomatic": 19,
+    "cyclomatic": 27,
     "file": "src/SketchCurveOperations.cpp",
-    "identity": "src/SketchCurveOperations.cpp:classifySegment:ec597eb96756",
+    "identity": "src/SketchCurveOperations.cpp:classifySegment:5b73330afd5f",
     "nesting": 3,
     "params": 4,
     "physical_lines": 53,
@@ -3439,7 +3669,7 @@
     "start_line": 256
    },
    {
-    "cyclomatic": 30,
+    "cyclomatic": 44,
     "file": "src/SketchCurveOperations.cpp",
     "identity": "src/SketchCurveOperations.cpp:extend:01e09f04ad07",
     "nesting": 5,
@@ -3449,19 +3679,19 @@
     "start_line": 419
    },
    {
-    "cyclomatic": 24,
+    "cyclomatic": 35,
     "file": "src/SketchCurveOperations.cpp",
     "identity": "src/SketchCurveOperations.cpp:intersect:4920ac16e322",
-    "nesting": 5,
+    "nesting": 7,
     "params": 3,
     "physical_lines": 98,
     "qualified": "intersect",
     "start_line": 158
    },
    {
-    "cyclomatic": 34,
+    "cyclomatic": 43,
     "file": "src/SketchCurveOperations.cpp",
-    "identity": "src/SketchCurveOperations.cpp:split:068d3f600554",
+    "identity": "src/SketchCurveOperations.cpp:split:6ca62ff3ab91",
     "nesting": 7,
     "params": 3,
     "physical_lines": 88,
@@ -3469,7 +3699,7 @@
     "start_line": 587
    },
    {
-    "cyclomatic": 17,
+    "cyclomatic": 19,
     "file": "src/SketchCurveOperations.cpp",
     "identity": "src/SketchCurveOperations.cpp:supportRelation:1ace3e8e3a18",
     "nesting": 3,
@@ -3479,9 +3709,9 @@
     "start_line": 549
    },
    {
-    "cyclomatic": 30,
+    "cyclomatic": 43,
     "file": "src/SketchCurveOperations.cpp",
-    "identity": "src/SketchCurveOperations.cpp:trim:bc7eeb477247",
+    "identity": "src/SketchCurveOperations.cpp:trim:be8df5c9d9a6",
     "nesting": 8,
     "params": 4,
     "physical_lines": 92,
@@ -3509,7 +3739,7 @@
     "start_line": 187
    },
    {
-    "cyclomatic": 25,
+    "cyclomatic": 26,
     "file": "src/SketchDrawing.cpp",
     "identity": "src/SketchDrawing.cpp:refreshSketchDrawing:be085f8b0599",
     "nesting": 5,
@@ -3519,7 +3749,17 @@
     "start_line": 248
    },
    {
-    "cyclomatic": 21,
+    "cyclomatic": 22,
+    "file": "src/SketchDrawing.cpp",
+    "identity": "src/SketchDrawing.cpp:refreshSketchPicking:e70556a04327",
+    "nesting": 3,
+    "params": 1,
+    "physical_lines": 28,
+    "qualified": "refreshSketchPicking",
+    "start_line": 56
+   },
+   {
+    "cyclomatic": 25,
     "file": "src/SketchDrawing.cpp",
     "identity": "src/SketchDrawing.cpp:updateSketchFeedback:be085f8b0599",
     "nesting": 3,
@@ -3529,10 +3769,20 @@
     "start_line": 338
    },
    {
-    "cyclomatic": 21,
+    "cyclomatic": 17,
+    "file": "src/SketchDrawingPanel.cpp",
+    "identity": "src/SketchDrawingPanel.cpp:SketchDrawingPanel:5e10922cc9ab",
+    "nesting": 3,
+    "params": 4,
+    "physical_lines": 57,
+    "qualified": "SketchDrawingPanel",
+    "start_line": 33
+   },
+   {
+    "cyclomatic": 23,
     "file": "src/SketchDrawingPanel.cpp",
     "identity": "src/SketchDrawingPanel.cpp:setStep:733e42a61a09",
-    "nesting": 2,
+    "nesting": 3,
     "params": 4,
     "physical_lines": 33,
     "qualified": "setStep",
@@ -3541,7 +3791,7 @@
    {
     "cyclomatic": 11,
     "file": "src/SketchEllipseDrawing.cpp",
-    "identity": "src/SketchEllipseDrawing.cpp:mouseInput:e464129dc3f1",
+    "identity": "src/SketchEllipseDrawing.cpp:mouseInput:0c1cdbb5cf29",
     "nesting": 2,
     "params": 8,
     "physical_lines": 18,
@@ -3551,7 +3801,7 @@
    {
     "cyclomatic": 19,
     "file": "src/SketchEllipseDrawing.cpp",
-    "identity": "src/SketchEllipseDrawing.cpp:numericInput:016186bbedb0",
+    "identity": "src/SketchEllipseDrawing.cpp:numericInput:c493e59a1bec",
     "nesting": 3,
     "params": 8,
     "physical_lines": 27,
@@ -3559,7 +3809,7 @@
     "start_line": 36
    },
    {
-    "cyclomatic": 18,
+    "cyclomatic": 20,
     "file": "src/SketchEllipseDrawing.cpp",
     "identity": "src/SketchEllipseDrawing.cpp:refreshSketchEllipseDrawing:be085f8b0599",
     "nesting": 6,
@@ -3609,10 +3859,10 @@
     "start_line": 97
    },
    {
-    "cyclomatic": 19,
+    "cyclomatic": 48,
     "file": "src/SketchOverdraw.cpp",
-    "identity": "src/SketchOverdraw.cpp:overdrawCandidates:8921c9c80026",
-    "nesting": 3,
+    "identity": "src/SketchOverdraw.cpp:overdrawCandidates:bae19c90ad5a",
+    "nesting": 4,
     "params": 5,
     "physical_lines": 90,
     "qualified": "overdrawCandidates",
@@ -3621,7 +3871,7 @@
    {
     "cyclomatic": 5,
     "file": "src/SketchOverdraw.cpp",
-    "identity": "src/SketchOverdraw.cpp:overdrawHits:fb5f42675b4b",
+    "identity": "src/SketchOverdraw.cpp:overdrawHits:a43dae7b1c2b",
     "nesting": 2,
     "params": 7,
     "physical_lines": 10,
@@ -3639,17 +3889,17 @@
     "start_line": 28
    },
    {
-    "cyclomatic": 24,
+    "cyclomatic": 36,
     "file": "src/SketchOverdrawTools.cpp",
     "identity": "src/SketchOverdrawTools.cpp:refreshOverdraw:be085f8b0599",
-    "nesting": 3,
+    "nesting": 4,
     "params": 0,
     "physical_lines": 59,
     "qualified": "refreshOverdraw",
     "start_line": 102
    },
    {
-    "cyclomatic": 19,
+    "cyclomatic": 24,
     "file": "src/SketchProfileBuilder.cpp",
     "identity": "src/SketchProfileBuilder.cpp:build:10572b7aeb6f",
     "nesting": 8,
@@ -3659,7 +3909,7 @@
     "start_line": 120
    },
    {
-    "cyclomatic": 11,
+    "cyclomatic": 15,
     "file": "src/SketchProfileExtrusion.cpp",
     "identity": "src/SketchProfileExtrusion.cpp:cut:a6c9415e81c3",
     "nesting": 3,
@@ -3669,7 +3919,27 @@
     "start_line": 54
    },
    {
-    "cyclomatic": 29,
+    "cyclomatic": 17,
+    "file": "src/SketchProfileExtrusion.cpp",
+    "identity": "src/SketchProfileExtrusion.cpp:extrude:8003b7a83c80",
+    "nesting": 4,
+    "params": 3,
+    "physical_lines": 37,
+    "qualified": "extrude",
+    "start_line": 17
+   },
+   {
+    "cyclomatic": 20,
+    "file": "src/SketchProfileExtrusionTools.cpp",
+    "identity": "src/SketchProfileExtrusionTools.cpp:finishProfileSweep:e70556a04327",
+    "nesting": 3,
+    "params": 1,
+    "physical_lines": 55,
+    "qualified": "finishProfileSweep",
+    "start_line": 214
+   },
+   {
+    "cyclomatic": 31,
     "file": "src/SketchProfileExtrusionTools.cpp",
     "identity": "src/SketchProfileExtrusionTools.cpp:refreshProfileSweep:be085f8b0599",
     "nesting": 5,
@@ -3689,7 +3959,7 @@
     "start_line": 27
    },
    {
-    "cyclomatic": 14,
+    "cyclomatic": 30,
     "file": "src/SketchProfileRevolution.cpp",
     "identity": "src/SketchProfileRevolution.cpp:revolve:5c8068967acc",
     "nesting": 4,
@@ -3699,9 +3969,19 @@
     "start_line": 24
    },
    {
-    "cyclomatic": 67,
+    "cyclomatic": 35,
     "file": "src/SketchProfileValidation.cpp",
-    "identity": "src/SketchProfileValidation.cpp:validate:34d672182d8e",
+    "identity": "src/SketchProfileValidation.cpp:inside:9305c9410d8c",
+    "nesting": 7,
+    "params": 3,
+    "physical_lines": 71,
+    "qualified": "inside",
+    "start_line": 107
+   },
+   {
+    "cyclomatic": 127,
+    "file": "src/SketchProfileValidation.cpp",
+    "identity": "src/SketchProfileValidation.cpp:validate:501f01004ed1",
     "nesting": 9,
     "params": 3,
     "physical_lines": 265,
@@ -3709,9 +3989,9 @@
     "start_line": 179
    },
    {
-    "cyclomatic": 14,
+    "cyclomatic": 26,
     "file": "src/SketchProjection.cpp",
-    "identity": "src/SketchProjection.cpp:cylinderSilhouettes:17a8ee315fb6",
+    "identity": "src/SketchProjection.cpp:cylinderSilhouettes:9de51416e7cc",
     "nesting": 4,
     "params": 6,
     "physical_lines": 151,
@@ -3719,17 +3999,57 @@
     "start_line": 281
    },
    {
-    "cyclomatic": 28,
+    "cyclomatic": 16,
+    "file": "src/SketchProjection.cpp",
+    "identity": "src/SketchProjection.cpp:faceGeometry:14ab60478baa",
+    "nesting": 5,
+    "params": 4,
+    "physical_lines": 74,
+    "qualified": "faceGeometry",
+    "start_line": 432
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/SketchProjection.cpp",
+    "identity": "src/SketchProjection.cpp:overlap:49d755c5af2e",
+    "nesting": 4,
+    "params": 3,
+    "physical_lines": 42,
+    "qualified": "overlap",
+    "start_line": 599
+   },
+   {
+    "cyclomatic": 27,
+    "file": "src/SketchProjection.cpp",
+    "identity": "src/SketchProjection.cpp:project:328cc13fc717",
+    "nesting": 4,
+    "params": 4,
+    "physical_lines": 76,
+    "qualified": "project",
+    "start_line": 642
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/SketchProjectionTools.cpp",
+    "identity": "src/SketchProjectionTools.cpp:refreshSketchProjection:be085f8b0599",
+    "nesting": 4,
+    "params": 0,
+    "physical_lines": 37,
+    "qualified": "refreshSketchProjection",
+    "start_line": 138
+   },
+   {
+    "cyclomatic": 35,
     "file": "src/SketchSnapping.cpp",
     "identity": "src/SketchSnapping.cpp:intersect:588334980ea3",
-    "nesting": 6,
+    "nesting": 8,
     "params": 3,
     "physical_lines": 73,
     "qualified": "intersect",
     "start_line": 100
    },
    {
-    "cyclomatic": 28,
+    "cyclomatic": 30,
     "file": "src/SketchSnapping.cpp",
     "identity": "src/SketchSnapping.cpp:nearestPoint:99fdd8ce0471",
     "nesting": 4,
@@ -3739,14 +4059,34 @@
     "start_line": 182
    },
    {
-    "cyclomatic": 17,
+    "cyclomatic": 16,
+    "file": "src/SketchSnapping.cpp",
+    "identity": "src/SketchSnapping.cpp:snapTargets:f9a2f1b480b3",
+    "nesting": 6,
+    "params": 5,
+    "physical_lines": 26,
+    "qualified": "snapTargets",
+    "start_line": 307
+   },
+   {
+    "cyclomatic": 20,
     "file": "src/SketchTools.cpp",
     "identity": "src/SketchTools.cpp:finishSketchEdit:e70556a04327",
-    "nesting": 2,
+    "nesting": 4,
     "params": 1,
     "physical_lines": 53,
     "qualified": "finishSketchEdit",
     "start_line": 185
+   },
+   {
+    "cyclomatic": 21,
+    "file": "src/SketchTools.cpp",
+    "identity": "src/SketchTools.cpp:refreshWorkplaneDisplay:be085f8b0599",
+    "nesting": 5,
+    "params": 0,
+    "physical_lines": 42,
+    "qualified": "refreshWorkplaneDisplay",
+    "start_line": 50
    }
   ],
   "headers": [
@@ -4005,29 +4345,29 @@
    {
     "file": "src/BRepCertification.cpp",
     "functions": 32,
-    "max_cyclomatic": 11,
+    "max_cyclomatic": 19,
     "max_lines": 53,
-    "max_nesting": 3,
-    "mean_cyclomatic": 2.75,
-    "total_cyclomatic": 88
+    "max_nesting": 6,
+    "mean_cyclomatic": 4.03,
+    "total_cyclomatic": 129
    },
    {
     "file": "src/BRepInvariantExtrusion.cpp",
     "functions": 10,
-    "max_cyclomatic": 16,
+    "max_cyclomatic": 21,
     "max_lines": 60,
-    "max_nesting": 2,
-    "mean_cyclomatic": 3.9,
-    "total_cyclomatic": 39
+    "max_nesting": 5,
+    "mean_cyclomatic": 5.9,
+    "total_cyclomatic": 59
    },
    {
     "file": "src/BRepInvariantSupport.cpp",
     "functions": 10,
-    "max_cyclomatic": 28,
+    "max_cyclomatic": 57,
     "max_lines": 118,
-    "max_nesting": 3,
-    "mean_cyclomatic": 6.5,
-    "total_cyclomatic": 65
+    "max_nesting": 4,
+    "mean_cyclomatic": 9.6,
+    "total_cyclomatic": 96
    },
    {
     "file": "src/BRepMeasurement.cpp",
@@ -4035,8 +4375,8 @@
     "max_cyclomatic": 29,
     "max_lines": 87,
     "max_nesting": 5,
-    "mean_cyclomatic": 5.46,
-    "total_cyclomatic": 71
+    "mean_cyclomatic": 5.62,
+    "total_cyclomatic": 73
    },
    {
     "file": "src/BRepMeasurementPrivate.h",
@@ -4059,11 +4399,11 @@
    {
     "file": "src/BRepProvisionalNegotiation.h",
     "functions": 7,
-    "max_cyclomatic": 14,
+    "max_cyclomatic": 17,
     "max_lines": 39,
-    "max_nesting": 2,
-    "mean_cyclomatic": 5.43,
-    "total_cyclomatic": 38
+    "max_nesting": 3,
+    "mean_cyclomatic": 6.14,
+    "total_cyclomatic": 43
    },
    {
     "file": "src/BRepProvisionalProviders.h",
@@ -4077,20 +4417,20 @@
    {
     "file": "src/BRepReconstruction.cpp",
     "functions": 37,
-    "max_cyclomatic": 40,
+    "max_cyclomatic": 65,
     "max_lines": 169,
     "max_nesting": 7,
-    "mean_cyclomatic": 7.3,
-    "total_cyclomatic": 270
+    "mean_cyclomatic": 10.03,
+    "total_cyclomatic": 371
    },
    {
     "file": "src/BRepReconstruction.h",
     "functions": 5,
-    "max_cyclomatic": 1,
+    "max_cyclomatic": 2,
     "max_lines": 3,
     "max_nesting": 0,
-    "mean_cyclomatic": 1.0,
-    "total_cyclomatic": 5
+    "mean_cyclomatic": 1.2,
+    "total_cyclomatic": 6
    },
    {
     "file": "src/BRepSweepClearance.h",
@@ -4098,8 +4438,8 @@
     "max_cyclomatic": 16,
     "max_lines": 26,
     "max_nesting": 5,
-    "mean_cyclomatic": 5.75,
-    "total_cyclomatic": 69
+    "mean_cyclomatic": 6.0,
+    "total_cyclomatic": 72
    },
    {
     "file": "src/BRepSweepConstruction.h",
@@ -4116,8 +4456,8 @@
     "max_cyclomatic": 6,
     "max_lines": 13,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.8,
-    "total_cyclomatic": 28
+    "mean_cyclomatic": 3.2,
+    "total_cyclomatic": 32
    },
    {
     "file": "src/BRepTopology.cpp",
@@ -4125,8 +4465,8 @@
     "max_cyclomatic": 8,
     "max_lines": 36,
     "max_nesting": 5,
-    "mean_cyclomatic": 3.0,
-    "total_cyclomatic": 12
+    "mean_cyclomatic": 4.5,
+    "total_cyclomatic": 18
    },
    {
     "file": "src/BRepTopology.h",
@@ -4149,20 +4489,20 @@
    {
     "file": "src/BooleanOperations.cpp",
     "functions": 24,
-    "max_cyclomatic": 25,
+    "max_cyclomatic": 32,
     "max_lines": 117,
-    "max_nesting": 4,
-    "mean_cyclomatic": 3.62,
-    "total_cyclomatic": 87
+    "max_nesting": 5,
+    "mean_cyclomatic": 5.17,
+    "total_cyclomatic": 124
    },
    {
     "file": "src/CadViewport.cpp",
     "functions": 125,
-    "max_cyclomatic": 58,
+    "max_cyclomatic": 78,
     "max_lines": 209,
-    "max_nesting": 7,
-    "mean_cyclomatic": 5.82,
-    "total_cyclomatic": 727
+    "max_nesting": 8,
+    "mean_cyclomatic": 7.77,
+    "total_cyclomatic": 971
    },
    {
     "file": "src/CadViewport.h",
@@ -4185,227 +4525,218 @@
    {
     "file": "src/CommandPanelPositioner.cpp",
     "functions": 19,
-    "max_cyclomatic": 18,
+    "max_cyclomatic": 36,
     "max_lines": 97,
-    "max_nesting": 3,
-    "mean_cyclomatic": 3.79,
-    "total_cyclomatic": 72
+    "max_nesting": 5,
+    "mean_cyclomatic": 5.68,
+    "total_cyclomatic": 108
    },
    {
     "file": "src/ConstructionGeometry.cpp",
     "functions": 19,
-    "max_cyclomatic": 48,
+    "max_cyclomatic": 56,
     "max_lines": 129,
-    "max_nesting": 6,
-    "mean_cyclomatic": 5.37,
-    "total_cyclomatic": 102
+    "max_nesting": 7,
+    "mean_cyclomatic": 6.32,
+    "total_cyclomatic": 120
    },
    {
     "file": "src/ConstructionPanel.cpp",
     "functions": 7,
-    "max_cyclomatic": 6,
+    "max_cyclomatic": 14,
     "max_lines": 47,
     "max_nesting": 2,
-    "mean_cyclomatic": 2.86,
-    "total_cyclomatic": 20
+    "mean_cyclomatic": 5.0,
+    "total_cyclomatic": 35
    },
    {
     "file": "src/ConstructionTools.cpp",
     "functions": 27,
-    "max_cyclomatic": 21,
+    "max_cyclomatic": 35,
     "max_lines": 73,
-    "max_nesting": 5,
-    "mean_cyclomatic": 5.89,
-    "total_cyclomatic": 159
+    "max_nesting": 6,
+    "mean_cyclomatic": 8.96,
+    "total_cyclomatic": 242
    },
    {
     "file": "src/CylindricalMoveGeometry.cpp",
     "functions": 26,
-    "max_cyclomatic": 72,
+    "max_cyclomatic": 113,
     "max_lines": 291,
     "max_nesting": 6,
-    "mean_cyclomatic": 19.38,
-    "total_cyclomatic": 504
+    "mean_cyclomatic": 27.35,
+    "total_cyclomatic": 711
    },
    {
     "file": "src/DebugExport.cpp",
     "functions": 5,
-    "max_cyclomatic": 18,
+    "max_cyclomatic": 24,
     "max_lines": 67,
     "max_nesting": 5,
-    "mean_cyclomatic": 6.8,
-    "total_cyclomatic": 34
+    "mean_cyclomatic": 8.8,
+    "total_cyclomatic": 44
    },
    {
     "file": "src/DebugModel.cpp",
     "functions": 13,
-    "max_cyclomatic": 7,
+    "max_cyclomatic": 12,
     "max_lines": 44,
-    "max_nesting": 3,
-    "mean_cyclomatic": 2.85,
-    "total_cyclomatic": 37
+    "max_nesting": 5,
+    "mean_cyclomatic": 3.77,
+    "total_cyclomatic": 49
    },
    {
     "file": "src/DeleteFace.cpp",
     "functions": 1,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 11,
     "max_lines": 65,
-    "max_nesting": 1,
-    "mean_cyclomatic": 2.0,
-    "total_cyclomatic": 2
+    "max_nesting": 3,
+    "mean_cyclomatic": 11.0,
+    "total_cyclomatic": 11
    },
    {
     "file": "src/DeleteFaceGeometry.cpp",
     "functions": 8,
-    "max_cyclomatic": 19,
+    "max_cyclomatic": 39,
     "max_lines": 95,
-    "max_nesting": 5,
-    "mean_cyclomatic": 7.38,
-    "total_cyclomatic": 59
+    "max_nesting": 8,
+    "mean_cyclomatic": 10.62,
+    "total_cyclomatic": 85
    },
    {
     "file": "src/EdgeBlendFeatures.cpp",
     "functions": 32,
-    "max_cyclomatic": 33,
+    "max_cyclomatic": 35,
     "max_lines": 70,
     "max_nesting": 7,
-    "mean_cyclomatic": 6.56,
-    "total_cyclomatic": 210
+    "mean_cyclomatic": 8.75,
+    "total_cyclomatic": 280
    },
    {
     "file": "src/EdgeBlendOperations.cpp",
     "functions": 9,
-    "max_cyclomatic": 14,
+    "max_cyclomatic": 15,
     "max_lines": 47,
     "max_nesting": 5,
-    "mean_cyclomatic": 5.44,
-    "total_cyclomatic": 49
+    "mean_cyclomatic": 6.89,
+    "total_cyclomatic": 62
    },
    {
     "file": "src/EdgeBlendValidation.h",
     "functions": 1,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 6,
     "max_lines": 20,
-    "max_nesting": 1,
-    "mean_cyclomatic": 4.0,
-    "total_cyclomatic": 4
+    "max_nesting": 2,
+    "mean_cyclomatic": 6.0,
+    "total_cyclomatic": 6
    },
    {
     "file": "src/FaceOperations.cpp",
     "functions": 23,
-    "max_cyclomatic": 14,
+    "max_cyclomatic": 15,
     "max_lines": 59,
     "max_nesting": 4,
-    "mean_cyclomatic": 6.04,
-    "total_cyclomatic": 139
+    "mean_cyclomatic": 7.17,
+    "total_cyclomatic": 165
    },
    {
     "file": "src/FaceTransformGeometry.cpp",
     "functions": 7,
-    "max_cyclomatic": 13,
+    "max_cyclomatic": 24,
     "max_lines": 90,
-    "max_nesting": 4,
-    "mean_cyclomatic": 5.57,
-    "total_cyclomatic": 39
+    "max_nesting": 5,
+    "mean_cyclomatic": 7.71,
+    "total_cyclomatic": 54
    },
    {
     "file": "src/FilletGeometry.cpp",
     "functions": 2,
-    "max_cyclomatic": 13,
+    "max_cyclomatic": 18,
     "max_lines": 57,
-    "max_nesting": 4,
-    "mean_cyclomatic": 7.0,
-    "total_cyclomatic": 14
+    "max_nesting": 5,
+    "mean_cyclomatic": 9.5,
+    "total_cyclomatic": 19
    },
    {
     "file": "src/MainWindow.cpp",
     "functions": 13,
-    "max_cyclomatic": 58,
+    "max_cyclomatic": 107,
     "max_lines": 542,
-    "max_nesting": 8,
-    "mean_cyclomatic": 7.77,
-    "total_cyclomatic": 101
-   },
-   {
-    "file": "src/MainWindow.h",
-    "functions": 1,
-    "max_cyclomatic": 1,
-    "max_lines": 1,
-    "max_nesting": 0,
-    "mean_cyclomatic": 1.0,
-    "total_cyclomatic": 1
+    "max_nesting": 9,
+    "mean_cyclomatic": 12.92,
+    "total_cyclomatic": 168
    },
    {
     "file": "src/ModelingErrors.cpp",
     "functions": 1,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 3,
     "max_lines": 5,
     "max_nesting": 1,
-    "mean_cyclomatic": 2.0,
-    "total_cyclomatic": 2
+    "mean_cyclomatic": 3.0,
+    "total_cyclomatic": 3
    },
    {
     "file": "src/MoveFace.cpp",
     "functions": 19,
-    "max_cyclomatic": 42,
+    "max_cyclomatic": 43,
     "max_lines": 171,
     "max_nesting": 6,
-    "mean_cyclomatic": 8.21,
-    "total_cyclomatic": 156
+    "mean_cyclomatic": 8.84,
+    "total_cyclomatic": 168
    },
    {
     "file": "src/MoveFaceGeometry.cpp",
     "functions": 9,
-    "max_cyclomatic": 17,
+    "max_cyclomatic": 19,
     "max_lines": 88,
     "max_nesting": 4,
-    "mean_cyclomatic": 6.78,
-    "total_cyclomatic": 61
+    "mean_cyclomatic": 7.0,
+    "total_cyclomatic": 63
    },
    {
     "file": "src/NativeDocument.cpp",
     "functions": 17,
-    "max_cyclomatic": 36,
+    "max_cyclomatic": 40,
     "max_lines": 81,
-    "max_nesting": 9,
-    "mean_cyclomatic": 9.94,
-    "total_cyclomatic": 169
+    "max_nesting": 11,
+    "mean_cyclomatic": 12.41,
+    "total_cyclomatic": 211
    },
    {
     "file": "src/PartPresentation.h",
     "functions": 13,
-    "max_cyclomatic": 8,
+    "max_cyclomatic": 16,
     "max_lines": 35,
-    "max_nesting": 4,
-    "mean_cyclomatic": 3.46,
-    "total_cyclomatic": 45
+    "max_nesting": 6,
+    "mean_cyclomatic": 5.31,
+    "total_cyclomatic": 69
    },
    {
     "file": "src/PlanarFaceDeletion.cpp",
     "functions": 7,
-    "max_cyclomatic": 49,
+    "max_cyclomatic": 92,
     "max_lines": 201,
     "max_nesting": 6,
-    "mean_cyclomatic": 8.43,
-    "total_cyclomatic": 59
+    "mean_cyclomatic": 14.86,
+    "total_cyclomatic": 104
    },
    {
     "file": "src/ProfileSweepSelection.h",
     "functions": 1,
-    "max_cyclomatic": 1,
+    "max_cyclomatic": 8,
     "max_lines": 19,
-    "max_nesting": 0,
-    "mean_cyclomatic": 1.0,
-    "total_cyclomatic": 1
+    "max_nesting": 4,
+    "mean_cyclomatic": 8.0,
+    "total_cyclomatic": 8
    },
    {
     "file": "src/ProvisionalBoxPreview.h",
     "functions": 9,
-    "max_cyclomatic": 31,
+    "max_cyclomatic": 38,
     "max_lines": 48,
     "max_nesting": 3,
-    "mean_cyclomatic": 4.44,
-    "total_cyclomatic": 40
+    "mean_cyclomatic": 5.22,
+    "total_cyclomatic": 47
    },
    {
     "file": "src/ProvisionalPlanarClearance.h",
@@ -4428,92 +4759,92 @@
    {
     "file": "src/ReferencePicking.cpp",
     "functions": 11,
-    "max_cyclomatic": 21,
+    "max_cyclomatic": 63,
     "max_lines": 113,
-    "max_nesting": 6,
-    "mean_cyclomatic": 8.09,
-    "total_cyclomatic": 89
+    "max_nesting": 10,
+    "mean_cyclomatic": 13.0,
+    "total_cyclomatic": 143
    },
    {
     "file": "src/SelectionContext.cpp",
     "functions": 12,
-    "max_cyclomatic": 25,
+    "max_cyclomatic": 34,
     "max_lines": 77,
     "max_nesting": 5,
-    "mean_cyclomatic": 9.58,
-    "total_cyclomatic": 115
+    "mean_cyclomatic": 14.08,
+    "total_cyclomatic": 169
    },
    {
     "file": "src/SketchConstruction.cpp",
     "functions": 15,
-    "max_cyclomatic": 14,
+    "max_cyclomatic": 21,
     "max_lines": 62,
     "max_nesting": 4,
-    "mean_cyclomatic": 3.2,
-    "total_cyclomatic": 48
+    "mean_cyclomatic": 4.2,
+    "total_cyclomatic": 63
    },
    {
     "file": "src/SketchConstructionPanel.cpp",
     "functions": 5,
-    "max_cyclomatic": 8,
+    "max_cyclomatic": 20,
     "max_lines": 44,
-    "max_nesting": 1,
-    "mean_cyclomatic": 2.8,
-    "total_cyclomatic": 14
+    "max_nesting": 3,
+    "mean_cyclomatic": 5.6,
+    "total_cyclomatic": 28
    },
    {
     "file": "src/SketchConstructionTools.cpp",
     "functions": 7,
-    "max_cyclomatic": 32,
+    "max_cyclomatic": 40,
     "max_lines": 83,
-    "max_nesting": 7,
-    "mean_cyclomatic": 9.71,
-    "total_cyclomatic": 68
+    "max_nesting": 8,
+    "mean_cyclomatic": 13.14,
+    "total_cyclomatic": 92
    },
    {
     "file": "src/SketchCurveEditor.cpp",
     "functions": 1,
-    "max_cyclomatic": 37,
+    "max_cyclomatic": 40,
     "max_lines": 91,
     "max_nesting": 3,
-    "mean_cyclomatic": 37.0,
-    "total_cyclomatic": 37
+    "mean_cyclomatic": 40.0,
+    "total_cyclomatic": 40
    },
    {
     "file": "src/SketchCurveOperations.cpp",
     "functions": 25,
-    "max_cyclomatic": 34,
+    "max_cyclomatic": 44,
     "max_lines": 98,
     "max_nesting": 8,
-    "mean_cyclomatic": 9.68,
-    "total_cyclomatic": 242
+    "mean_cyclomatic": 12.24,
+    "total_cyclomatic": 306
    },
    {
     "file": "src/SketchDisplayBounds.cpp",
     "functions": 15,
-    "max_cyclomatic": 11,
+    "max_cyclomatic": 12,
     "max_lines": 30,
     "max_nesting": 9,
-    "mean_cyclomatic": 2.6,
-    "total_cyclomatic": 39
+    "mean_cyclomatic": 3.33,
+    "total_cyclomatic": 50
    },
    {
     "file": "src/SketchDrawing.cpp",
     "functions": 24,
-    "max_cyclomatic": 25,
+    "max_cyclomatic": 26,
     "max_lines": 58,
     "max_nesting": 5,
-    "mean_cyclomatic": 6.29,
-    "total_cyclomatic": 151
+    "mean_cyclomatic": 7.92,
+    "total_cyclomatic": 190
    },
    {
     "file": "src/SketchDrawingPanel.cpp",
     "functions": 10,
-    "max_cyclomatic": 21,
+    "max_cyclomatic": 23,
     "max_lines": 57,
-    "max_nesting": 2,
-    "mean_cyclomatic": 5.2,
-    "total_cyclomatic": 52
+    "max_nesting": 3,
+    "mean_cyclomatic": 7.1,
+    "total_cyclomatic": 71
    },
    {
     "file": "src/SketchDrawingPanel.h",
@@ -4527,11 +4858,11 @@
    {
     "file": "src/SketchEllipseDrawing.cpp",
     "functions": 9,
-    "max_cyclomatic": 19,
+    "max_cyclomatic": 20,
     "max_lines": 49,
     "max_nesting": 6,
-    "mean_cyclomatic": 8.67,
-    "total_cyclomatic": 78
+    "mean_cyclomatic": 8.89,
+    "total_cyclomatic": 80
    },
    {
     "file": "src/SketchExtendTools.cpp",
@@ -4548,98 +4879,98 @@
     "max_cyclomatic": 18,
     "max_lines": 51,
     "max_nesting": 9,
-    "mean_cyclomatic": 3.45,
-    "total_cyclomatic": 69
+    "mean_cyclomatic": 3.75,
+    "total_cyclomatic": 75
    },
    {
     "file": "src/SketchOverdraw.cpp",
     "functions": 4,
-    "max_cyclomatic": 19,
+    "max_cyclomatic": 48,
     "max_lines": 90,
-    "max_nesting": 3,
-    "mean_cyclomatic": 7.0,
-    "total_cyclomatic": 28
+    "max_nesting": 4,
+    "mean_cyclomatic": 14.25,
+    "total_cyclomatic": 57
    },
    {
     "file": "src/SketchOverdrawPanel.cpp",
     "functions": 3,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 7,
     "max_lines": 19,
     "max_nesting": 1,
-    "mean_cyclomatic": 2.0,
-    "total_cyclomatic": 6
+    "mean_cyclomatic": 4.0,
+    "total_cyclomatic": 12
    },
    {
     "file": "src/SketchOverdrawTools.cpp",
     "functions": 8,
-    "max_cyclomatic": 24,
+    "max_cyclomatic": 36,
     "max_lines": 59,
     "max_nesting": 4,
-    "mean_cyclomatic": 8.12,
-    "total_cyclomatic": 65
+    "mean_cyclomatic": 9.75,
+    "total_cyclomatic": 78
    },
    {
     "file": "src/SketchProfileBuilder.cpp",
     "functions": 11,
-    "max_cyclomatic": 19,
+    "max_cyclomatic": 24,
     "max_lines": 134,
     "max_nesting": 8,
-    "mean_cyclomatic": 4.27,
-    "total_cyclomatic": 47
+    "mean_cyclomatic": 5.36,
+    "total_cyclomatic": 59
    },
    {
     "file": "src/SketchProfileExtrusion.cpp",
     "functions": 5,
-    "max_cyclomatic": 11,
+    "max_cyclomatic": 17,
     "max_lines": 37,
-    "max_nesting": 3,
-    "mean_cyclomatic": 5.0,
-    "total_cyclomatic": 25
+    "max_nesting": 4,
+    "mean_cyclomatic": 10.0,
+    "total_cyclomatic": 50
    },
    {
     "file": "src/SketchProfileExtrusionTools.cpp",
     "functions": 9,
-    "max_cyclomatic": 29,
+    "max_cyclomatic": 31,
     "max_lines": 66,
     "max_nesting": 5,
-    "mean_cyclomatic": 9.33,
-    "total_cyclomatic": 84
+    "mean_cyclomatic": 10.56,
+    "total_cyclomatic": 95
    },
    {
     "file": "src/SketchProfileRevolution.cpp",
     "functions": 3,
-    "max_cyclomatic": 14,
+    "max_cyclomatic": 30,
     "max_lines": 84,
     "max_nesting": 4,
-    "mean_cyclomatic": 5.33,
-    "total_cyclomatic": 16
+    "mean_cyclomatic": 10.67,
+    "total_cyclomatic": 32
    },
    {
     "file": "src/SketchProfileRevolutionTools.cpp",
     "functions": 6,
-    "max_cyclomatic": 9,
+    "max_cyclomatic": 14,
     "max_lines": 34,
     "max_nesting": 4,
-    "mean_cyclomatic": 4.17,
-    "total_cyclomatic": 25
+    "mean_cyclomatic": 8.17,
+    "total_cyclomatic": 49
    },
    {
     "file": "src/SketchProfileValidation.cpp",
     "functions": 17,
-    "max_cyclomatic": 67,
+    "max_cyclomatic": 127,
     "max_lines": 265,
     "max_nesting": 9,
-    "mean_cyclomatic": 6.65,
-    "total_cyclomatic": 113
+    "mean_cyclomatic": 12.0,
+    "total_cyclomatic": 204
    },
    {
     "file": "src/SketchProjection.cpp",
     "functions": 29,
-    "max_cyclomatic": 15,
+    "max_cyclomatic": 27,
     "max_lines": 151,
     "max_nesting": 5,
-    "mean_cyclomatic": 4.69,
-    "total_cyclomatic": 136
+    "mean_cyclomatic": 5.93,
+    "total_cyclomatic": 172
    },
    {
     "file": "src/SketchProjection.h",
@@ -4653,56 +4984,56 @@
    {
     "file": "src/SketchProjectionPanel.cpp",
     "functions": 4,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 7,
     "max_lines": 29,
     "max_nesting": 1,
-    "mean_cyclomatic": 1.25,
-    "total_cyclomatic": 5
+    "mean_cyclomatic": 2.75,
+    "total_cyclomatic": 11
    },
    {
     "file": "src/SketchProjectionTools.cpp",
     "functions": 14,
-    "max_cyclomatic": 8,
+    "max_cyclomatic": 16,
     "max_lines": 37,
-    "max_nesting": 3,
-    "mean_cyclomatic": 3.79,
-    "total_cyclomatic": 53
+    "max_nesting": 5,
+    "mean_cyclomatic": 5.93,
+    "total_cyclomatic": 83
    },
    {
     "file": "src/SketchSnapping.cpp",
     "functions": 24,
-    "max_cyclomatic": 28,
+    "max_cyclomatic": 35,
     "max_lines": 73,
-    "max_nesting": 6,
-    "mean_cyclomatic": 5.62,
-    "total_cyclomatic": 135
+    "max_nesting": 8,
+    "mean_cyclomatic": 6.75,
+    "total_cyclomatic": 162
    },
    {
     "file": "src/SketchSpline.cpp",
     "functions": 3,
-    "max_cyclomatic": 8,
+    "max_cyclomatic": 10,
     "max_lines": 21,
     "max_nesting": 2,
-    "mean_cyclomatic": 7.33,
-    "total_cyclomatic": 22
+    "mean_cyclomatic": 8.0,
+    "total_cyclomatic": 24
    },
    {
     "file": "src/SketchTools.cpp",
     "functions": 18,
-    "max_cyclomatic": 17,
+    "max_cyclomatic": 21,
     "max_lines": 53,
-    "max_nesting": 2,
-    "mean_cyclomatic": 4.0,
-    "total_cyclomatic": 72
+    "max_nesting": 5,
+    "mean_cyclomatic": 7.11,
+    "total_cyclomatic": 128
    },
    {
     "file": "src/SketchTrimTools.cpp",
     "functions": 4,
-    "max_cyclomatic": 10,
+    "max_cyclomatic": 14,
     "max_lines": 40,
-    "max_nesting": 2,
-    "mean_cyclomatic": 4.75,
-    "total_cyclomatic": 19
+    "max_nesting": 3,
+    "mean_cyclomatic": 6.25,
+    "total_cyclomatic": 25
    },
    {
     "file": "src/main.cpp",
@@ -4716,53 +5047,53 @@
    {
     "file": "tests/ActivePartSessionTest.cpp",
     "functions": 7,
-    "max_cyclomatic": 5,
+    "max_cyclomatic": 11,
     "max_lines": 180,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.57,
-    "total_cyclomatic": 18
+    "max_nesting": 3,
+    "mean_cyclomatic": 4.0,
+    "total_cyclomatic": 28
    },
    {
     "file": "tests/BRepCertificationTest.cpp",
     "functions": 18,
-    "max_cyclomatic": 5,
+    "max_cyclomatic": 12,
     "max_lines": 65,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.33,
-    "total_cyclomatic": 42
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.83,
+    "total_cyclomatic": 69
    },
    {
     "file": "tests/BooleanOperationsTest.cpp",
     "functions": 24,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 9,
     "max_lines": 100,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.42,
-    "total_cyclomatic": 34
+    "max_nesting": 5,
+    "mean_cyclomatic": 2.71,
+    "total_cyclomatic": 65
    },
    {
     "file": "tests/CadViewportPullTest.cpp",
     "functions": 32,
-    "max_cyclomatic": 24,
+    "max_cyclomatic": 25,
     "max_lines": 251,
     "max_nesting": 9,
-    "mean_cyclomatic": 3.47,
-    "total_cyclomatic": 111
+    "mean_cyclomatic": 4.59,
+    "total_cyclomatic": 147
    },
    {
     "file": "tests/ChamferGeometryTest.cpp",
     "functions": 3,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 6,
     "max_lines": 33,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.33,
-    "total_cyclomatic": 7
+    "mean_cyclomatic": 3.0,
+    "total_cyclomatic": 9
    },
    {
     "file": "tests/CommandPanelCrossScreenTest.cpp",
     "functions": 12,
     "max_cyclomatic": 6,
-    "max_lines": 104,
+    "max_lines": 105,
     "max_nesting": 4,
     "mean_cyclomatic": 2.17,
     "total_cyclomatic": 26
@@ -4773,17 +5104,17 @@
     "max_cyclomatic": 7,
     "max_lines": 68,
     "max_nesting": 2,
-    "mean_cyclomatic": 1.9,
-    "total_cyclomatic": 19
+    "mean_cyclomatic": 2.1,
+    "total_cyclomatic": 21
    },
    {
     "file": "tests/CommandPanelSessionTest.cpp",
     "functions": 10,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 6,
     "max_lines": 69,
     "max_nesting": 2,
-    "mean_cyclomatic": 2.0,
-    "total_cyclomatic": 20
+    "mean_cyclomatic": 2.5,
+    "total_cyclomatic": 25
    },
    {
     "file": "tests/CommandPanelTestHelpers.h",
@@ -4797,92 +5128,92 @@
    {
     "file": "tests/ConicalEdgeBlendTest.cpp",
     "functions": 12,
-    "max_cyclomatic": 13,
+    "max_cyclomatic": 29,
     "max_lines": 194,
-    "max_nesting": 3,
-    "mean_cyclomatic": 2.67,
-    "total_cyclomatic": 32
+    "max_nesting": 5,
+    "mean_cyclomatic": 4.5,
+    "total_cyclomatic": 54
    },
    {
     "file": "tests/ConstructionGeometryTest.cpp",
     "functions": 8,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 11,
     "max_lines": 97,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.25,
-    "total_cyclomatic": 10
+    "max_nesting": 4,
+    "mean_cyclomatic": 3.12,
+    "total_cyclomatic": 25
    },
    {
     "file": "tests/ConstructionSessionTest.cpp",
     "functions": 6,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 5,
     "max_lines": 135,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.83,
-    "total_cyclomatic": 11
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.33,
+    "total_cyclomatic": 20
    },
    {
     "file": "tests/CylindricalMoveFaceSessionTest.cpp",
     "functions": 33,
-    "max_cyclomatic": 37,
+    "max_cyclomatic": 53,
     "max_lines": 191,
-    "max_nesting": 4,
-    "mean_cyclomatic": 4.73,
-    "total_cyclomatic": 156
+    "max_nesting": 5,
+    "mean_cyclomatic": 8.48,
+    "total_cyclomatic": 280
    },
    {
     "file": "tests/CylindricalMoveGeometryTest.cpp",
     "functions": 26,
-    "max_cyclomatic": 12,
+    "max_cyclomatic": 33,
     "max_lines": 143,
-    "max_nesting": 4,
-    "mean_cyclomatic": 3.19,
-    "total_cyclomatic": 83
+    "max_nesting": 10,
+    "mean_cyclomatic": 9.0,
+    "total_cyclomatic": 234
    },
    {
     "file": "tests/DebugModelTest.cpp",
     "functions": 6,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 10,
     "max_lines": 103,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.17,
-    "total_cyclomatic": 13
+    "max_nesting": 4,
+    "mean_cyclomatic": 3.33,
+    "total_cyclomatic": 20
    },
    {
     "file": "tests/DeleteFaceTest.cpp",
     "functions": 30,
-    "max_cyclomatic": 31,
+    "max_cyclomatic": 37,
     "max_lines": 129,
     "max_nesting": 6,
-    "mean_cyclomatic": 4.2,
-    "total_cyclomatic": 126
+    "mean_cyclomatic": 5.77,
+    "total_cyclomatic": 173
    },
    {
     "file": "tests/DeletePartSessionTest.cpp",
     "functions": 5,
-    "max_cyclomatic": 6,
+    "max_cyclomatic": 7,
     "max_lines": 90,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.4,
-    "total_cyclomatic": 12
+    "mean_cyclomatic": 2.6,
+    "total_cyclomatic": 13
    },
    {
     "file": "tests/EdgeBlendFeatureTest.cpp",
     "functions": 5,
-    "max_cyclomatic": 5,
+    "max_cyclomatic": 16,
     "max_lines": 119,
-    "max_nesting": 3,
-    "mean_cyclomatic": 2.8,
-    "total_cyclomatic": 14
+    "max_nesting": 5,
+    "mean_cyclomatic": 6.4,
+    "total_cyclomatic": 32
    },
    {
     "file": "tests/EdgeBlendSessionTest.cpp",
     "functions": 20,
-    "max_cyclomatic": 14,
+    "max_cyclomatic": 53,
     "max_lines": 225,
-    "max_nesting": 3,
-    "mean_cyclomatic": 3.5,
-    "total_cyclomatic": 70
+    "max_nesting": 4,
+    "mean_cyclomatic": 6.05,
+    "total_cyclomatic": 121
    },
    {
     "file": "tests/EllipticalExtrusionFixture.h",
@@ -4896,92 +5227,83 @@
    {
     "file": "tests/EllipticalMoveFaceTest.cpp",
     "functions": 6,
-    "max_cyclomatic": 7,
+    "max_cyclomatic": 12,
     "max_lines": 38,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.83,
-    "total_cyclomatic": 17
+    "max_nesting": 5,
+    "mean_cyclomatic": 4.67,
+    "total_cyclomatic": 28
    },
    {
     "file": "tests/FaceTransformTest.cpp",
     "functions": 18,
-    "max_cyclomatic": 15,
+    "max_cyclomatic": 46,
     "max_lines": 323,
-    "max_nesting": 3,
-    "mean_cyclomatic": 3.72,
-    "total_cyclomatic": 67
+    "max_nesting": 5,
+    "mean_cyclomatic": 6.33,
+    "total_cyclomatic": 114
    },
    {
     "file": "tests/FilletGeometryTest.cpp",
     "functions": 3,
-    "max_cyclomatic": 28,
+    "max_cyclomatic": 49,
     "max_lines": 185,
-    "max_nesting": 5,
-    "mean_cyclomatic": 10.33,
-    "total_cyclomatic": 31
+    "max_nesting": 8,
+    "mean_cyclomatic": 17.33,
+    "total_cyclomatic": 52
    },
    {
     "file": "tests/InvariantSplineSupportTest.cpp",
     "functions": 14,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 8,
     "max_lines": 46,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.79,
-    "total_cyclomatic": 25
-   },
-   {
-    "file": "tests/MainWindowTestHelpers.h",
-    "functions": 7,
-    "max_cyclomatic": 5,
-    "max_lines": 24,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.71,
-    "total_cyclomatic": 19
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.29,
+    "total_cyclomatic": 32
    },
    {
     "file": "tests/MoveFaceTest.cpp",
     "functions": 51,
-    "max_cyclomatic": 42,
+    "max_cyclomatic": 43,
     "max_lines": 343,
     "max_nesting": 32,
-    "mean_cyclomatic": 5.0,
-    "total_cyclomatic": 255
+    "mean_cyclomatic": 8.24,
+    "total_cyclomatic": 420
    },
    {
     "file": "tests/NativeDocumentSessionTest.cpp",
     "functions": 7,
     "max_cyclomatic": 9,
     "max_lines": 86,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.71,
-    "total_cyclomatic": 19
+    "max_nesting": 3,
+    "mean_cyclomatic": 4.14,
+    "total_cyclomatic": 29
    },
    {
     "file": "tests/NativeDocumentTest.cpp",
     "functions": 6,
     "max_cyclomatic": 75,
     "max_lines": 189,
-    "max_nesting": 3,
-    "mean_cyclomatic": 13.67,
-    "total_cyclomatic": 82
+    "max_nesting": 4,
+    "mean_cyclomatic": 15.67,
+    "total_cyclomatic": 94
    },
    {
     "file": "tests/ObroundExtrusionFixture.h",
     "functions": 9,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 4,
     "max_lines": 19,
     "max_nesting": 1,
-    "mean_cyclomatic": 1.33,
-    "total_cyclomatic": 12
+    "mean_cyclomatic": 1.67,
+    "total_cyclomatic": 15
    },
    {
     "file": "tests/ObroundMoveFaceTest.cpp",
     "functions": 8,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 14,
     "max_lines": 63,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.88,
-    "total_cyclomatic": 15
+    "max_nesting": 5,
+    "mean_cyclomatic": 5.12,
+    "total_cyclomatic": 41
    },
    {
     "file": "tests/ProfileExtrusionSessionTest.cpp",
@@ -5004,11 +5326,11 @@
    {
     "file": "tests/ReferenceGeometryTest.cpp",
     "functions": 7,
-    "max_cyclomatic": 6,
+    "max_cyclomatic": 9,
     "max_lines": 124,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.71,
-    "total_cyclomatic": 19
+    "mean_cyclomatic": 3.14,
+    "total_cyclomatic": 22
    },
    {
     "file": "tests/RotateFaceReferenceAxisTest.cpp",
@@ -5016,17 +5338,17 @@
     "max_cyclomatic": 5,
     "max_lines": 110,
     "max_nesting": 4,
-    "mean_cyclomatic": 1.61,
-    "total_cyclomatic": 50
+    "mean_cyclomatic": 1.68,
+    "total_cyclomatic": 52
    },
    {
     "file": "tests/RotateMoveFixture.h",
     "functions": 7,
-    "max_cyclomatic": 8,
+    "max_cyclomatic": 14,
     "max_lines": 20,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.14,
-    "total_cyclomatic": 15
+    "mean_cyclomatic": 3.14,
+    "total_cyclomatic": 22
    },
    {
     "file": "tests/SelectionContextTest.cpp",
@@ -5034,35 +5356,35 @@
     "max_cyclomatic": 58,
     "max_lines": 175,
     "max_nesting": 56,
-    "mean_cyclomatic": 6.53,
-    "total_cyclomatic": 98
+    "mean_cyclomatic": 7.8,
+    "total_cyclomatic": 117
    },
    {
     "file": "tests/SketchAdvancedCurveSessionTest.cpp",
     "functions": 5,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 7,
     "max_lines": 56,
-    "max_nesting": 1,
-    "mean_cyclomatic": 1.8,
-    "total_cyclomatic": 9
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.2,
+    "total_cyclomatic": 16
    },
    {
     "file": "tests/SketchAdvancedOverdrawTest.cpp",
     "functions": 13,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 9,
     "max_lines": 52,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.62,
-    "total_cyclomatic": 21
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.46,
+    "total_cyclomatic": 45
    },
    {
     "file": "tests/SketchCircularProjectionTest.cpp",
     "functions": 19,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 11,
     "max_lines": 42,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.37,
-    "total_cyclomatic": 26
+    "max_nesting": 4,
+    "mean_cyclomatic": 2.74,
+    "total_cyclomatic": 52
    },
    {
     "file": "tests/SketchConstructionSessionTest.cpp",
@@ -5070,80 +5392,80 @@
     "max_cyclomatic": 6,
     "max_lines": 89,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.11,
-    "total_cyclomatic": 19
+    "mean_cyclomatic": 2.67,
+    "total_cyclomatic": 24
    },
    {
     "file": "tests/SketchConstructionTest.cpp",
     "functions": 7,
-    "max_cyclomatic": 6,
+    "max_cyclomatic": 9,
     "max_lines": 92,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.29,
-    "total_cyclomatic": 16
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.43,
+    "total_cyclomatic": 24
    },
    {
     "file": "tests/SketchCurveOperationsTest.cpp",
     "functions": 10,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 5,
     "max_lines": 40,
     "max_nesting": 2,
-    "mean_cyclomatic": 1.5,
-    "total_cyclomatic": 15
+    "mean_cyclomatic": 2.3,
+    "total_cyclomatic": 23
    },
    {
     "file": "tests/SketchCylinderSilhouetteTest.cpp",
     "functions": 16,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 7,
     "max_lines": 33,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.5,
-    "total_cyclomatic": 24
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.5,
+    "total_cyclomatic": 40
    },
    {
     "file": "tests/SketchDisplayBoundsSessionTest.cpp",
     "functions": 6,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 4,
     "max_lines": 53,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.5,
-    "total_cyclomatic": 9
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.33,
+    "total_cyclomatic": 14
    },
    {
     "file": "tests/SketchDisplayBoundsTest.cpp",
     "functions": 6,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 7,
     "max_lines": 81,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.5,
-    "total_cyclomatic": 9
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.83,
+    "total_cyclomatic": 17
    },
    {
     "file": "tests/SketchDrawingTest.cpp",
     "functions": 18,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 11,
     "max_lines": 102,
-    "max_nesting": 1,
-    "mean_cyclomatic": 1.17,
-    "total_cyclomatic": 21
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.11,
+    "total_cyclomatic": 38
    },
    {
     "file": "tests/SketchEllipseDrawingTest.cpp",
     "functions": 18,
-    "max_cyclomatic": 9,
+    "max_cyclomatic": 15,
     "max_lines": 95,
     "max_nesting": 2,
-    "mean_cyclomatic": 1.67,
-    "total_cyclomatic": 30
+    "mean_cyclomatic": 2.11,
+    "total_cyclomatic": 38
    },
    {
     "file": "tests/SketchEllipseSessionTest.cpp",
     "functions": 6,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 4,
     "max_lines": 55,
-    "max_nesting": 1,
-    "mean_cyclomatic": 1.17,
-    "total_cyclomatic": 7
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 12
    },
    {
     "file": "tests/SketchEllipseSnappingTest.cpp",
@@ -5151,35 +5473,35 @@
     "max_cyclomatic": 6,
     "max_lines": 40,
     "max_nesting": 2,
-    "mean_cyclomatic": 2.75,
-    "total_cyclomatic": 11
+    "mean_cyclomatic": 3.75,
+    "total_cyclomatic": 15
    },
    {
     "file": "tests/SketchEllipseTest.cpp",
     "functions": 12,
-    "max_cyclomatic": 18,
+    "max_cyclomatic": 22,
     "max_lines": 79,
     "max_nesting": 3,
-    "mean_cyclomatic": 3.67,
-    "total_cyclomatic": 44
+    "mean_cyclomatic": 4.83,
+    "total_cyclomatic": 58
    },
    {
     "file": "tests/SketchEllipticalProjectionTest.cpp",
     "functions": 18,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 15,
     "max_lines": 50,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.44,
-    "total_cyclomatic": 26
+    "max_nesting": 6,
+    "mean_cyclomatic": 3.83,
+    "total_cyclomatic": 69
    },
    {
     "file": "tests/SketchExtendSessionTest.cpp",
     "functions": 10,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 5,
     "max_lines": 72,
     "max_nesting": 3,
-    "mean_cyclomatic": 1.5,
-    "total_cyclomatic": 15
+    "mean_cyclomatic": 1.8,
+    "total_cyclomatic": 18
    },
    {
     "file": "tests/SketchExtendTest.cpp",
@@ -5193,101 +5515,101 @@
    {
     "file": "tests/SketchFaceProjectionTest.cpp",
     "functions": 24,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 5,
     "max_lines": 44,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.54,
-    "total_cyclomatic": 37
+    "max_nesting": 4,
+    "mean_cyclomatic": 2.17,
+    "total_cyclomatic": 52
    },
    {
     "file": "tests/SketchGeometryTest.cpp",
     "functions": 3,
-    "max_cyclomatic": 14,
+    "max_cyclomatic": 20,
     "max_lines": 88,
     "max_nesting": 4,
-    "mean_cyclomatic": 8.67,
-    "total_cyclomatic": 26
+    "mean_cyclomatic": 10.67,
+    "total_cyclomatic": 32
    },
    {
     "file": "tests/SketchOrthogonalLineTest.cpp",
     "functions": 9,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 25,
     "max_lines": 82,
-    "max_nesting": 1,
-    "mean_cyclomatic": 1.56,
-    "total_cyclomatic": 14
+    "max_nesting": 3,
+    "mean_cyclomatic": 4.67,
+    "total_cyclomatic": 42
    },
    {
     "file": "tests/SketchOverdrawSessionTest.cpp",
     "functions": 16,
-    "max_cyclomatic": 7,
+    "max_cyclomatic": 10,
     "max_lines": 90,
     "max_nesting": 3,
-    "mean_cyclomatic": 1.62,
-    "total_cyclomatic": 26
+    "mean_cyclomatic": 2.62,
+    "total_cyclomatic": 42
    },
    {
     "file": "tests/SketchOverdrawTest.cpp",
     "functions": 6,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 10,
     "max_lines": 85,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.0,
-    "total_cyclomatic": 12
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.17,
+    "total_cyclomatic": 19
    },
    {
     "file": "tests/SketchPointSessionTest.cpp",
     "functions": 8,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 6,
     "max_lines": 68,
-    "max_nesting": 1,
-    "mean_cyclomatic": 1.12,
-    "total_cyclomatic": 9
+    "max_nesting": 4,
+    "mean_cyclomatic": 2.38,
+    "total_cyclomatic": 19
    },
    {
     "file": "tests/SketchPointTest.cpp",
     "functions": 7,
-    "max_cyclomatic": 14,
+    "max_cyclomatic": 18,
     "max_lines": 81,
     "max_nesting": 4,
-    "mean_cyclomatic": 3.29,
-    "total_cyclomatic": 23
+    "mean_cyclomatic": 3.86,
+    "total_cyclomatic": 27
    },
    {
     "file": "tests/SketchProfileBuilderTest.cpp",
     "functions": 12,
-    "max_cyclomatic": 5,
+    "max_cyclomatic": 12,
     "max_lines": 44,
     "max_nesting": 4,
-    "mean_cyclomatic": 2.08,
-    "total_cyclomatic": 25
+    "mean_cyclomatic": 3.5,
+    "total_cyclomatic": 42
    },
    {
     "file": "tests/SketchProfileExtrusionTest.cpp",
     "functions": 8,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 4,
     "max_lines": 46,
     "max_nesting": 2,
-    "mean_cyclomatic": 1.5,
-    "total_cyclomatic": 12
+    "mean_cyclomatic": 1.75,
+    "total_cyclomatic": 14
    },
    {
     "file": "tests/SketchProfileRevolutionTest.cpp",
     "functions": 9,
-    "max_cyclomatic": 3,
+    "max_cyclomatic": 4,
     "max_lines": 88,
     "max_nesting": 2,
-    "mean_cyclomatic": 1.44,
-    "total_cyclomatic": 13
+    "mean_cyclomatic": 1.89,
+    "total_cyclomatic": 17
    },
    {
     "file": "tests/SketchProfileValidationTest.cpp",
     "functions": 13,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 15,
     "max_lines": 83,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.0,
-    "total_cyclomatic": 26
+    "max_nesting": 6,
+    "mean_cyclomatic": 4.23,
+    "total_cyclomatic": 55
    },
    {
     "file": "tests/SketchProjectionSessionTest.cpp",
@@ -5295,80 +5617,80 @@
     "max_cyclomatic": 9,
     "max_lines": 51,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.15,
-    "total_cyclomatic": 56
+    "mean_cyclomatic": 2.77,
+    "total_cyclomatic": 72
    },
    {
     "file": "tests/SketchProjectionTest.cpp",
     "functions": 18,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 4,
     "max_lines": 53,
     "max_nesting": 2,
-    "mean_cyclomatic": 1.11,
-    "total_cyclomatic": 20
+    "mean_cyclomatic": 1.67,
+    "total_cyclomatic": 30
    },
    {
     "file": "tests/SketchReleaseSessionTest.cpp",
     "functions": 6,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 7,
     "max_lines": 77,
-    "max_nesting": 1,
-    "mean_cyclomatic": 1.33,
-    "total_cyclomatic": 8
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.67,
+    "total_cyclomatic": 16
    },
    {
     "file": "tests/SketchSessionTest.cpp",
     "functions": 4,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 4,
     "max_lines": 101,
-    "max_nesting": 1,
-    "mean_cyclomatic": 1.25,
-    "total_cyclomatic": 5
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 8
    },
    {
     "file": "tests/SketchSnappingTest.cpp",
     "functions": 4,
-    "max_cyclomatic": 2,
+    "max_cyclomatic": 4,
     "max_lines": 62,
     "max_nesting": 2,
-    "mean_cyclomatic": 1.5,
-    "total_cyclomatic": 6
+    "mean_cyclomatic": 2.5,
+    "total_cyclomatic": 10
    },
    {
     "file": "tests/SketchSplineTest.cpp",
     "functions": 4,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 25,
     "max_lines": 114,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.25,
-    "total_cyclomatic": 9
+    "max_nesting": 3,
+    "mean_cyclomatic": 7.5,
+    "total_cyclomatic": 30
    },
    {
     "file": "tests/SketchTrimSessionTest.cpp",
     "functions": 19,
-    "max_cyclomatic": 8,
+    "max_cyclomatic": 14,
     "max_lines": 95,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.05,
-    "total_cyclomatic": 39
+    "mean_cyclomatic": 2.58,
+    "total_cyclomatic": 49
    },
    {
     "file": "tests/SketchTrimTest.cpp",
     "functions": 10,
-    "max_cyclomatic": 7,
+    "max_cyclomatic": 8,
     "max_lines": 50,
     "max_nesting": 2,
-    "mean_cyclomatic": 2.2,
-    "total_cyclomatic": 22
+    "mean_cyclomatic": 2.5,
+    "total_cyclomatic": 25
    },
    {
     "file": "tests/SourceIndependenceTest.cpp",
     "functions": 59,
-    "max_cyclomatic": 8,
+    "max_cyclomatic": 13,
     "max_lines": 210,
     "max_nesting": 4,
-    "mean_cyclomatic": 2.34,
-    "total_cyclomatic": 138
+    "mean_cyclomatic": 2.75,
+    "total_cyclomatic": 162
    },
    {
     "file": "tests/SplineExtrusionFixture.h",
@@ -5382,29 +5704,29 @@
    {
     "file": "tests/SplineMeasurementTest.cpp",
     "functions": 12,
-    "max_cyclomatic": 5,
+    "max_cyclomatic": 6,
     "max_lines": 52,
     "max_nesting": 2,
-    "mean_cyclomatic": 2.33,
-    "total_cyclomatic": 28
+    "mean_cyclomatic": 2.75,
+    "total_cyclomatic": 33
    },
    {
     "file": "tests/SplineMoveFaceTest.cpp",
     "functions": 6,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 21,
     "max_lines": 74,
-    "max_nesting": 3,
-    "mean_cyclomatic": 1.67,
-    "total_cyclomatic": 10
+    "max_nesting": 5,
+    "mean_cyclomatic": 4.67,
+    "total_cyclomatic": 28
    },
    {
     "file": "tests/SurfaceIntersectionExperiment.cpp",
     "functions": 7,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 14,
     "max_lines": 59,
-    "max_nesting": 3,
-    "mean_cyclomatic": 1.86,
-    "total_cyclomatic": 13
+    "max_nesting": 6,
+    "mean_cyclomatic": 4.86,
+    "total_cyclomatic": 34
    },
    {
     "file": "tests/ViewportPixelScalingTest.cpp",
@@ -5412,35 +5734,35 @@
     "max_cyclomatic": 10,
     "max_lines": 100,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.4,
-    "total_cyclomatic": 36
+    "mean_cyclomatic": 3.27,
+    "total_cyclomatic": 49
    },
    {
     "file": "tests/WorkplaneReferenceSessionTest.cpp",
     "functions": 37,
-    "max_cyclomatic": 10,
+    "max_cyclomatic": 19,
     "max_lines": 176,
     "max_nesting": 4,
-    "mean_cyclomatic": 1.84,
-    "total_cyclomatic": 68
+    "mean_cyclomatic": 2.86,
+    "total_cyclomatic": 106
    },
    {
     "file": "tests/WorkplaneRenderingTest.cpp",
     "functions": 8,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 10,
     "max_lines": 53,
-    "max_nesting": 3,
-    "mean_cyclomatic": 1.88,
-    "total_cyclomatic": 15
+    "max_nesting": 4,
+    "mean_cyclomatic": 4.5,
+    "total_cyclomatic": 36
    },
    {
     "file": "tests/experimental/BoxProvisionalPreview.h",
     "functions": 3,
-    "max_cyclomatic": 15,
+    "max_cyclomatic": 17,
     "max_lines": 32,
     "max_nesting": 3,
-    "mean_cyclomatic": 9.0,
-    "total_cyclomatic": 27
+    "mean_cyclomatic": 9.67,
+    "total_cyclomatic": 29
    },
    {
     "file": "tests/experimental/BoxProvisionalSession.h",
@@ -5457,26 +5779,26 @@
     "max_cyclomatic": 15,
     "max_lines": 40,
     "max_nesting": 4,
-    "mean_cyclomatic": 4.44,
-    "total_cyclomatic": 40
+    "mean_cyclomatic": 5.89,
+    "total_cyclomatic": 53
    },
    {
     "file": "tests/experimental/BoxShadowValidation.cpp",
     "functions": 24,
-    "max_cyclomatic": 11,
+    "max_cyclomatic": 16,
     "max_lines": 84,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.92,
-    "total_cyclomatic": 70
+    "max_nesting": 4,
+    "mean_cyclomatic": 4.38,
+    "total_cyclomatic": 105
    },
    {
     "file": "tests/experimental/BoxShadowValidator.h",
     "functions": 14,
-    "max_cyclomatic": 59,
+    "max_cyclomatic": 63,
     "max_lines": 85,
     "max_nesting": 4,
-    "mean_cyclomatic": 6.5,
-    "total_cyclomatic": 91
+    "mean_cyclomatic": 6.79,
+    "total_cyclomatic": 95
    },
    {
     "file": "tests/experimental/PlanarSweepClearance.h",
@@ -5490,128 +5812,11 @@
    {
     "file": "tests/experimental/PlanarSweepClearanceExperiment.cpp",
     "functions": 10,
-    "max_cyclomatic": 21,
+    "max_cyclomatic": 68,
     "max_lines": 257,
-    "max_nesting": 2,
-    "mean_cyclomatic": 4.7,
-    "total_cyclomatic": 47
-   },
-   {
-    "file": "tests/experimental/SectionCapCorrespondence.cpp",
-    "functions": 13,
-    "max_cyclomatic": 11,
-    "max_lines": 82,
-    "max_nesting": 3,
-    "mean_cyclomatic": 3.08,
-    "total_cyclomatic": 40
-   },
-   {
-    "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
-    "functions": 9,
-    "max_cyclomatic": 7,
-    "max_lines": 62,
-    "max_nesting": 1,
-    "mean_cyclomatic": 2.11,
-    "total_cyclomatic": 19
-   },
-   {
-    "file": "tests/experimental/SectionEvidenceConsumer.cpp",
-    "functions": 5,
-    "max_cyclomatic": 35,
-    "max_lines": 85,
-    "max_nesting": 4,
-    "mean_cyclomatic": 9.8,
-    "total_cyclomatic": 49
-   },
-   {
-    "file": "tests/experimental/SectionExact.h",
-    "functions": 1,
-    "max_cyclomatic": 6,
-    "max_lines": 11,
-    "max_nesting": 1,
-    "mean_cyclomatic": 6.0,
-    "total_cyclomatic": 6
-   },
-   {
-    "file": "tests/experimental/SectionFaceDomain.cpp",
-    "functions": 8,
-    "max_cyclomatic": 8,
-    "max_lines": 36,
-    "max_nesting": 4,
-    "mean_cyclomatic": 3.25,
-    "total_cyclomatic": 26
-   },
-   {
-    "file": "tests/experimental/SectionMetamorphicTest.cpp",
-    "functions": 7,
-    "max_cyclomatic": 7,
-    "max_lines": 71,
-    "max_nesting": 1,
-    "mean_cyclomatic": 3.57,
-    "total_cyclomatic": 25
-   },
-   {
-    "file": "tests/experimental/SectionPrismDomains.cpp",
-    "functions": 8,
-    "max_cyclomatic": 15,
-    "max_lines": 43,
-    "max_nesting": 7,
-    "mean_cyclomatic": 3.75,
-    "total_cyclomatic": 30
-   },
-   {
-    "file": "tests/experimental/SectionPrismDomainsTest.cpp",
-    "functions": 9,
-    "max_cyclomatic": 6,
-    "max_lines": 35,
-    "max_nesting": 3,
-    "mean_cyclomatic": 2.0,
-    "total_cyclomatic": 18
-   },
-   {
-    "file": "tests/experimental/SectionPrismVerifier.cpp",
-    "functions": 17,
-    "max_cyclomatic": 9,
-    "max_lines": 38,
-    "max_nesting": 4,
-    "mean_cyclomatic": 2.71,
-    "total_cyclomatic": 46
-   },
-   {
-    "file": "tests/experimental/SectionPrismVerifierTest.cpp",
-    "functions": 9,
-    "max_cyclomatic": 4,
-    "max_lines": 31,
-    "max_nesting": 2,
-    "mean_cyclomatic": 2.0,
-    "total_cyclomatic": 18
-   },
-   {
-    "file": "tests/experimental/SectionTiming.h",
-    "functions": 3,
-    "max_cyclomatic": 3,
-    "max_lines": 6,
-    "max_nesting": 1,
-    "mean_cyclomatic": 2.33,
-    "total_cyclomatic": 7
-   },
-   {
-    "file": "tests/experimental/SectionVerifier.cpp",
-    "functions": 10,
-    "max_cyclomatic": 22,
-    "max_lines": 69,
     "max_nesting": 5,
-    "mean_cyclomatic": 4.7,
-    "total_cyclomatic": 47
-   },
-   {
-    "file": "tests/experimental/SectionVerifierTest.cpp",
-    "functions": 6,
-    "max_cyclomatic": 3,
-    "max_lines": 82,
-    "max_nesting": 2,
-    "mean_cyclomatic": 1.83,
-    "total_cyclomatic": 11
+    "mean_cyclomatic": 9.5,
+    "total_cyclomatic": 95
    }
   ],
   "protected_paths": {
@@ -6757,21 +6962,21 @@
  "measurement_failures": [],
  "metrics": {
   "classes": {
-   "production": 161,
-   "total": 267
+   "production": 154,
+   "total": 218
   },
   "classes_size": {
    "max_methods_production": 375,
    "max_physical_lines_production": 888
   },
   "complexity": {
-   "ccn_gt_15_production": 85,
-   "ccn_gt_15_test": 18,
-   "max_production": 72,
-   "mean_production": 5.86
+   "ccn_gt_15_production": 127,
+   "ccn_gt_15_test": 47,
+   "max_production": 127,
+   "mean_production": 7.89
   },
   "files": {
-   "corpus_source": "git ls-files",
+   "corpus_source": "manifest:/work/quality-corpus-manifest.txt",
    "lines": {
     "by_class": {
      "production": {
@@ -6795,19 +7000,19 @@
    "tooling": 1
   },
   "functions": {
-   "production": 960,
-   "test": 1198,
-   "total": 2158
+   "production": 959,
+   "test": 1086,
+   "total": 2045
   },
   "length": {
    "gt_80_production": 47,
-   "gt_80_test": 88,
+   "gt_80_test": 85,
    "max_production": 542
   },
   "nesting": {
-   "gt_6_production": 16,
-   "max_production": 9,
-   "mean_production": 1.37
+   "gt_6_production": 25,
+   "max_production": 11,
+   "mean_production": 1.73
   },
   "parameters": {
    "gt_5_production": 28,
@@ -6815,14 +7020,47 @@
   }
  },
  "tool_versions": {
-  "clang++": "clang version 23.1.6 (Fedora 23.1.6-1.fc45)",
-  "clang-format": "clang-format version 23.1.6 (Fedora 23.1.6-1.fc45)",
-  "clang-tidy": "LLVM version 23.1.6",
-  "cmake": "cmake version 4.3.0",
-  "g++": "g++ (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)",
-  "libclang-python": "cursor-kinds=290",
-  "python": "Python 3.15.2",
+  "clang++": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "clang-format": "Ubuntu clang-format version 18.1.3 (1ubuntu1)",
+  "clang-tidy": "Ubuntu LLVM version 18.1.3",
+  "cmake": "cmake version 3.28.3",
+  "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "libclang-python": "cursor-kinds=209",
+  "python": "Python 3.12.3",
   "python-executable": "/usr/bin/python3"
  },
+ "unmeasured_files": [
+  "src/ChamferGeometry.h",
+  "src/DeleteFaceGeometry.h",
+  "src/FaceTransformGeometry.h",
+  "src/FilletGeometry.h",
+  "src/MainWindow.h",
+  "src/ModelingOperation.h",
+  "src/MoveFaceGeometry.h",
+  "src/NativeDocument.h",
+  "src/PlanarFaceDeletion.h",
+  "src/SketchProfileExtrusion.h",
+  "src/SketchProfileRevolution.h",
+  "src/SketchProjectionPanel.h",
+  "tests/MainWindowTestHelpers.h",
+  "tests/experimental/SectionCapCorrespondence.cpp",
+  "tests/experimental/SectionCapCorrespondence.h",
+  "tests/experimental/SectionCapCorrespondenceTest.cpp",
+  "tests/experimental/SectionEvidenceConsumer.cpp",
+  "tests/experimental/SectionExact.h",
+  "tests/experimental/SectionFaceDomain.cpp",
+  "tests/experimental/SectionFaceDomain.h",
+  "tests/experimental/SectionMetamorphicTest.cpp",
+  "tests/experimental/SectionPrismDomains.cpp",
+  "tests/experimental/SectionPrismDomains.h",
+  "tests/experimental/SectionPrismDomainsTest.cpp",
+  "tests/experimental/SectionPrismVerifier.cpp",
+  "tests/experimental/SectionPrismVerifier.h",
+  "tests/experimental/SectionPrismVerifierTest.cpp",
+  "tests/experimental/SectionTiming.h",
+  "tests/experimental/SectionVerifier.cpp",
+  "tests/experimental/SectionVerifier.h",
+  "tests/experimental/SectionVerifierTest.cpp"
+ ],
  "worker_failures": []
 }

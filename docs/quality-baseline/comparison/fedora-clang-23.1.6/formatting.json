@@ -1,0 +1,1310 @@
+{
+ "files": [
+  {
+   "deviating_lines": 296,
+   "file": "src/BRepCertification.cpp",
+   "status": "deviating",
+   "total_lines": 416
+  },
+  {
+   "deviating_lines": 20,
+   "file": "src/BRepCertification.h",
+   "status": "deviating",
+   "total_lines": 81
+  },
+  {
+   "deviating_lines": 136,
+   "file": "src/BRepInvariantExtrusion.cpp",
+   "status": "deviating",
+   "total_lines": 199
+  },
+  {
+   "deviating_lines": 167,
+   "file": "src/BRepInvariantSupport.cpp",
+   "status": "deviating",
+   "total_lines": 231
+  },
+  {
+   "deviating_lines": 139,
+   "file": "src/BRepMeasurement.cpp",
+   "status": "deviating",
+   "total_lines": 217
+  },
+  {
+   "deviating_lines": 5,
+   "file": "src/BRepMeasurement.h",
+   "status": "deviating",
+   "total_lines": 24
+  },
+  {
+   "deviating_lines": 7,
+   "file": "src/BRepMeasurementPrivate.h",
+   "status": "deviating",
+   "total_lines": 24
+  },
+  {
+   "deviating_lines": 10,
+   "file": "src/BRepProvisional.h",
+   "status": "deviating",
+   "total_lines": 59
+  },
+  {
+   "deviating_lines": 101,
+   "file": "src/BRepProvisionalNegotiation.h",
+   "status": "deviating",
+   "total_lines": 207
+  },
+  {
+   "deviating_lines": 5,
+   "file": "src/BRepProvisionalProviders.h",
+   "status": "deviating",
+   "total_lines": 24
+  },
+  {
+   "deviating_lines": 806,
+   "file": "src/BRepReconstruction.cpp",
+   "status": "deviating",
+   "total_lines": 1189
+  },
+  {
+   "deviating_lines": 41,
+   "file": "src/BRepReconstruction.h",
+   "status": "deviating",
+   "total_lines": 170
+  },
+  {
+   "deviating_lines": 124,
+   "file": "src/BRepSweepClearance.h",
+   "status": "deviating",
+   "total_lines": 213
+  },
+  {
+   "deviating_lines": 9,
+   "file": "src/BRepSweepConstruction.h",
+   "status": "deviating",
+   "total_lines": 20
+  },
+  {
+   "deviating_lines": 60,
+   "file": "src/BRepTiming.h",
+   "status": "deviating",
+   "total_lines": 94
+  },
+  {
+   "deviating_lines": 31,
+   "file": "src/BRepTopology.cpp",
+   "status": "deviating",
+   "total_lines": 63
+  },
+  {
+   "deviating_lines": 19,
+   "file": "src/BRepTopology.h",
+   "status": "deviating",
+   "total_lines": 90
+  },
+  {
+   "deviating_lines": 42,
+   "file": "src/BooleanGeometry.h",
+   "status": "deviating",
+   "total_lines": 110
+  },
+  {
+   "deviating_lines": 208,
+   "file": "src/BooleanOperations.cpp",
+   "status": "deviating",
+   "total_lines": 439
+  },
+  {
+   "deviating_lines": 1391,
+   "file": "src/CadViewport.cpp",
+   "status": "deviating",
+   "total_lines": 3437
+  },
+  {
+   "deviating_lines": 122,
+   "file": "src/CadViewport.h",
+   "status": "deviating",
+   "total_lines": 943
+  },
+  {
+   "deviating_lines": 13,
+   "file": "src/ChamferGeometry.cpp",
+   "status": "deviating",
+   "total_lines": 26
+  },
+  {
+   "deviating_lines": 4,
+   "file": "src/ChamferGeometry.h",
+   "status": "deviating",
+   "total_lines": 9
+  },
+  {
+   "deviating_lines": 206,
+   "file": "src/CommandPanelPositioner.cpp",
+   "status": "deviating",
+   "total_lines": 339
+  },
+  {
+   "deviating_lines": 14,
+   "file": "src/CommandPanelPositioner.h",
+   "status": "deviating",
+   "total_lines": 42
+  },
+  {
+   "deviating_lines": 269,
+   "file": "src/ConstructionGeometry.cpp",
+   "status": "deviating",
+   "total_lines": 362
+  },
+  {
+   "deviating_lines": 19,
+   "file": "src/ConstructionGeometry.h",
+   "status": "deviating",
+   "total_lines": 71
+  },
+  {
+   "deviating_lines": 55,
+   "file": "src/ConstructionPanel.cpp",
+   "status": "deviating",
+   "total_lines": 75
+  },
+  {
+   "deviating_lines": 10,
+   "file": "src/ConstructionPanel.h",
+   "status": "deviating",
+   "total_lines": 36
+  },
+  {
+   "deviating_lines": 426,
+   "file": "src/ConstructionTools.cpp",
+   "status": "deviating",
+   "total_lines": 573
+  },
+  {
+   "deviating_lines": 1459,
+   "file": "src/CylindricalMoveGeometry.cpp",
+   "status": "deviating",
+   "total_lines": 1727
+  },
+  {
+   "deviating_lines": 19,
+   "file": "src/CylindricalMoveGeometry.h",
+   "status": "deviating",
+   "total_lines": 70
+  },
+  {
+   "deviating_lines": 124,
+   "file": "src/DebugExport.cpp",
+   "status": "deviating",
+   "total_lines": 143
+  },
+  {
+   "deviating_lines": 196,
+   "file": "src/DebugModel.cpp",
+   "status": "deviating",
+   "total_lines": 232
+  },
+  {
+   "deviating_lines": 6,
+   "file": "src/DebugModel.h",
+   "status": "deviating",
+   "total_lines": 17
+  },
+  {
+   "deviating_lines": 42,
+   "file": "src/DeleteFace.cpp",
+   "status": "deviating",
+   "total_lines": 75
+  },
+  {
+   "deviating_lines": 173,
+   "file": "src/DeleteFaceGeometry.cpp",
+   "status": "deviating",
+   "total_lines": 248
+  },
+  {
+   "deviating_lines": 3,
+   "file": "src/DeleteFaceGeometry.h",
+   "status": "deviating",
+   "total_lines": 9
+  },
+  {
+   "deviating_lines": 456,
+   "file": "src/EdgeBlendFeatures.cpp",
+   "status": "deviating",
+   "total_lines": 601
+  },
+  {
+   "deviating_lines": 26,
+   "file": "src/EdgeBlendFeatures.h",
+   "status": "deviating",
+   "total_lines": 57
+  },
+  {
+   "deviating_lines": 163,
+   "file": "src/EdgeBlendOperations.cpp",
+   "status": "deviating",
+   "total_lines": 218
+  },
+  {
+   "deviating_lines": 18,
+   "file": "src/EdgeBlendValidation.h",
+   "status": "deviating",
+   "total_lines": 31
+  },
+  {
+   "deviating_lines": 359,
+   "file": "src/FaceOperations.cpp",
+   "status": "deviating",
+   "total_lines": 640
+  },
+  {
+   "deviating_lines": 129,
+   "file": "src/FaceTransformGeometry.cpp",
+   "status": "deviating",
+   "total_lines": 214
+  },
+  {
+   "deviating_lines": 5,
+   "file": "src/FaceTransformGeometry.h",
+   "status": "deviating",
+   "total_lines": 20
+  },
+  {
+   "deviating_lines": 44,
+   "file": "src/FilletGeometry.cpp",
+   "status": "deviating",
+   "total_lines": 72
+  },
+  {
+   "deviating_lines": 4,
+   "file": "src/FilletGeometry.h",
+   "status": "deviating",
+   "total_lines": 9
+  },
+  {
+   "deviating_lines": 347,
+   "file": "src/MainWindow.cpp",
+   "status": "deviating",
+   "total_lines": 747
+  },
+  {
+   "deviating_lines": 4,
+   "file": "src/MainWindow.h",
+   "status": "deviating",
+   "total_lines": 62
+  },
+  {
+   "deviating_lines": 4,
+   "file": "src/ModelingErrors.cpp",
+   "status": "deviating",
+   "total_lines": 7
+  },
+  {
+   "deviating_lines": 0,
+   "file": "src/ModelingOperation.h",
+   "status": "clean",
+   "total_lines": 4
+  },
+  {
+   "deviating_lines": 448,
+   "file": "src/MoveFace.cpp",
+   "status": "deviating",
+   "total_lines": 653
+  },
+  {
+   "deviating_lines": 168,
+   "file": "src/MoveFaceGeometry.cpp",
+   "status": "deviating",
+   "total_lines": 263
+  },
+  {
+   "deviating_lines": 9,
+   "file": "src/MoveFaceGeometry.h",
+   "status": "deviating",
+   "total_lines": 20
+  },
+  {
+   "deviating_lines": 318,
+   "file": "src/NativeDocument.cpp",
+   "status": "deviating",
+   "total_lines": 607
+  },
+  {
+   "deviating_lines": 7,
+   "file": "src/NativeDocument.h",
+   "status": "deviating",
+   "total_lines": 66
+  },
+  {
+   "deviating_lines": 175,
+   "file": "src/PartPresentation.h",
+   "status": "deviating",
+   "total_lines": 247
+  },
+  {
+   "deviating_lines": 186,
+   "file": "src/PlanarFaceDeletion.cpp",
+   "status": "deviating",
+   "total_lines": 258
+  },
+  {
+   "deviating_lines": 2,
+   "file": "src/PlanarFaceDeletion.h",
+   "status": "deviating",
+   "total_lines": 9
+  },
+  {
+   "deviating_lines": 17,
+   "file": "src/ProfileSweepSelection.h",
+   "status": "deviating",
+   "total_lines": 30
+  },
+  {
+   "deviating_lines": 68,
+   "file": "src/ProvisionalBoxPreview.h",
+   "status": "deviating",
+   "total_lines": 124
+  },
+  {
+   "deviating_lines": 17,
+   "file": "src/ProvisionalPlanarClearance.h",
+   "status": "deviating",
+   "total_lines": 45
+  },
+  {
+   "deviating_lines": 150,
+   "file": "src/ReferenceGeometry.cpp",
+   "status": "deviating",
+   "total_lines": 174
+  },
+  {
+   "deviating_lines": 6,
+   "file": "src/ReferenceGeometry.h",
+   "status": "deviating",
+   "total_lines": 49
+  },
+  {
+   "deviating_lines": 242,
+   "file": "src/ReferencePicking.cpp",
+   "status": "deviating",
+   "total_lines": 331
+  },
+  {
+   "deviating_lines": 408,
+   "file": "src/SelectionContext.cpp",
+   "status": "deviating",
+   "total_lines": 548
+  },
+  {
+   "deviating_lines": 126,
+   "file": "src/SketchConstruction.cpp",
+   "status": "deviating",
+   "total_lines": 159
+  },
+  {
+   "deviating_lines": 12,
+   "file": "src/SketchConstruction.h",
+   "status": "deviating",
+   "total_lines": 27
+  },
+  {
+   "deviating_lines": 49,
+   "file": "src/SketchConstructionPanel.cpp",
+   "status": "deviating",
+   "total_lines": 66
+  },
+  {
+   "deviating_lines": 13,
+   "file": "src/SketchConstructionPanel.h",
+   "status": "deviating",
+   "total_lines": 30
+  },
+  {
+   "deviating_lines": 149,
+   "file": "src/SketchConstructionTools.cpp",
+   "status": "deviating",
+   "total_lines": 191
+  },
+  {
+   "deviating_lines": 83,
+   "file": "src/SketchCurveEditor.cpp",
+   "status": "deviating",
+   "total_lines": 108
+  },
+  {
+   "deviating_lines": 535,
+   "file": "src/SketchCurveOperations.cpp",
+   "status": "deviating",
+   "total_lines": 684
+  },
+  {
+   "deviating_lines": 31,
+   "file": "src/SketchCurveOperations.h",
+   "status": "deviating",
+   "total_lines": 98
+  },
+  {
+   "deviating_lines": 145,
+   "file": "src/SketchDisplayBounds.cpp",
+   "status": "deviating",
+   "total_lines": 178
+  },
+  {
+   "deviating_lines": 8,
+   "file": "src/SketchDisplayBounds.h",
+   "status": "deviating",
+   "total_lines": 32
+  },
+  {
+   "deviating_lines": 325,
+   "file": "src/SketchDrawing.cpp",
+   "status": "deviating",
+   "total_lines": 398
+  },
+  {
+   "deviating_lines": 141,
+   "file": "src/SketchDrawingPanel.cpp",
+   "status": "deviating",
+   "total_lines": 162
+  },
+  {
+   "deviating_lines": 22,
+   "file": "src/SketchDrawingPanel.h",
+   "status": "deviating",
+   "total_lines": 49
+  },
+  {
+   "deviating_lines": 131,
+   "file": "src/SketchEllipseDrawing.cpp",
+   "status": "deviating",
+   "total_lines": 173
+  },
+  {
+   "deviating_lines": 59,
+   "file": "src/SketchExtendTools.cpp",
+   "status": "deviating",
+   "total_lines": 85
+  },
+  {
+   "deviating_lines": 172,
+   "file": "src/SketchGeometry.cpp",
+   "status": "deviating",
+   "total_lines": 205
+  },
+  {
+   "deviating_lines": 26,
+   "file": "src/SketchGeometry.h",
+   "status": "deviating",
+   "total_lines": 85
+  },
+  {
+   "deviating_lines": 88,
+   "file": "src/SketchOverdraw.cpp",
+   "status": "deviating",
+   "total_lines": 117
+  },
+  {
+   "deviating_lines": 8,
+   "file": "src/SketchOverdraw.h",
+   "status": "deviating",
+   "total_lines": 24
+  },
+  {
+   "deviating_lines": 28,
+   "file": "src/SketchOverdrawPanel.cpp",
+   "status": "deviating",
+   "total_lines": 37
+  },
+  {
+   "deviating_lines": 11,
+   "file": "src/SketchOverdrawPanel.h",
+   "status": "deviating",
+   "total_lines": 22
+  },
+  {
+   "deviating_lines": 129,
+   "file": "src/SketchOverdrawTools.cpp",
+   "status": "deviating",
+   "total_lines": 166
+  },
+  {
+   "deviating_lines": 199,
+   "file": "src/SketchProfileBuilder.cpp",
+   "status": "deviating",
+   "total_lines": 254
+  },
+  {
+   "deviating_lines": 15,
+   "file": "src/SketchProfileBuilder.h",
+   "status": "deviating",
+   "total_lines": 47
+  },
+  {
+   "deviating_lines": 96,
+   "file": "src/SketchProfileExtrusion.cpp",
+   "status": "deviating",
+   "total_lines": 120
+  },
+  {
+   "deviating_lines": 7,
+   "file": "src/SketchProfileExtrusion.h",
+   "status": "deviating",
+   "total_lines": 18
+  },
+  {
+   "deviating_lines": 200,
+   "file": "src/SketchProfileExtrusionTools.cpp",
+   "status": "deviating",
+   "total_lines": 268
+  },
+  {
+   "deviating_lines": 80,
+   "file": "src/SketchProfileRevolution.cpp",
+   "status": "deviating",
+   "total_lines": 108
+  },
+  {
+   "deviating_lines": 3,
+   "file": "src/SketchProfileRevolution.h",
+   "status": "deviating",
+   "total_lines": 16
+  },
+  {
+   "deviating_lines": 95,
+   "file": "src/SketchProfileRevolutionTools.cpp",
+   "status": "deviating",
+   "total_lines": 126
+  },
+  {
+   "deviating_lines": 7,
+   "file": "src/SketchProfileSweep.h",
+   "status": "deviating",
+   "total_lines": 15
+  },
+  {
+   "deviating_lines": 407,
+   "file": "src/SketchProfileValidation.cpp",
+   "status": "deviating",
+   "total_lines": 444
+  },
+  {
+   "deviating_lines": 18,
+   "file": "src/SketchProfileValidation.h",
+   "status": "deviating",
+   "total_lines": 58
+  },
+  {
+   "deviating_lines": 536,
+   "file": "src/SketchProjection.cpp",
+   "status": "deviating",
+   "total_lines": 718
+  },
+  {
+   "deviating_lines": 15,
+   "file": "src/SketchProjection.h",
+   "status": "deviating",
+   "total_lines": 64
+  },
+  {
+   "deviating_lines": 33,
+   "file": "src/SketchProjectionPanel.cpp",
+   "status": "deviating",
+   "total_lines": 50
+  },
+  {
+   "deviating_lines": 13,
+   "file": "src/SketchProjectionPanel.h",
+   "status": "deviating",
+   "total_lines": 29
+  },
+  {
+   "deviating_lines": 146,
+   "file": "src/SketchProjectionTools.cpp",
+   "status": "deviating",
+   "total_lines": 191
+  },
+  {
+   "deviating_lines": 286,
+   "file": "src/SketchSnapping.cpp",
+   "status": "deviating",
+   "total_lines": 347
+  },
+  {
+   "deviating_lines": 13,
+   "file": "src/SketchSnapping.h",
+   "status": "deviating",
+   "total_lines": 37
+  },
+  {
+   "deviating_lines": 42,
+   "file": "src/SketchSpline.cpp",
+   "status": "deviating",
+   "total_lines": 63
+  },
+  {
+   "deviating_lines": 234,
+   "file": "src/SketchTools.cpp",
+   "status": "deviating",
+   "total_lines": 310
+  },
+  {
+   "deviating_lines": 52,
+   "file": "src/SketchTrimTools.cpp",
+   "status": "deviating",
+   "total_lines": 86
+  },
+  {
+   "deviating_lines": 5,
+   "file": "src/main.cpp",
+   "status": "deviating",
+   "total_lines": 23
+  },
+  {
+   "deviating_lines": 259,
+   "file": "tests/ActivePartSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 305
+  },
+  {
+   "deviating_lines": 290,
+   "file": "tests/BRepCertificationTest.cpp",
+   "status": "deviating",
+   "total_lines": 367
+  },
+  {
+   "deviating_lines": 361,
+   "file": "tests/BooleanOperationsTest.cpp",
+   "status": "deviating",
+   "total_lines": 541
+  },
+  {
+   "deviating_lines": 920,
+   "file": "tests/CadViewportPullTest.cpp",
+   "status": "deviating",
+   "total_lines": 1413
+  },
+  {
+   "deviating_lines": 43,
+   "file": "tests/ChamferGeometryTest.cpp",
+   "status": "deviating",
+   "total_lines": 51
+  },
+  {
+   "deviating_lines": 130,
+   "file": "tests/CommandPanelCrossScreenTest.cpp",
+   "status": "deviating",
+   "total_lines": 193
+  },
+  {
+   "deviating_lines": 84,
+   "file": "tests/CommandPanelPositionerTest.cpp",
+   "status": "deviating",
+   "total_lines": 115
+  },
+  {
+   "deviating_lines": 105,
+   "file": "tests/CommandPanelSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 140
+  },
+  {
+   "deviating_lines": 25,
+   "file": "tests/CommandPanelTestHelpers.h",
+   "status": "deviating",
+   "total_lines": 48
+  },
+  {
+   "deviating_lines": 229,
+   "file": "tests/ConicalEdgeBlendTest.cpp",
+   "status": "deviating",
+   "total_lines": 277
+  },
+  {
+   "deviating_lines": 189,
+   "file": "tests/ConstructionGeometryTest.cpp",
+   "status": "deviating",
+   "total_lines": 201
+  },
+  {
+   "deviating_lines": 233,
+   "file": "tests/ConstructionSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 292
+  },
+  {
+   "deviating_lines": 949,
+   "file": "tests/CylindricalMoveFaceSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 1133
+  },
+  {
+   "deviating_lines": 764,
+   "file": "tests/CylindricalMoveGeometryTest.cpp",
+   "status": "deviating",
+   "total_lines": 879
+  },
+  {
+   "deviating_lines": 129,
+   "file": "tests/DebugModelTest.cpp",
+   "status": "deviating",
+   "total_lines": 162
+  },
+  {
+   "deviating_lines": 664,
+   "file": "tests/DeleteFaceTest.cpp",
+   "status": "deviating",
+   "total_lines": 785
+  },
+  {
+   "deviating_lines": 109,
+   "file": "tests/DeletePartSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 127
+  },
+  {
+   "deviating_lines": 177,
+   "file": "tests/EdgeBlendFeatureTest.cpp",
+   "status": "deviating",
+   "total_lines": 189
+  },
+  {
+   "deviating_lines": 689,
+   "file": "tests/EdgeBlendSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 718
+  },
+  {
+   "deviating_lines": 19,
+   "file": "tests/EllipticalExtrusionFixture.h",
+   "status": "deviating",
+   "total_lines": 42
+  },
+  {
+   "deviating_lines": 75,
+   "file": "tests/EllipticalMoveFaceTest.cpp",
+   "status": "deviating",
+   "total_lines": 100
+  },
+  {
+   "deviating_lines": 453,
+   "file": "tests/FaceTransformTest.cpp",
+   "status": "deviating",
+   "total_lines": 595
+  },
+  {
+   "deviating_lines": 199,
+   "file": "tests/FilletGeometryTest.cpp",
+   "status": "deviating",
+   "total_lines": 209
+  },
+  {
+   "deviating_lines": 188,
+   "file": "tests/InvariantSplineSupportTest.cpp",
+   "status": "deviating",
+   "total_lines": 236
+  },
+  {
+   "deviating_lines": 13,
+   "file": "tests/MainWindowTestHelpers.h",
+   "status": "deviating",
+   "total_lines": 146
+  },
+  {
+   "deviating_lines": 2745,
+   "file": "tests/MoveFaceTest.cpp",
+   "status": "deviating",
+   "total_lines": 3340
+  },
+  {
+   "deviating_lines": 147,
+   "file": "tests/NativeDocumentSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 187
+  },
+  {
+   "deviating_lines": 191,
+   "file": "tests/NativeDocumentTest.cpp",
+   "status": "deviating",
+   "total_lines": 285
+  },
+  {
+   "deviating_lines": 44,
+   "file": "tests/ObroundExtrusionFixture.h",
+   "status": "deviating",
+   "total_lines": 82
+  },
+  {
+   "deviating_lines": 141,
+   "file": "tests/ObroundMoveFaceTest.cpp",
+   "status": "deviating",
+   "total_lines": 171
+  },
+  {
+   "deviating_lines": 226,
+   "file": "tests/ProfileExtrusionSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 248
+  },
+  {
+   "deviating_lines": 254,
+   "file": "tests/ProfileRevolutionSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 277
+  },
+  {
+   "deviating_lines": 144,
+   "file": "tests/ReferenceGeometryTest.cpp",
+   "status": "deviating",
+   "total_lines": 169
+  },
+  {
+   "deviating_lines": 391,
+   "file": "tests/RotateFaceReferenceAxisTest.cpp",
+   "status": "deviating",
+   "total_lines": 738
+  },
+  {
+   "deviating_lines": 39,
+   "file": "tests/RotateMoveFixture.h",
+   "status": "deviating",
+   "total_lines": 63
+  },
+  {
+   "deviating_lines": 455,
+   "file": "tests/SelectionContextTest.cpp",
+   "status": "deviating",
+   "total_lines": 595
+  },
+  {
+   "deviating_lines": 103,
+   "file": "tests/SketchAdvancedCurveSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 127
+  },
+  {
+   "deviating_lines": 157,
+   "file": "tests/SketchAdvancedOverdrawTest.cpp",
+   "status": "deviating",
+   "total_lines": 187
+  },
+  {
+   "deviating_lines": 160,
+   "file": "tests/SketchCircularProjectionTest.cpp",
+   "status": "deviating",
+   "total_lines": 202
+  },
+  {
+   "deviating_lines": 127,
+   "file": "tests/SketchConstructionSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 158
+  },
+  {
+   "deviating_lines": 122,
+   "file": "tests/SketchConstructionTest.cpp",
+   "status": "deviating",
+   "total_lines": 141
+  },
+  {
+   "deviating_lines": 138,
+   "file": "tests/SketchCurveOperationsTest.cpp",
+   "status": "deviating",
+   "total_lines": 162
+  },
+  {
+   "deviating_lines": 123,
+   "file": "tests/SketchCylinderSilhouetteTest.cpp",
+   "status": "deviating",
+   "total_lines": 167
+  },
+  {
+   "deviating_lines": 120,
+   "file": "tests/SketchDisplayBoundsSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 144
+  },
+  {
+   "deviating_lines": 124,
+   "file": "tests/SketchDisplayBoundsTest.cpp",
+   "status": "deviating",
+   "total_lines": 152
+  },
+  {
+   "deviating_lines": 210,
+   "file": "tests/SketchDrawingTest.cpp",
+   "status": "deviating",
+   "total_lines": 267
+  },
+  {
+   "deviating_lines": 141,
+   "file": "tests/SketchEllipseDrawingTest.cpp",
+   "status": "deviating",
+   "total_lines": 179
+  },
+  {
+   "deviating_lines": 71,
+   "file": "tests/SketchEllipseSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 94
+  },
+  {
+   "deviating_lines": 51,
+   "file": "tests/SketchEllipseSnappingTest.cpp",
+   "status": "deviating",
+   "total_lines": 69
+  },
+  {
+   "deviating_lines": 206,
+   "file": "tests/SketchEllipseTest.cpp",
+   "status": "deviating",
+   "total_lines": 235
+  },
+  {
+   "deviating_lines": 236,
+   "file": "tests/SketchEllipticalProjectionTest.cpp",
+   "status": "deviating",
+   "total_lines": 288
+  },
+  {
+   "deviating_lines": 95,
+   "file": "tests/SketchExtendSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 124
+  },
+  {
+   "deviating_lines": 134,
+   "file": "tests/SketchExtendTest.cpp",
+   "status": "deviating",
+   "total_lines": 161
+  },
+  {
+   "deviating_lines": 250,
+   "file": "tests/SketchFaceProjectionTest.cpp",
+   "status": "deviating",
+   "total_lines": 324
+  },
+  {
+   "deviating_lines": 103,
+   "file": "tests/SketchGeometryTest.cpp",
+   "status": "deviating",
+   "total_lines": 132
+  },
+  {
+   "deviating_lines": 116,
+   "file": "tests/SketchOrthogonalLineTest.cpp",
+   "status": "deviating",
+   "total_lines": 149
+  },
+  {
+   "deviating_lines": 205,
+   "file": "tests/SketchOverdrawSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 262
+  },
+  {
+   "deviating_lines": 97,
+   "file": "tests/SketchOverdrawTest.cpp",
+   "status": "deviating",
+   "total_lines": 120
+  },
+  {
+   "deviating_lines": 104,
+   "file": "tests/SketchPointSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 139
+  },
+  {
+   "deviating_lines": 114,
+   "file": "tests/SketchPointTest.cpp",
+   "status": "deviating",
+   "total_lines": 143
+  },
+  {
+   "deviating_lines": 164,
+   "file": "tests/SketchProfileBuilderTest.cpp",
+   "status": "deviating",
+   "total_lines": 204
+  },
+  {
+   "deviating_lines": 58,
+   "file": "tests/SketchProfileExtrusionTest.cpp",
+   "status": "deviating",
+   "total_lines": 65
+  },
+  {
+   "deviating_lines": 117,
+   "file": "tests/SketchProfileRevolutionTest.cpp",
+   "status": "deviating",
+   "total_lines": 131
+  },
+  {
+   "deviating_lines": 210,
+   "file": "tests/SketchProfileValidationTest.cpp",
+   "status": "deviating",
+   "total_lines": 261
+  },
+  {
+   "deviating_lines": 300,
+   "file": "tests/SketchProjectionSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 407
+  },
+  {
+   "deviating_lines": 171,
+   "file": "tests/SketchProjectionTest.cpp",
+   "status": "deviating",
+   "total_lines": 219
+  },
+  {
+   "deviating_lines": 85,
+   "file": "tests/SketchReleaseSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 117
+  },
+  {
+   "deviating_lines": 111,
+   "file": "tests/SketchSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 135
+  },
+  {
+   "deviating_lines": 70,
+   "file": "tests/SketchSnappingTest.cpp",
+   "status": "deviating",
+   "total_lines": 83
+  },
+  {
+   "deviating_lines": 131,
+   "file": "tests/SketchSplineTest.cpp",
+   "status": "deviating",
+   "total_lines": 148
+  },
+  {
+   "deviating_lines": 232,
+   "file": "tests/SketchTrimSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 327
+  },
+  {
+   "deviating_lines": 127,
+   "file": "tests/SketchTrimTest.cpp",
+   "status": "deviating",
+   "total_lines": 151
+  },
+  {
+   "deviating_lines": 1050,
+   "file": "tests/SourceIndependenceTest.cpp",
+   "status": "deviating",
+   "total_lines": 1734
+  },
+  {
+   "deviating_lines": 20,
+   "file": "tests/SplineExtrusionFixture.h",
+   "status": "deviating",
+   "total_lines": 38
+  },
+  {
+   "deviating_lines": 184,
+   "file": "tests/SplineMeasurementTest.cpp",
+   "status": "deviating",
+   "total_lines": 244
+  },
+  {
+   "deviating_lines": 107,
+   "file": "tests/SplineMoveFaceTest.cpp",
+   "status": "deviating",
+   "total_lines": 127
+  },
+  {
+   "deviating_lines": 124,
+   "file": "tests/SurfaceIntersectionExperiment.cpp",
+   "status": "deviating",
+   "total_lines": 156
+  },
+  {
+   "deviating_lines": 203,
+   "file": "tests/ViewportPixelScalingTest.cpp",
+   "status": "deviating",
+   "total_lines": 456
+  },
+  {
+   "deviating_lines": 556,
+   "file": "tests/WorkplaneReferenceSessionTest.cpp",
+   "status": "deviating",
+   "total_lines": 745
+  },
+  {
+   "deviating_lines": 124,
+   "file": "tests/WorkplaneRenderingTest.cpp",
+   "status": "deviating",
+   "total_lines": 175
+  },
+  {
+   "deviating_lines": 69,
+   "file": "tests/experimental/BoxProvisionalPreview.h",
+   "status": "deviating",
+   "total_lines": 97
+  },
+  {
+   "deviating_lines": 44,
+   "file": "tests/experimental/BoxProvisionalSession.h",
+   "status": "deviating",
+   "total_lines": 79
+  },
+  {
+   "deviating_lines": 113,
+   "file": "tests/experimental/BoxShadowObservation.cpp",
+   "status": "deviating",
+   "total_lines": 138
+  },
+  {
+   "deviating_lines": 11,
+   "file": "tests/experimental/BoxShadowObservation.h",
+   "status": "deviating",
+   "total_lines": 25
+  },
+  {
+   "deviating_lines": 364,
+   "file": "tests/experimental/BoxShadowValidation.cpp",
+   "status": "deviating",
+   "total_lines": 471
+  },
+  {
+   "deviating_lines": 122,
+   "file": "tests/experimental/BoxShadowValidator.h",
+   "status": "deviating",
+   "total_lines": 177
+  },
+  {
+   "deviating_lines": 71,
+   "file": "tests/experimental/PlanarSweepClearance.h",
+   "status": "deviating",
+   "total_lines": 112
+  },
+  {
+   "deviating_lines": 289,
+   "file": "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+   "status": "deviating",
+   "total_lines": 335
+  },
+  {
+   "deviating_lines": 117,
+   "file": "tests/experimental/SectionCapCorrespondence.cpp",
+   "status": "deviating",
+   "total_lines": 152
+  },
+  {
+   "deviating_lines": 16,
+   "file": "tests/experimental/SectionCapCorrespondence.h",
+   "status": "deviating",
+   "total_lines": 44
+  },
+  {
+   "deviating_lines": 91,
+   "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
+   "status": "deviating",
+   "total_lines": 112
+  },
+  {
+   "deviating_lines": 110,
+   "file": "tests/experimental/SectionEvidenceConsumer.cpp",
+   "status": "deviating",
+   "total_lines": 139
+  },
+  {
+   "deviating_lines": 12,
+   "file": "tests/experimental/SectionExact.h",
+   "status": "deviating",
+   "total_lines": 21
+  },
+  {
+   "deviating_lines": 70,
+   "file": "tests/experimental/SectionFaceDomain.cpp",
+   "status": "deviating",
+   "total_lines": 94
+  },
+  {
+   "deviating_lines": 13,
+   "file": "tests/experimental/SectionFaceDomain.h",
+   "status": "deviating",
+   "total_lines": 29
+  },
+  {
+   "deviating_lines": 118,
+   "file": "tests/experimental/SectionMetamorphicTest.cpp",
+   "status": "deviating",
+   "total_lines": 143
+  },
+  {
+   "deviating_lines": 53,
+   "file": "tests/experimental/SectionPrismDomains.cpp",
+   "status": "deviating",
+   "total_lines": 73
+  },
+  {
+   "deviating_lines": 14,
+   "file": "tests/experimental/SectionPrismDomains.h",
+   "status": "deviating",
+   "total_lines": 29
+  },
+  {
+   "deviating_lines": 65,
+   "file": "tests/experimental/SectionPrismDomainsTest.cpp",
+   "status": "deviating",
+   "total_lines": 82
+  },
+  {
+   "deviating_lines": 143,
+   "file": "tests/experimental/SectionPrismVerifier.cpp",
+   "status": "deviating",
+   "total_lines": 179
+  },
+  {
+   "deviating_lines": 19,
+   "file": "tests/experimental/SectionPrismVerifier.h",
+   "status": "deviating",
+   "total_lines": 48
+  },
+  {
+   "deviating_lines": 72,
+   "file": "tests/experimental/SectionPrismVerifierTest.cpp",
+   "status": "deviating",
+   "total_lines": 93
+  },
+  {
+   "deviating_lines": 11,
+   "file": "tests/experimental/SectionTiming.h",
+   "status": "deviating",
+   "total_lines": 24
+  },
+  {
+   "deviating_lines": 107,
+   "file": "tests/experimental/SectionVerifier.cpp",
+   "status": "deviating",
+   "total_lines": 141
+  },
+  {
+   "deviating_lines": 33,
+   "file": "tests/experimental/SectionVerifier.h",
+   "status": "deviating",
+   "total_lines": 70
+  },
+  {
+   "deviating_lines": 124,
+   "file": "tests/experimental/SectionVerifierTest.cpp",
+   "status": "deviating",
+   "total_lines": 142
+  }
+ ],
+ "summary": {
+  "binary": "/usr/bin/clang-format",
+  "clean": 1,
+  "config": "tools/quality/config/clang-format.yaml",
+  "corpus_lines": 53415,
+  "deviating_files": 215,
+  "deviating_lines": 37145,
+  "errors": 0,
+  "files": 216
+ }
+}

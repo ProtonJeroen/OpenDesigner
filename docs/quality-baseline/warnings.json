@@ -1,17 +1,39 @@
 {
  "failures": [
-  "tests/experimental/BoxShadowObservation.cpp: no compile-database entry"
+  "src/CadViewport.cpp: compiler exit 1",
+  "src/ConstructionTools.cpp: compiler exit 1",
+  "src/SketchConstructionTools.cpp: compiler exit 1",
+  "src/SketchDrawing.cpp: compiler exit 1",
+  "src/SketchExtendTools.cpp: compiler exit 1",
+  "src/SketchOverdrawTools.cpp: compiler exit 1",
+  "src/SketchProfileExtrusionTools.cpp: compiler exit 1",
+  "src/SketchProjectionTools.cpp: compiler exit 1",
+  "src/SketchTools.cpp: compiler exit 1",
+  "src/SketchTrimTools.cpp: compiler exit 1",
+  "tests/CommandPanelCrossScreenTest.cpp: no compile-database entry",
+  "tests/experimental/BoxShadowObservation.cpp: no compile-database entry",
+  "tests/experimental/SectionCapCorrespondence.cpp: no compile-database entry",
+  "tests/experimental/SectionCapCorrespondenceTest.cpp: no compile-database entry",
+  "tests/experimental/SectionEvidenceConsumer.cpp: no compile-database entry",
+  "tests/experimental/SectionFaceDomain.cpp: no compile-database entry",
+  "tests/experimental/SectionMetamorphicTest.cpp: no compile-database entry",
+  "tests/experimental/SectionPrismDomains.cpp: no compile-database entry",
+  "tests/experimental/SectionPrismDomainsTest.cpp: no compile-database entry",
+  "tests/experimental/SectionPrismVerifier.cpp: no compile-database entry",
+  "tests/experimental/SectionPrismVerifierTest.cpp: no compile-database entry",
+  "tests/experimental/SectionVerifier.cpp: no compile-database entry",
+  "tests/experimental/SectionVerifierTest.cpp: no compile-database entry"
  ],
  "summary": {
   "compiler": "/usr/bin/clang++",
   "correctness_class": 0,
-  "failed_files": 1,
+  "failed_files": 23,
   "files_analysed": 148,
-  "open_designer_warnings": 123,
-  "style_class": 41,
+  "open_designer_warnings": 133,
+  "style_class": 51,
   "third_party_diagnostics": 0,
   "third_party_files": 0,
-  "unique_open_designer_warnings": 41,
+  "unique_open_designer_warnings": 51,
   "warning_flags": [
    "-Wall",
    "-Wextra",
@@ -45,6 +67,28 @@
     1988
    ],
    "message": "missing field 'beforeShape' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/CadViewport.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/CadViewport.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    305
+   ],
+   "message": "no matching member function for call to 'emplace'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/ConstructionTools.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/ConstructionTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    258
+   ],
+   "message": "no matching member function for call to 'emplace'"
   },
   {
    "class": "style",
@@ -108,6 +152,17 @@
   {
    "class": "style",
    "count": 1,
+   "file": "src/SketchConstructionTools.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/SketchConstructionTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    24
+   ],
+   "message": "no matching member function for call to 'emplace'"
+  },
+  {
+   "class": "style",
+   "count": 1,
    "file": "src/SketchCurveEditor.cpp",
    "flag": "-Wmissing-field-initializers",
    "identity": "src/SketchCurveEditor.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
@@ -132,6 +187,50 @@
   {
    "class": "style",
    "count": 1,
+   "file": "src/SketchDrawing.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/SketchDrawing.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    125
+   ],
+   "message": "no matching member function for call to 'emplace'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/SketchExtendTools.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/SketchExtendTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    17
+   ],
+   "message": "no matching member function for call to 'emplace'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/SketchOverdrawTools.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/SketchOverdrawTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    14
+   ],
+   "message": "no matching member function for call to 'emplace'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/SketchProfileExtrusionTools.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/SketchProfileExtrusionTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    38
+   ],
+   "message": "no matching member function for call to 'emplace'"
+  },
+  {
+   "class": "style",
+   "count": 1,
    "file": "src/SketchProfileValidation.cpp",
    "flag": "-Wmissing-field-initializers",
    "identity": "src/SketchProfileValidation.cpp:-Wmissing-field-initializers:missing field 'regions' initializer",
@@ -139,6 +238,39 @@
     26
    ],
    "message": "missing field 'regions' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/SketchProjectionTools.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/SketchProjectionTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    31
+   ],
+   "message": "no matching member function for call to 'emplace'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/SketchTools.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/SketchTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    171
+   ],
+   "message": "no matching member function for call to 'emplace'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/SketchTrimTools.cpp",
+   "flag": "<no-flag>",
+   "identity": "src/SketchTrimTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
+   "lines": [
+    16
+   ],
+   "message": "no matching member function for call to 'emplace'"
   },
   {
    "class": "style",
@@ -346,8 +478,8 @@
    "class": "style",
    "count": 1,
    "file": "tests/SketchDisplayBoundsTest.cpp",
-   "flag": "-Wmissing-designated-field-initializers",
-   "identity": "tests/SketchDisplayBoundsTest.cpp:-Wmissing-designated-field-initializers:missing field 'workplaneId' initializer",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/SketchDisplayBoundsTest.cpp:-Wmissing-field-initializers:missing field 'workplaneId' initializer",
    "lines": [
     140
    ],

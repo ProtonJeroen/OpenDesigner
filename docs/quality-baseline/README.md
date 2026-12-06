@@ -19,15 +19,29 @@ committed.
 | `tidy.json` | `quality.py tidy` | clang-tidy baseline: one row per `(file, check)` with a message digest. |
 | `formatting.json` | `quality.py format` | clang-format deviation baseline: one row per `(file, deviation kind)`. |
 | `sanitizer.json` | `quality.py sanitize` | Sanitizer report classification: occurrences, unique stacks, distinct issues, per-test totals. |
+| `comparison/fedora-clang-23.1.6/` | Same commands on the Fedora 45 host | The four analyzer-dependent measurements as the host toolchain produces them, kept for local comparison. Not used by any gate. |
 
-Regenerate all of them from the repository root with the pinned reference
-environment (or the Fedora host, which carries the same tool versions):
+The four gate baselines at the top level are **generated inside the pinned
+reference container** (`ci/Containerfile`: Ubuntu 24.04, Qt 6.4.2, OCCT 7.9.3,
+clang 18.1.3), which is the same toolchain GitHub Actions uses. `sanitizer.json`
+is the exception: it was produced by the Fedora host Clang sanitizer route,
+because the reference-container sanitizer suite was not executed in B1.
+
+Regenerate the gate baselines from the pinned reference environment:
 
 ```bash
-python3 tools/quality/quality.py measure  --compile-db build-audit/compile_commands.json --out docs/quality-baseline/metrics.json
-python3 tools/quality/quality.py warnings --compile-db build-audit/compile_commands.json --out docs/quality-baseline/warnings.json
-python3 tools/quality/quality.py tidy     --compile-db build-audit/compile_commands.json --workers 2 --out docs/quality-baseline/tidy.json
-python3 tools/quality/quality.py format   --compile-db build-audit/compile_commands.json --out docs/quality-baseline/formatting.json
+ci/local-ci.sh quality   # selftest, check, warnings --gate, tidy, format inside the container
+```
+
+That action writes the four JSON files to `/tmp/opendesigner-ci-san-logs/`; copy
+them into this directory. Regenerate the host comparison set from the repository
+root:
+
+```bash
+python3 tools/quality/quality.py measure  --compile-db build-audit/compile_commands.json --out docs/quality-baseline/comparison/fedora-clang-23.1.6/metrics.json
+python3 tools/quality/quality.py warnings --compile-db build-audit/compile_commands.json --out docs/quality-baseline/comparison/fedora-clang-23.1.6/warnings.json
+python3 tools/quality/quality.py tidy     --compile-db build-audit/compile_commands.json --workers 2 --out docs/quality-baseline/comparison/fedora-clang-23.1.6/tidy.json
+python3 tools/quality/quality.py format   --compile-db build-audit/compile_commands.json --out docs/quality-baseline/comparison/fedora-clang-23.1.6/formatting.json
 python3 tools/quality/quality.py sanitize --log build-san/Testing/Temporary/LastTest.log --out docs/quality-baseline/sanitizer.json
 ```
 
@@ -126,13 +140,18 @@ toolchain differs too, and that difference is measurable: see the next section.
 
 ## Measurement authority and version sensitivity
 
-The committed baseline was produced on the Fedora 45 host with clang 23.1.6.
-That environment is authoritative for the analyzer-dependent numbers; the
-pinned reference container is a cross-check, not a second source of truth.
+Since package B1.1 the committed gate baselines are produced **inside the pinned
+reference container** (clang 18.1.3), because that is the toolchain GitHub Actions
+runs. The Fedora 45 host (clang 23.1.6) is now the comparison environment: its
+measurements are kept under `comparison/fedora-clang-23.1.6/` so a developer can
+see what the local toolchain says, but no gate reads them. Before B1.1 the
+authority was the other way round, which is why quality run `47645991543` and
+every CI quality run since then printed `analyzer versions differ from the
+baseline`.
 
-Measured divergence for identical source (`src/SketchProfileValidation.cpp`,
-`SketchProfileValidator::validate`, identical `physical_lines` and `start_line`
-in both environments):
+The divergence is real and measured, not a rounding artefact. For identical
+source (`src/SketchProfileValidation.cpp`, `SketchProfileValidator::validate`,
+identical `physical_lines` and `start_line` in both environments):
 
 | Measurement | Host clang 23.1.6 | Container clang 18.1.3 |
 | --- | --- | --- |
@@ -145,11 +164,44 @@ Every extra container decision node has a distinct `(kind, line, column)` inside
 the measured file, so this is not double counting in the engine: the older
 binding represents more of the statement tree explicitly (range-for loops
 become explicit counter loops, and more sub-expressions become statements).
-Consequences measured across the whole corpus: functions 2,158 host vs 2,045
-container, classes 267 vs 218, `ccn>15` production 85 vs 127, max nesting 9 vs
-11. The container counts 15 files fewer because the experimental test group
-(`tests/experimental/Section*`, `tests/MainWindowTestHelpers.h`) is gated out of
-its CMake configuration and therefore has no compile-database entry.
+A second, sharper case found in B1.1 is `src/SketchOverdraw.cpp` /
+`overdrawCandidates`: **18** decision nodes on the host against **47** in the
+container for the same function body, with a TU-wide walk of 338,502 nodes
+(6 range-for, 0 unknown kinds) on the host against 354,177 nodes (12 range-for,
+908 `UNKNOWN_CURSOR_KIND:Unknown template argument kind 153|154`) in the
+container. A synthetic probe compiled by both toolchains produces identical
+trees, so the difference is libclang traversal depth inside template-heavy
+code, and **18.1.3 is the more complete measurement**. Consequences measured
+across the whole corpus:
+
+| Quantity | Host clang 23.1.6 | Container clang 18.1.3 (committed) |
+| --- | --- | --- |
+| Functions | 2,158 | 2,045 |
+| Classes | 267 | 218 |
+| `ccn > 15` production | 85 | 127 |
+| Max nesting depth | 9 | 11 |
+| Compiler warnings (occurrences / unique) | 123 / 41 | 133 / 51 |
+| clang-tidy findings / unique signatures | 9,498 / 1,367 | 24,386 / 870 |
+| Tier M clang-tidy findings | 1,206 | 1,093 |
+
+Function identities (`file:qualified_name:_signature_hash`) include the
+measured body text, so they are **toolchain-dependent**: `finishLocal` carries
+`3bf992f2ab24` on the host and `75d7ba03ffb1` in the container. A baseline
+row from one toolchain therefore cannot be matched against a measurement from
+the other, which is the reason the two sets are kept in separate directories
+and the reason `gate._version_mismatch` exists.
+
+Corpus coverage differs as well. The container compile database has no entry
+for the experimental test group gated out of its CMake configuration, and four
+headers fail include resolution under container Qt 6.4.2, so **31 corpus files
+produce no function or class record in the container** against **9 on the host**.
+`metrics.json` now lists them under `unmeasured_files`, `quality.py check` prints
+`unmeasured corpus files: N (carried from the baseline: M)`, and the gate reports
+a file that newly stops producing records as informational
+`unmeasured_corpus_file`. The 22-file gap against the host stays open as a
+coverage limitation; the recommended fix is to give those headers a reference
+flag so their includes resolve (see B1-F006 in
+`docs/CODE_QUALITY_AUDIT.md`).
 
 Because of this, `quality.py check --gate` and `quality.py warnings --gate` /
 `tidy --gate` compare tool versions first (`gate._version_mismatch`). On a
@@ -161,19 +213,29 @@ counts stay mandatory because they do not depend on the analyzer version.
 `selftest` leg `toolchain mismatch downgrades cross-version findings` proves
 both directions of that rule.
 
-One asymmetry is not covered by the version guard and is recorded as B1-F020:
-clang-tidy 23.1.6 prints diagnostics that live inside headers regardless of
-`HeaderFilterRegex`, while 18.1.3 hides them unless the pattern matches the path
-passed. `tidy.py` passes absolute paths, so the project's
-`HeaderFilterRegex: '^(src|tests)/'` matches nothing and the header rows in
-`tidy.json` (12 at `src/CadViewport.h`) are a 23.1.6-only feature of the baseline.
-A later package that wants header findings comparable across toolchains should
-change the pattern to one that matches the paths actually passed, for example
-`'/(src|tests)/'`, and regenerate the baseline in both environments.
+B1-F020 is **resolved in B1.1**. clang-tidy 23.1.6 prints diagnostics that live
+inside headers regardless of `HeaderFilterRegex`, while 18.1.3 hides them unless
+the pattern matches the path passed. `tidy.py` passes absolute paths, so the
+project's original `HeaderFilterRegex: '^(src|tests)/'` matched nothing and
+header findings were a 23.1.6-only feature of the baseline. The project
+configuration now uses `'(^|/)(src|tests)/'`, which matches the absolute paths
+on both toolchains and still excludes third-party headers, and the container
+baseline was regenerated with it:
+
+| Header coverage | Before (host, `'^(src|tests)/'`) | After (container, `'(^|/)(src|tests)/'`) |
+| --- | --- | --- |
+| Unique signatures inside project headers | 7 in 7 headers | 118 in 44 headers |
+| Largest | 1 row | `src/BRepSweepClearance.h` 9 rows, `tests/experimental/BoxShadowValidator.h` 8, `src/CadViewport.h` 6 |
+
+Third-party exclusion is not the filter's job alone: `tidy.py` post-filters
+diagnostics to corpus files resolved through `os.path.realpath`, so an OCCT,
+Qt or system header can never enter the baseline even if a filter matches it.
+The self-test legs `project header filter reports headers` and
+`third-party header excluded` pin both directions.
 
 To reproduce the container numbers as a like-for-like baseline, run
-`ci/local-ci.sh quality` and commit the resulting JSON from that environment
-under a separate directory; do not mix the two environments in one baseline.
+`ci/local-ci.sh quality` and commit the resulting JSON from that environment;
+do not mix the two environments in one baseline.
 
 
 ## Gate behaviour
@@ -198,36 +260,55 @@ Per the approved D10 policy:
 
 15 tier M checks are enabled; their existing findings are in the baseline, so
 only a **new** tier M finding at a new `(file, check)` pair blocks a merge.
+The committed column is the reference container; the host column is kept so a
+local run can be compared without switching environments.
 
-| Check | Existing findings |
-| --- | --- |
-| `bugprone-unchecked-optional-access` | 728 |
-| `cppcoreguidelines-init-variables` | 319 |
-| `bugprone-narrowing-conversions` | 44 |
-| `bugprone-easily-swappable-parameters` | 42 |
-| `bugprone-exception-escape` | 35 |
-| `misc-no-recursion` | 9 |
-| `bugprone-implicit-widening-of-multiplication-result` | 8 |
-| `bugprone-signed-bitwise` | 8 |
-| `cert-err33-c` | 5 |
-| `bugprone-optional-value-conversion` | 2 |
-| `misc-redundant-expression` | 2 |
-| `bugprone-branch-clone` | 1 |
-| `misc-override-with-different-visibility` | 1 |
-| `bugprone-integer-division` | 1 |
-| `bugprone-empty-catch` | 1 |
+| Check | Container 18.1.3 (committed) | Fedora host 23.1.6 |
+| --- | --- | --- |
+| `bugprone-unchecked-optional-access` | 446 | 728 |
+| `cppcoreguidelines-init-variables` | 352 | 319 |
+| `bugprone-easily-swappable-parameters` | 97 | 42 |
+| `bugprone-narrowing-conversions` | 68 | 44 |
+| `bugprone-empty-catch` | 36 | 1 |
+| `bugprone-exception-escape` | 32 | 35 |
+| `cert-flp30-c` | 27 | 0 |
+| `misc-no-recursion` | 17 | 9 |
+| `bugprone-implicit-widening-of-multiplication-result` | 6 | 8 |
+| `cert-err33-c` | 5 | 5 |
+| `bugprone-signed-bitwise` | 0 | 8 |
+| `bugprone-optional-value-conversion` | 2 | 2 |
+| `misc-redundant-expression` | 2 | 2 |
+| `bugprone-branch-clone` | 1 | 1 |
+| `bugprone-integer-division` | 1 | 1 |
+| `cert-err58-cpp` | 1 | 0 |
+| `misc-override-with-different-visibility` | 0 | 1 |
 
-Total tier M: 1,206 of 9,498 findings; tier I: 8,292. The 728
-`bugprone-unchecked-optional-access` findings are the command-session
-optional-access work assigned to package B2; they are recorded here so B1
-measures the delta B2 is expected to produce, and none of them is fixed in
-B1.
+Total tier M: **1,093 of 24,386** findings in the committed container baseline
+(tier I 23,283, plus 10 `clang-diagnostic-error` rows that are unclassified
+because they are the B1-F010 clang 18.1.3 `emplace` compile failure, not a
+style or correctness judgement). The host baseline records 1,206 of 9,498 with
+tier I 8,292. The per-check differences are toolchain differences, not code
+changes: 18.1.3 sees more of the template instantiation tree, which is why
+`cert-flp30-c` and `cert-err58-cpp` fire there and `bugprone-signed-bitwise`
+does not. The 446 `bugprone-unchecked-optional-access` findings are the
+command-session optional-access work assigned to package B2; they are recorded
+here so B1 measures the delta B2 is expected to produce, and none of them is
+fixed in B1.
 
 ## B1 measurement versus the A3 audit baseline
 
 The A3 figures stay in `docs/CODE_QUALITY_BASELINE.md` as the historical record.
 B1 re-measures the same quantities with the maintained engine and explains
 every difference instead of overwriting the earlier numbers.
+
+The **B1** column below is the Fedora-host measurement, which is what B1
+committed. Package B1.1 re-committed the four analyzer-dependent baselines from
+the reference container, so the analyzer-dependent quantities in that column
+are now the comparison figures in the table above (functions 2,045, classes
+218, `ccn>15` production 127, max nesting 11, warnings 133/51, tidy 24,386/870).
+Corpus counts, file and line counts, the include graph, duplication spans and
+header footprint do not depend on the analyzer version and are identical in
+both environments.
 
 | Quantity | A3 | B1 | Explanation |
 | --- | --- | --- | --- |

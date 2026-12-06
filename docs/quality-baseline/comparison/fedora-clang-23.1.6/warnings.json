@@ -1,0 +1,516 @@
+{
+ "failures": [
+  "tests/experimental/BoxShadowObservation.cpp: no compile-database entry"
+ ],
+ "summary": {
+  "compiler": "/usr/bin/clang++",
+  "correctness_class": 0,
+  "failed_files": 1,
+  "files_analysed": 148,
+  "open_designer_warnings": 123,
+  "style_class": 41,
+  "third_party_diagnostics": 0,
+  "third_party_files": 0,
+  "unique_open_designer_warnings": 41,
+  "warning_flags": [
+   "-Wall",
+   "-Wextra",
+   "-Wpedantic"
+  ]
+ },
+ "third_party": {},
+ "warnings": [
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/CadViewport.cpp",
+   "flag": "-Wmisleading-indentation",
+   "identity": "src/CadViewport.cpp:-Wmisleading-indentation:misleading indentation; statement is not part of the previous 'else'",
+   "lines": [
+    3192
+   ],
+   "message": "misleading indentation; statement is not part of the previous 'else'"
+  },
+  {
+   "class": "style",
+   "count": 6,
+   "file": "src/CadViewport.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "src/CadViewport.cpp:-Wmissing-field-initializers:missing field 'beforeShape' initializer",
+   "lines": [
+    320,
+    1234,
+    1291,
+    1367,
+    1988
+   ],
+   "message": "missing field 'beforeShape' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/EdgeBlendOperations.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "src/EdgeBlendOperations.cpp:-Wmissing-field-initializers:missing field 'beforeShape' initializer",
+   "lines": [
+    112
+   ],
+   "message": "missing field 'beforeShape' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/MainWindow.cpp",
+   "flag": "-Wunused-variable",
+   "identity": "src/MainWindow.cpp:-Wunused-variable:unused variable 'spline2D'",
+   "lines": [
+    129
+   ],
+   "message": "unused variable 'spline2D'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/MoveFace.cpp",
+   "flag": "-Wmisleading-indentation",
+   "identity": "src/MoveFace.cpp:-Wmisleading-indentation:misleading indentation; statement is not part of the previous 'else'",
+   "lines": [
+    321
+   ],
+   "message": "misleading indentation; statement is not part of the previous 'else'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/ReferencePicking.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "src/ReferencePicking.cpp:-Wmissing-field-initializers:missing field 'point' initializer",
+   "lines": [
+    143
+   ],
+   "message": "missing field 'point' initializer"
+  },
+  {
+   "class": "style",
+   "count": 5,
+   "file": "src/ReferencePicking.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "src/ReferencePicking.cpp:-Wmissing-field-initializers:missing field 'subshape' initializer",
+   "lines": [
+    79,
+    101,
+    108,
+    113,
+    139
+   ],
+   "message": "missing field 'subshape' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/SketchCurveEditor.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "src/SketchCurveEditor.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    22
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 3,
+   "file": "src/SketchDrawing.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "src/SketchDrawing.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    194,
+    312,
+    323
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "src/SketchProfileValidation.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "src/SketchProfileValidation.cpp:-Wmissing-field-initializers:missing field 'regions' initializer",
+   "lines": [
+    26
+   ],
+   "message": "missing field 'regions' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/BooleanOperationsTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/BooleanOperationsTest.cpp:-Wmissing-field-initializers:missing field 'beforeShape' initializer",
+   "lines": [
+    339
+   ],
+   "message": "missing field 'beforeShape' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/CadViewportPullTest.cpp",
+   "flag": "-Wrange-loop-construct",
+   "identity": "tests/CadViewportPullTest.cpp:-Wrange-loop-construct:loop variable 'indices' creates a copy from type 'std::vector<unsigned long> const'",
+   "lines": [
+    1105
+   ],
+   "message": "loop variable 'indices' creates a copy from type 'std::vector<unsigned long> const'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/ConicalEdgeBlendTest.cpp",
+   "flag": "-Wunused-function",
+   "identity": "tests/ConicalEdgeBlendTest.cpp:-Wunused-function:unused function 'volume'",
+   "lines": [
+    34
+   ],
+   "message": "unused function 'volume'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/ConicalEdgeBlendTest.cpp",
+   "flag": "-Wunused-variable",
+   "identity": "tests/ConicalEdgeBlendTest.cpp:-Wunused-variable:unused variable 'pi'",
+   "lines": [
+    86
+   ],
+   "message": "unused variable 'pi'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/ConstructionGeometryTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/ConstructionGeometryTest.cpp:-Wmissing-field-initializers:missing field 'anchor' initializer",
+   "lines": [
+    17
+   ],
+   "message": "missing field 'anchor' initializer"
+  },
+  {
+   "class": "style",
+   "count": 7,
+   "file": "tests/MoveFaceTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/MoveFaceTest.cpp:-Wmissing-field-initializers:missing field 'point' initializer",
+   "lines": [
+    176,
+    927,
+    2247,
+    2477,
+    2536
+   ],
+   "message": "missing field 'point' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/MoveFaceTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/MoveFaceTest.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    1363
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/MoveFaceTest.cpp",
+   "flag": "-Wunused-variable",
+   "identity": "tests/MoveFaceTest.cpp:-Wunused-variable:unused variable 'census'",
+   "lines": [
+    3204
+   ],
+   "message": "unused variable 'census'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/MoveFaceTest.cpp",
+   "flag": "-Wunused-variable",
+   "identity": "tests/MoveFaceTest.cpp:-Wunused-variable:unused variable 'entity'",
+   "lines": [
+    3102
+   ],
+   "message": "unused variable 'entity'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/MoveFaceTest.cpp",
+   "flag": "-Wunused-variable",
+   "identity": "tests/MoveFaceTest.cpp:-Wunused-variable:unused variable 'height'",
+   "lines": [
+    1782
+   ],
+   "message": "unused variable 'height'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/MoveFaceTest.cpp",
+   "flag": "-Wunused-variable",
+   "identity": "tests/MoveFaceTest.cpp:-Wunused-variable:unused variable 'hole'",
+   "lines": [
+    2509
+   ],
+   "message": "unused variable 'hole'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/MoveFaceTest.cpp",
+   "flag": "-Wunused-variable",
+   "identity": "tests/MoveFaceTest.cpp:-Wunused-variable:unused variable 'planeOf'",
+   "lines": [
+    1177
+   ],
+   "message": "unused variable 'planeOf'"
+  },
+  {
+   "class": "style",
+   "count": 14,
+   "file": "tests/ReferenceGeometryTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/ReferenceGeometryTest.cpp:-Wmissing-field-initializers:missing field 'point' initializer",
+   "lines": [
+    74,
+    79,
+    85,
+    90,
+    94
+   ],
+   "message": "missing field 'point' initializer"
+  },
+  {
+   "class": "style",
+   "count": 21,
+   "file": "tests/ReferenceGeometryTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/ReferenceGeometryTest.cpp:-Wmissing-field-initializers:missing field 'subshape' initializer",
+   "lines": [
+    67,
+    68,
+    71,
+    97,
+    98
+   ],
+   "message": "missing field 'subshape' initializer"
+  },
+  {
+   "class": "style",
+   "count": 2,
+   "file": "tests/SketchAdvancedOverdrawTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/SketchAdvancedOverdrawTest.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    94,
+    115
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 3,
+   "file": "tests/SketchCurveOperationsTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/SketchCurveOperationsTest.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    91,
+    111,
+    136
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/SketchDisplayBoundsSessionTest.cpp",
+   "flag": "-Wunused-parameter",
+   "identity": "tests/SketchDisplayBoundsSessionTest.cpp:-Wunused-parameter:unused parameter 'v'",
+   "lines": [
+    33
+   ],
+   "message": "unused parameter 'v'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/SketchDisplayBoundsTest.cpp",
+   "flag": "-Wmissing-designated-field-initializers",
+   "identity": "tests/SketchDisplayBoundsTest.cpp:-Wmissing-designated-field-initializers:missing field 'workplaneId' initializer",
+   "lines": [
+    140
+   ],
+   "message": "missing field 'workplaneId' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/SketchExtendSessionTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/SketchExtendSessionTest.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    110
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 2,
+   "file": "tests/SketchExtendTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/SketchExtendTest.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    101,
+    144
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/SketchOverdrawTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/SketchOverdrawTest.cpp:-Wmissing-field-initializers:missing field 'existingProfileId' initializer",
+   "lines": [
+    31
+   ],
+   "message": "missing field 'existingProfileId' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/SketchProfileBuilderTest.cpp",
+   "flag": "-Wrange-loop-construct",
+   "identity": "tests/SketchProfileBuilderTest.cpp:-Wrange-loop-construct:loop variable 'frame' creates a copy from type 'const gp_Ax3'",
+   "lines": [
+    122
+   ],
+   "message": "loop variable 'frame' creates a copy from type 'const gp_Ax3'"
+  },
+  {
+   "class": "style",
+   "count": 6,
+   "file": "tests/SketchSplineTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/SketchSplineTest.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    31,
+    41,
+    45,
+    45,
+    45
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 3,
+   "file": "tests/SketchTrimSessionTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/SketchTrimSessionTest.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    90,
+    148,
+    309
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 2,
+   "file": "tests/SketchTrimTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/SketchTrimTest.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
+   "lines": [
+    59,
+    109
+   ],
+   "message": "missing field 'startTangent' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/SourceIndependenceTest.cpp",
+   "flag": "-Wunused-parameter",
+   "identity": "tests/SourceIndependenceTest.cpp:-Wunused-parameter:unused parameter 'source'",
+   "lines": [
+    438
+   ],
+   "message": "unused parameter 'source'"
+  },
+  {
+   "class": "style",
+   "count": 7,
+   "file": "tests/WorkplaneReferenceSessionTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/WorkplaneReferenceSessionTest.cpp:-Wmissing-field-initializers:missing field 'point' initializer",
+   "lines": [
+    289,
+    581,
+    582,
+    583,
+    596
+   ],
+   "message": "missing field 'point' initializer"
+  },
+  {
+   "class": "style",
+   "count": 15,
+   "file": "tests/WorkplaneReferenceSessionTest.cpp",
+   "flag": "-Wmissing-field-initializers",
+   "identity": "tests/WorkplaneReferenceSessionTest.cpp:-Wmissing-field-initializers:missing field 'subshape' initializer",
+   "lines": [
+    271,
+    272,
+    273,
+    274,
+    276
+   ],
+   "message": "missing field 'subshape' initializer"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+   "flag": "-Wunused-function",
+   "identity": "tests/experimental/PlanarSweepClearanceExperiment.cpp:-Wunused-function:unused function 'bbox'",
+   "lines": [
+    66
+   ],
+   "message": "unused function 'bbox'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+   "flag": "-Wunused-variable",
+   "identity": "tests/experimental/PlanarSweepClearanceExperiment.cpp:-Wunused-variable:unused variable 'g2aFixtures'",
+   "lines": [
+    186
+   ],
+   "message": "unused variable 'g2aFixtures'"
+  },
+  {
+   "class": "style",
+   "count": 1,
+   "file": "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+   "flag": "-Wunused-variable",
+   "identity": "tests/experimental/PlanarSweepClearanceExperiment.cpp:-Wunused-variable:unused variable 'originalFixtures'",
+   "lines": [
+    151
+   ],
+   "message": "unused variable 'originalFixtures'"
+  }
+ ]
+}
