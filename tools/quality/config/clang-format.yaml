@@ -1,0 +1,45 @@
+# OpenDesigner formatting configuration - package B1.
+#
+# This is the A1 proposal from docs/CODING_STANDARDS.md section 13, committed
+# in Clang-Format syntax. It is deliberately NOT installed as a repository-root
+# .clang-format: that would make every editor reformat files B1 is not allowed
+# to touch. tools/quality/formatting.py measures each file against this
+# configuration and reports only deviations that a change *increases*.
+#
+# A repository-wide formatting commit stays a separate, maintainer-approved
+# decision (see docs/REFACTORING_PLAN.md). Developers format individual changed
+# regions with the command in tools/quality/README.md.
+#
+# Deviations from upstream that CODING_STANDARDS records as project convention,
+# not debt: IndentWidth 4 (OCCT uses 2, deviation C2), attached braces on
+# function definitions (Qt and OCCT both break the line, deviation C3),
+# ColumnLimit 120 (deviation C5, existing long lines are grandfathered).
+#
+# The A1 proposal also listed AllowReferenceAlignment: Left. The pinned clang-format
+# 23.1.6 rejects that key ("unknown key 'AllowReferenceAlignment'"), so it is
+# omitted here; PointerAlignment: Left with DerivePointerAlignment: false already
+# fixes the placement of both pointers and references.
+
+BasedOnStyle: Google
+IndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Attach
+PointerAlignment: Left
+DerivePointerAlignment: false
+SortIncludes: true
+IncludeCategories:
+  - Regex: '^"[A-Za-z0-9]+\.h"$'
+    Priority: 1
+  - Regex: '^"[A-Za-z0-9/]+\.h"$'
+    Priority: 2
+  - Regex: '^<[A-Za-z0-9]+\.hxx>$'
+    Priority: 3
+  - Regex: '^<Q.*>$'
+    Priority: 4
+  - Regex: '^<.*>$'
+    Priority: 5
+TabWidth: 4
+UseTab: Never
+IndentCaseLabels: true
+NamespaceIndentation: None
+BreakBeforeBinaryOperators: NonAssignment

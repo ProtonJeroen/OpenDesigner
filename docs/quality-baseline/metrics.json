@@ -1,0 +1,6827 @@
+{
+ "architecture": {
+  "cycles": 0,
+  "edges": 516,
+  "external_includes": {
+   "occt": 1404,
+   "other": 1044,
+   "qt": 856
+  },
+  "max_fan_in": 57,
+  "max_fan_out": 19,
+  "nodes": 216,
+  "top_fan_in": [
+   {
+    "fan_in": 57,
+    "file": "src/CadViewport.h"
+   },
+   {
+    "fan_in": 35,
+    "file": "src/BRepReconstruction.h"
+   },
+   {
+    "fan_in": 33,
+    "file": "src/MainWindow.h"
+   },
+   {
+    "fan_in": 24,
+    "file": "src/BRepCertification.h"
+   },
+   {
+    "fan_in": 21,
+    "file": "src/MoveFaceGeometry.h"
+   },
+   {
+    "fan_in": 20,
+    "file": "src/BRepTiming.h"
+   },
+   {
+    "fan_in": 19,
+    "file": "src/BooleanGeometry.h"
+   },
+   {
+    "fan_in": 18,
+    "file": "src/NativeDocument.h"
+   },
+   {
+    "fan_in": 15,
+    "file": "src/SketchSnapping.h"
+   },
+   {
+    "fan_in": 12,
+    "file": "src/BRepMeasurement.h"
+   }
+  ]
+ },
+ "boundaries": {
+  "approved_layer_sizes": {
+   "L2": 17,
+   "L3": 3,
+   "L4": 24,
+   "L5": 17
+  },
+  "layers": {
+   "L1": 49,
+   "L2": 17,
+   "L3": 3,
+   "L4": 24,
+   "L5": 17
+  },
+  "protected_occurrences": {
+   "atomic_refusal": 11,
+   "certification_gate": 88,
+   "geometric_tolerance": 18,
+   "kernel_safety": 9,
+   "validity_requirement": 29
+  },
+  "qt_ui_in_lower_layers": 17,
+  "upward_edges": 52,
+  "upward_edges_by_pair": {
+   "L1->L2": 28,
+   "L1->L4": 2,
+   "L4->L5": 22
+  }
+ },
+ "detail": {
+  "boundary_findings": [
+   {
+    "file": "src/BRepMeasurement.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L2"
+   },
+   {
+    "file": "src/BRepProvisional.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L2"
+   },
+   {
+    "file": "src/BRepReconstruction.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L2"
+   },
+   {
+    "file": "src/BRepTopology.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L2"
+   },
+   {
+    "file": "src/ChamferGeometry.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/ConstructionGeometry.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/DebugModel.cpp",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/DebugModel.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/EdgeBlendFeatures.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/FaceTransformGeometry.cpp",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/FaceTransformGeometry.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/FilletGeometry.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/MoveFaceGeometry.cpp",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/MoveFaceGeometry.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/NativeDocument.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L3"
+   },
+   {
+    "file": "src/SketchGeometry.h",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   },
+   {
+    "file": "src/SketchOverdraw.cpp",
+    "finding": "Qt UI include in a kernel/adapter/document layer file",
+    "layer": "L1"
+   }
+  ],
+  "cycles": [],
+  "duplicate_blocks": [
+   {
+    "digest": "d563ad443bedc864175eb92ebd2da247645202e9",
+    "files": [
+     "src/CadViewport.h",
+     "src/MainWindow.h"
+    ],
+    "occurrences": 2,
+    "spans": [
+     {
+      "end_line": 231,
+      "file": "src/CadViewport.h",
+      "start_line": 220
+     },
+     {
+      "end_line": 27,
+      "file": "src/MainWindow.h",
+      "start_line": 16
+     }
+    ]
+   },
+   {
+    "digest": "c4adf49ee9b8e94dc2b5fed0ba1baf6e5e78d83f",
+    "files": [
+     "src/CadViewport.h",
+     "src/MainWindow.h"
+    ],
+    "occurrences": 2,
+    "spans": [
+     {
+      "end_line": 232,
+      "file": "src/CadViewport.h",
+      "start_line": 221
+     },
+     {
+      "end_line": 28,
+      "file": "src/MainWindow.h",
+      "start_line": 17
+     }
+    ]
+   },
+   {
+    "digest": "62209b40f7695cca89ee7e9822a124d21671da35",
+    "files": [
+     "src/CadViewport.h",
+     "src/MainWindow.h"
+    ],
+    "occurrences": 2,
+    "spans": [
+     {
+      "end_line": 233,
+      "file": "src/CadViewport.h",
+      "start_line": 222
+     },
+     {
+      "end_line": 29,
+      "file": "src/MainWindow.h",
+      "start_line": 18
+     }
+    ]
+   },
+   {
+    "digest": "077204b1cd3b55ab71303e5b9be01e813986af51",
+    "files": [
+     "src/CadViewport.h",
+     "src/MainWindow.h"
+    ],
+    "occurrences": 2,
+    "spans": [
+     {
+      "end_line": 234,
+      "file": "src/CadViewport.h",
+      "start_line": 223
+     },
+     {
+      "end_line": 30,
+      "file": "src/MainWindow.h",
+      "start_line": 19
+     }
+    ]
+   },
+   {
+    "digest": "95f68b23405a1c68ca727e20396e5078e6d9cccf",
+    "files": [
+     "src/CadViewport.h",
+     "src/MainWindow.h"
+    ],
+    "occurrences": 2,
+    "spans": [
+     {
+      "end_line": 235,
+      "file": "src/CadViewport.h",
+      "start_line": 224
+     },
+     {
+      "end_line": 31,
+      "file": "src/MainWindow.h",
+      "start_line": 20
+     }
+    ]
+   },
+   {
+    "digest": "9013ea2917cbee0c8f224c791eb5f689b51031d4",
+    "files": [
+     "src/CadViewport.h",
+     "src/MainWindow.h"
+    ],
+    "occurrences": 2,
+    "spans": [
+     {
+      "end_line": 236,
+      "file": "src/CadViewport.h",
+      "start_line": 225
+     },
+     {
+      "end_line": 32,
+      "file": "src/MainWindow.h",
+      "start_line": 21
+     }
+    ]
+   },
+   {
+    "digest": "e05a089653b645102cb16e3b1d9d3795477915c6",
+    "files": [
+     "src/CadViewport.h",
+     "src/MainWindow.h"
+    ],
+    "occurrences": 2,
+    "spans": [
+     {
+      "end_line": 237,
+      "file": "src/CadViewport.h",
+      "start_line": 226
+     },
+     {
+      "end_line": 33,
+      "file": "src/MainWindow.h",
+      "start_line": 22
+     }
+    ]
+   },
+   {
+    "digest": "9c8329415ff2b0d72fc9111b042d864b51b03ff4",
+    "files": [
+     "src/CadViewport.h",
+     "src/MainWindow.h"
+    ],
+    "occurrences": 2,
+    "spans": [
+     {
+      "end_line": 238,
+      "file": "src/CadViewport.h",
+      "start_line": 227
+     },
+     {
+      "end_line": 34,
+      "file": "src/MainWindow.h",
+      "start_line": 23
+     }
+    ]
+   }
+  ],
+  "edges": [
+   [
+    "src/BRepCertification.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/BRepCertification.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "src/BRepCertification.cpp",
+    "src/BRepMeasurementPrivate.h"
+   ],
+   [
+    "src/BRepCertification.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/BRepCertification.h",
+    "src/BRepTopology.h"
+   ],
+   [
+    "src/BRepInvariantExtrusion.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/BRepInvariantExtrusion.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/BRepInvariantExtrusion.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/BRepInvariantExtrusion.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "src/BRepInvariantSupport.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/BRepInvariantSupport.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "src/BRepInvariantSupport.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/BRepInvariantSupport.cpp",
+    "src/BRepTopology.h"
+   ],
+   [
+    "src/BRepMeasurement.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "src/BRepMeasurement.cpp",
+    "src/BRepMeasurementPrivate.h"
+   ],
+   [
+    "src/BRepMeasurement.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/BRepMeasurementPrivate.h",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "src/BRepProvisionalNegotiation.h",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/BRepProvisionalNegotiation.h",
+    "src/BRepProvisional.h"
+   ],
+   [
+    "src/BRepProvisionalNegotiation.h",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/BRepProvisionalNegotiation.h",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/BRepProvisionalProviders.h",
+    "src/BRepProvisionalNegotiation.h"
+   ],
+   [
+    "src/BRepProvisionalProviders.h",
+    "src/ProvisionalBoxPreview.h"
+   ],
+   [
+    "src/BRepProvisionalProviders.h",
+    "src/ProvisionalPlanarClearance.h"
+   ],
+   [
+    "src/BRepReconstruction.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/BRepReconstruction.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "src/BRepReconstruction.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/BRepReconstruction.cpp",
+    "src/BRepSweepConstruction.h"
+   ],
+   [
+    "src/BRepReconstruction.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/BRepReconstruction.cpp",
+    "src/BRepTopology.h"
+   ],
+   [
+    "src/BRepReconstruction.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "src/BRepSweepClearance.h",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/BRepSweepClearance.h",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/BRepSweepConstruction.h",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "src/BRepTopology.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/BRepTopology.cpp",
+    "src/BRepTopology.h"
+   ],
+   [
+    "src/BooleanGeometry.h",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/BooleanGeometry.h",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "src/BooleanGeometry.h",
+    "src/BRepMeasurementPrivate.h"
+   ],
+   [
+    "src/BooleanGeometry.h",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/BooleanGeometry.h",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/BooleanOperations.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/BooleanOperations.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "src/BooleanOperations.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/BooleanOperations.cpp",
+    "src/PartPresentation.h"
+   ],
+   [
+    "src/CadViewport.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/CadViewport.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/CadViewport.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/CadViewport.cpp",
+    "src/CommandPanelPositioner.h"
+   ],
+   [
+    "src/CadViewport.cpp",
+    "src/ConstructionPanel.h"
+   ],
+   [
+    "src/CadViewport.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "src/CadViewport.cpp",
+    "src/PartPresentation.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/EdgeBlendFeatures.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/ModelingOperation.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/NativeDocument.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/ReferenceGeometry.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/SketchConstructionPanel.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/SketchDisplayBounds.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/SketchDrawingPanel.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/SketchOverdrawPanel.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/SketchProfileExtrusion.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/SketchProjection.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/SketchProjectionPanel.h"
+   ],
+   [
+    "src/CadViewport.h",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "src/ChamferGeometry.cpp",
+    "src/ChamferGeometry.h"
+   ],
+   [
+    "src/ChamferGeometry.cpp",
+    "src/EdgeBlendValidation.h"
+   ],
+   [
+    "src/CommandPanelPositioner.cpp",
+    "src/CommandPanelPositioner.h"
+   ],
+   [
+    "src/ConstructionGeometry.cpp",
+    "src/ConstructionGeometry.h"
+   ],
+   [
+    "src/ConstructionPanel.cpp",
+    "src/ConstructionPanel.h"
+   ],
+   [
+    "src/ConstructionPanel.h",
+    "src/ConstructionGeometry.h"
+   ],
+   [
+    "src/ConstructionTools.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/ConstructionTools.cpp",
+    "src/ConstructionPanel.h"
+   ],
+   [
+    "src/CylindricalMoveGeometry.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/CylindricalMoveGeometry.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "src/CylindricalMoveGeometry.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "src/CylindricalMoveGeometry.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "src/CylindricalMoveGeometry.h",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/DebugExport.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/DebugExport.cpp",
+    "src/DebugModel.h"
+   ],
+   [
+    "src/DebugModel.cpp",
+    "src/DebugModel.h"
+   ],
+   [
+    "src/DeleteFace.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/DeleteFace.cpp",
+    "src/DeleteFaceGeometry.h"
+   ],
+   [
+    "src/DeleteFaceGeometry.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/DeleteFaceGeometry.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "src/DeleteFaceGeometry.cpp",
+    "src/DeleteFaceGeometry.h"
+   ],
+   [
+    "src/DeleteFaceGeometry.cpp",
+    "src/PlanarFaceDeletion.h"
+   ],
+   [
+    "src/DeleteFaceGeometry.h",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/EdgeBlendFeatures.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/EdgeBlendFeatures.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/EdgeBlendFeatures.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/EdgeBlendFeatures.cpp",
+    "src/BRepTopology.h"
+   ],
+   [
+    "src/EdgeBlendFeatures.cpp",
+    "src/ChamferGeometry.h"
+   ],
+   [
+    "src/EdgeBlendFeatures.cpp",
+    "src/EdgeBlendFeatures.h"
+   ],
+   [
+    "src/EdgeBlendFeatures.cpp",
+    "src/FaceTransformGeometry.h"
+   ],
+   [
+    "src/EdgeBlendFeatures.cpp",
+    "src/FilletGeometry.h"
+   ],
+   [
+    "src/EdgeBlendFeatures.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "src/EdgeBlendOperations.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/EdgeBlendOperations.cpp",
+    "src/ChamferGeometry.h"
+   ],
+   [
+    "src/EdgeBlendOperations.cpp",
+    "src/EdgeBlendValidation.h"
+   ],
+   [
+    "src/EdgeBlendOperations.cpp",
+    "src/FilletGeometry.h"
+   ],
+   [
+    "src/EdgeBlendValidation.h",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/FaceOperations.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/FaceOperations.cpp",
+    "src/FaceTransformGeometry.h"
+   ],
+   [
+    "src/FaceOperations.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "src/FaceTransformGeometry.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/FaceTransformGeometry.cpp",
+    "src/FaceTransformGeometry.h"
+   ],
+   [
+    "src/FaceTransformGeometry.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "src/FilletGeometry.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/FilletGeometry.cpp",
+    "src/EdgeBlendValidation.h"
+   ],
+   [
+    "src/FilletGeometry.cpp",
+    "src/FilletGeometry.h"
+   ],
+   [
+    "src/MainWindow.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/MainWindow.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "src/MainWindow.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "src/ModelingErrors.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/MoveFace.cpp",
+    "src/BRepProvisionalProviders.h"
+   ],
+   [
+    "src/MoveFace.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/MoveFace.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/MoveFace.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "src/MoveFace.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "src/MoveFace.cpp",
+    "tests/experimental/BoxShadowObservation.h"
+   ],
+   [
+    "src/MoveFaceGeometry.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/MoveFaceGeometry.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/MoveFaceGeometry.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/MoveFaceGeometry.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "src/MoveFaceGeometry.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "src/NativeDocument.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "src/NativeDocument.h",
+    "src/ConstructionGeometry.h"
+   ],
+   [
+    "src/NativeDocument.h",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/PlanarFaceDeletion.cpp",
+    "src/PlanarFaceDeletion.h"
+   ],
+   [
+    "src/PlanarFaceDeletion.h",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/ProvisionalBoxPreview.h",
+    "src/BRepCertification.h"
+   ],
+   [
+    "src/ProvisionalBoxPreview.h",
+    "src/BRepProvisional.h"
+   ],
+   [
+    "src/ProvisionalBoxPreview.h",
+    "src/BRepProvisionalNegotiation.h"
+   ],
+   [
+    "src/ProvisionalBoxPreview.h",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/ProvisionalBoxPreview.h",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/ProvisionalPlanarClearance.h",
+    "src/BRepProvisionalNegotiation.h"
+   ],
+   [
+    "src/ProvisionalPlanarClearance.h",
+    "src/BRepSweepClearance.h"
+   ],
+   [
+    "src/ReferenceGeometry.cpp",
+    "src/ReferenceGeometry.h"
+   ],
+   [
+    "src/ReferenceGeometry.h",
+    "src/ConstructionGeometry.h"
+   ],
+   [
+    "src/ReferenceGeometry.h",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/ReferenceGeometry.h",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "src/ReferencePicking.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/ReferencePicking.cpp",
+    "src/SketchDisplayBounds.h"
+   ],
+   [
+    "src/SelectionContext.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "src/SelectionContext.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "src/SelectionContext.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SelectionContext.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "src/SelectionContext.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "src/SketchConstruction.cpp",
+    "src/SketchConstruction.h"
+   ],
+   [
+    "src/SketchConstruction.h",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "src/SketchConstructionPanel.cpp",
+    "src/SketchConstructionPanel.h"
+   ],
+   [
+    "src/SketchConstructionPanel.h",
+    "src/SketchConstruction.h"
+   ],
+   [
+    "src/SketchConstructionTools.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchCurveEditor.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchCurveOperations.cpp",
+    "src/SketchCurveOperations.h"
+   ],
+   [
+    "src/SketchCurveOperations.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "src/SketchCurveOperations.h",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/SketchDisplayBounds.cpp",
+    "src/SketchDisplayBounds.h"
+   ],
+   [
+    "src/SketchDisplayBounds.h",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/SketchDrawing.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchDrawingPanel.cpp",
+    "src/SketchDrawingPanel.h"
+   ],
+   [
+    "src/SketchDrawingPanel.h",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/SketchEllipseDrawing.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchExtendTools.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchExtendTools.cpp",
+    "src/SketchCurveOperations.h"
+   ],
+   [
+    "src/SketchExtendTools.cpp",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "src/SketchGeometry.cpp",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/SketchGeometry.h",
+    "src/ConstructionGeometry.h"
+   ],
+   [
+    "src/SketchOverdraw.cpp",
+    "src/SketchCurveOperations.h"
+   ],
+   [
+    "src/SketchOverdraw.cpp",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "src/SketchOverdraw.h",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "src/SketchOverdrawPanel.cpp",
+    "src/SketchOverdrawPanel.h"
+   ],
+   [
+    "src/SketchOverdrawTools.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchProfileBuilder.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "src/SketchProfileBuilder.cpp",
+    "src/SketchProfileBuilder.h"
+   ],
+   [
+    "src/SketchProfileBuilder.h",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "src/SketchProfileExtrusion.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "src/SketchProfileExtrusion.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "src/SketchProfileExtrusion.cpp",
+    "src/SketchProfileExtrusion.h"
+   ],
+   [
+    "src/SketchProfileExtrusion.h",
+    "src/SketchProfileSweep.h"
+   ],
+   [
+    "src/SketchProfileExtrusionTools.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchProfileExtrusionTools.cpp",
+    "src/PartPresentation.h"
+   ],
+   [
+    "src/SketchProfileExtrusionTools.cpp",
+    "src/ProfileSweepSelection.h"
+   ],
+   [
+    "src/SketchProfileExtrusionTools.cpp",
+    "src/SketchProfileRevolution.h"
+   ],
+   [
+    "src/SketchProfileRevolution.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "src/SketchProfileRevolution.cpp",
+    "src/SketchProfileRevolution.h"
+   ],
+   [
+    "src/SketchProfileRevolution.h",
+    "src/SketchProfileSweep.h"
+   ],
+   [
+    "src/SketchProfileRevolutionTools.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchProfileRevolutionTools.cpp",
+    "src/ProfileSweepSelection.h"
+   ],
+   [
+    "src/SketchProfileSweep.h",
+    "src/SketchProfileBuilder.h"
+   ],
+   [
+    "src/SketchProfileValidation.cpp",
+    "src/SketchCurveOperations.h"
+   ],
+   [
+    "src/SketchProfileValidation.cpp",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "src/SketchProfileValidation.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "src/SketchProfileValidation.h",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/SketchProjection.cpp",
+    "src/SketchDisplayBounds.h"
+   ],
+   [
+    "src/SketchProjection.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "src/SketchProjection.h",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/SketchProjectionPanel.cpp",
+    "src/SketchProjectionPanel.h"
+   ],
+   [
+    "src/SketchProjectionTools.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchSnapping.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "src/SketchSnapping.h",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/SketchSpline.cpp",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "src/SketchTools.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchTools.cpp",
+    "src/SketchConstruction.h"
+   ],
+   [
+    "src/SketchTrimTools.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "src/SketchTrimTools.cpp",
+    "src/SketchCurveOperations.h"
+   ],
+   [
+    "src/main.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/ActivePartSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/ActivePartSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/ActivePartSessionTest.cpp",
+    "src/PartPresentation.h"
+   ],
+   [
+    "tests/BRepCertificationTest.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/BRepCertificationTest.cpp",
+    "src/BRepMeasurementPrivate.h"
+   ],
+   [
+    "tests/BRepCertificationTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/BRepCertificationTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/BRepCertificationTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/BRepCertificationTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/BRepCertificationTest.cpp",
+    "tests/SplineExtrusionFixture.h"
+   ],
+   [
+    "tests/BooleanOperationsTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/BooleanOperationsTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/BooleanOperationsTest.cpp",
+    "src/DebugModel.h"
+   ],
+   [
+    "tests/BooleanOperationsTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/CadViewportPullTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/CadViewportPullTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/CadViewportPullTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/CadViewportPullTest.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "tests/ChamferGeometryTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/ChamferGeometryTest.cpp",
+    "src/ChamferGeometry.h"
+   ],
+   [
+    "tests/CommandPanelCrossScreenTest.cpp",
+    "src/CommandPanelPositioner.h"
+   ],
+   [
+    "tests/CommandPanelPositionerTest.cpp",
+    "src/CommandPanelPositioner.h"
+   ],
+   [
+    "tests/CommandPanelPositionerTest.cpp",
+    "tests/CommandPanelTestHelpers.h"
+   ],
+   [
+    "tests/CommandPanelSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/CommandPanelSessionTest.cpp",
+    "src/CommandPanelPositioner.h"
+   ],
+   [
+    "tests/CommandPanelSessionTest.cpp",
+    "src/ConstructionPanel.h"
+   ],
+   [
+    "tests/CommandPanelSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/ConicalEdgeBlendTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/ConicalEdgeBlendTest.cpp",
+    "src/ChamferGeometry.h"
+   ],
+   [
+    "tests/ConicalEdgeBlendTest.cpp",
+    "src/EdgeBlendFeatures.h"
+   ],
+   [
+    "tests/ConicalEdgeBlendTest.cpp",
+    "src/FilletGeometry.h"
+   ],
+   [
+    "tests/ConstructionGeometryTest.cpp",
+    "src/ConstructionGeometry.h"
+   ],
+   [
+    "tests/ConstructionSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/ConstructionSessionTest.cpp",
+    "src/ConstructionPanel.h"
+   ],
+   [
+    "tests/ConstructionSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/ConstructionSessionTest.cpp",
+    "tests/MainWindowTestHelpers.h"
+   ],
+   [
+    "tests/CylindricalMoveFaceSessionTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/CylindricalMoveFaceSessionTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/CylindricalMoveFaceSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/CylindricalMoveFaceSessionTest.cpp",
+    "src/CommandPanelPositioner.h"
+   ],
+   [
+    "tests/CylindricalMoveFaceSessionTest.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "tests/CylindricalMoveFaceSessionTest.cpp",
+    "src/DeleteFaceGeometry.h"
+   ],
+   [
+    "tests/CylindricalMoveFaceSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/CylindricalMoveFaceSessionTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/CylindricalMoveGeometryTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/CylindricalMoveGeometryTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/CylindricalMoveGeometryTest.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "tests/CylindricalMoveGeometryTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/DebugModelTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/DebugModelTest.cpp",
+    "src/DebugModel.h"
+   ],
+   [
+    "tests/DebugModelTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/DeleteFaceTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/DeleteFaceTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/DeleteFaceTest.cpp",
+    "src/CylindricalMoveGeometry.h"
+   ],
+   [
+    "tests/DeleteFaceTest.cpp",
+    "src/DebugModel.h"
+   ],
+   [
+    "tests/DeleteFaceTest.cpp",
+    "src/DeleteFaceGeometry.h"
+   ],
+   [
+    "tests/DeleteFaceTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/DeleteFaceTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/DeletePartSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/DeletePartSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/EdgeBlendFeatureTest.cpp",
+    "src/BRepTopology.h"
+   ],
+   [
+    "tests/EdgeBlendFeatureTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/EdgeBlendFeatureTest.cpp",
+    "src/ChamferGeometry.h"
+   ],
+   [
+    "tests/EdgeBlendFeatureTest.cpp",
+    "src/DeleteFaceGeometry.h"
+   ],
+   [
+    "tests/EdgeBlendFeatureTest.cpp",
+    "src/EdgeBlendFeatures.h"
+   ],
+   [
+    "tests/EdgeBlendFeatureTest.cpp",
+    "src/FilletGeometry.h"
+   ],
+   [
+    "tests/EdgeBlendFeatureTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/EdgeBlendSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/EdgeBlendSessionTest.cpp",
+    "src/DeleteFaceGeometry.h"
+   ],
+   [
+    "tests/EdgeBlendSessionTest.cpp",
+    "src/FilletGeometry.h"
+   ],
+   [
+    "tests/EdgeBlendSessionTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/EllipticalMoveFaceTest.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/EllipticalMoveFaceTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/EllipticalMoveFaceTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/EllipticalMoveFaceTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/EllipticalMoveFaceTest.cpp",
+    "tests/EllipticalExtrusionFixture.h"
+   ],
+   [
+    "tests/FaceTransformTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/FaceTransformTest.cpp",
+    "src/FaceTransformGeometry.h"
+   ],
+   [
+    "tests/FaceTransformTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/FaceTransformTest.cpp",
+    "tests/RotateMoveFixture.h"
+   ],
+   [
+    "tests/FilletGeometryTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/FilletGeometryTest.cpp",
+    "src/EdgeBlendFeatures.h"
+   ],
+   [
+    "tests/FilletGeometryTest.cpp",
+    "src/FilletGeometry.h"
+   ],
+   [
+    "tests/InvariantSplineSupportTest.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/InvariantSplineSupportTest.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "tests/InvariantSplineSupportTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/InvariantSplineSupportTest.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "tests/MainWindowTestHelpers.h",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/BRepProvisionalProviders.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/SketchProfileBuilder.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/SketchProfileExtrusion.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/SketchProfileRevolution.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "tests/EllipticalExtrusionFixture.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "tests/MainWindowTestHelpers.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "tests/ObroundExtrusionFixture.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "tests/RotateMoveFixture.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "tests/SplineExtrusionFixture.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "tests/experimental/BoxProvisionalPreview.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "tests/experimental/BoxProvisionalSession.h"
+   ],
+   [
+    "tests/MoveFaceTest.cpp",
+    "tests/experimental/BoxShadowObservation.h"
+   ],
+   [
+    "tests/NativeDocumentSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/NativeDocumentSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/NativeDocumentTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/ObroundExtrusionFixture.h",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/ObroundMoveFaceTest.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/ObroundMoveFaceTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/ObroundMoveFaceTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/ObroundMoveFaceTest.cpp",
+    "tests/ObroundExtrusionFixture.h"
+   ],
+   [
+    "tests/ProfileExtrusionSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/ProfileExtrusionSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/ProfileExtrusionSessionTest.cpp",
+    "tests/CommandPanelTestHelpers.h"
+   ],
+   [
+    "tests/ProfileRevolutionSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/ProfileRevolutionSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/ProfileRevolutionSessionTest.cpp",
+    "tests/CommandPanelTestHelpers.h"
+   ],
+   [
+    "tests/ReferenceGeometryTest.cpp",
+    "src/ReferenceGeometry.h"
+   ],
+   [
+    "tests/ReferenceGeometryTest.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "tests/RotateFaceReferenceAxisTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/RotateFaceReferenceAxisTest.cpp",
+    "src/FaceTransformGeometry.h"
+   ],
+   [
+    "tests/RotateMoveFixture.h",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/SelectionContextTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SelectionContextTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchAdvancedCurveSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchAdvancedCurveSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchAdvancedOverdrawTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchAdvancedOverdrawTest.cpp",
+    "src/SketchCurveOperations.h"
+   ],
+   [
+    "tests/SketchAdvancedOverdrawTest.cpp",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "tests/SketchAdvancedOverdrawTest.cpp",
+    "src/SketchProfileBuilder.h"
+   ],
+   [
+    "tests/SketchAdvancedOverdrawTest.cpp",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "tests/SketchAdvancedOverdrawTest.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "tests/SketchCircularProjectionTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchCircularProjectionTest.cpp",
+    "src/SketchConstruction.h"
+   ],
+   [
+    "tests/SketchCircularProjectionTest.cpp",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "tests/SketchCircularProjectionTest.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "tests/SketchCircularProjectionTest.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "tests/SketchConstructionSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchConstructionSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchConstructionTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchConstructionTest.cpp",
+    "src/SketchConstruction.h"
+   ],
+   [
+    "tests/SketchConstructionTest.cpp",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "tests/SketchCurveOperationsTest.cpp",
+    "src/SketchCurveOperations.h"
+   ],
+   [
+    "tests/SketchCylinderSilhouetteTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchCylinderSilhouetteTest.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "tests/SketchDisplayBoundsSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchDisplayBoundsSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchDisplayBoundsTest.cpp",
+    "src/SketchDisplayBounds.h"
+   ],
+   [
+    "tests/SketchDrawingTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchDrawingTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchEllipseDrawingTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchEllipseDrawingTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchEllipseDrawingTest.cpp",
+    "tests/CommandPanelTestHelpers.h"
+   ],
+   [
+    "tests/SketchEllipseSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchEllipseSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchEllipseSnappingTest.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "tests/SketchEllipseTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchEllipseTest.cpp",
+    "src/SketchConstruction.h"
+   ],
+   [
+    "tests/SketchEllipseTest.cpp",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "tests/SketchEllipseTest.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "tests/SketchEllipseTest.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "tests/SketchEllipticalProjectionTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchEllipticalProjectionTest.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "tests/SketchExtendSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchExtendSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchExtendTest.cpp",
+    "src/SketchCurveOperations.h"
+   ],
+   [
+    "tests/SketchExtendTest.cpp",
+    "src/SketchProfileBuilder.h"
+   ],
+   [
+    "tests/SketchExtendTest.cpp",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "tests/SketchFaceProjectionTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchFaceProjectionTest.cpp",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "tests/SketchFaceProjectionTest.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "tests/SketchFaceProjectionTest.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "tests/SketchGeometryTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchGeometryTest.cpp",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "tests/SketchOrthogonalLineTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchOrthogonalLineTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchOrthogonalLineTest.cpp",
+    "src/SketchConstruction.h"
+   ],
+   [
+    "tests/SketchOverdrawSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchOverdrawSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchOverdrawTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchOverdrawTest.cpp",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "tests/SketchPointSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchPointSessionTest.cpp",
+    "src/ConstructionPanel.h"
+   ],
+   [
+    "tests/SketchPointSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchPointTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchPointTest.cpp",
+    "src/SketchConstruction.h"
+   ],
+   [
+    "tests/SketchPointTest.cpp",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "tests/SketchPointTest.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "tests/SketchProfileBuilderTest.cpp",
+    "src/SketchProfileBuilder.h"
+   ],
+   [
+    "tests/SketchProfileExtrusionTest.cpp",
+    "src/SketchProfileExtrusion.h"
+   ],
+   [
+    "tests/SketchProfileRevolutionTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/SketchProfileRevolutionTest.cpp",
+    "src/SketchProfileExtrusion.h"
+   ],
+   [
+    "tests/SketchProfileRevolutionTest.cpp",
+    "src/SketchProfileRevolution.h"
+   ],
+   [
+    "tests/SketchProfileValidationTest.cpp",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "tests/SketchProjectionSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchProjectionSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchProjectionSessionTest.cpp",
+    "tests/CommandPanelTestHelpers.h"
+   ],
+   [
+    "tests/SketchProjectionTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchProjectionTest.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "tests/SketchReleaseSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchReleaseSessionTest.cpp",
+    "src/ConstructionPanel.h"
+   ],
+   [
+    "tests/SketchReleaseSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchSessionTest.cpp",
+    "src/ConstructionPanel.h"
+   ],
+   [
+    "tests/SketchSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchSnappingTest.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/SketchDisplayBounds.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/SketchGeometry.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/SketchOverdraw.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/SketchProfileBuilder.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/SketchProfileExtrusion.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/SketchProfileRevolution.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "tests/SketchSplineTest.cpp",
+    "src/SketchSnapping.h"
+   ],
+   [
+    "tests/SketchTrimSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SketchTrimSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SketchTrimSessionTest.cpp",
+    "src/SketchProfileBuilder.h"
+   ],
+   [
+    "tests/SketchTrimSessionTest.cpp",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "tests/SketchTrimSessionTest.cpp",
+    "src/SketchProjection.h"
+   ],
+   [
+    "tests/SketchTrimTest.cpp",
+    "src/SketchCurveOperations.h"
+   ],
+   [
+    "tests/SketchTrimTest.cpp",
+    "src/SketchProfileBuilder.h"
+   ],
+   [
+    "tests/SketchTrimTest.cpp",
+    "src/SketchProfileValidation.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "src/EdgeBlendFeatures.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "src/NativeDocument.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "tests/EllipticalExtrusionFixture.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "tests/ObroundExtrusionFixture.h"
+   ],
+   [
+    "tests/SourceIndependenceTest.cpp",
+    "tests/SplineExtrusionFixture.h"
+   ],
+   [
+    "tests/SplineExtrusionFixture.h",
+    "src/BRepTopology.h"
+   ],
+   [
+    "tests/SplineMeasurementTest.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/SplineMeasurementTest.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "tests/SplineMeasurementTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/SplineMeasurementTest.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "tests/SplineMeasurementTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/SplineMoveFaceTest.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/SplineMoveFaceTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/SplineMoveFaceTest.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "tests/SplineMoveFaceTest.cpp",
+    "src/BooleanGeometry.h"
+   ],
+   [
+    "tests/SplineMoveFaceTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/SplineMoveFaceTest.cpp",
+    "tests/SplineExtrusionFixture.h"
+   ],
+   [
+    "tests/SurfaceIntersectionExperiment.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/SurfaceIntersectionExperiment.cpp",
+    "src/BRepMeasurement.h"
+   ],
+   [
+    "tests/SurfaceIntersectionExperiment.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/SurfaceIntersectionExperiment.cpp",
+    "tests/SplineExtrusionFixture.h"
+   ],
+   [
+    "tests/ViewportPixelScalingTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/WorkplaneReferenceSessionTest.cpp",
+    "src/BRepReconstruction.h"
+   ],
+   [
+    "tests/WorkplaneReferenceSessionTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/WorkplaneReferenceSessionTest.cpp",
+    "src/ConstructionPanel.h"
+   ],
+   [
+    "tests/WorkplaneReferenceSessionTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/WorkplaneReferenceSessionTest.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/WorkplaneRenderingTest.cpp",
+    "src/CadViewport.h"
+   ],
+   [
+    "tests/WorkplaneRenderingTest.cpp",
+    "src/MainWindow.h"
+   ],
+   [
+    "tests/experimental/BoxProvisionalPreview.h",
+    "src/BRepSweepConstruction.h"
+   ],
+   [
+    "tests/experimental/BoxProvisionalPreview.h",
+    "tests/experimental/BoxShadowValidator.h"
+   ],
+   [
+    "tests/experimental/BoxProvisionalSession.h",
+    "tests/experimental/BoxProvisionalPreview.h"
+   ],
+   [
+    "tests/experimental/BoxShadowObservation.cpp",
+    "tests/experimental/BoxShadowObservation.h"
+   ],
+   [
+    "tests/experimental/BoxShadowObservation.cpp",
+    "tests/experimental/BoxShadowValidator.h"
+   ],
+   [
+    "tests/experimental/BoxShadowValidation.cpp",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/experimental/BoxShadowValidation.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "tests/experimental/BoxShadowValidation.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/experimental/BoxShadowValidation.cpp",
+    "tests/experimental/BoxShadowValidator.h"
+   ],
+   [
+    "tests/experimental/BoxShadowValidator.h",
+    "src/BRepCertification.h"
+   ],
+   [
+    "tests/experimental/BoxShadowValidator.h",
+    "src/BRepTiming.h"
+   ],
+   [
+    "tests/experimental/PlanarSweepClearance.h",
+    "src/BRepSweepClearance.h"
+   ],
+   [
+    "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "src/BRepProvisionalProviders.h"
+   ],
+   [
+    "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "src/BRepSweepConstruction.h"
+   ],
+   [
+    "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "src/MoveFaceGeometry.h"
+   ],
+   [
+    "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "tests/EllipticalExtrusionFixture.h"
+   ],
+   [
+    "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "tests/ObroundExtrusionFixture.h"
+   ],
+   [
+    "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "tests/SplineExtrusionFixture.h"
+   ],
+   [
+    "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "tests/experimental/PlanarSweepClearance.h"
+   ],
+   [
+    "tests/experimental/SectionCapCorrespondence.cpp",
+    "tests/experimental/SectionCapCorrespondence.h"
+   ],
+   [
+    "tests/experimental/SectionCapCorrespondence.cpp",
+    "tests/experimental/SectionExact.h"
+   ],
+   [
+    "tests/experimental/SectionCapCorrespondence.h",
+    "tests/experimental/SectionVerifier.h"
+   ],
+   [
+    "tests/experimental/SectionCapCorrespondenceTest.cpp",
+    "tests/experimental/SectionCapCorrespondence.h"
+   ],
+   [
+    "tests/experimental/SectionEvidenceConsumer.cpp",
+    "tests/experimental/SectionExact.h"
+   ],
+   [
+    "tests/experimental/SectionEvidenceConsumer.cpp",
+    "tests/experimental/SectionTiming.h"
+   ],
+   [
+    "tests/experimental/SectionEvidenceConsumer.cpp",
+    "tests/experimental/SectionVerifier.h"
+   ],
+   [
+    "tests/experimental/SectionExact.h",
+    "tests/experimental/SectionVerifier.h"
+   ],
+   [
+    "tests/experimental/SectionFaceDomain.cpp",
+    "tests/experimental/SectionExact.h"
+   ],
+   [
+    "tests/experimental/SectionFaceDomain.cpp",
+    "tests/experimental/SectionFaceDomain.h"
+   ],
+   [
+    "tests/experimental/SectionFaceDomain.h",
+    "tests/experimental/SectionCapCorrespondence.h"
+   ],
+   [
+    "tests/experimental/SectionMetamorphicTest.cpp",
+    "tests/experimental/SectionExact.h"
+   ],
+   [
+    "tests/experimental/SectionMetamorphicTest.cpp",
+    "tests/experimental/SectionVerifier.h"
+   ],
+   [
+    "tests/experimental/SectionPrismDomains.cpp",
+    "tests/experimental/SectionPrismDomains.h"
+   ],
+   [
+    "tests/experimental/SectionPrismDomains.h",
+    "tests/experimental/SectionFaceDomain.h"
+   ],
+   [
+    "tests/experimental/SectionPrismDomains.h",
+    "tests/experimental/SectionPrismVerifier.h"
+   ],
+   [
+    "tests/experimental/SectionPrismDomainsTest.cpp",
+    "tests/experimental/SectionPrismDomains.h"
+   ],
+   [
+    "tests/experimental/SectionPrismVerifier.cpp",
+    "tests/experimental/SectionExact.h"
+   ],
+   [
+    "tests/experimental/SectionPrismVerifier.cpp",
+    "tests/experimental/SectionPrismVerifier.h"
+   ],
+   [
+    "tests/experimental/SectionPrismVerifier.h",
+    "tests/experimental/SectionCapCorrespondence.h"
+   ],
+   [
+    "tests/experimental/SectionPrismVerifierTest.cpp",
+    "tests/experimental/SectionPrismVerifier.h"
+   ],
+   [
+    "tests/experimental/SectionTiming.h",
+    "tests/experimental/SectionVerifier.h"
+   ],
+   [
+    "tests/experimental/SectionVerifier.cpp",
+    "tests/experimental/SectionExact.h"
+   ],
+   [
+    "tests/experimental/SectionVerifier.cpp",
+    "tests/experimental/SectionTiming.h"
+   ],
+   [
+    "tests/experimental/SectionVerifier.cpp",
+    "tests/experimental/SectionVerifier.h"
+   ],
+   [
+    "tests/experimental/SectionVerifierTest.cpp",
+    "tests/experimental/SectionVerifier.h"
+   ]
+  ],
+  "fan_in": {
+   "src/BRepCertification.cpp": 0,
+   "src/BRepCertification.h": 24,
+   "src/BRepInvariantExtrusion.cpp": 0,
+   "src/BRepInvariantSupport.cpp": 0,
+   "src/BRepMeasurement.cpp": 0,
+   "src/BRepMeasurement.h": 12,
+   "src/BRepMeasurementPrivate.h": 4,
+   "src/BRepProvisional.h": 2,
+   "src/BRepProvisionalNegotiation.h": 3,
+   "src/BRepProvisionalProviders.h": 3,
+   "src/BRepReconstruction.cpp": 0,
+   "src/BRepReconstruction.h": 35,
+   "src/BRepSweepClearance.h": 2,
+   "src/BRepSweepConstruction.h": 3,
+   "src/BRepTiming.h": 20,
+   "src/BRepTopology.cpp": 0,
+   "src/BRepTopology.h": 7,
+   "src/BooleanGeometry.h": 19,
+   "src/BooleanOperations.cpp": 0,
+   "src/CadViewport.cpp": 0,
+   "src/CadViewport.h": 57,
+   "src/ChamferGeometry.cpp": 0,
+   "src/ChamferGeometry.h": 6,
+   "src/CommandPanelPositioner.cpp": 0,
+   "src/CommandPanelPositioner.h": 6,
+   "src/ConstructionGeometry.cpp": 0,
+   "src/ConstructionGeometry.h": 6,
+   "src/ConstructionPanel.cpp": 0,
+   "src/ConstructionPanel.h": 9,
+   "src/ConstructionTools.cpp": 0,
+   "src/CylindricalMoveGeometry.cpp": 0,
+   "src/CylindricalMoveGeometry.h": 10,
+   "src/DebugExport.cpp": 0,
+   "src/DebugModel.cpp": 0,
+   "src/DebugModel.h": 5,
+   "src/DeleteFace.cpp": 0,
+   "src/DeleteFaceGeometry.cpp": 0,
+   "src/DeleteFaceGeometry.h": 6,
+   "src/EdgeBlendFeatures.cpp": 0,
+   "src/EdgeBlendFeatures.h": 6,
+   "src/EdgeBlendOperations.cpp": 0,
+   "src/EdgeBlendValidation.h": 3,
+   "src/FaceOperations.cpp": 0,
+   "src/FaceTransformGeometry.cpp": 0,
+   "src/FaceTransformGeometry.h": 5,
+   "src/FilletGeometry.cpp": 0,
+   "src/FilletGeometry.h": 7,
+   "src/MainWindow.cpp": 0,
+   "src/MainWindow.h": 33,
+   "src/ModelingErrors.cpp": 0,
+   "src/ModelingOperation.h": 1,
+   "src/MoveFace.cpp": 0,
+   "src/MoveFaceGeometry.cpp": 0,
+   "src/MoveFaceGeometry.h": 21,
+   "src/NativeDocument.cpp": 0,
+   "src/NativeDocument.h": 18,
+   "src/PartPresentation.h": 4,
+   "src/PlanarFaceDeletion.cpp": 0,
+   "src/PlanarFaceDeletion.h": 2,
+   "src/ProfileSweepSelection.h": 2,
+   "src/ProvisionalBoxPreview.h": 1,
+   "src/ProvisionalPlanarClearance.h": 1,
+   "src/ReferenceGeometry.cpp": 0,
+   "src/ReferenceGeometry.h": 3,
+   "src/ReferencePicking.cpp": 0,
+   "src/SelectionContext.cpp": 0,
+   "src/SketchConstruction.cpp": 0,
+   "src/SketchConstruction.h": 8,
+   "src/SketchConstructionPanel.cpp": 0,
+   "src/SketchConstructionPanel.h": 2,
+   "src/SketchConstructionTools.cpp": 0,
+   "src/SketchCurveEditor.cpp": 0,
+   "src/SketchCurveOperations.cpp": 0,
+   "src/SketchCurveOperations.h": 9,
+   "src/SketchDisplayBounds.cpp": 0,
+   "src/SketchDisplayBounds.h": 6,
+   "src/SketchDrawing.cpp": 0,
+   "src/SketchDrawingPanel.cpp": 0,
+   "src/SketchDrawingPanel.h": 2,
+   "src/SketchEllipseDrawing.cpp": 0,
+   "src/SketchExtendTools.cpp": 0,
+   "src/SketchGeometry.cpp": 0,
+   "src/SketchGeometry.h": 12,
+   "src/SketchOverdraw.cpp": 0,
+   "src/SketchOverdraw.h": 10,
+   "src/SketchOverdrawPanel.cpp": 0,
+   "src/SketchOverdrawPanel.h": 2,
+   "src/SketchOverdrawTools.cpp": 0,
+   "src/SketchProfileBuilder.cpp": 0,
+   "src/SketchProfileBuilder.h": 9,
+   "src/SketchProfileExtrusion.cpp": 0,
+   "src/SketchProfileExtrusion.h": 6,
+   "src/SketchProfileExtrusionTools.cpp": 0,
+   "src/SketchProfileRevolution.cpp": 0,
+   "src/SketchProfileRevolution.h": 5,
+   "src/SketchProfileRevolutionTools.cpp": 0,
+   "src/SketchProfileSweep.h": 2,
+   "src/SketchProfileValidation.cpp": 0,
+   "src/SketchProfileValidation.h": 10,
+   "src/SketchProjection.cpp": 0,
+   "src/SketchProjection.h": 11,
+   "src/SketchProjectionPanel.cpp": 0,
+   "src/SketchProjectionPanel.h": 2,
+   "src/SketchProjectionTools.cpp": 0,
+   "src/SketchSnapping.cpp": 0,
+   "src/SketchSnapping.h": 15,
+   "src/SketchSpline.cpp": 0,
+   "src/SketchTools.cpp": 0,
+   "src/SketchTrimTools.cpp": 0,
+   "src/main.cpp": 0,
+   "tests/ActivePartSessionTest.cpp": 0,
+   "tests/BRepCertificationTest.cpp": 0,
+   "tests/BooleanOperationsTest.cpp": 0,
+   "tests/CadViewportPullTest.cpp": 0,
+   "tests/ChamferGeometryTest.cpp": 0,
+   "tests/CommandPanelCrossScreenTest.cpp": 0,
+   "tests/CommandPanelPositionerTest.cpp": 0,
+   "tests/CommandPanelSessionTest.cpp": 0,
+   "tests/CommandPanelTestHelpers.h": 5,
+   "tests/ConicalEdgeBlendTest.cpp": 0,
+   "tests/ConstructionGeometryTest.cpp": 0,
+   "tests/ConstructionSessionTest.cpp": 0,
+   "tests/CylindricalMoveFaceSessionTest.cpp": 0,
+   "tests/CylindricalMoveGeometryTest.cpp": 0,
+   "tests/DebugModelTest.cpp": 0,
+   "tests/DeleteFaceTest.cpp": 0,
+   "tests/DeletePartSessionTest.cpp": 0,
+   "tests/EdgeBlendFeatureTest.cpp": 0,
+   "tests/EdgeBlendSessionTest.cpp": 0,
+   "tests/EllipticalExtrusionFixture.h": 4,
+   "tests/EllipticalMoveFaceTest.cpp": 0,
+   "tests/FaceTransformTest.cpp": 0,
+   "tests/FilletGeometryTest.cpp": 0,
+   "tests/InvariantSplineSupportTest.cpp": 0,
+   "tests/MainWindowTestHelpers.h": 2,
+   "tests/MoveFaceTest.cpp": 0,
+   "tests/NativeDocumentSessionTest.cpp": 0,
+   "tests/NativeDocumentTest.cpp": 0,
+   "tests/ObroundExtrusionFixture.h": 4,
+   "tests/ObroundMoveFaceTest.cpp": 0,
+   "tests/ProfileExtrusionSessionTest.cpp": 0,
+   "tests/ProfileRevolutionSessionTest.cpp": 0,
+   "tests/ReferenceGeometryTest.cpp": 0,
+   "tests/RotateFaceReferenceAxisTest.cpp": 0,
+   "tests/RotateMoveFixture.h": 2,
+   "tests/SelectionContextTest.cpp": 0,
+   "tests/SketchAdvancedCurveSessionTest.cpp": 0,
+   "tests/SketchAdvancedOverdrawTest.cpp": 0,
+   "tests/SketchCircularProjectionTest.cpp": 0,
+   "tests/SketchConstructionSessionTest.cpp": 0,
+   "tests/SketchConstructionTest.cpp": 0,
+   "tests/SketchCurveOperationsTest.cpp": 0,
+   "tests/SketchCylinderSilhouetteTest.cpp": 0,
+   "tests/SketchDisplayBoundsSessionTest.cpp": 0,
+   "tests/SketchDisplayBoundsTest.cpp": 0,
+   "tests/SketchDrawingTest.cpp": 0,
+   "tests/SketchEllipseDrawingTest.cpp": 0,
+   "tests/SketchEllipseSessionTest.cpp": 0,
+   "tests/SketchEllipseSnappingTest.cpp": 0,
+   "tests/SketchEllipseTest.cpp": 0,
+   "tests/SketchEllipticalProjectionTest.cpp": 0,
+   "tests/SketchExtendSessionTest.cpp": 0,
+   "tests/SketchExtendTest.cpp": 0,
+   "tests/SketchFaceProjectionTest.cpp": 0,
+   "tests/SketchGeometryTest.cpp": 0,
+   "tests/SketchOrthogonalLineTest.cpp": 0,
+   "tests/SketchOverdrawSessionTest.cpp": 0,
+   "tests/SketchOverdrawTest.cpp": 0,
+   "tests/SketchPointSessionTest.cpp": 0,
+   "tests/SketchPointTest.cpp": 0,
+   "tests/SketchProfileBuilderTest.cpp": 0,
+   "tests/SketchProfileExtrusionTest.cpp": 0,
+   "tests/SketchProfileRevolutionTest.cpp": 0,
+   "tests/SketchProfileValidationTest.cpp": 0,
+   "tests/SketchProjectionSessionTest.cpp": 0,
+   "tests/SketchProjectionTest.cpp": 0,
+   "tests/SketchReleaseSessionTest.cpp": 0,
+   "tests/SketchSessionTest.cpp": 0,
+   "tests/SketchSnappingTest.cpp": 0,
+   "tests/SketchSplineTest.cpp": 0,
+   "tests/SketchTrimSessionTest.cpp": 0,
+   "tests/SketchTrimTest.cpp": 0,
+   "tests/SourceIndependenceTest.cpp": 0,
+   "tests/SplineExtrusionFixture.h": 6,
+   "tests/SplineMeasurementTest.cpp": 0,
+   "tests/SplineMoveFaceTest.cpp": 0,
+   "tests/SurfaceIntersectionExperiment.cpp": 0,
+   "tests/ViewportPixelScalingTest.cpp": 0,
+   "tests/WorkplaneReferenceSessionTest.cpp": 0,
+   "tests/WorkplaneRenderingTest.cpp": 0,
+   "tests/experimental/BoxProvisionalPreview.h": 2,
+   "tests/experimental/BoxProvisionalSession.h": 1,
+   "tests/experimental/BoxShadowObservation.cpp": 0,
+   "tests/experimental/BoxShadowObservation.h": 3,
+   "tests/experimental/BoxShadowValidation.cpp": 0,
+   "tests/experimental/BoxShadowValidator.h": 3,
+   "tests/experimental/PlanarSweepClearance.h": 1,
+   "tests/experimental/PlanarSweepClearanceExperiment.cpp": 0,
+   "tests/experimental/SectionCapCorrespondence.cpp": 0,
+   "tests/experimental/SectionCapCorrespondence.h": 4,
+   "tests/experimental/SectionCapCorrespondenceTest.cpp": 0,
+   "tests/experimental/SectionEvidenceConsumer.cpp": 0,
+   "tests/experimental/SectionExact.h": 6,
+   "tests/experimental/SectionFaceDomain.cpp": 0,
+   "tests/experimental/SectionFaceDomain.h": 2,
+   "tests/experimental/SectionMetamorphicTest.cpp": 0,
+   "tests/experimental/SectionPrismDomains.cpp": 0,
+   "tests/experimental/SectionPrismDomains.h": 2,
+   "tests/experimental/SectionPrismDomainsTest.cpp": 0,
+   "tests/experimental/SectionPrismVerifier.cpp": 0,
+   "tests/experimental/SectionPrismVerifier.h": 3,
+   "tests/experimental/SectionPrismVerifierTest.cpp": 0,
+   "tests/experimental/SectionTiming.h": 2,
+   "tests/experimental/SectionVerifier.cpp": 0,
+   "tests/experimental/SectionVerifier.h": 7,
+   "tests/experimental/SectionVerifierTest.cpp": 0
+  },
+  "functions_over_threshold": [
+   {
+    "cyclomatic": 16,
+    "file": "src/BRepInvariantExtrusion.cpp",
+    "identity": "src/BRepInvariantExtrusion.cpp:moveEllipticalCap:79974f9488b7",
+    "nesting": 2,
+    "params": 5,
+    "physical_lines": 51,
+    "qualified": "moveEllipticalCap",
+    "start_line": 149
+   },
+   {
+    "cyclomatic": 28,
+    "file": "src/BRepInvariantSupport.cpp",
+    "identity": "src/BRepInvariantSupport.cpp:invariantSpline:8b8bf0f4cb8c",
+    "nesting": 3,
+    "params": 3,
+    "physical_lines": 118,
+    "qualified": "invariantSpline",
+    "start_line": 113
+   },
+   {
+    "cyclomatic": 29,
+    "file": "src/BRepMeasurement.cpp",
+    "identity": "src/BRepMeasurement.cpp:measure:f4a0b69fad1a",
+    "nesting": 5,
+    "params": 6,
+    "physical_lines": 87,
+    "qualified": "measure",
+    "start_line": 114
+   },
+   {
+    "cyclomatic": 29,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:canonicalizeCylindricalCarriers:4b70ac33a52a",
+    "nesting": 3,
+    "params": 2,
+    "physical_lines": 169,
+    "qualified": "canonicalizeCylindricalCarriers",
+    "start_line": 353
+   },
+   {
+    "cyclomatic": 1,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:finish:6ade9453352d",
+    "nesting": 0,
+    "params": 6,
+    "physical_lines": 4,
+    "qualified": "finish",
+    "start_line": 1026
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:finishImpl:ece65e3a3b47",
+    "nesting": 4,
+    "params": 7,
+    "physical_lines": 46,
+    "qualified": "finishImpl",
+    "start_line": 976
+   },
+   {
+    "cyclomatic": 7,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:finishLocal:4cbfa70f0547",
+    "nesting": 2,
+    "params": 10,
+    "physical_lines": 42,
+    "qualified": "finishLocal",
+    "start_line": 206
+   },
+   {
+    "cyclomatic": 30,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:movePlanarLocal:260ae7f5bff0",
+    "nesting": 4,
+    "params": 6,
+    "physical_lines": 108,
+    "qualified": "movePlanarLocal",
+    "start_line": 586
+   },
+   {
+    "cyclomatic": 13,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:normalize:c984040cdd8b",
+    "nesting": 7,
+    "params": 5,
+    "physical_lines": 69,
+    "qualified": "normalize",
+    "start_line": 744
+   },
+   {
+    "cyclomatic": 6,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:planPlanarSweep:48a5f0666e8c",
+    "nesting": 1,
+    "params": 6,
+    "physical_lines": 33,
+    "qualified": "planPlanarSweep",
+    "start_line": 529
+   },
+   {
+    "cyclomatic": 40,
+    "file": "src/BRepReconstruction.cpp",
+    "identity": "src/BRepReconstruction.cpp:rebuildPlanar:28ea715f940f",
+    "nesting": 5,
+    "params": 5,
+    "physical_lines": 160,
+    "qualified": "rebuildPlanar",
+    "start_line": 1030
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/BRepSweepClearance.h",
+    "identity": "src/BRepSweepClearance.h:faceRange:41689332beef",
+    "nesting": 5,
+    "params": 4,
+    "physical_lines": 26,
+    "qualified": "faceRange",
+    "start_line": 81
+   },
+   {
+    "cyclomatic": 25,
+    "file": "src/BooleanOperations.cpp",
+    "identity": "src/BooleanOperations.cpp:calculateBoolean:921e6f16dea5",
+    "nesting": 4,
+    "params": 5,
+    "physical_lines": 117,
+    "qualified": "calculateBoolean",
+    "start_line": 234
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:CadViewport:1e6e7015f5e6",
+    "nesting": 2,
+    "params": 1,
+    "physical_lines": 117,
+    "qualified": "CadViewport",
+    "start_line": 122
+   },
+   {
+    "cyclomatic": 22,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:applyPrimitivePull:a31a417de607",
+    "nesting": 4,
+    "params": 1,
+    "physical_lines": 109,
+    "qualified": "applyPrimitivePull",
+    "start_line": 2357
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:beginArrowDrag:a8da412ceaff",
+    "nesting": 2,
+    "params": 1,
+    "physical_lines": 96,
+    "qualified": "beginArrowDrag",
+    "start_line": 1954
+   },
+   {
+    "cyclomatic": 17,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:beginFaceDrag:ede388c958b5",
+    "nesting": 2,
+    "params": 1,
+    "physical_lines": 68,
+    "qualified": "beginFaceDrag",
+    "start_line": 1886
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:closeCommandSession:dd89f9f208e7",
+    "nesting": 2,
+    "params": 1,
+    "physical_lines": 105,
+    "qualified": "closeCommandSession",
+    "start_line": 480
+   },
+   {
+    "cyclomatic": 19,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:confirmCommandSession:6bc8ac9d5907",
+    "nesting": 3,
+    "params": 0,
+    "physical_lines": 48,
+    "qualified": "confirmCommandSession",
+    "start_line": 420
+   },
+   {
+    "cyclomatic": 19,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:eventFilter:8a186f8a015a",
+    "nesting": 7,
+    "params": 2,
+    "physical_lines": 57,
+    "qualified": "eventFilter",
+    "start_line": 585
+   },
+   {
+    "cyclomatic": 14,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:importDocumentSnapshot:847b0c49df11",
+    "nesting": 2,
+    "params": 2,
+    "physical_lines": 153,
+    "qualified": "importDocumentSnapshot",
+    "start_line": 1733
+   },
+   {
+    "cyclomatic": 23,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:mouseMoveEvent:d5fd90c6751f",
+    "nesting": 7,
+    "params": 1,
+    "physical_lines": 67,
+    "qualified": "mouseMoveEvent",
+    "start_line": 3203
+   },
+   {
+    "cyclomatic": 58,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:mousePressEvent:c1585a6d6786",
+    "nesting": 6,
+    "params": 1,
+    "physical_lines": 209,
+    "qualified": "mousePressEvent",
+    "start_line": 2788
+   },
+   {
+    "cyclomatic": 17,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:pullSelectedFace:0fe8998b0d13",
+    "nesting": 3,
+    "params": 0,
+    "physical_lines": 107,
+    "qualified": "pullSelectedFace",
+    "start_line": 1149
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:recognizePullPrimitive:559403fadef8",
+    "nesting": 7,
+    "params": 1,
+    "physical_lines": 94,
+    "qualified": "recognizePullPrimitive",
+    "start_line": 1638
+   },
+   {
+    "cyclomatic": 2,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:unprojectRayLogical:6e82f344e41f",
+    "nesting": 1,
+    "params": 7,
+    "physical_lines": 6,
+    "qualified": "unprojectRayLogical",
+    "start_line": 781
+   },
+   {
+    "cyclomatic": 29,
+    "file": "src/CadViewport.cpp",
+    "identity": "src/CadViewport.cpp:updateSelectedFaceArrow:d6a91f25f909",
+    "nesting": 6,
+    "params": 1,
+    "physical_lines": 181,
+    "qualified": "updateSelectedFaceArrow",
+    "start_line": 2997
+   },
+   {
+    "cyclomatic": 11,
+    "file": "src/CommandPanelPositioner.cpp",
+    "identity": "src/CommandPanelPositioner.cpp:eventFilter:299f3335c546",
+    "nesting": 3,
+    "params": 2,
+    "physical_lines": 97,
+    "qualified": "eventFilter",
+    "start_line": 243
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/CommandPanelPositioner.cpp",
+    "identity": "src/CommandPanelPositioner.cpp:fit:67436cceeb9b",
+    "nesting": 2,
+    "params": 1,
+    "physical_lines": 58,
+    "qualified": "fit",
+    "start_line": 184
+   },
+   {
+    "cyclomatic": 48,
+    "file": "src/ConstructionGeometry.cpp",
+    "identity": "src/ConstructionGeometry.cpp:build:f4e977365155",
+    "nesting": 5,
+    "params": 3,
+    "physical_lines": 129,
+    "qualified": "build",
+    "start_line": 233
+   },
+   {
+    "cyclomatic": 17,
+    "file": "src/ConstructionGeometry.cpp",
+    "identity": "src/ConstructionGeometry.cpp:resolve:bf4ba067ff2c",
+    "nesting": 6,
+    "params": 5,
+    "physical_lines": 55,
+    "qualified": "resolve",
+    "start_line": 178
+   },
+   {
+    "cyclomatic": 21,
+    "file": "src/ConstructionTools.cpp",
+    "identity": "src/ConstructionTools.cpp:constructionMousePress:0198fa0319ee",
+    "nesting": 5,
+    "params": 2,
+    "physical_lines": 43,
+    "qualified": "constructionMousePress",
+    "start_line": 509
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/ConstructionTools.cpp",
+    "identity": "src/ConstructionTools.cpp:startConstruction:eff55e16754f",
+    "nesting": 4,
+    "params": 2,
+    "physical_lines": 73,
+    "qualified": "startConstruction",
+    "start_line": 238
+   },
+   {
+    "cyclomatic": 32,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:moveBoundaryBoss:7dbbf2919a5a",
+    "nesting": 3,
+    "params": 7,
+    "physical_lines": 115,
+    "qualified": "moveBoundaryBoss",
+    "start_line": 1183
+   },
+   {
+    "cyclomatic": 27,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:moveClippedBossPlane:f12803dce935",
+    "nesting": 4,
+    "params": 3,
+    "physical_lines": 85,
+    "qualified": "moveClippedBossPlane",
+    "start_line": 1420
+   },
+   {
+    "cyclomatic": 72,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:moveFeature:1332819c137e",
+    "nesting": 5,
+    "params": 4,
+    "physical_lines": 291,
+    "qualified": "moveFeature",
+    "start_line": 70
+   },
+   {
+    "cyclomatic": 29,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:moveLocalBoss:af13e448ecb1",
+    "nesting": 4,
+    "params": 5,
+    "physical_lines": 117,
+    "qualified": "moveLocalBoss",
+    "start_line": 1299
+   },
+   {
+    "cyclomatic": 26,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:moveLocalHole:328075886cfd",
+    "nesting": 4,
+    "params": 4,
+    "physical_lines": 88,
+    "qualified": "moveLocalHole",
+    "start_line": 722
+   },
+   {
+    "cyclomatic": 42,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:moveLocalNotch:e36908cec3c8",
+    "nesting": 4,
+    "params": 5,
+    "physical_lines": 145,
+    "qualified": "moveLocalNotch",
+    "start_line": 1034
+   },
+   {
+    "cyclomatic": 60,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:moveSelected:f5a07630cf0f",
+    "nesting": 6,
+    "params": 4,
+    "physical_lines": 167,
+    "qualified": "moveSelected",
+    "start_line": 396
+   },
+   {
+    "cyclomatic": 58,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:moveWithExterior:3d6fd7bbc0a8",
+    "nesting": 5,
+    "params": 6,
+    "physical_lines": 152,
+    "qualified": "moveWithExterior",
+    "start_line": 569
+   },
+   {
+    "cyclomatic": 57,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:reconstructPlanarRimHole:38e173ce1906",
+    "nesting": 4,
+    "params": 8,
+    "physical_lines": 165,
+    "qualified": "reconstructPlanarRimHole",
+    "start_line": 818
+   },
+   {
+    "cyclomatic": 46,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:resizeRadiusCertified:f955c59abcf3",
+    "nesting": 5,
+    "params": 3,
+    "physical_lines": 114,
+    "qualified": "resizeRadiusCertified",
+    "start_line": 1537
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/DebugExport.cpp",
+    "identity": "src/DebugExport.cpp:exportDebugModel:c5ef8f3085a4",
+    "nesting": 5,
+    "params": 3,
+    "physical_lines": 67,
+    "qualified": "exportDebugModel",
+    "start_line": 77
+   },
+   {
+    "cyclomatic": 19,
+    "file": "src/DeleteFaceGeometry.cpp",
+    "identity": "src/DeleteFaceGeometry.cpp:featureVolume:260afbd48057",
+    "nesting": 5,
+    "params": 3,
+    "physical_lines": 50,
+    "qualified": "featureVolume",
+    "start_line": 88
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/DeleteFaceGeometry.cpp",
+    "identity": "src/DeleteFaceGeometry.cpp:removeNative:86f4cf7580ae",
+    "nesting": 4,
+    "params": 4,
+    "physical_lines": 95,
+    "qualified": "removeNative",
+    "start_line": 140
+   },
+   {
+    "cyclomatic": 8,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:certifyChamfer:400860e151dc",
+    "nesting": 1,
+    "params": 8,
+    "physical_lines": 20,
+    "qualified": "certifyChamfer",
+    "start_line": 299
+   },
+   {
+    "cyclomatic": 8,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:certifyFillet:3ec0a2d3aeee",
+    "nesting": 1,
+    "params": 8,
+    "physical_lines": 21,
+    "qualified": "certifyFillet",
+    "start_line": 275
+   },
+   {
+    "cyclomatic": 9,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:changeSupport:b7db17fddd7c",
+    "nesting": 2,
+    "params": 10,
+    "physical_lines": 38,
+    "qualified": "changeSupport",
+    "start_line": 396
+   },
+   {
+    "cyclomatic": 11,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:create:6c0957b2eed8",
+    "nesting": 3,
+    "params": 8,
+    "physical_lines": 35,
+    "qualified": "create",
+    "start_line": 471
+   },
+   {
+    "cyclomatic": 33,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:decode:f2a69b53f80c",
+    "nesting": 6,
+    "params": 1,
+    "physical_lines": 39,
+    "qualified": "decode",
+    "start_line": 562
+   },
+   {
+    "cyclomatic": 4,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:edit:db18e876fb9d",
+    "nesting": 1,
+    "params": 7,
+    "physical_lines": 9,
+    "qualified": "edit",
+    "start_line": 506
+   },
+   {
+    "cyclomatic": 3,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:move:ea7afdd24de3",
+    "nesting": 1,
+    "params": 8,
+    "physical_lines": 5,
+    "qualified": "move",
+    "start_line": 524
+   },
+   {
+    "cyclomatic": 23,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:recover:93a98b9b0bf0",
+    "nesting": 7,
+    "params": 3,
+    "physical_lines": 61,
+    "qualified": "recover",
+    "start_line": 177
+   },
+   {
+    "cyclomatic": 29,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:recoverConical:10ab8ed9f2da",
+    "nesting": 3,
+    "params": 3,
+    "physical_lines": 70,
+    "qualified": "recoverConical",
+    "start_line": 322
+   },
+   {
+    "cyclomatic": 3,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:remove:d98c586dcc6e",
+    "nesting": 1,
+    "params": 6,
+    "physical_lines": 9,
+    "qualified": "remove",
+    "start_line": 515
+   },
+   {
+    "cyclomatic": 2,
+    "file": "src/EdgeBlendFeatures.cpp",
+    "identity": "src/EdgeBlendFeatures.cpp:rotate:5b8df05f31a4",
+    "nesting": 1,
+    "params": 9,
+    "physical_lines": 5,
+    "qualified": "rotate",
+    "start_line": 529
+   },
+   {
+    "cyclomatic": 9,
+    "file": "src/FaceTransformGeometry.cpp",
+    "identity": "src/FaceTransformGeometry.cpp:draft:5bb12b5e14a7",
+    "nesting": 3,
+    "params": 6,
+    "physical_lines": 90,
+    "qualified": "draft",
+    "start_line": 76
+   },
+   {
+    "cyclomatic": 58,
+    "file": "src/MainWindow.cpp",
+    "identity": "src/MainWindow.cpp:MainWindow:0bd2831d9c02",
+    "nesting": 8,
+    "params": 1,
+    "physical_lines": 542,
+    "qualified": "MainWindow",
+    "start_line": 31
+   },
+   {
+    "cyclomatic": 8,
+    "file": "src/MoveFace.cpp",
+    "identity": "src/MoveFace.cpp:moveFaceReference:69483cc555b7",
+    "nesting": 2,
+    "params": 6,
+    "physical_lines": 31,
+    "qualified": "moveFaceReference",
+    "start_line": 179
+   },
+   {
+    "cyclomatic": 42,
+    "file": "src/MoveFace.cpp",
+    "identity": "src/MoveFace.cpp:previewMoveFace:2ca87de959b5",
+    "nesting": 6,
+    "params": 1,
+    "physical_lines": 171,
+    "qualified": "previewMoveFace",
+    "start_line": 426
+   },
+   {
+    "cyclomatic": 17,
+    "file": "src/MoveFaceGeometry.cpp",
+    "identity": "src/MoveFaceGeometry.cpp:move:9020c4c81b72",
+    "nesting": 3,
+    "params": 5,
+    "physical_lines": 54,
+    "qualified": "move",
+    "start_line": 210
+   },
+   {
+    "cyclomatic": 17,
+    "file": "src/MoveFaceGeometry.cpp",
+    "identity": "src/MoveFaceGeometry.cpp:offsetMove:52bd1138fc4c",
+    "nesting": 3,
+    "params": 4,
+    "physical_lines": 88,
+    "qualified": "offsetMove",
+    "start_line": 121
+   },
+   {
+    "cyclomatic": 7,
+    "file": "src/MoveFaceGeometry.cpp",
+    "identity": "src/MoveFaceGeometry.cpp:planarReference:78542f104bc8",
+    "nesting": 3,
+    "params": 6,
+    "physical_lines": 38,
+    "qualified": "planarReference",
+    "start_line": 70
+   },
+   {
+    "cyclomatic": 33,
+    "file": "src/NativeDocument.cpp",
+    "identity": "src/NativeDocument.cpp:load:f73fe3e5bed3",
+    "nesting": 4,
+    "params": 3,
+    "physical_lines": 81,
+    "qualified": "load",
+    "start_line": 527
+   },
+   {
+    "cyclomatic": 17,
+    "file": "src/NativeDocument.cpp",
+    "identity": "src/NativeDocument.cpp:readConstructions:edf92fe12293",
+    "nesting": 4,
+    "params": 3,
+    "physical_lines": 52,
+    "qualified": "readConstructions",
+    "start_line": 217
+   },
+   {
+    "cyclomatic": 36,
+    "file": "src/NativeDocument.cpp",
+    "identity": "src/NativeDocument.cpp:readSketches:f9d5e012e333",
+    "nesting": 5,
+    "params": 4,
+    "physical_lines": 74,
+    "qualified": "readSketches",
+    "start_line": 314
+   },
+   {
+    "cyclomatic": 22,
+    "file": "src/NativeDocument.cpp",
+    "identity": "src/NativeDocument.cpp:save:2d49d7b1ae58",
+    "nesting": 3,
+    "params": 3,
+    "physical_lines": 74,
+    "qualified": "save",
+    "start_line": 452
+   },
+   {
+    "cyclomatic": 10,
+    "file": "src/NativeDocument.cpp",
+    "identity": "src/NativeDocument.cpp:sketchTag:ac5bd738e4dc",
+    "nesting": 9,
+    "params": 1,
+    "physical_lines": 15,
+    "qualified": "sketchTag",
+    "start_line": 57
+   },
+   {
+    "cyclomatic": 49,
+    "file": "src/PlanarFaceDeletion.cpp",
+    "identity": "src/PlanarFaceDeletion.cpp:rebuild:4e69e0b694f1",
+    "nesting": 6,
+    "params": 4,
+    "physical_lines": 201,
+    "qualified": "rebuild",
+    "start_line": 58
+   },
+   {
+    "cyclomatic": 31,
+    "file": "src/ProvisionalBoxPreview.h",
+    "identity": "src/ProvisionalBoxPreview.h:boxShape:9bd77d1d2480",
+    "nesting": 3,
+    "params": 4,
+    "physical_lines": 48,
+    "qualified": "boxShape",
+    "start_line": 37
+   },
+   {
+    "cyclomatic": 48,
+    "file": "src/ReferenceGeometry.cpp",
+    "identity": "src/ReferenceGeometry.cpp:resolve:538c4a12e0da",
+    "nesting": 6,
+    "params": 4,
+    "physical_lines": 96,
+    "qualified": "resolve",
+    "start_line": 67
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/ReferencePicking.cpp",
+    "identity": "src/ReferencePicking.cpp:moveFaceDirection:98a732074925",
+    "nesting": 4,
+    "params": 5,
+    "physical_lines": 35,
+    "qualified": "moveFaceDirection",
+    "start_line": 297
+   },
+   {
+    "cyclomatic": 21,
+    "file": "src/ReferencePicking.cpp",
+    "identity": "src/ReferencePicking.cpp:pickReference:8111169665fb",
+    "nesting": 5,
+    "params": 3,
+    "physical_lines": 113,
+    "qualified": "pickReference",
+    "start_line": 48
+   },
+   {
+    "cyclomatic": 17,
+    "file": "src/SelectionContext.cpp",
+    "identity": "src/SelectionContext.cpp:populateFaceMenu:467b574fc9e3",
+    "nesting": 3,
+    "params": 3,
+    "physical_lines": 75,
+    "qualified": "populateFaceMenu",
+    "start_line": 289
+   },
+   {
+    "cyclomatic": 25,
+    "file": "src/SelectionContext.cpp",
+    "identity": "src/SelectionContext.cpp:selectionContext:d79bc1d8698e",
+    "nesting": 5,
+    "params": 0,
+    "physical_lines": 56,
+    "qualified": "selectionContext",
+    "start_line": 31
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/SelectionContext.cpp",
+    "identity": "src/SelectionContext.cpp:startPrimitivePull:9ca4d79148d0",
+    "nesting": 4,
+    "params": 0,
+    "physical_lines": 62,
+    "qualified": "startPrimitivePull",
+    "start_line": 439
+   },
+   {
+    "cyclomatic": 14,
+    "file": "src/SketchConstruction.cpp",
+    "identity": "src/SketchConstruction.cpp:offsetConstructionLine:03a9f1bdc298",
+    "nesting": 3,
+    "params": 7,
+    "physical_lines": 36,
+    "qualified": "offsetConstructionLine",
+    "start_line": 47
+   },
+   {
+    "cyclomatic": 32,
+    "file": "src/SketchConstructionTools.cpp",
+    "identity": "src/SketchConstructionTools.cpp:refreshSketchConstruction:2d0c66379405",
+    "nesting": 7,
+    "params": 1,
+    "physical_lines": 83,
+    "qualified": "refreshSketchConstruction",
+    "start_line": 62
+   },
+   {
+    "cyclomatic": 37,
+    "file": "src/SketchCurveEditor.cpp",
+    "identity": "src/SketchCurveEditor.cpp:editSketchCurve:c688e63fee8f",
+    "nesting": 3,
+    "params": 2,
+    "physical_lines": 91,
+    "qualified": "editSketchCurve",
+    "start_line": 18
+   },
+   {
+    "cyclomatic": 28,
+    "file": "src/SketchCurveOperations.cpp",
+    "identity": "src/SketchCurveOperations.cpp:adapt:964ca83bae89",
+    "nesting": 3,
+    "params": 3,
+    "physical_lines": 53,
+    "qualified": "adapt",
+    "start_line": 53
+   },
+   {
+    "cyclomatic": 19,
+    "file": "src/SketchCurveOperations.cpp",
+    "identity": "src/SketchCurveOperations.cpp:classifySegment:f0c08c23a59c",
+    "nesting": 3,
+    "params": 4,
+    "physical_lines": 53,
+    "qualified": "classifySegment",
+    "start_line": 256
+   },
+   {
+    "cyclomatic": 30,
+    "file": "src/SketchCurveOperations.cpp",
+    "identity": "src/SketchCurveOperations.cpp:extend:86c9b282812e",
+    "nesting": 5,
+    "params": 4,
+    "physical_lines": 88,
+    "qualified": "extend",
+    "start_line": 419
+   },
+   {
+    "cyclomatic": 24,
+    "file": "src/SketchCurveOperations.cpp",
+    "identity": "src/SketchCurveOperations.cpp:intersect:d6cec8c5dcd0",
+    "nesting": 5,
+    "params": 3,
+    "physical_lines": 98,
+    "qualified": "intersect",
+    "start_line": 158
+   },
+   {
+    "cyclomatic": 34,
+    "file": "src/SketchCurveOperations.cpp",
+    "identity": "src/SketchCurveOperations.cpp:split:38b4f401f4ce",
+    "nesting": 7,
+    "params": 3,
+    "physical_lines": 88,
+    "qualified": "split",
+    "start_line": 587
+   },
+   {
+    "cyclomatic": 17,
+    "file": "src/SketchCurveOperations.cpp",
+    "identity": "src/SketchCurveOperations.cpp:supportRelation:339fa0f44a9c",
+    "nesting": 3,
+    "params": 3,
+    "physical_lines": 38,
+    "qualified": "supportRelation",
+    "start_line": 549
+   },
+   {
+    "cyclomatic": 30,
+    "file": "src/SketchCurveOperations.cpp",
+    "identity": "src/SketchCurveOperations.cpp:trim:75ae9aed7e7a",
+    "nesting": 8,
+    "params": 4,
+    "physical_lines": 92,
+    "qualified": "trim",
+    "start_line": 309
+   },
+   {
+    "cyclomatic": 11,
+    "file": "src/SketchDisplayBounds.cpp",
+    "identity": "src/SketchDisplayBounds.cpp:finiteBounds:49e43dea53e2",
+    "nesting": 9,
+    "params": 1,
+    "physical_lines": 18,
+    "qualified": "finiteBounds",
+    "start_line": 80
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/SketchDrawing.cpp",
+    "identity": "src/SketchDrawing.cpp:acceptSketchPoint:b1b3dea35083",
+    "nesting": 3,
+    "params": 1,
+    "physical_lines": 25,
+    "qualified": "acceptSketchPoint",
+    "start_line": 187
+   },
+   {
+    "cyclomatic": 25,
+    "file": "src/SketchDrawing.cpp",
+    "identity": "src/SketchDrawing.cpp:refreshSketchDrawing:00f4c643e3cc",
+    "nesting": 5,
+    "params": 0,
+    "physical_lines": 58,
+    "qualified": "refreshSketchDrawing",
+    "start_line": 248
+   },
+   {
+    "cyclomatic": 21,
+    "file": "src/SketchDrawing.cpp",
+    "identity": "src/SketchDrawing.cpp:updateSketchFeedback:186a08c1a4a6",
+    "nesting": 3,
+    "params": 0,
+    "physical_lines": 42,
+    "qualified": "updateSketchFeedback",
+    "start_line": 338
+   },
+   {
+    "cyclomatic": 21,
+    "file": "src/SketchDrawingPanel.cpp",
+    "identity": "src/SketchDrawingPanel.cpp:setStep:b122dbb3cc6e",
+    "nesting": 2,
+    "params": 4,
+    "physical_lines": 33,
+    "qualified": "setStep",
+    "start_line": 130
+   },
+   {
+    "cyclomatic": 11,
+    "file": "src/SketchEllipseDrawing.cpp",
+    "identity": "src/SketchEllipseDrawing.cpp:mouseInput:72b81384b263",
+    "nesting": 2,
+    "params": 8,
+    "physical_lines": 18,
+    "qualified": "mouseInput",
+    "start_line": 18
+   },
+   {
+    "cyclomatic": 19,
+    "file": "src/SketchEllipseDrawing.cpp",
+    "identity": "src/SketchEllipseDrawing.cpp:numericInput:a3ed4b4f600e",
+    "nesting": 3,
+    "params": 8,
+    "physical_lines": 27,
+    "qualified": "numericInput",
+    "start_line": 36
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/SketchEllipseDrawing.cpp",
+    "identity": "src/SketchEllipseDrawing.cpp:refreshSketchEllipseDrawing:8cf48c18f25f",
+    "nesting": 6,
+    "params": 0,
+    "physical_lines": 49,
+    "qualified": "refreshSketchEllipseDrawing",
+    "start_line": 125
+   },
+   {
+    "cyclomatic": 23,
+    "file": "src/SketchExtendTools.cpp",
+    "identity": "src/SketchExtendTools.cpp:sketchExtendClick:93560db21083",
+    "nesting": 3,
+    "params": 1,
+    "physical_lines": 53,
+    "qualified": "sketchExtendClick",
+    "start_line": 33
+   },
+   {
+    "cyclomatic": 16,
+    "file": "src/SketchGeometry.cpp",
+    "identity": "src/SketchGeometry.cpp:shape:66cde51f2d8f",
+    "nesting": 8,
+    "params": 3,
+    "physical_lines": 51,
+    "qualified": "shape",
+    "start_line": 154
+   },
+   {
+    "cyclomatic": 10,
+    "file": "src/SketchGeometry.cpp",
+    "identity": "src/SketchGeometry.cpp:typeName:fe4f33a48a32",
+    "nesting": 9,
+    "params": 1,
+    "physical_lines": 15,
+    "qualified": "typeName",
+    "start_line": 82
+   },
+   {
+    "cyclomatic": 18,
+    "file": "src/SketchGeometry.cpp",
+    "identity": "src/SketchGeometry.cpp:valid:24698a76c67e",
+    "nesting": 9,
+    "params": 2,
+    "physical_lines": 42,
+    "qualified": "valid",
+    "start_line": 97
+   },
+   {
+    "cyclomatic": 19,
+    "file": "src/SketchOverdraw.cpp",
+    "identity": "src/SketchOverdraw.cpp:overdrawCandidates:2ce8b49abfee",
+    "nesting": 3,
+    "params": 5,
+    "physical_lines": 90,
+    "qualified": "overdrawCandidates",
+    "start_line": 13
+   },
+   {
+    "cyclomatic": 5,
+    "file": "src/SketchOverdraw.cpp",
+    "identity": "src/SketchOverdraw.cpp:overdrawHits:f4ca96b8b55e",
+    "nesting": 2,
+    "params": 7,
+    "physical_lines": 10,
+    "qualified": "overdrawHits",
+    "start_line": 107
+   },
+   {
+    "cyclomatic": 3,
+    "file": "src/SketchOverdrawPanel.cpp",
+    "identity": "src/SketchOverdrawPanel.cpp:update:0fa8f3eda107",
+    "nesting": 0,
+    "params": 7,
+    "physical_lines": 10,
+    "qualified": "update",
+    "start_line": 28
+   },
+   {
+    "cyclomatic": 24,
+    "file": "src/SketchOverdrawTools.cpp",
+    "identity": "src/SketchOverdrawTools.cpp:refreshOverdraw:affd9a4d7fb0",
+    "nesting": 3,
+    "params": 0,
+    "physical_lines": 59,
+    "qualified": "refreshOverdraw",
+    "start_line": 102
+   },
+   {
+    "cyclomatic": 19,
+    "file": "src/SketchProfileBuilder.cpp",
+    "identity": "src/SketchProfileBuilder.cpp:build:1531de3def82",
+    "nesting": 8,
+    "params": 3,
+    "physical_lines": 134,
+    "qualified": "build",
+    "start_line": 120
+   },
+   {
+    "cyclomatic": 11,
+    "file": "src/SketchProfileExtrusion.cpp",
+    "identity": "src/SketchProfileExtrusion.cpp:cut:fe5cf53e3a16",
+    "nesting": 3,
+    "params": 7,
+    "physical_lines": 27,
+    "qualified": "cut",
+    "start_line": 54
+   },
+   {
+    "cyclomatic": 29,
+    "file": "src/SketchProfileExtrusionTools.cpp",
+    "identity": "src/SketchProfileExtrusionTools.cpp:refreshProfileSweep:13dfe8d54536",
+    "nesting": 5,
+    "params": 0,
+    "physical_lines": 66,
+    "qualified": "refreshProfileSweep",
+    "start_line": 148
+   },
+   {
+    "cyclomatic": 19,
+    "file": "src/SketchProfileExtrusionTools.cpp",
+    "identity": "src/SketchProfileExtrusionTools.cpp:startProfileSweep:ae9d95386eee",
+    "nesting": 2,
+    "params": 1,
+    "physical_lines": 61,
+    "qualified": "startProfileSweep",
+    "start_line": 27
+   },
+   {
+    "cyclomatic": 14,
+    "file": "src/SketchProfileRevolution.cpp",
+    "identity": "src/SketchProfileRevolution.cpp:revolve:51c178e0149f",
+    "nesting": 4,
+    "params": 3,
+    "physical_lines": 84,
+    "qualified": "revolve",
+    "start_line": 24
+   },
+   {
+    "cyclomatic": 67,
+    "file": "src/SketchProfileValidation.cpp",
+    "identity": "src/SketchProfileValidation.cpp:validate:4d899cda6949",
+    "nesting": 9,
+    "params": 3,
+    "physical_lines": 265,
+    "qualified": "validate",
+    "start_line": 179
+   },
+   {
+    "cyclomatic": 14,
+    "file": "src/SketchProjection.cpp",
+    "identity": "src/SketchProjection.cpp:cylinderSilhouettes:9b314a3ce939",
+    "nesting": 4,
+    "params": 6,
+    "physical_lines": 151,
+    "qualified": "cylinderSilhouettes",
+    "start_line": 281
+   },
+   {
+    "cyclomatic": 28,
+    "file": "src/SketchSnapping.cpp",
+    "identity": "src/SketchSnapping.cpp:intersect:39a8f1be92f4",
+    "nesting": 6,
+    "params": 3,
+    "physical_lines": 73,
+    "qualified": "intersect",
+    "start_line": 100
+   },
+   {
+    "cyclomatic": 28,
+    "file": "src/SketchSnapping.cpp",
+    "identity": "src/SketchSnapping.cpp:nearestPoint:3954154eb9eb",
+    "nesting": 4,
+    "params": 2,
+    "physical_lines": 56,
+    "qualified": "nearestPoint",
+    "start_line": 182
+   },
+   {
+    "cyclomatic": 17,
+    "file": "src/SketchTools.cpp",
+    "identity": "src/SketchTools.cpp:finishSketchEdit:0479015267e8",
+    "nesting": 2,
+    "params": 1,
+    "physical_lines": 53,
+    "qualified": "finishSketchEdit",
+    "start_line": 185
+   }
+  ],
+  "headers": [
+   {
+    "estimated_tokens": 11653,
+    "file": "src/CadViewport.h",
+    "physical_lines": 943
+   },
+   {
+    "estimated_tokens": 3500,
+    "file": "src/PartPresentation.h",
+    "physical_lines": 247
+   },
+   {
+    "estimated_tokens": 3389,
+    "file": "src/BRepProvisionalNegotiation.h",
+    "physical_lines": 207
+   },
+   {
+    "estimated_tokens": 2946,
+    "file": "src/BRepSweepClearance.h",
+    "physical_lines": 213
+   },
+   {
+    "estimated_tokens": 2660,
+    "file": "src/BRepReconstruction.h",
+    "physical_lines": 170
+   },
+   {
+    "estimated_tokens": 1884,
+    "file": "src/ProvisionalBoxPreview.h",
+    "physical_lines": 124
+   },
+   {
+    "estimated_tokens": 1341,
+    "file": "src/BooleanGeometry.h",
+    "physical_lines": 110
+   },
+   {
+    "estimated_tokens": 1205,
+    "file": "src/BRepTiming.h",
+    "physical_lines": 94
+   },
+   {
+    "estimated_tokens": 1171,
+    "file": "src/BRepCertification.h",
+    "physical_lines": 81
+   },
+   {
+    "estimated_tokens": 1136,
+    "file": "src/SketchCurveOperations.h",
+    "physical_lines": 98
+   },
+   {
+    "estimated_tokens": 1109,
+    "file": "src/SketchGeometry.h",
+    "physical_lines": 85
+   },
+   {
+    "estimated_tokens": 1071,
+    "file": "src/CylindricalMoveGeometry.h",
+    "physical_lines": 70
+   },
+   {
+    "estimated_tokens": 949,
+    "file": "src/BRepTopology.h",
+    "physical_lines": 90
+   },
+   {
+    "estimated_tokens": 887,
+    "file": "src/SketchProjection.h",
+    "physical_lines": 64
+   },
+   {
+    "estimated_tokens": 831,
+    "file": "src/BRepProvisional.h",
+    "physical_lines": 59
+   },
+   {
+    "estimated_tokens": 743,
+    "file": "src/ProvisionalPlanarClearance.h",
+    "physical_lines": 45
+   },
+   {
+    "estimated_tokens": 672,
+    "file": "src/EdgeBlendFeatures.h",
+    "physical_lines": 57
+   },
+   {
+    "estimated_tokens": 658,
+    "file": "src/SketchProfileValidation.h",
+    "physical_lines": 58
+   },
+   {
+    "estimated_tokens": 648,
+    "file": "src/ConstructionGeometry.h",
+    "physical_lines": 71
+   },
+   {
+    "estimated_tokens": 623,
+    "file": "src/SketchSnapping.h",
+    "physical_lines": 37
+   },
+   {
+    "estimated_tokens": 608,
+    "file": "src/SketchDrawingPanel.h",
+    "physical_lines": 49
+   },
+   {
+    "estimated_tokens": 571,
+    "file": "src/NativeDocument.h",
+    "physical_lines": 66
+   },
+   {
+    "estimated_tokens": 538,
+    "file": "src/MainWindow.h",
+    "physical_lines": 62
+   },
+   {
+    "estimated_tokens": 532,
+    "file": "src/ReferenceGeometry.h",
+    "physical_lines": 49
+   },
+   {
+    "estimated_tokens": 492,
+    "file": "src/SketchDisplayBounds.h",
+    "physical_lines": 32
+   },
+   {
+    "estimated_tokens": 401,
+    "file": "src/SketchProfileBuilder.h",
+    "physical_lines": 47
+   },
+   {
+    "estimated_tokens": 363,
+    "file": "src/SketchConstruction.h",
+    "physical_lines": 27
+   },
+   {
+    "estimated_tokens": 348,
+    "file": "src/BRepProvisionalProviders.h",
+    "physical_lines": 24
+   },
+   {
+    "estimated_tokens": 346,
+    "file": "src/EdgeBlendValidation.h",
+    "physical_lines": 31
+   },
+   {
+    "estimated_tokens": 342,
+    "file": "src/ProfileSweepSelection.h",
+    "physical_lines": 30
+   },
+   {
+    "estimated_tokens": 340,
+    "file": "src/CommandPanelPositioner.h",
+    "physical_lines": 42
+   },
+   {
+    "estimated_tokens": 324,
+    "file": "src/BRepMeasurementPrivate.h",
+    "physical_lines": 24
+   },
+   {
+    "estimated_tokens": 292,
+    "file": "src/ConstructionPanel.h",
+    "physical_lines": 36
+   },
+   {
+    "estimated_tokens": 273,
+    "file": "src/SketchProfileExtrusion.h",
+    "physical_lines": 18
+   },
+   {
+    "estimated_tokens": 270,
+    "file": "src/BRepMeasurement.h",
+    "physical_lines": 24
+   },
+   {
+    "estimated_tokens": 262,
+    "file": "src/SketchConstructionPanel.h",
+    "physical_lines": 30
+   },
+   {
+    "estimated_tokens": 258,
+    "file": "src/SketchOverdraw.h",
+    "physical_lines": 24
+   },
+   {
+    "estimated_tokens": 242,
+    "file": "src/MoveFaceGeometry.h",
+    "physical_lines": 20
+   },
+   {
+    "estimated_tokens": 240,
+    "file": "src/SketchProjectionPanel.h",
+    "physical_lines": 29
+   },
+   {
+    "estimated_tokens": 224,
+    "file": "src/BRepSweepConstruction.h",
+    "physical_lines": 20
+   },
+   {
+    "estimated_tokens": 201,
+    "file": "src/SketchOverdrawPanel.h",
+    "physical_lines": 22
+   },
+   {
+    "estimated_tokens": 176,
+    "file": "src/FaceTransformGeometry.h",
+    "physical_lines": 20
+   },
+   {
+    "estimated_tokens": 173,
+    "file": "src/DebugModel.h",
+    "physical_lines": 17
+   },
+   {
+    "estimated_tokens": 162,
+    "file": "src/SketchProfileRevolution.h",
+    "physical_lines": 16
+   },
+   {
+    "estimated_tokens": 144,
+    "file": "src/SketchProfileSweep.h",
+    "physical_lines": 15
+   },
+   {
+    "estimated_tokens": 95,
+    "file": "src/PlanarFaceDeletion.h",
+    "physical_lines": 9
+   },
+   {
+    "estimated_tokens": 92,
+    "file": "src/DeleteFaceGeometry.h",
+    "physical_lines": 9
+   },
+   {
+    "estimated_tokens": 90,
+    "file": "src/FilletGeometry.h",
+    "physical_lines": 9
+   },
+   {
+    "estimated_tokens": 80,
+    "file": "src/ChamferGeometry.h",
+    "physical_lines": 9
+   },
+   {
+    "estimated_tokens": 42,
+    "file": "src/ModelingOperation.h",
+    "physical_lines": 4
+   }
+  ],
+  "per_file": [
+   {
+    "file": "src/BRepCertification.cpp",
+    "functions": 32,
+    "max_cyclomatic": 11,
+    "max_lines": 53,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.75,
+    "total_cyclomatic": 88
+   },
+   {
+    "file": "src/BRepInvariantExtrusion.cpp",
+    "functions": 10,
+    "max_cyclomatic": 16,
+    "max_lines": 60,
+    "max_nesting": 2,
+    "mean_cyclomatic": 3.9,
+    "total_cyclomatic": 39
+   },
+   {
+    "file": "src/BRepInvariantSupport.cpp",
+    "functions": 10,
+    "max_cyclomatic": 28,
+    "max_lines": 118,
+    "max_nesting": 3,
+    "mean_cyclomatic": 6.5,
+    "total_cyclomatic": 65
+   },
+   {
+    "file": "src/BRepMeasurement.cpp",
+    "functions": 13,
+    "max_cyclomatic": 29,
+    "max_lines": 87,
+    "max_nesting": 5,
+    "mean_cyclomatic": 5.46,
+    "total_cyclomatic": 71
+   },
+   {
+    "file": "src/BRepMeasurementPrivate.h",
+    "functions": 1,
+    "max_cyclomatic": 1,
+    "max_lines": 1,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 1
+   },
+   {
+    "file": "src/BRepProvisional.h",
+    "functions": 1,
+    "max_cyclomatic": 6,
+    "max_lines": 7,
+    "max_nesting": 3,
+    "mean_cyclomatic": 6.0,
+    "total_cyclomatic": 6
+   },
+   {
+    "file": "src/BRepProvisionalNegotiation.h",
+    "functions": 7,
+    "max_cyclomatic": 14,
+    "max_lines": 39,
+    "max_nesting": 2,
+    "mean_cyclomatic": 5.43,
+    "total_cyclomatic": 38
+   },
+   {
+    "file": "src/BRepProvisionalProviders.h",
+    "functions": 2,
+    "max_cyclomatic": 1,
+    "max_lines": 3,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 2
+   },
+   {
+    "file": "src/BRepReconstruction.cpp",
+    "functions": 37,
+    "max_cyclomatic": 40,
+    "max_lines": 169,
+    "max_nesting": 7,
+    "mean_cyclomatic": 7.3,
+    "total_cyclomatic": 270
+   },
+   {
+    "file": "src/BRepReconstruction.h",
+    "functions": 5,
+    "max_cyclomatic": 1,
+    "max_lines": 3,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 5
+   },
+   {
+    "file": "src/BRepSweepClearance.h",
+    "functions": 12,
+    "max_cyclomatic": 16,
+    "max_lines": 26,
+    "max_nesting": 5,
+    "mean_cyclomatic": 5.75,
+    "total_cyclomatic": 69
+   },
+   {
+    "file": "src/BRepSweepConstruction.h",
+    "functions": 2,
+    "max_cyclomatic": 2,
+    "max_lines": 5,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.5,
+    "total_cyclomatic": 3
+   },
+   {
+    "file": "src/BRepTiming.h",
+    "functions": 10,
+    "max_cyclomatic": 6,
+    "max_lines": 13,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.8,
+    "total_cyclomatic": 28
+   },
+   {
+    "file": "src/BRepTopology.cpp",
+    "functions": 4,
+    "max_cyclomatic": 8,
+    "max_lines": 36,
+    "max_nesting": 5,
+    "mean_cyclomatic": 3.0,
+    "total_cyclomatic": 12
+   },
+   {
+    "file": "src/BRepTopology.h",
+    "functions": 4,
+    "max_cyclomatic": 1,
+    "max_lines": 1,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 4
+   },
+   {
+    "file": "src/BooleanGeometry.h",
+    "functions": 5,
+    "max_cyclomatic": 7,
+    "max_lines": 21,
+    "max_nesting": 3,
+    "mean_cyclomatic": 4.4,
+    "total_cyclomatic": 22
+   },
+   {
+    "file": "src/BooleanOperations.cpp",
+    "functions": 24,
+    "max_cyclomatic": 25,
+    "max_lines": 117,
+    "max_nesting": 4,
+    "mean_cyclomatic": 3.62,
+    "total_cyclomatic": 87
+   },
+   {
+    "file": "src/CadViewport.cpp",
+    "functions": 125,
+    "max_cyclomatic": 58,
+    "max_lines": 209,
+    "max_nesting": 7,
+    "mean_cyclomatic": 5.82,
+    "total_cyclomatic": 727
+   },
+   {
+    "file": "src/CadViewport.h",
+    "functions": 23,
+    "max_cyclomatic": 1,
+    "max_lines": 1,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 23
+   },
+   {
+    "file": "src/ChamferGeometry.cpp",
+    "functions": 1,
+    "max_cyclomatic": 5,
+    "max_lines": 23,
+    "max_nesting": 2,
+    "mean_cyclomatic": 5.0,
+    "total_cyclomatic": 5
+   },
+   {
+    "file": "src/CommandPanelPositioner.cpp",
+    "functions": 19,
+    "max_cyclomatic": 18,
+    "max_lines": 97,
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.79,
+    "total_cyclomatic": 72
+   },
+   {
+    "file": "src/ConstructionGeometry.cpp",
+    "functions": 19,
+    "max_cyclomatic": 48,
+    "max_lines": 129,
+    "max_nesting": 6,
+    "mean_cyclomatic": 5.37,
+    "total_cyclomatic": 102
+   },
+   {
+    "file": "src/ConstructionPanel.cpp",
+    "functions": 7,
+    "max_cyclomatic": 6,
+    "max_lines": 47,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.86,
+    "total_cyclomatic": 20
+   },
+   {
+    "file": "src/ConstructionTools.cpp",
+    "functions": 27,
+    "max_cyclomatic": 21,
+    "max_lines": 73,
+    "max_nesting": 5,
+    "mean_cyclomatic": 5.89,
+    "total_cyclomatic": 159
+   },
+   {
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "functions": 26,
+    "max_cyclomatic": 72,
+    "max_lines": 291,
+    "max_nesting": 6,
+    "mean_cyclomatic": 19.38,
+    "total_cyclomatic": 504
+   },
+   {
+    "file": "src/DebugExport.cpp",
+    "functions": 5,
+    "max_cyclomatic": 18,
+    "max_lines": 67,
+    "max_nesting": 5,
+    "mean_cyclomatic": 6.8,
+    "total_cyclomatic": 34
+   },
+   {
+    "file": "src/DebugModel.cpp",
+    "functions": 13,
+    "max_cyclomatic": 7,
+    "max_lines": 44,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.85,
+    "total_cyclomatic": 37
+   },
+   {
+    "file": "src/DeleteFace.cpp",
+    "functions": 1,
+    "max_cyclomatic": 2,
+    "max_lines": 65,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 2
+   },
+   {
+    "file": "src/DeleteFaceGeometry.cpp",
+    "functions": 8,
+    "max_cyclomatic": 19,
+    "max_lines": 95,
+    "max_nesting": 5,
+    "mean_cyclomatic": 7.38,
+    "total_cyclomatic": 59
+   },
+   {
+    "file": "src/EdgeBlendFeatures.cpp",
+    "functions": 32,
+    "max_cyclomatic": 33,
+    "max_lines": 70,
+    "max_nesting": 7,
+    "mean_cyclomatic": 6.56,
+    "total_cyclomatic": 210
+   },
+   {
+    "file": "src/EdgeBlendOperations.cpp",
+    "functions": 9,
+    "max_cyclomatic": 14,
+    "max_lines": 47,
+    "max_nesting": 5,
+    "mean_cyclomatic": 5.44,
+    "total_cyclomatic": 49
+   },
+   {
+    "file": "src/EdgeBlendValidation.h",
+    "functions": 1,
+    "max_cyclomatic": 4,
+    "max_lines": 20,
+    "max_nesting": 1,
+    "mean_cyclomatic": 4.0,
+    "total_cyclomatic": 4
+   },
+   {
+    "file": "src/FaceOperations.cpp",
+    "functions": 23,
+    "max_cyclomatic": 14,
+    "max_lines": 59,
+    "max_nesting": 4,
+    "mean_cyclomatic": 6.04,
+    "total_cyclomatic": 139
+   },
+   {
+    "file": "src/FaceTransformGeometry.cpp",
+    "functions": 7,
+    "max_cyclomatic": 13,
+    "max_lines": 90,
+    "max_nesting": 4,
+    "mean_cyclomatic": 5.57,
+    "total_cyclomatic": 39
+   },
+   {
+    "file": "src/FilletGeometry.cpp",
+    "functions": 2,
+    "max_cyclomatic": 13,
+    "max_lines": 57,
+    "max_nesting": 4,
+    "mean_cyclomatic": 7.0,
+    "total_cyclomatic": 14
+   },
+   {
+    "file": "src/MainWindow.cpp",
+    "functions": 13,
+    "max_cyclomatic": 58,
+    "max_lines": 542,
+    "max_nesting": 8,
+    "mean_cyclomatic": 7.77,
+    "total_cyclomatic": 101
+   },
+   {
+    "file": "src/MainWindow.h",
+    "functions": 1,
+    "max_cyclomatic": 1,
+    "max_lines": 1,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 1
+   },
+   {
+    "file": "src/ModelingErrors.cpp",
+    "functions": 1,
+    "max_cyclomatic": 2,
+    "max_lines": 5,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 2
+   },
+   {
+    "file": "src/MoveFace.cpp",
+    "functions": 19,
+    "max_cyclomatic": 42,
+    "max_lines": 171,
+    "max_nesting": 6,
+    "mean_cyclomatic": 8.21,
+    "total_cyclomatic": 156
+   },
+   {
+    "file": "src/MoveFaceGeometry.cpp",
+    "functions": 9,
+    "max_cyclomatic": 17,
+    "max_lines": 88,
+    "max_nesting": 4,
+    "mean_cyclomatic": 6.78,
+    "total_cyclomatic": 61
+   },
+   {
+    "file": "src/NativeDocument.cpp",
+    "functions": 17,
+    "max_cyclomatic": 36,
+    "max_lines": 81,
+    "max_nesting": 9,
+    "mean_cyclomatic": 9.94,
+    "total_cyclomatic": 169
+   },
+   {
+    "file": "src/PartPresentation.h",
+    "functions": 13,
+    "max_cyclomatic": 8,
+    "max_lines": 35,
+    "max_nesting": 4,
+    "mean_cyclomatic": 3.46,
+    "total_cyclomatic": 45
+   },
+   {
+    "file": "src/PlanarFaceDeletion.cpp",
+    "functions": 7,
+    "max_cyclomatic": 49,
+    "max_lines": 201,
+    "max_nesting": 6,
+    "mean_cyclomatic": 8.43,
+    "total_cyclomatic": 59
+   },
+   {
+    "file": "src/ProfileSweepSelection.h",
+    "functions": 1,
+    "max_cyclomatic": 1,
+    "max_lines": 19,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 1
+   },
+   {
+    "file": "src/ProvisionalBoxPreview.h",
+    "functions": 9,
+    "max_cyclomatic": 31,
+    "max_lines": 48,
+    "max_nesting": 3,
+    "mean_cyclomatic": 4.44,
+    "total_cyclomatic": 40
+   },
+   {
+    "file": "src/ProvisionalPlanarClearance.h",
+    "functions": 4,
+    "max_cyclomatic": 3,
+    "max_lines": 6,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.75,
+    "total_cyclomatic": 7
+   },
+   {
+    "file": "src/ReferenceGeometry.cpp",
+    "functions": 11,
+    "max_cyclomatic": 48,
+    "max_lines": 96,
+    "max_nesting": 6,
+    "mean_cyclomatic": 7.27,
+    "total_cyclomatic": 80
+   },
+   {
+    "file": "src/ReferencePicking.cpp",
+    "functions": 11,
+    "max_cyclomatic": 21,
+    "max_lines": 113,
+    "max_nesting": 6,
+    "mean_cyclomatic": 8.09,
+    "total_cyclomatic": 89
+   },
+   {
+    "file": "src/SelectionContext.cpp",
+    "functions": 12,
+    "max_cyclomatic": 25,
+    "max_lines": 77,
+    "max_nesting": 5,
+    "mean_cyclomatic": 9.58,
+    "total_cyclomatic": 115
+   },
+   {
+    "file": "src/SketchConstruction.cpp",
+    "functions": 15,
+    "max_cyclomatic": 14,
+    "max_lines": 62,
+    "max_nesting": 4,
+    "mean_cyclomatic": 3.2,
+    "total_cyclomatic": 48
+   },
+   {
+    "file": "src/SketchConstructionPanel.cpp",
+    "functions": 5,
+    "max_cyclomatic": 8,
+    "max_lines": 44,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.8,
+    "total_cyclomatic": 14
+   },
+   {
+    "file": "src/SketchConstructionTools.cpp",
+    "functions": 7,
+    "max_cyclomatic": 32,
+    "max_lines": 83,
+    "max_nesting": 7,
+    "mean_cyclomatic": 9.71,
+    "total_cyclomatic": 68
+   },
+   {
+    "file": "src/SketchCurveEditor.cpp",
+    "functions": 1,
+    "max_cyclomatic": 37,
+    "max_lines": 91,
+    "max_nesting": 3,
+    "mean_cyclomatic": 37.0,
+    "total_cyclomatic": 37
+   },
+   {
+    "file": "src/SketchCurveOperations.cpp",
+    "functions": 25,
+    "max_cyclomatic": 34,
+    "max_lines": 98,
+    "max_nesting": 8,
+    "mean_cyclomatic": 9.68,
+    "total_cyclomatic": 242
+   },
+   {
+    "file": "src/SketchDisplayBounds.cpp",
+    "functions": 15,
+    "max_cyclomatic": 11,
+    "max_lines": 30,
+    "max_nesting": 9,
+    "mean_cyclomatic": 2.6,
+    "total_cyclomatic": 39
+   },
+   {
+    "file": "src/SketchDrawing.cpp",
+    "functions": 24,
+    "max_cyclomatic": 25,
+    "max_lines": 58,
+    "max_nesting": 5,
+    "mean_cyclomatic": 6.29,
+    "total_cyclomatic": 151
+   },
+   {
+    "file": "src/SketchDrawingPanel.cpp",
+    "functions": 10,
+    "max_cyclomatic": 21,
+    "max_lines": 57,
+    "max_nesting": 2,
+    "mean_cyclomatic": 5.2,
+    "total_cyclomatic": 52
+   },
+   {
+    "file": "src/SketchDrawingPanel.h",
+    "functions": 6,
+    "max_cyclomatic": 1,
+    "max_lines": 1,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 6
+   },
+   {
+    "file": "src/SketchEllipseDrawing.cpp",
+    "functions": 9,
+    "max_cyclomatic": 19,
+    "max_lines": 49,
+    "max_nesting": 6,
+    "mean_cyclomatic": 8.67,
+    "total_cyclomatic": 78
+   },
+   {
+    "file": "src/SketchExtendTools.cpp",
+    "functions": 3,
+    "max_cyclomatic": 23,
+    "max_lines": 53,
+    "max_nesting": 3,
+    "mean_cyclomatic": 9.67,
+    "total_cyclomatic": 29
+   },
+   {
+    "file": "src/SketchGeometry.cpp",
+    "functions": 20,
+    "max_cyclomatic": 18,
+    "max_lines": 51,
+    "max_nesting": 9,
+    "mean_cyclomatic": 3.45,
+    "total_cyclomatic": 69
+   },
+   {
+    "file": "src/SketchOverdraw.cpp",
+    "functions": 4,
+    "max_cyclomatic": 19,
+    "max_lines": 90,
+    "max_nesting": 3,
+    "mean_cyclomatic": 7.0,
+    "total_cyclomatic": 28
+   },
+   {
+    "file": "src/SketchOverdrawPanel.cpp",
+    "functions": 3,
+    "max_cyclomatic": 3,
+    "max_lines": 19,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 6
+   },
+   {
+    "file": "src/SketchOverdrawTools.cpp",
+    "functions": 8,
+    "max_cyclomatic": 24,
+    "max_lines": 59,
+    "max_nesting": 4,
+    "mean_cyclomatic": 8.12,
+    "total_cyclomatic": 65
+   },
+   {
+    "file": "src/SketchProfileBuilder.cpp",
+    "functions": 11,
+    "max_cyclomatic": 19,
+    "max_lines": 134,
+    "max_nesting": 8,
+    "mean_cyclomatic": 4.27,
+    "total_cyclomatic": 47
+   },
+   {
+    "file": "src/SketchProfileExtrusion.cpp",
+    "functions": 5,
+    "max_cyclomatic": 11,
+    "max_lines": 37,
+    "max_nesting": 3,
+    "mean_cyclomatic": 5.0,
+    "total_cyclomatic": 25
+   },
+   {
+    "file": "src/SketchProfileExtrusionTools.cpp",
+    "functions": 9,
+    "max_cyclomatic": 29,
+    "max_lines": 66,
+    "max_nesting": 5,
+    "mean_cyclomatic": 9.33,
+    "total_cyclomatic": 84
+   },
+   {
+    "file": "src/SketchProfileRevolution.cpp",
+    "functions": 3,
+    "max_cyclomatic": 14,
+    "max_lines": 84,
+    "max_nesting": 4,
+    "mean_cyclomatic": 5.33,
+    "total_cyclomatic": 16
+   },
+   {
+    "file": "src/SketchProfileRevolutionTools.cpp",
+    "functions": 6,
+    "max_cyclomatic": 9,
+    "max_lines": 34,
+    "max_nesting": 4,
+    "mean_cyclomatic": 4.17,
+    "total_cyclomatic": 25
+   },
+   {
+    "file": "src/SketchProfileValidation.cpp",
+    "functions": 17,
+    "max_cyclomatic": 67,
+    "max_lines": 265,
+    "max_nesting": 9,
+    "mean_cyclomatic": 6.65,
+    "total_cyclomatic": 113
+   },
+   {
+    "file": "src/SketchProjection.cpp",
+    "functions": 29,
+    "max_cyclomatic": 15,
+    "max_lines": 151,
+    "max_nesting": 5,
+    "mean_cyclomatic": 4.69,
+    "total_cyclomatic": 136
+   },
+   {
+    "file": "src/SketchProjection.h",
+    "functions": 2,
+    "max_cyclomatic": 1,
+    "max_lines": 1,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 2
+   },
+   {
+    "file": "src/SketchProjectionPanel.cpp",
+    "functions": 4,
+    "max_cyclomatic": 2,
+    "max_lines": 29,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.25,
+    "total_cyclomatic": 5
+   },
+   {
+    "file": "src/SketchProjectionTools.cpp",
+    "functions": 14,
+    "max_cyclomatic": 8,
+    "max_lines": 37,
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.79,
+    "total_cyclomatic": 53
+   },
+   {
+    "file": "src/SketchSnapping.cpp",
+    "functions": 24,
+    "max_cyclomatic": 28,
+    "max_lines": 73,
+    "max_nesting": 6,
+    "mean_cyclomatic": 5.62,
+    "total_cyclomatic": 135
+   },
+   {
+    "file": "src/SketchSpline.cpp",
+    "functions": 3,
+    "max_cyclomatic": 8,
+    "max_lines": 21,
+    "max_nesting": 2,
+    "mean_cyclomatic": 7.33,
+    "total_cyclomatic": 22
+   },
+   {
+    "file": "src/SketchTools.cpp",
+    "functions": 18,
+    "max_cyclomatic": 17,
+    "max_lines": 53,
+    "max_nesting": 2,
+    "mean_cyclomatic": 4.0,
+    "total_cyclomatic": 72
+   },
+   {
+    "file": "src/SketchTrimTools.cpp",
+    "functions": 4,
+    "max_cyclomatic": 10,
+    "max_lines": 40,
+    "max_nesting": 2,
+    "mean_cyclomatic": 4.75,
+    "total_cyclomatic": 19
+   },
+   {
+    "file": "src/main.cpp",
+    "functions": 1,
+    "max_cyclomatic": 2,
+    "max_lines": 18,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 2
+   },
+   {
+    "file": "tests/ActivePartSessionTest.cpp",
+    "functions": 7,
+    "max_cyclomatic": 5,
+    "max_lines": 180,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.57,
+    "total_cyclomatic": 18
+   },
+   {
+    "file": "tests/BRepCertificationTest.cpp",
+    "functions": 18,
+    "max_cyclomatic": 5,
+    "max_lines": 65,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.33,
+    "total_cyclomatic": 42
+   },
+   {
+    "file": "tests/BooleanOperationsTest.cpp",
+    "functions": 24,
+    "max_cyclomatic": 4,
+    "max_lines": 100,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.42,
+    "total_cyclomatic": 34
+   },
+   {
+    "file": "tests/CadViewportPullTest.cpp",
+    "functions": 32,
+    "max_cyclomatic": 24,
+    "max_lines": 251,
+    "max_nesting": 9,
+    "mean_cyclomatic": 3.47,
+    "total_cyclomatic": 111
+   },
+   {
+    "file": "tests/ChamferGeometryTest.cpp",
+    "functions": 3,
+    "max_cyclomatic": 4,
+    "max_lines": 33,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.33,
+    "total_cyclomatic": 7
+   },
+   {
+    "file": "tests/CommandPanelCrossScreenTest.cpp",
+    "functions": 12,
+    "max_cyclomatic": 6,
+    "max_lines": 104,
+    "max_nesting": 4,
+    "mean_cyclomatic": 2.17,
+    "total_cyclomatic": 26
+   },
+   {
+    "file": "tests/CommandPanelPositionerTest.cpp",
+    "functions": 10,
+    "max_cyclomatic": 7,
+    "max_lines": 68,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.9,
+    "total_cyclomatic": 19
+   },
+   {
+    "file": "tests/CommandPanelSessionTest.cpp",
+    "functions": 10,
+    "max_cyclomatic": 4,
+    "max_lines": 69,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 20
+   },
+   {
+    "file": "tests/CommandPanelTestHelpers.h",
+    "functions": 1,
+    "max_cyclomatic": 4,
+    "max_lines": 33,
+    "max_nesting": 2,
+    "mean_cyclomatic": 4.0,
+    "total_cyclomatic": 4
+   },
+   {
+    "file": "tests/ConicalEdgeBlendTest.cpp",
+    "functions": 12,
+    "max_cyclomatic": 13,
+    "max_lines": 194,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.67,
+    "total_cyclomatic": 32
+   },
+   {
+    "file": "tests/ConstructionGeometryTest.cpp",
+    "functions": 8,
+    "max_cyclomatic": 2,
+    "max_lines": 97,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.25,
+    "total_cyclomatic": 10
+   },
+   {
+    "file": "tests/ConstructionSessionTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 3,
+    "max_lines": 135,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.83,
+    "total_cyclomatic": 11
+   },
+   {
+    "file": "tests/CylindricalMoveFaceSessionTest.cpp",
+    "functions": 33,
+    "max_cyclomatic": 37,
+    "max_lines": 191,
+    "max_nesting": 4,
+    "mean_cyclomatic": 4.73,
+    "total_cyclomatic": 156
+   },
+   {
+    "file": "tests/CylindricalMoveGeometryTest.cpp",
+    "functions": 26,
+    "max_cyclomatic": 12,
+    "max_lines": 143,
+    "max_nesting": 4,
+    "mean_cyclomatic": 3.19,
+    "total_cyclomatic": 83
+   },
+   {
+    "file": "tests/DebugModelTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 4,
+    "max_lines": 103,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.17,
+    "total_cyclomatic": 13
+   },
+   {
+    "file": "tests/DeleteFaceTest.cpp",
+    "functions": 30,
+    "max_cyclomatic": 31,
+    "max_lines": 129,
+    "max_nesting": 6,
+    "mean_cyclomatic": 4.2,
+    "total_cyclomatic": 126
+   },
+   {
+    "file": "tests/DeletePartSessionTest.cpp",
+    "functions": 5,
+    "max_cyclomatic": 6,
+    "max_lines": 90,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.4,
+    "total_cyclomatic": 12
+   },
+   {
+    "file": "tests/EdgeBlendFeatureTest.cpp",
+    "functions": 5,
+    "max_cyclomatic": 5,
+    "max_lines": 119,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.8,
+    "total_cyclomatic": 14
+   },
+   {
+    "file": "tests/EdgeBlendSessionTest.cpp",
+    "functions": 20,
+    "max_cyclomatic": 14,
+    "max_lines": 225,
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.5,
+    "total_cyclomatic": 70
+   },
+   {
+    "file": "tests/EllipticalExtrusionFixture.h",
+    "functions": 3,
+    "max_cyclomatic": 2,
+    "max_lines": 10,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.67,
+    "total_cyclomatic": 5
+   },
+   {
+    "file": "tests/EllipticalMoveFaceTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 7,
+    "max_lines": 38,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.83,
+    "total_cyclomatic": 17
+   },
+   {
+    "file": "tests/FaceTransformTest.cpp",
+    "functions": 18,
+    "max_cyclomatic": 15,
+    "max_lines": 323,
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.72,
+    "total_cyclomatic": 67
+   },
+   {
+    "file": "tests/FilletGeometryTest.cpp",
+    "functions": 3,
+    "max_cyclomatic": 28,
+    "max_lines": 185,
+    "max_nesting": 5,
+    "mean_cyclomatic": 10.33,
+    "total_cyclomatic": 31
+   },
+   {
+    "file": "tests/InvariantSplineSupportTest.cpp",
+    "functions": 14,
+    "max_cyclomatic": 4,
+    "max_lines": 46,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.79,
+    "total_cyclomatic": 25
+   },
+   {
+    "file": "tests/MainWindowTestHelpers.h",
+    "functions": 7,
+    "max_cyclomatic": 5,
+    "max_lines": 24,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.71,
+    "total_cyclomatic": 19
+   },
+   {
+    "file": "tests/MoveFaceTest.cpp",
+    "functions": 51,
+    "max_cyclomatic": 42,
+    "max_lines": 343,
+    "max_nesting": 32,
+    "mean_cyclomatic": 5.0,
+    "total_cyclomatic": 255
+   },
+   {
+    "file": "tests/NativeDocumentSessionTest.cpp",
+    "functions": 7,
+    "max_cyclomatic": 9,
+    "max_lines": 86,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.71,
+    "total_cyclomatic": 19
+   },
+   {
+    "file": "tests/NativeDocumentTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 75,
+    "max_lines": 189,
+    "max_nesting": 3,
+    "mean_cyclomatic": 13.67,
+    "total_cyclomatic": 82
+   },
+   {
+    "file": "tests/ObroundExtrusionFixture.h",
+    "functions": 9,
+    "max_cyclomatic": 3,
+    "max_lines": 19,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.33,
+    "total_cyclomatic": 12
+   },
+   {
+    "file": "tests/ObroundMoveFaceTest.cpp",
+    "functions": 8,
+    "max_cyclomatic": 4,
+    "max_lines": 63,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.88,
+    "total_cyclomatic": 15
+   },
+   {
+    "file": "tests/ProfileExtrusionSessionTest.cpp",
+    "functions": 7,
+    "max_cyclomatic": 5,
+    "max_lines": 133,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.14,
+    "total_cyclomatic": 15
+   },
+   {
+    "file": "tests/ProfileRevolutionSessionTest.cpp",
+    "functions": 11,
+    "max_cyclomatic": 11,
+    "max_lines": 111,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.91,
+    "total_cyclomatic": 32
+   },
+   {
+    "file": "tests/ReferenceGeometryTest.cpp",
+    "functions": 7,
+    "max_cyclomatic": 6,
+    "max_lines": 124,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.71,
+    "total_cyclomatic": 19
+   },
+   {
+    "file": "tests/RotateFaceReferenceAxisTest.cpp",
+    "functions": 31,
+    "max_cyclomatic": 5,
+    "max_lines": 110,
+    "max_nesting": 4,
+    "mean_cyclomatic": 1.61,
+    "total_cyclomatic": 50
+   },
+   {
+    "file": "tests/RotateMoveFixture.h",
+    "functions": 7,
+    "max_cyclomatic": 8,
+    "max_lines": 20,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.14,
+    "total_cyclomatic": 15
+   },
+   {
+    "file": "tests/SelectionContextTest.cpp",
+    "functions": 15,
+    "max_cyclomatic": 58,
+    "max_lines": 175,
+    "max_nesting": 56,
+    "mean_cyclomatic": 6.53,
+    "total_cyclomatic": 98
+   },
+   {
+    "file": "tests/SketchAdvancedCurveSessionTest.cpp",
+    "functions": 5,
+    "max_cyclomatic": 4,
+    "max_lines": 56,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.8,
+    "total_cyclomatic": 9
+   },
+   {
+    "file": "tests/SketchAdvancedOverdrawTest.cpp",
+    "functions": 13,
+    "max_cyclomatic": 3,
+    "max_lines": 52,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.62,
+    "total_cyclomatic": 21
+   },
+   {
+    "file": "tests/SketchCircularProjectionTest.cpp",
+    "functions": 19,
+    "max_cyclomatic": 3,
+    "max_lines": 42,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.37,
+    "total_cyclomatic": 26
+   },
+   {
+    "file": "tests/SketchConstructionSessionTest.cpp",
+    "functions": 9,
+    "max_cyclomatic": 6,
+    "max_lines": 89,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.11,
+    "total_cyclomatic": 19
+   },
+   {
+    "file": "tests/SketchConstructionTest.cpp",
+    "functions": 7,
+    "max_cyclomatic": 6,
+    "max_lines": 92,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.29,
+    "total_cyclomatic": 16
+   },
+   {
+    "file": "tests/SketchCurveOperationsTest.cpp",
+    "functions": 10,
+    "max_cyclomatic": 3,
+    "max_lines": 40,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.5,
+    "total_cyclomatic": 15
+   },
+   {
+    "file": "tests/SketchCylinderSilhouetteTest.cpp",
+    "functions": 16,
+    "max_cyclomatic": 3,
+    "max_lines": 33,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.5,
+    "total_cyclomatic": 24
+   },
+   {
+    "file": "tests/SketchDisplayBoundsSessionTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 3,
+    "max_lines": 53,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.5,
+    "total_cyclomatic": 9
+   },
+   {
+    "file": "tests/SketchDisplayBoundsTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 2,
+    "max_lines": 81,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.5,
+    "total_cyclomatic": 9
+   },
+   {
+    "file": "tests/SketchDrawingTest.cpp",
+    "functions": 18,
+    "max_cyclomatic": 3,
+    "max_lines": 102,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.17,
+    "total_cyclomatic": 21
+   },
+   {
+    "file": "tests/SketchEllipseDrawingTest.cpp",
+    "functions": 18,
+    "max_cyclomatic": 9,
+    "max_lines": 95,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.67,
+    "total_cyclomatic": 30
+   },
+   {
+    "file": "tests/SketchEllipseSessionTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 2,
+    "max_lines": 55,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.17,
+    "total_cyclomatic": 7
+   },
+   {
+    "file": "tests/SketchEllipseSnappingTest.cpp",
+    "functions": 4,
+    "max_cyclomatic": 6,
+    "max_lines": 40,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.75,
+    "total_cyclomatic": 11
+   },
+   {
+    "file": "tests/SketchEllipseTest.cpp",
+    "functions": 12,
+    "max_cyclomatic": 18,
+    "max_lines": 79,
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.67,
+    "total_cyclomatic": 44
+   },
+   {
+    "file": "tests/SketchEllipticalProjectionTest.cpp",
+    "functions": 18,
+    "max_cyclomatic": 3,
+    "max_lines": 50,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.44,
+    "total_cyclomatic": 26
+   },
+   {
+    "file": "tests/SketchExtendSessionTest.cpp",
+    "functions": 10,
+    "max_cyclomatic": 4,
+    "max_lines": 72,
+    "max_nesting": 3,
+    "mean_cyclomatic": 1.5,
+    "total_cyclomatic": 15
+   },
+   {
+    "file": "tests/SketchExtendTest.cpp",
+    "functions": 11,
+    "max_cyclomatic": 3,
+    "max_lines": 28,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.64,
+    "total_cyclomatic": 18
+   },
+   {
+    "file": "tests/SketchFaceProjectionTest.cpp",
+    "functions": 24,
+    "max_cyclomatic": 3,
+    "max_lines": 44,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.54,
+    "total_cyclomatic": 37
+   },
+   {
+    "file": "tests/SketchGeometryTest.cpp",
+    "functions": 3,
+    "max_cyclomatic": 14,
+    "max_lines": 88,
+    "max_nesting": 4,
+    "mean_cyclomatic": 8.67,
+    "total_cyclomatic": 26
+   },
+   {
+    "file": "tests/SketchOrthogonalLineTest.cpp",
+    "functions": 9,
+    "max_cyclomatic": 3,
+    "max_lines": 82,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.56,
+    "total_cyclomatic": 14
+   },
+   {
+    "file": "tests/SketchOverdrawSessionTest.cpp",
+    "functions": 16,
+    "max_cyclomatic": 7,
+    "max_lines": 90,
+    "max_nesting": 3,
+    "mean_cyclomatic": 1.62,
+    "total_cyclomatic": 26
+   },
+   {
+    "file": "tests/SketchOverdrawTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 4,
+    "max_lines": 85,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 12
+   },
+   {
+    "file": "tests/SketchPointSessionTest.cpp",
+    "functions": 8,
+    "max_cyclomatic": 2,
+    "max_lines": 68,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.12,
+    "total_cyclomatic": 9
+   },
+   {
+    "file": "tests/SketchPointTest.cpp",
+    "functions": 7,
+    "max_cyclomatic": 14,
+    "max_lines": 81,
+    "max_nesting": 4,
+    "mean_cyclomatic": 3.29,
+    "total_cyclomatic": 23
+   },
+   {
+    "file": "tests/SketchProfileBuilderTest.cpp",
+    "functions": 12,
+    "max_cyclomatic": 5,
+    "max_lines": 44,
+    "max_nesting": 4,
+    "mean_cyclomatic": 2.08,
+    "total_cyclomatic": 25
+   },
+   {
+    "file": "tests/SketchProfileExtrusionTest.cpp",
+    "functions": 8,
+    "max_cyclomatic": 3,
+    "max_lines": 46,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.5,
+    "total_cyclomatic": 12
+   },
+   {
+    "file": "tests/SketchProfileRevolutionTest.cpp",
+    "functions": 9,
+    "max_cyclomatic": 3,
+    "max_lines": 88,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.44,
+    "total_cyclomatic": 13
+   },
+   {
+    "file": "tests/SketchProfileValidationTest.cpp",
+    "functions": 13,
+    "max_cyclomatic": 4,
+    "max_lines": 83,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 26
+   },
+   {
+    "file": "tests/SketchProjectionSessionTest.cpp",
+    "functions": 26,
+    "max_cyclomatic": 9,
+    "max_lines": 51,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.15,
+    "total_cyclomatic": 56
+   },
+   {
+    "file": "tests/SketchProjectionTest.cpp",
+    "functions": 18,
+    "max_cyclomatic": 2,
+    "max_lines": 53,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.11,
+    "total_cyclomatic": 20
+   },
+   {
+    "file": "tests/SketchReleaseSessionTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 2,
+    "max_lines": 77,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.33,
+    "total_cyclomatic": 8
+   },
+   {
+    "file": "tests/SketchSessionTest.cpp",
+    "functions": 4,
+    "max_cyclomatic": 2,
+    "max_lines": 101,
+    "max_nesting": 1,
+    "mean_cyclomatic": 1.25,
+    "total_cyclomatic": 5
+   },
+   {
+    "file": "tests/SketchSnappingTest.cpp",
+    "functions": 4,
+    "max_cyclomatic": 2,
+    "max_lines": 62,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.5,
+    "total_cyclomatic": 6
+   },
+   {
+    "file": "tests/SketchSplineTest.cpp",
+    "functions": 4,
+    "max_cyclomatic": 4,
+    "max_lines": 114,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.25,
+    "total_cyclomatic": 9
+   },
+   {
+    "file": "tests/SketchTrimSessionTest.cpp",
+    "functions": 19,
+    "max_cyclomatic": 8,
+    "max_lines": 95,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.05,
+    "total_cyclomatic": 39
+   },
+   {
+    "file": "tests/SketchTrimTest.cpp",
+    "functions": 10,
+    "max_cyclomatic": 7,
+    "max_lines": 50,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.2,
+    "total_cyclomatic": 22
+   },
+   {
+    "file": "tests/SourceIndependenceTest.cpp",
+    "functions": 59,
+    "max_cyclomatic": 8,
+    "max_lines": 210,
+    "max_nesting": 4,
+    "mean_cyclomatic": 2.34,
+    "total_cyclomatic": 138
+   },
+   {
+    "file": "tests/SplineExtrusionFixture.h",
+    "functions": 4,
+    "max_cyclomatic": 3,
+    "max_lines": 8,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.75,
+    "total_cyclomatic": 7
+   },
+   {
+    "file": "tests/SplineMeasurementTest.cpp",
+    "functions": 12,
+    "max_cyclomatic": 5,
+    "max_lines": 52,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.33,
+    "total_cyclomatic": 28
+   },
+   {
+    "file": "tests/SplineMoveFaceTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 4,
+    "max_lines": 74,
+    "max_nesting": 3,
+    "mean_cyclomatic": 1.67,
+    "total_cyclomatic": 10
+   },
+   {
+    "file": "tests/SurfaceIntersectionExperiment.cpp",
+    "functions": 7,
+    "max_cyclomatic": 4,
+    "max_lines": 59,
+    "max_nesting": 3,
+    "mean_cyclomatic": 1.86,
+    "total_cyclomatic": 13
+   },
+   {
+    "file": "tests/ViewportPixelScalingTest.cpp",
+    "functions": 15,
+    "max_cyclomatic": 10,
+    "max_lines": 100,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.4,
+    "total_cyclomatic": 36
+   },
+   {
+    "file": "tests/WorkplaneReferenceSessionTest.cpp",
+    "functions": 37,
+    "max_cyclomatic": 10,
+    "max_lines": 176,
+    "max_nesting": 4,
+    "mean_cyclomatic": 1.84,
+    "total_cyclomatic": 68
+   },
+   {
+    "file": "tests/WorkplaneRenderingTest.cpp",
+    "functions": 8,
+    "max_cyclomatic": 4,
+    "max_lines": 53,
+    "max_nesting": 3,
+    "mean_cyclomatic": 1.88,
+    "total_cyclomatic": 15
+   },
+   {
+    "file": "tests/experimental/BoxProvisionalPreview.h",
+    "functions": 3,
+    "max_cyclomatic": 15,
+    "max_lines": 32,
+    "max_nesting": 3,
+    "mean_cyclomatic": 9.0,
+    "total_cyclomatic": 27
+   },
+   {
+    "file": "tests/experimental/BoxProvisionalSession.h",
+    "functions": 9,
+    "max_cyclomatic": 5,
+    "max_lines": 12,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.33,
+    "total_cyclomatic": 21
+   },
+   {
+    "file": "tests/experimental/BoxShadowObservation.cpp",
+    "functions": 9,
+    "max_cyclomatic": 15,
+    "max_lines": 40,
+    "max_nesting": 4,
+    "mean_cyclomatic": 4.44,
+    "total_cyclomatic": 40
+   },
+   {
+    "file": "tests/experimental/BoxShadowValidation.cpp",
+    "functions": 24,
+    "max_cyclomatic": 11,
+    "max_lines": 84,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.92,
+    "total_cyclomatic": 70
+   },
+   {
+    "file": "tests/experimental/BoxShadowValidator.h",
+    "functions": 14,
+    "max_cyclomatic": 59,
+    "max_lines": 85,
+    "max_nesting": 4,
+    "mean_cyclomatic": 6.5,
+    "total_cyclomatic": 91
+   },
+   {
+    "file": "tests/experimental/PlanarSweepClearance.h",
+    "functions": 4,
+    "max_cyclomatic": 24,
+    "max_lines": 50,
+    "max_nesting": 3,
+    "mean_cyclomatic": 8.0,
+    "total_cyclomatic": 32
+   },
+   {
+    "file": "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "functions": 10,
+    "max_cyclomatic": 21,
+    "max_lines": 257,
+    "max_nesting": 2,
+    "mean_cyclomatic": 4.7,
+    "total_cyclomatic": 47
+   },
+   {
+    "file": "tests/experimental/SectionCapCorrespondence.cpp",
+    "functions": 13,
+    "max_cyclomatic": 11,
+    "max_lines": 82,
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.08,
+    "total_cyclomatic": 40
+   },
+   {
+    "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
+    "functions": 9,
+    "max_cyclomatic": 7,
+    "max_lines": 62,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.11,
+    "total_cyclomatic": 19
+   },
+   {
+    "file": "tests/experimental/SectionEvidenceConsumer.cpp",
+    "functions": 5,
+    "max_cyclomatic": 35,
+    "max_lines": 85,
+    "max_nesting": 4,
+    "mean_cyclomatic": 9.8,
+    "total_cyclomatic": 49
+   },
+   {
+    "file": "tests/experimental/SectionExact.h",
+    "functions": 1,
+    "max_cyclomatic": 6,
+    "max_lines": 11,
+    "max_nesting": 1,
+    "mean_cyclomatic": 6.0,
+    "total_cyclomatic": 6
+   },
+   {
+    "file": "tests/experimental/SectionFaceDomain.cpp",
+    "functions": 8,
+    "max_cyclomatic": 8,
+    "max_lines": 36,
+    "max_nesting": 4,
+    "mean_cyclomatic": 3.25,
+    "total_cyclomatic": 26
+   },
+   {
+    "file": "tests/experimental/SectionMetamorphicTest.cpp",
+    "functions": 7,
+    "max_cyclomatic": 7,
+    "max_lines": 71,
+    "max_nesting": 1,
+    "mean_cyclomatic": 3.57,
+    "total_cyclomatic": 25
+   },
+   {
+    "file": "tests/experimental/SectionPrismDomains.cpp",
+    "functions": 8,
+    "max_cyclomatic": 15,
+    "max_lines": 43,
+    "max_nesting": 7,
+    "mean_cyclomatic": 3.75,
+    "total_cyclomatic": 30
+   },
+   {
+    "file": "tests/experimental/SectionPrismDomainsTest.cpp",
+    "functions": 9,
+    "max_cyclomatic": 6,
+    "max_lines": 35,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 18
+   },
+   {
+    "file": "tests/experimental/SectionPrismVerifier.cpp",
+    "functions": 17,
+    "max_cyclomatic": 9,
+    "max_lines": 38,
+    "max_nesting": 4,
+    "mean_cyclomatic": 2.71,
+    "total_cyclomatic": 46
+   },
+   {
+    "file": "tests/experimental/SectionPrismVerifierTest.cpp",
+    "functions": 9,
+    "max_cyclomatic": 4,
+    "max_lines": 31,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 18
+   },
+   {
+    "file": "tests/experimental/SectionTiming.h",
+    "functions": 3,
+    "max_cyclomatic": 3,
+    "max_lines": 6,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.33,
+    "total_cyclomatic": 7
+   },
+   {
+    "file": "tests/experimental/SectionVerifier.cpp",
+    "functions": 10,
+    "max_cyclomatic": 22,
+    "max_lines": 69,
+    "max_nesting": 5,
+    "mean_cyclomatic": 4.7,
+    "total_cyclomatic": 47
+   },
+   {
+    "file": "tests/experimental/SectionVerifierTest.cpp",
+    "functions": 6,
+    "max_cyclomatic": 3,
+    "max_lines": 82,
+    "max_nesting": 2,
+    "mean_cyclomatic": 1.83,
+    "total_cyclomatic": 11
+   }
+  ],
+  "protected_paths": {
+   "atomic_refusal": [
+    {
+     "file": "src/SketchCurveOperations.cpp",
+     "hash": "54f4d5ac9fb6",
+     "line": 55
+    },
+    {
+     "file": "src/SketchCurveOperations.cpp",
+     "hash": "2150d989bbb4",
+     "line": 57
+    },
+    {
+     "file": "src/SketchCurveOperations.cpp",
+     "hash": "ad447bf20007",
+     "line": 681
+    },
+    {
+     "file": "src/SketchGeometry.cpp",
+     "hash": "3c2d2028fe81",
+     "line": 171
+    },
+    {
+     "file": "src/SketchGeometry.cpp",
+     "hash": "7126d386c365",
+     "line": 176
+    },
+    {
+     "file": "src/SketchOverdraw.cpp",
+     "hash": "62c6f63bbe7d",
+     "line": 104
+    },
+    {
+     "file": "src/SketchSpline.cpp",
+     "hash": "3e167f7010a0",
+     "line": 18
+    },
+    {
+     "file": "src/SketchSpline.cpp",
+     "hash": "348a3cd96e4b",
+     "line": 23
+    },
+    {
+     "file": "src/SketchSpline.cpp",
+     "hash": "b77511380b08",
+     "line": 28
+    },
+    {
+     "file": "src/SketchSpline.cpp",
+     "hash": "1855ecfa92a5",
+     "line": 32
+    },
+    {
+     "file": "src/SketchSpline.cpp",
+     "hash": "dbf0b9f0b15c",
+     "line": 48
+    }
+   ],
+   "certification_gate": [
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "3bc0a519d672",
+     "line": 2
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "1e460c8e08b0",
+     "line": 26
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "9c4b9477c8d2",
+     "line": 46
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "737a06c60b5e",
+     "line": 52
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "2a05bd0cc28b",
+     "line": 59
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "6f841663e429",
+     "line": 129
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "61abb57ebfd1",
+     "line": 156
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "c058683dac94",
+     "line": 186
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "54fbf58a36be",
+     "line": 210
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "13197395af46",
+     "line": 226
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "90f5b3b40db1",
+     "line": 283
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "04df92b1a0b6",
+     "line": 286
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "8c7f97f9c705",
+     "line": 306
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "7f20c0adca44",
+     "line": 320
+    },
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "6ce4564e22a4",
+     "line": 356
+    },
+    {
+     "file": "src/BRepCertification.h",
+     "hash": "1e460c8e08b0",
+     "line": 9
+    },
+    {
+     "file": "src/BRepInvariantExtrusion.cpp",
+     "hash": "3bc0a519d672",
+     "line": 3
+    },
+    {
+     "file": "src/BRepInvariantExtrusion.cpp",
+     "hash": "44129ec64afd",
+     "line": 21
+    },
+    {
+     "file": "src/BRepInvariantSupport.cpp",
+     "hash": "3bc0a519d672",
+     "line": 3
+    },
+    {
+     "file": "src/BRepInvariantSupport.cpp",
+     "hash": "7fad55a3f0b1",
+     "line": 122
+    },
+    {
+     "file": "src/BRepMeasurementPrivate.h",
+     "hash": "962f12c426bf",
+     "line": 4
+    },
+    {
+     "file": "src/BRepMeasurementPrivate.h",
+     "hash": "f15ccaa205a1",
+     "line": 13
+    },
+    {
+     "file": "src/BRepProvisional.h",
+     "hash": "4c11ac995747",
+     "line": 28
+    },
+    {
+     "file": "src/BRepProvisionalNegotiation.h",
+     "hash": "3bc0a519d672",
+     "line": 17
+    },
+    {
+     "file": "src/BRepProvisionalNegotiation.h",
+     "hash": "d31b201d8aab",
+     "line": 86
+    },
+    {
+     "file": "src/BRepProvisionalNegotiation.h",
+     "hash": "7fb1688093d2",
+     "line": 87
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "3bc0a519d672",
+     "line": 4
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "455dbdb86272",
+     "line": 64
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "cb9cbfc3c7a9",
+     "line": 67
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "9ab0853361f3",
+     "line": 69
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "d08409d58f35",
+     "line": 71
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "af3058f12f00",
+     "line": 72
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "f29c4af14ecb",
+     "line": 110
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "76bd10315ce5",
+     "line": 118
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "5e9b92a41301",
+     "line": 119
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "c4516b77d984",
+     "line": 127
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "aea252130246",
+     "line": 147
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "e69f2879f245",
+     "line": 152
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "985c7cff75bc",
+     "line": 226
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "2fb095d3064c",
+     "line": 235
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "778862a04573",
+     "line": 239
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "00969176ff43",
+     "line": 320
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "38282e180379",
+     "line": 321
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "44dd94020e5a",
+     "line": 513
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "96e84280e1e7",
+     "line": 514
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "d263a229c8fe",
+     "line": 516
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "38e37e4fc368",
+     "line": 517
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "744b682f4d88",
+     "line": 518
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "50dccb340890",
+     "line": 527
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "11fcd1281fb7",
+     "line": 606
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "f57f9b3e8eb4",
+     "line": 646
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "1e8a6f130765",
+     "line": 647
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "5e068413593d",
+     "line": 673
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "89234e9cc29b",
+     "line": 674
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "968d452df995",
+     "line": 719
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "c60db88b708b",
+     "line": 1024
+    },
+    {
+     "file": "src/BRepReconstruction.h",
+     "hash": "45daae0d210d",
+     "line": 74
+    },
+    {
+     "file": "src/BRepSweepClearance.h",
+     "hash": "3bc0a519d672",
+     "line": 9
+    },
+    {
+     "file": "src/BRepSweepClearance.h",
+     "hash": "ac1de53f3c58",
+     "line": 157
+    },
+    {
+     "file": "src/BooleanGeometry.h",
+     "hash": "3bc0a519d672",
+     "line": 4
+    },
+    {
+     "file": "src/BooleanGeometry.h",
+     "hash": "437132a4718e",
+     "line": 31
+    },
+    {
+     "file": "src/BooleanGeometry.h",
+     "hash": "998e5f90f5f9",
+     "line": 32
+    },
+    {
+     "file": "src/CadViewport.cpp",
+     "hash": "7e12e7a8b97e",
+     "line": 1640
+    },
+    {
+     "file": "src/CylindricalMoveGeometry.cpp",
+     "hash": "3bc0a519d672",
+     "line": 1
+    },
+    {
+     "file": "src/CylindricalMoveGeometry.cpp",
+     "hash": "ad926e4eecb5",
+     "line": 61
+    },
+    {
+     "file": "src/CylindricalMoveGeometry.cpp",
+     "hash": "92fac9cb64b6",
+     "line": 63
+    },
+    {
+     "file": "src/CylindricalMoveGeometry.cpp",
+     "hash": "d85c0a4f89d4",
+     "line": 202
+    },
+    {
+     "file": "src/DeleteFaceGeometry.cpp",
+     "hash": "3bc0a519d672",
+     "line": 2
+    },
+    {
+     "file": "src/DeleteFaceGeometry.cpp",
+     "hash": "e4e168ebadd2",
+     "line": 55
+    },
+    {
+     "file": "src/DeleteFaceGeometry.cpp",
+     "hash": "036835f07ab3",
+     "line": 183
+    },
+    {
+     "file": "src/DeleteFaceGeometry.cpp",
+     "hash": "69a2f17ba3a7",
+     "line": 218
+    },
+    {
+     "file": "src/DeleteFaceGeometry.cpp",
+     "hash": "8b85f72bd8fb",
+     "line": 220
+    },
+    {
+     "file": "src/EdgeBlendFeatures.cpp",
+     "hash": "3bc0a519d672",
+     "line": 7
+    },
+    {
+     "file": "src/EdgeBlendFeatures.cpp",
+     "hash": "3c2f3ce64275",
+     "line": 47
+    },
+    {
+     "file": "src/FilletGeometry.cpp",
+     "hash": "3bc0a519d672",
+     "line": 2
+    },
+    {
+     "file": "src/FilletGeometry.cpp",
+     "hash": "29a75fb55845",
+     "line": 13
+    },
+    {
+     "file": "src/MoveFaceGeometry.cpp",
+     "hash": "3bc0a519d672",
+     "line": 3
+    },
+    {
+     "file": "src/MoveFaceGeometry.cpp",
+     "hash": "07706149ad9b",
+     "line": 184
+    },
+    {
+     "file": "src/MoveFaceGeometry.cpp",
+     "hash": "148222f691f2",
+     "line": 224
+    },
+    {
+     "file": "src/MoveFaceGeometry.cpp",
+     "hash": "e7f49ea68f45",
+     "line": 225
+    },
+    {
+     "file": "src/PartPresentation.h",
+     "hash": "88a3e7969565",
+     "line": 115
+    },
+    {
+     "file": "src/ProvisionalBoxPreview.h",
+     "hash": "3bc0a519d672",
+     "line": 9
+    },
+    {
+     "file": "src/ProvisionalBoxPreview.h",
+     "hash": "e932a0e2db58",
+     "line": 83
+    },
+    {
+     "file": "src/ProvisionalBoxPreview.h",
+     "hash": "462f638b1179",
+     "line": 89
+    },
+    {
+     "file": "src/ProvisionalPlanarClearance.h",
+     "hash": "ef6d19bf8032",
+     "line": 37
+    },
+    {
+     "file": "src/SketchProjection.cpp",
+     "hash": "8f07479e9d4e",
+     "line": 146
+    },
+    {
+     "file": "src/SketchProjection.cpp",
+     "hash": "2a2e3a6926ca",
+     "line": 241
+    },
+    {
+     "file": "src/SketchProjection.cpp",
+     "hash": "8005c3d535d3",
+     "line": 321
+    }
+   ],
+   "geometric_tolerance": [
+    {
+     "file": "src/BRepCertification.h",
+     "hash": "f1466ba12560",
+     "line": 45
+    },
+    {
+     "file": "src/BRepInvariantSupport.cpp",
+     "hash": "5eda11b65508",
+     "line": 123
+    },
+    {
+     "file": "src/BRepMeasurement.cpp",
+     "hash": "e7f2fc53a913",
+     "line": 103
+    },
+    {
+     "file": "src/BRepMeasurement.cpp",
+     "hash": "18777ae9231b",
+     "line": 182
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "52abe2218423",
+     "line": 153
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "ca80f5d84f0f",
+     "line": 451
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "95f69f4dd59d",
+     "line": 765
+    },
+    {
+     "file": "src/BRepReconstruction.h",
+     "hash": "0d872d8b93a5",
+     "line": 150
+    },
+    {
+     "file": "src/BRepSweepClearance.h",
+     "hash": "f2b9f564e936",
+     "line": 30
+    },
+    {
+     "file": "src/BRepSweepClearance.h",
+     "hash": "720da2113a94",
+     "line": 32
+    },
+    {
+     "file": "src/BRepSweepClearance.h",
+     "hash": "d869da0ea6de",
+     "line": 154
+    },
+    {
+     "file": "src/CylindricalMoveGeometry.cpp",
+     "hash": "1c8adae518f1",
+     "line": 109
+    },
+    {
+     "file": "src/EdgeBlendFeatures.cpp",
+     "hash": "c5d84d30c394",
+     "line": 153
+    },
+    {
+     "file": "src/FilletGeometry.cpp",
+     "hash": "b6030419c11d",
+     "line": 28
+    },
+    {
+     "file": "src/PartPresentation.h",
+     "hash": "2103fd88c7c9",
+     "line": 87
+    },
+    {
+     "file": "src/ProvisionalBoxPreview.h",
+     "hash": "9b95196745ea",
+     "line": 35
+    },
+    {
+     "file": "src/ProvisionalBoxPreview.h",
+     "hash": "76e4822d9782",
+     "line": 104
+    },
+    {
+     "file": "src/SketchSpline.cpp",
+     "hash": "7d5c8932809d",
+     "line": 42
+    }
+   ],
+   "kernel_safety": [
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "9411888fcc59",
+     "line": 257
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "4116eafda097",
+     "line": 788
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "4116eafda097",
+     "line": 824
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "bfe742edaee8",
+     "line": 1089
+    },
+    {
+     "file": "src/BooleanGeometry.h",
+     "hash": "c09fa692910a",
+     "line": 95
+    },
+    {
+     "file": "src/DebugModel.cpp",
+     "hash": "1638facf2dda",
+     "line": 20
+    },
+    {
+     "file": "src/DebugModel.cpp",
+     "hash": "ba7137bcc0a6",
+     "line": 110
+    },
+    {
+     "file": "src/MoveFace.cpp",
+     "hash": "1638facf2dda",
+     "line": 27
+    },
+    {
+     "file": "src/MoveFace.cpp",
+     "hash": "d053d240d87f",
+     "line": 368
+    }
+   ],
+   "validity_requirement": [
+    {
+     "file": "src/BRepCertification.cpp",
+     "hash": "f00f0faaa550",
+     "line": 48
+    },
+    {
+     "file": "src/BRepMeasurement.cpp",
+     "hash": "fab4676bf32b",
+     "line": 93
+    },
+    {
+     "file": "src/BRepMeasurement.cpp",
+     "hash": "869b9a5ef217",
+     "line": 122
+    },
+    {
+     "file": "src/BooleanGeometry.h",
+     "hash": "531fc2c268de",
+     "line": 50
+    },
+    {
+     "file": "src/CadViewport.cpp",
+     "hash": "917251b300e1",
+     "line": 2862
+    },
+    {
+     "file": "src/CadViewport.cpp",
+     "hash": "1fd265e9ca34",
+     "line": 2899
+    },
+    {
+     "file": "src/CadViewport.cpp",
+     "hash": "01fb85a0abe9",
+     "line": 3009
+    },
+    {
+     "file": "src/CadViewport.cpp",
+     "hash": "03ce9207a9b4",
+     "line": 3370
+    },
+    {
+     "file": "src/CadViewport.cpp",
+     "hash": "fa3369900223",
+     "line": 3374
+    },
+    {
+     "file": "src/ConstructionGeometry.cpp",
+     "hash": "ea31235e7b57",
+     "line": 183
+    },
+    {
+     "file": "src/ConstructionGeometry.cpp",
+     "hash": "9f4b9016cdc7",
+     "line": 217
+    },
+    {
+     "file": "src/ConstructionGeometry.cpp",
+     "hash": "575d6152f49c",
+     "line": 219
+    },
+    {
+     "file": "src/DebugModel.cpp",
+     "hash": "04f91c4a4481",
+     "line": 67
+    },
+    {
+     "file": "src/FilletGeometry.cpp",
+     "hash": "c47d7e68e0d3",
+     "line": 47
+    },
+    {
+     "file": "src/MoveFaceGeometry.cpp",
+     "hash": "7d6c06c6741e",
+     "line": 89
+    },
+    {
+     "file": "src/MoveFaceGeometry.cpp",
+     "hash": "3f3b28f32575",
+     "line": 169
+    },
+    {
+     "file": "src/MoveFaceGeometry.cpp",
+     "hash": "1db920979fc1",
+     "line": 191
+    },
+    {
+     "file": "src/NativeDocument.cpp",
+     "hash": "bd6d3b9f8c9f",
+     "line": 426
+    },
+    {
+     "file": "src/SelectionContext.cpp",
+     "hash": "8dcbdc4fd232",
+     "line": 55
+    },
+    {
+     "file": "src/SelectionContext.cpp",
+     "hash": "09655277f975",
+     "line": 126
+    },
+    {
+     "file": "src/SketchProfileBuilder.cpp",
+     "hash": "4870d956935f",
+     "line": 99
+    },
+    {
+     "file": "src/SketchProfileBuilder.cpp",
+     "hash": "99bf494083bf",
+     "line": 213
+    },
+    {
+     "file": "src/SketchProfileExtrusion.cpp",
+     "hash": "f26b562b41c5",
+     "line": 25
+    },
+    {
+     "file": "src/SketchProfileRevolution.cpp",
+     "hash": "5abe0a939072",
+     "line": 39
+    },
+    {
+     "file": "src/SketchProjection.cpp",
+     "hash": "3aa2cb9d7ba8",
+     "line": 178
+    },
+    {
+     "file": "src/SketchProjection.cpp",
+     "hash": "4292dcc88dad",
+     "line": 188
+    },
+    {
+     "file": "src/SketchProjection.cpp",
+     "hash": "4a13c309a9ff",
+     "line": 202
+    },
+    {
+     "file": "src/SketchProjection.cpp",
+     "hash": "5bf6e3e8b3fa",
+     "line": 436
+    },
+    {
+     "file": "src/SketchProjection.cpp",
+     "hash": "b2b6601905a2",
+     "line": 668
+    }
+   ]
+  },
+  "upward_edges": [
+   {
+    "from": "src/BooleanGeometry.h",
+    "from_layer": "L1",
+    "to": "src/BRepCertification.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/BooleanGeometry.h",
+    "from_layer": "L1",
+    "to": "src/BRepMeasurement.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/BooleanGeometry.h",
+    "from_layer": "L1",
+    "to": "src/BRepMeasurementPrivate.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/BooleanGeometry.h",
+    "from_layer": "L1",
+    "to": "src/BRepReconstruction.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/BooleanGeometry.h",
+    "from_layer": "L1",
+    "to": "src/BRepTiming.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/BooleanOperations.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/ChamferGeometry.cpp",
+    "from_layer": "L1",
+    "to": "src/EdgeBlendValidation.h",
+    "to_layer": "L4"
+   },
+   {
+    "from": "src/ConstructionTools.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/ConstructionTools.cpp",
+    "from_layer": "L4",
+    "to": "src/ConstructionPanel.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/CylindricalMoveGeometry.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepCertification.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/CylindricalMoveGeometry.h",
+    "from_layer": "L1",
+    "to": "src/BRepReconstruction.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/DebugExport.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/DeleteFace.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/DeleteFaceGeometry.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepCertification.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/DeleteFaceGeometry.h",
+    "from_layer": "L1",
+    "to": "src/BRepReconstruction.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/EdgeBlendFeatures.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepCertification.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/EdgeBlendFeatures.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepReconstruction.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/EdgeBlendFeatures.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepTiming.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/EdgeBlendFeatures.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepTopology.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/EdgeBlendOperations.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/FaceOperations.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/FaceTransformGeometry.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepReconstruction.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/FilletGeometry.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepCertification.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/FilletGeometry.cpp",
+    "from_layer": "L1",
+    "to": "src/EdgeBlendValidation.h",
+    "to_layer": "L4"
+   },
+   {
+    "from": "src/ModelingErrors.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/MoveFace.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/MoveFaceGeometry.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepCertification.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/MoveFaceGeometry.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepReconstruction.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/MoveFaceGeometry.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepTiming.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/PlanarFaceDeletion.h",
+    "from_layer": "L1",
+    "to": "src/BRepReconstruction.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/ProvisionalBoxPreview.h",
+    "from_layer": "L1",
+    "to": "src/BRepCertification.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/ProvisionalBoxPreview.h",
+    "from_layer": "L1",
+    "to": "src/BRepProvisional.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/ProvisionalBoxPreview.h",
+    "from_layer": "L1",
+    "to": "src/BRepProvisionalNegotiation.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/ProvisionalBoxPreview.h",
+    "from_layer": "L1",
+    "to": "src/BRepReconstruction.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/ProvisionalBoxPreview.h",
+    "from_layer": "L1",
+    "to": "src/BRepTiming.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/ProvisionalPlanarClearance.h",
+    "from_layer": "L1",
+    "to": "src/BRepProvisionalNegotiation.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/ProvisionalPlanarClearance.h",
+    "from_layer": "L1",
+    "to": "src/BRepSweepClearance.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/ReferencePicking.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SelectionContext.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchConstructionTools.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchCurveEditor.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchDrawing.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchEllipseDrawing.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchExtendTools.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchOverdrawTools.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchProfileBuilder.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepMeasurement.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/SketchProfileExtrusion.cpp",
+    "from_layer": "L1",
+    "to": "src/BRepMeasurement.h",
+    "to_layer": "L2"
+   },
+   {
+    "from": "src/SketchProfileExtrusionTools.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchProfileRevolutionTools.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchProjectionTools.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchTools.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   },
+   {
+    "from": "src/SketchTrimTools.cpp",
+    "from_layer": "L4",
+    "to": "src/CadViewport.h",
+    "to_layer": "L5"
+   }
+  ]
+ },
+ "duplicates": {
+  "cross_file_spans": 8,
+  "cross_file_windows": 8,
+  "duplicated_lines": 192,
+  "files": 216,
+  "files_involved": 2,
+  "shared_line_pairs": 8,
+  "sweep": {
+   "window_12": {
+    "files_involved": 2,
+    "shared_line_pairs": 8,
+    "shared_windows": 8
+   },
+   "window_16": {
+    "files_involved": 2,
+    "shared_line_pairs": 4,
+    "shared_windows": 4
+   },
+   "window_24": {
+    "files_involved": 0,
+    "shared_line_pairs": 0,
+    "shared_windows": 0
+   },
+   "window_6": {
+    "files_involved": 20,
+    "shared_line_pairs": 70,
+    "shared_windows": 47
+   }
+  },
+  "window": 12
+ },
+ "header_footprint": {
+  "estimated_tokens_total": 47597,
+  "headers": 50,
+  "heuristic": "estimated_tokens = ceil(chars / 4)",
+  "largest_estimated_tokens": 11653,
+  "largest_header": "src/CadViewport.h"
+ },
+ "measurement_failures": [],
+ "metrics": {
+  "classes": {
+   "production": 161,
+   "total": 267
+  },
+  "classes_size": {
+   "max_methods_production": 375,
+   "max_physical_lines_production": 888
+  },
+  "complexity": {
+   "ccn_gt_15_production": 85,
+   "ccn_gt_15_test": 18,
+   "max_production": 72,
+   "mean_production": 5.86
+  },
+  "files": {
+   "corpus_source": "git ls-files",
+   "lines": {
+    "by_class": {
+     "production": {
+      "code": 22993,
+      "files": 110,
+      "physical": 24898
+     },
+     "test": {
+      "code": 26636,
+      "files": 106,
+      "physical": 28517
+     }
+    },
+    "totals": {
+     "code": 49629,
+     "physical": 53415
+    }
+   },
+   "production": 110,
+   "test": 106,
+   "tooling": 1
+  },
+  "functions": {
+   "production": 960,
+   "test": 1198,
+   "total": 2158
+  },
+  "length": {
+   "gt_80_production": 47,
+   "gt_80_test": 88,
+   "max_production": 542
+  },
+  "nesting": {
+   "gt_6_production": 16,
+   "max_production": 9,
+   "mean_production": 1.37
+  },
+  "parameters": {
+   "gt_5_production": 28,
+   "max_production": 10
+  }
+ },
+ "tool_versions": {
+  "clang++": "clang version 23.1.6 (Fedora 23.1.6-1.fc45)",
+  "clang-format": "clang-format version 23.1.6 (Fedora 23.1.6-1.fc45)",
+  "clang-tidy": "LLVM version 23.1.6",
+  "cmake": "cmake version 4.3.0",
+  "g++": "g++ (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)",
+  "libclang-python": "cursor-kinds=290",
+  "python": "Python 3.15.2",
+  "python-executable": "/usr/bin/python3"
+ }
+}
