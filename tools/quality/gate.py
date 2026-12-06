@@ -26,7 +26,7 @@ import os
 
 
 def check_list(report_rows: list, baseline_path: str, class_key: str = "class",
-               current_versions: dict | None = None) -> int:
+               current_versions: dict | None = None, failures: list | None = None) -> int:
     """Compare a normalised finding list against its baseline file.
 
     Used by the compiler-warning and clang-tidy checks: the identity of a
@@ -36,6 +36,13 @@ def check_list(report_rows: list, baseline_path: str, class_key: str = "class",
     measurement was taken with a different toolchain than the baseline, new
     findings are reported as version-sensitive instead of mandatory: a different
     compiler or analyzer emits a different diagnostic set for unchanged code.
+
+    ``failures`` is the list of files the analyzer could not process. A failure
+    that is not in the baseline exits 2: an analyzer that could not read a file
+    produces no findings for it, and an empty report must never look clean. A
+    failure already recorded in the baseline stays visible in the output but does
+    not block, so a known unanalysable file cannot be used to hide new debt
+    silently: it is counted on every run.
     """
     baseline = _load(baseline_path)
     old = {row["identity"]: row for row in baseline.get("warnings", baseline.get("findings", []))}
@@ -43,7 +50,8 @@ def check_list(report_rows: list, baseline_path: str, class_key: str = "class",
     mandatory: list[dict] = []
     informational: list[dict] = []
     for row in report_rows:
-        if row["identity"] in old:
+        known = old.get(row["identity"])
+        if known is not None and not _new_messages(row, known):
             continue
         if row.get(class_key) in ("correctness", "M") and not mismatch:
             mandatory.append(row)
@@ -60,6 +68,17 @@ def check_list(report_rows: list, baseline_path: str, class_key: str = "class",
             print(f"  {entry}")
     print(f"quality gate: {len(mandatory)} mandatory, {len(informational)} "
           f"new findings against {os.path.basename(baseline_path)}")
+    known_failures = set(baseline.get("failures", []))
+    carried = sorted(row for row in (failures or ()) if row in known_failures)
+    new_failures = sorted(row for row in (failures or ()) if row not in known_failures)
+    if carried:
+        print(f"  pre-existing analysis failures: {len(carried)}")
+        for row in carried[:10]:
+            print(f"    {row}")
+    if new_failures:
+        print(f"  ANALYSIS FAILURES not recorded in the baseline: {len(new_failures)}")
+        for row in new_failures[:10]:
+            print(f"    {row}")
     # A compact baseline keeps only a sample message (see tidy.py), so the
     # detail printed here can be empty for informational rows: the full text is
     # always available in the fresh report the gate was given.
@@ -74,7 +93,30 @@ def check_list(report_rows: list, baseline_path: str, class_key: str = "class",
         print(f"  informational {finding.get('flag', finding.get('check'))}: "
               f"{finding['file']}:{','.join(map(str, finding['lines'][:3]))} "
               f"{detail(finding)}")
-    return 1 if mandatory else 0
+    return 2 if new_failures else (1 if mandatory else 0)
+
+
+def _new_messages(row: dict, known: dict) -> bool:
+    """True when a row whose identity is already known carries a new message.
+
+    The clang-tidy identity is (file, check): one signature covers every message
+    that check produced in that file. A run scoped to the changed files sees a
+    subset of the messages a full-corpus run saw, so the two sets are compared
+    as sets rather than as a digest of the whole set: a subset of known messages
+    is historical, only a message the baseline has never recorded is new. Rows
+    without a digest list (compiler warnings, whose identity already includes
+    the message) are never treated as new on this account.
+    """
+    fresh = set(row.get("message_digests") or ())
+    if not fresh:
+        return False
+    carried = known.get("message_digests")
+    if carried is None:
+        # A baseline written before digest lists existed: the messages cannot be
+        # compared, so the signature is treated as historical rather than inventing
+        # a finding for every row.
+        return False
+    return bool(fresh - set(carried))
 
 
 def _load(path: str) -> dict:

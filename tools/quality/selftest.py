@@ -250,6 +250,108 @@ def t_tidy_detected() -> tuple:
                 f"gate={status} checks={payload['summary']['checks_configured']}")
 
 
+def t_analysis_failure_not_clean() -> tuple:
+    # A file the analyzer could not process yields no findings for that file.
+    # If that failure is not already recorded in the baseline, the run must not
+    # look clean: an empty report from a broken analyzer is a measurement failure
+    # (exit 2), not a pass.
+    root = temp_repo({"src/A.cpp": "int main() { return 0; }\n",
+                      "src/Missing.cpp": "int main() { return 0; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp",)))
+    payload = warnings.measure(corpus_obj, db, workers=1)
+    baseline = write_json(os.path.join(root, "warnings.json"),
+                          {"warnings": [], "failures": []})
+    status = gate.check_list(payload["warnings"], baseline,
+                             failures=payload["failures"])
+    ok = bool(payload["failures"]) and status == 2
+    return ok, f"failures={len(payload['failures'])} gate={status}"
+
+
+def t_known_failure_stays_visible() -> tuple:
+    # The same failure, already recorded in the baseline, is counted on every
+    # run but does not block: this is what keeps the one corpus file that has
+    # no compile-database entry from failing every merge, while keeping it
+    # visible instead of silently dropped.
+    root = temp_repo({"src/A.cpp": "int main() { return 0; }\n",
+                      "src/Missing.cpp": "int main() { return 0; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/A.cpp",)))
+    payload = warnings.measure(corpus_obj, db, workers=1)
+    if not payload["failures"]:
+        return False, "fixture produced no analysis failure to carry"
+    baseline = write_json(os.path.join(root, "warnings.json"),
+                          {"warnings": [], "failures": payload["failures"]})
+    status = gate.check_list(payload["warnings"], baseline,
+                             failures=payload["failures"])
+    return status == 0, f"carried={len(payload['failures'])} gate={status}"
+
+
+def t_historical_finding_in_touched_file() -> tuple:
+    # The changed-file gates analyse whole files, not changed lines. A PR that
+    # touches a file carrying historical findings must not be blocked by them:
+    # the finding identity is in the baseline, so it is not new debt.
+    root = temp_repo({"src/Touch.cpp": "int main() { int value; if (value) { return 1; } return 0; }\n"})
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/Touch.cpp",)))
+    payload = warnings.measure(corpus_obj, db, workers=1)
+    if not payload["warnings"]:
+        return False, "fixture produced no warning to carry"
+    baseline = write_json(os.path.join(root, "warnings.json"),
+                          {"warnings": payload["warnings"],
+                           "failures": payload["failures"]})
+    status = gate.check_list(payload["warnings"], baseline,
+                             failures=payload["failures"])
+    return status == 0, (f"warnings={payload['summary']['open_designer_warnings']} "
+                         f"gate={status}")
+
+
+def t_scoped_signature_subset_is_historical() -> tuple:
+    # The clang-tidy identity is (file, check) and the messages at that pair
+    # are compared as a set. A run scoped to fewer translation units sees a
+    # subset of the messages a full-corpus run saw - measured on the real
+    # corpus: src/CadViewport.h has 12 recorded occurrences, a run over two
+    # translation units sees 10. The narrowed run must not report the
+    # historical signature as new debt.
+    root = temp_repo({
+        ".clang-tidy": ("---\nChecks: >-\n  -*,\n  readability-inconsistent-declaration-parameter-name,\n"
+                        "# tier: M  readability-*\n"),
+        "src/Shared.h": "int adjust(int width);\nint adjust(int height);\n",
+        "src/One.cpp": '#include "Shared.h"\nint main() { return adjust(1); }\n',
+        "src/Two.cpp": '#include "Shared.h"\nint main() { return adjust(2); }\n',
+    })
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(compile_db(root, ("src/One.cpp", "src/Two.cpp")))
+    full = tidy.measure(corpus_obj, db, jobs=1)
+    if not full["findings"]:
+        return False, "fixture produced no clang-tidy finding"
+    baseline = write_json(os.path.join(root, "tidy.json"),
+                          {"findings": full["findings"], "failures": full["failures"]})
+    scoped_db = corpus.read_compile_db(compile_db(root, ("src/One.cpp",)))
+    scoped = tidy.measure(corpus_obj, scoped_db, only=("src/One.cpp",), jobs=1)
+    status = gate.check_list(scoped["findings"], baseline, class_key="tier",
+                             failures=scoped["failures"])
+    ok = status == 0
+    return ok, (f"full={full['summary']['findings']} scoped={scoped['summary']['findings']} "
+                f"gate={status}")
+
+
+def t_new_message_at_known_signature() -> tuple:
+    # Same (file, check) identity, one message the baseline has never recorded:
+    # that is new debt even though the signature itself is historical.
+    row = {"identity": "src/Shared.h:readability-x", "file": "src/Shared.h",
+           "check": "readability-x", "tier": "M", "count": 2, "lines": [3],
+           "message_digests": ["aaaa1111aaaa", "bbbb2222bbbb"]}
+    root = tempfile.mkdtemp(prefix="od-quality-selftest-")
+    baseline = write_json(os.path.join(root, "tidy.json"),
+                          {"findings": [dict(row, message_digests=["aaaa1111aaaa"])],
+                           "failures": []})
+    subset = gate.check_list([dict(row, message_digests=["aaaa1111aaaa"])], baseline,
+                             class_key="tier")
+    extended = gate.check_list([row], baseline, class_key="tier")
+    return subset == 0 and extended == 1, f"subset={subset} extended={extended}"
+
+
 def t_missing_tools_actionable() -> tuple:
     root = temp_repo({"src/A.cpp": "int main() { return 0; }\n"})
     corpus_obj = corpus.build_corpus(root)
@@ -661,6 +763,11 @@ TESTS = (
     ("new correctness warning detected", t_warning_detected),
     ("toolchain mismatch downgrades cross-version findings", t_version_guard),
     ("new clang-tidy finding detected", t_tidy_detected),
+    ("analysis failure is not a clean report", t_analysis_failure_not_clean),
+    ("baseline-known analysis failure stays visible", t_known_failure_stays_visible),
+    ("historical finding in a touched file does not block", t_historical_finding_in_touched_file),
+    ("scoped clang-tidy run is a subset of the baseline", t_scoped_signature_subset_is_historical),
+    ("new message at a known clang-tidy signature is new debt", t_new_message_at_known_signature),
     ("missing tools produce actionable errors", t_missing_tools_actionable),
     ("repeated measurement is identical", t_deterministic),
     ("documentation-only change is clean", t_documentation_only_change),

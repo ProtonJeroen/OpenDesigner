@@ -67,7 +67,11 @@ Repeated runs must produce byte-equivalent output apart from `generated_utc`.
   `(file, check)` for clang-tidy, `(file, warning class)` for the compiler,
   with the message set carried as a 16-hex-digit digest. Editing an unrelated
   line therefore cannot create a new finding, but a changed message at the
-  same pair changes the digest and is reported.
+  same pair changes the digest and is reported. The comparison is a **set**
+  comparison (`message_digests`): a run over a narrowed corpus sees only part of
+  the messages a full corpus records, so a subset of the baseline's digests is
+  historical, not new. Folding the digest into the identity key would make every
+  header finding reappear as new in a scoped run - that was B1-F018.
 - Line numbers are kept only as up to three sample locations for human
   navigation; they are **not** part of any identity.
 - Sanitizer stacks are normalised before comparison: build ids, `+0x…`
@@ -78,6 +82,23 @@ Repeated runs must produce byte-equivalent output apart from `generated_utc`.
   (`category | error type | application frame | first three symbol names`) and
   a coarser **cluster** (`category | error type | application frame`). Symbol
   names, not whole frames, because the module name differs per binary.
+
+## Gate exit codes
+
+`quality.py warnings|tidy --gate` compares a fresh run against the committed baseline:
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | No new mandatory finding and no unbaselined analysis failure. |
+| 1 | At least one new mandatory finding: a new correctness-class compiler warning, or a new tier-M clang-tidy finding. Informational findings are printed but never change the exit code. |
+| 2 | The run cannot be trusted: no file was analysed, or a file the analyzer could not process is not recorded in the baseline. |
+
+An empty report is never a clean report (B1-F019). A failure already recorded in the
+baseline prints as `pre-existing analysis failures: <n>` and does not block, so known
+unanalysable files stay visible without becoming a permanent gate failure. When the
+analyzer versions differ from the baseline's, new correctness-class findings are reported
+as version-sensitive rather than mandatory: a different toolchain emits a different
+diagnostic set for unchanged code.
 
 ## Tool versions recorded in the baseline
 

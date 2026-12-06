@@ -12,10 +12,14 @@ guess.
   Tier I  informational: readability, complexity, copying and performance checks.
   Tier D  disabled, with the justification recorded in .clang-tidy.
 
-Findings are grouped into one signature per (file, check): the line number is
-excluded, so a source shift does not create a new finding, and the set of distinct
-messages at that pair is carried as a digest, so a genuinely new message there
-still shows up as a new finding. The historical signatures stay in
+Findings are grouped into one signature per (file, check): the identity excludes
+the line number, so a source shift does not create a new finding. The distinct
+messages at that pair are stored as a digest list rather than folded into the
+identity, because a narrowed corpus sees only a subset of the messages a full
+corpus run sees: hashing the whole set would report a historical signature as
+new whenever the analysis is scoped to changed files. The gate compares the
+digest lists as sets, so a message the baseline has never recorded is still
+reported as a new finding. The historical signatures stay in
 docs/quality-baseline/tidy.json; only findings not present there are reported.
 Fixes are never applied automatically.
 """
@@ -173,10 +177,10 @@ def measure(corpus_obj, db: dict, only: tuple = (), jobs: int = 4) -> dict:
             tier = tier_of(check, tiers)
             message = " ".join(match["message"].split())
             # A baseline row is one (file, check) signature, not one message:
-            # the message set is carried as a digest so the committed baseline
-            # stays compact (docs/quality-baseline/README.md), while a new or
-            # changed message at that pair changes the digest and is therefore
-            # still reported as a new finding. Only tier M rows keep a sample
+            # the message set is carried as a list of short digests so the
+            # committed baseline stays compact (docs/quality-baseline/README.md)
+            # while the gate can still tell a new message at that pair from a
+            # message it has already recorded. Only tier M rows keep a sample
             # message, because those are the ones that can block a merge.
             key = (relative_path, check)
             row = findings.get(key)
@@ -194,11 +198,10 @@ def measure(corpus_obj, db: dict, only: tuple = (), jobs: int = 4) -> dict:
 
     rows = []
     for (relative_path, check), row in findings.items():
-        digest = hashlib.sha1(
-            "\n".join(sorted(row["messages"])).encode("utf-8")).hexdigest()[:16]
-        rows.append({"identity": f"{relative_path}:{check}:{digest}",
+        rows.append({"identity": f"{relative_path}:{check}",
                      "file": row["file"], "check": row["check"], "tier": row["tier"],
                      "count": row["count"], "lines": row["lines"],
+                     "message_digests": sorted(row["messages"]),
                      "sample_message": row["sample_message"]})
     rows.sort(key=lambda row: (row["file"], row["check"], row["identity"]))
     by_tier = defaultdict(int)

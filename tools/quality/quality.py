@@ -187,7 +187,8 @@ def main(argv: list) -> int:
         if args.gate:
             return gate.check_list(payload["warnings"],
                                    os.path.join(root, BASELINE_DIR, "warnings.json"),
-                                   current_versions=corpus.tool_versions())
+                                   current_versions=corpus.tool_versions(),
+                                   failures=payload["failures"])
         return 0
 
     if args.command == "tidy":
@@ -199,13 +200,17 @@ def main(argv: list) -> int:
             f"{key}={value}" for key, value in sorted(payload["summary"].items())
             if key != "by_tier"))
         print(f"  by_tier: {payload['summary']['by_tier']}")
+        if payload["summary"]["files_analysed"] == 0:
+            print("tidy: no files analysed", file=sys.stderr)
+            return 2
         if args.out:
             write_json(args.out, payload)
         if args.gate:
             return gate.check_list(payload["findings"],
                                    os.path.join(root, BASELINE_DIR, "tidy.json"),
                                    class_key="tier",
-                                   current_versions=corpus.tool_versions())
+                                   current_versions=corpus.tool_versions(),
+                                   failures=payload["failures"])
         return 0
 
     if args.command == "format":
