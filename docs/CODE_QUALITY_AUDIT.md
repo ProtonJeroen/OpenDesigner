@@ -1008,3 +1008,37 @@ the engine probes and then retries one bounded pool before falling back to seria
 measurement. The lesson recorded for the quality programme: a self-test that encodes a
 platform default is a portability trap, and CI is the only place that class of trap is
 caught.
+
+**B1-F017 - the CI changed-file gates analysed nothing and exited 0 (resolved).**
+The quality run `47634726958` that reported SUCCESS is where this was found: all
+three changed-file steps printed `merge base: b9790da…` followed by
+`fatal: bad object b9790da94b6cfab0af6256fa7fc64005226bb43a`, then
+`no source or test files changed: … not applicable`, and exited 0. `actions/checkout@v4`
+defaults to `fetch-depth: 1`, so the develop merge base is not in the clone and the
+diff fails; the empty list was then indistinguishable from a documentation-only change.
+The mandatory warning, clang-tidy and formatting gates therefore verified nothing on
+the run that was being used as evidence, and the `quality-reports` artifact contained
+one file for the same reason. This is the exact anti-pattern the package was asked to
+prevent: a failed analyzer producing a successful empty report. Fixed in three parts:
+the checkout step now uses `fetch-depth: 0`; a single `Resolve the changed-file list`
+step checks the base object with `git cat-file -e`, computes `git merge-base HEAD
+<base_sha>` instead of trusting the API tip (which moves while a PR is open), writes
+`/tmp/quality-changed-files.txt` and fails with an actionable message if the base is
+absent; the three gates read that file and exit 1 when it is missing, while an empty
+list remains a legitimate `not applicable`. The artifact step now uses
+`if-no-files-found: error`. Two self-test legs encode the shapes: `CI workflow
+structure is valid` inspects the real `.github/workflows` directory and
+`workflow guard fires on the shapes it catches` proves the guard fires on a synthetic
+workflow with a root-level `timeout-minutes` and a merge-base diff without
+`fetch-depth: 0`. The guard is text-level, not a schema validator: PyYAML is not a
+dependency of this toolchain and it accepted the invalid root-level key of B1-F015
+without complaint. Recording note: the first version of the guard used
+`Path(__file__).resolve().parents[1]`, which pointed at `tools/` and reported
+`workflows=0 problems=none` - a leg inspecting nothing, passing. The leg now fails
+explicitly when the workflow directory is empty, because that is the same defect one
+level down. A second recording note: the guard's first fetch-depth test was a substring
+search, and the resolve step's own error message contains the text `fetch-depth: 0`, so
+the guard passed with the key absent. It now matches a YAML key line
+(`line.strip().startswith("fetch-depth: 0")`), and both shapes were verified to fire by
+deleting the key and prepending a root-level `timeout-minutes` to the real file, running
+the leg, and restoring the file.

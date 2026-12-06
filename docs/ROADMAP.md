@@ -2131,7 +2131,15 @@ temporary directory; the `os.unlink` now runs in a `finally` and a self-test leg
 zero leftovers on both the clean and the failing path. `B1-F014`: the committed B0 row of
 `docs/LOCAL_AI_TASK_TIMES.csv` left its `notes` field unterminated, so appending the B1
 row merged the two records under a strict CSV parser; the closing quote was added without
-changing any recorded character, and the separate malformed row 24 remains untouched. The
+changing any recorded character, and the separate malformed row 24 remains untouched.
+`B1-F015`, `B1-F016` and `B1-F017` were all found only by pushing to CI: a root-level
+`timeout-minutes` is not valid workflow syntax and produced two zero-job failed runs with
+no log; the worker entry-point self-test leg had encoded the Fedora `forkserver` default
+and failed on the `fork`-defaulting CI image although the engine was correct on both; and
+`actions/checkout@v4` defaults to `fetch-depth: 1`, so the three changed-file gates could
+not resolve the merge base, printed `fatal: bad object` and exited 0 having analysed
+nothing. The gates now resolve one changed-file list and fail loudly when the base object
+is missing, and a workflow-structure self-test leg encodes both shapes. The
 **reference-container sanitizer suite was not executed**: the
 build was killed by the host at `[332/516]` (`cc1plus` OOM) with ~3 GB of memory available;
 the configuration step succeeded, and the Fedora host Clang run stays the authoritative

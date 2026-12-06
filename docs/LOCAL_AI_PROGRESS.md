@@ -3985,7 +3985,7 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
 - `ci/local-ci.sh`, `ci/test-container-cleanup.sh`, `ci/validation.sh`,
   `.github/workflows/quality.yml`, `.github/workflows/sanitizer.yml` — container ownership
   and cleanup, the sanitizer route, the timeout policy and the CI jobs.
-- `docs/CODE_QUALITY_AUDIT.md` (the B1-F001…B1-F014 register), `docs/CODE_QUALITY_BASELINE.md`
+- `docs/CODE_QUALITY_AUDIT.md` (the B1-F001…B1-F017 register), `docs/CODE_QUALITY_BASELINE.md`
   (§10 permanent commands), `docs/CODING_STANDARDS.md`, `docs/FAST_DIRECT_MODELING_CERTIFICATION.md`,
   `docs/LOCAL_CI.md`, `docs/REFACTORING_PLAN.md`, `docs/ROADMAP.md`, this file and
   `docs/LOCAL_AI_HANDOVER.md`, `AGENTS.md`, `CLAUDE.md` — the documentation duties of the package.
@@ -3996,7 +3996,10 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
 | --- | --- |
 | `python3 tools/quality/quality.py measure --workers 2 --out docs/quality-baseline/metrics.json` | exit 0, 162.1 s |
 | `python3 tools/quality/quality.py check --changed-from origin/develop` | exit 0, 92.3 s, `0 mandatory, 0 informational findings`, scoped against 31 changed files; re-run after the B1-F013 fix in 37.8 s, same result |
-| `python3 tools/quality/quality.py selftest` | exit 0, 67.2 s, **24 passed, 0 failed** |
+| `python3 tools/quality/quality.py selftest` | exit 0, 61.7 s, **26 passed, 0 failed** (the 24-leg run before the workflow legs took 67.2 s) |
+| `gh run view 47634726958 --log` (quality.yml, third push) | **SUCCESS 14 m 23 s**, 24 legs, OCCT cache hit `occt-7.9.3-ubuntu-24.04-gcc13-fedcbe5e8b9d`; the three changed-file steps printed `fatal: bad object` and exited 0 - see B1-F017 |
+| `gh run view 47633249129` (quality.yml, second push) | failed 8 m 35 s, `23 passed, 1 failed` - the B1-F016 start-method leg |
+| `gh run view 47632356074 47632357171` (first push) | 0 s, failure, **zero jobs** - B1-F015 |
 | `bash ci/validation.sh native` | **188/188 PASS**, ctest 1,195.68 s |
 | `bash ci/local-ci.sh test` | **186/186 PASS**, ctest 838.55 s; container quality stage `QUALITY_EXIT=0` |
 | `bash ci/test-container-cleanup.sh` | **8/8 PASS** |
@@ -4015,6 +4018,17 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
   the entry-point guard, the address-free identities and the unconditional worker-log
   cleanup are in place, but any future temporary analysis script must carry its
   own `__main__` guard and an explicit `timeout`.
+- **B1-F015 / B1-F016 / B1-F017 (resolved, all three found only in CI):** a root-level
+  `timeout-minutes` is not valid workflow syntax and turned both new jobs into zero-job
+  failed runs with no log, invisible to `PyYAML`; the start-method-aware worker leg had
+  encoded the Fedora `forkserver` default and failed on the `fork`-defaulting CI image;
+  and `actions/checkout@v4` defaults to `fetch-depth: 1`, so the three changed-file gates
+  could not resolve the merge base, printed `fatal: bad object`, reported `not applicable`
+  and exited 0 on the run that reported SUCCESS. The gates now read one resolved file
+  and fail when it is missing, and a workflow-structure self-test leg encodes both
+  shapes. Lesson for the programme: CI is the only place platform- and
+  environment-dependent infrastructure gets falsified, and a gate that analyses nothing
+  must never exit 0.
 - **B1-F014 (resolved by a one-character repair):** the committed B0 row in
   `docs/LOCAL_AI_TASK_TIMES.csv` left its `notes` field unterminated, so appending the
   B1 row made a strict CSV parser merge the two (38 rows, the newest reporting 20
