@@ -2164,6 +2164,24 @@ build was killed by the host at `[332/516]` (`cc1plus` OOM) with ~3 GB of memory
 the configuration step succeeded, and the Fedora host Clang run stays the authoritative
 sanitizer evidence. The six `docs/architecture/<module>.md` files from the A4 plan's §13
 row are **not delivered** and remain a follow-up documentation task.
+The reference-container sanitizer suite **did** complete in CI: manual run `47638600746` of
+`sanitizer.yml` (pinned Ubuntu 24.04 image, OCCT 7.9.3, `clang++ 18.1.3`,
+`-fsanitize=address,undefined`, `OPENDESIGNER_TEST_TIMEOUT_SCALE: 5`) finished in 1 h 58 m 19 s
+with **186/186 tests passed** and `Total Test time (real) = 2541.65 sec`, including the four
+previously timed-out cylindrical legs at 94 s, 132 s, 60 s and 104 s. Its own classification
+counts **2,266 occurrences, 13 unique stacks, 10 distinct issues** (LeakSanitizer 555
+occurrences / 5 signatures / 1,151,608 bytes; UBSan 1,711 / 8 signatures; AddressSanitizer
+0), and one leak cluster carries an application frame at `src/CommandPanelPositioner.cpp:273`
+(260 occurrences, 2,080 bytes, 130 tests) which is recorded as an unresolved ownership
+question for a later package rather than fixed or suppressed. The CI UBSan clusters report
+`<no application frame>` where the Fedora host attributed them to
+`NCollection_TListNode.hxx:52:6`, consistent with the CI OCCT build carrying no debug
+information, so the classification is environment-specific. After the B1-F020 fix, **both
+PR checks are green on head `55eb081`**: quality run `47655703711` (15 m 48 s,
+`self-tests: 31 passed, 0 failed`, corpus gate reporting `0 mandatory, 34 informational
+findings` with every finding marked `version_sensitive=True` because the CI analyzer versions
+differ from the committed baseline) and Build run `47655703773` (41 m 10 s,
+`100% tests passed, 0 tests failed out of 186`, `Total Test time (real) = 1737.82 sec`).
 
 **Next step.** Open the PR against `develop` for maintainer review; do not merge and do not
 enable the quality job as a required check until the maintainer confirms the recommendation

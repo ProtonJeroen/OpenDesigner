@@ -3905,10 +3905,10 @@ sections 35.5. Re-run the commands there before acting on any claim.
 | Item | Value |
 | --- | --- |
 | Branch | `impl/v0.5.7-b1-quality-controls`, created from `origin/develop` @ `b9790da` after `git fetch origin` confirmed PR #93 merged |
-| Commits at the time of writing | 17 commits from `b9790da`: `1a7f21e` measurement engine + baselines + `.clang-tidy`; `5c5eb7a` container ownership and cleanup; `64889d5` reference-container sanitizer route + timeout policy; `0c16eaf` quality CI workflow; `0bcd1d9` sanitizer workflow toolchain fix; `1f35f36` controls and findings documentation; `96c30ea` baseline regeneration with stable identities; `f24b6ac` worker-pool and identity fixes; `b3c93b4` job-level `timeout-minutes`; `d9d41d4` task-times row; `a15af04` quality records; `dfae1da` portable entry-point leg; `d65cf64` single resolved changed-file list; `c9c312e` B1-F015/F016/F017 records; `eda4354` corpus-independent tidy signatures + untrusted-run refusal (B1-F018) and the regenerated baseline; `cb0aa7f` changed-file gates through the baseline-aware engine (B1-F019); `1c9142e` B1-F018 / B1-F019 records and handover refresh. HEAD equals `origin/impl/v0.5.7-b1-quality-controls` at `1c9142e4f340ff8e1a2f7d004a49c563e93db1e4` |
-| Working tree at the time of writing | `M tools/quality/selftest.py`, `M docs/CODE_QUALITY_AUDIT.md`, `M docs/CODE_QUALITY_BASELINE.md`, `M docs/REFACTORING_PLAN.md`, `M docs/ROADMAP.md`, `M docs/quality-baseline/README.md`, `M docs/LOCAL_AI_HANDOVER.md`, `M docs/LOCAL_AI_PROGRESS.md` — the B1-F020 scoped clang-tidy self-test fix and its records, pending the delivery commit |
+| Commits at the time of writing | 17 commits from `b9790da`: `1a7f21e` measurement engine + baselines + `.clang-tidy`; `5c5eb7a` container ownership and cleanup; `64889d5` reference-container sanitizer route + timeout policy; `0c16eaf` quality CI workflow; `0bcd1d9` sanitizer workflow toolchain fix; `1f35f36` controls and findings documentation; `96c30ea` baseline regeneration with stable identities; `f24b6ac` worker-pool and identity fixes; `b3c93b4` job-level `timeout-minutes`; `d9d41d4` task-times row; `a15af04` quality records; `dfae1da` portable entry-point leg; `d65cf64` single resolved changed-file list; `c9c312e` B1-F015/F016/F017 records; `eda4354` corpus-independent tidy signatures + untrusted-run refusal (B1-F018) and the regenerated baseline; `cb0aa7f` changed-file gates through the baseline-aware engine (B1-F019); `1c9142e` B1-F018 / B1-F019 records and handover refresh; `fbfee86` B1-F020 scoped clang-tidy self-test fix and its records; `55eb081` the task-time row for this delivery. HEAD equals `origin/impl/v0.5.7-b1-quality-controls` at `55eb081` plus the final documentation commit that carries these rows |
+| Working tree at the time of writing | `M docs/LOCAL_AI_HANDOVER.md`, `M docs/ROADMAP.md`, `M docs/CODE_QUALITY_BASELINE.md`, `M docs/LOCAL_AI_PROGRESS.md` — the final CI evidence for head `55eb081`, pending the last documentation commit. `tools/quality/selftest.py` and the other B1-F020 records are already committed in `fbfee86` |
 | Protected state | `stash@{0}` intact, backup branches intact, no private `*.odc` file touched or staged, `tools/quality/__pycache__/` gitignored and never staged, no `git add -A` used anywhere in this session |
-| Push / PR | Pushed and opened: PR #94 against `develop`, state OPEN, not draft, `mergeable MERGEABLE`, 43 files, +41,749 / −36 at head `1c9142e`. No merge, no force-push, no branch-protection change |
+| Push / PR | Pushed and opened: PR #94 against `develop`, state OPEN, not draft, `mergeable MERGEABLE`, 43 files, +41,749 / −36. No merge, no force-push, no branch-protection change. On head `55eb081` both PR checks are green: quality run `47655703711` (15 m 48 s, `self-tests: 31 passed, 0 failed`) and Build run `47655703773` (41 m 10 s, 186/186 tests, `Total Test time (real) = 1737.82 sec`) |
 
 ### 35.2 Task objective and completion status
 
@@ -4013,6 +4013,8 @@ prints the driver and the resolved `libasan`/`libubsan` paths.
 | `python3 tools/quality/sanitizer.py classify …` | 1,292 occurrences → 80 signatures → 48 issues; LeakSanitizer 1,106 / 1,235,558 bytes; UBSan 186 / 2 signatures; AddressSanitizer 0 |
 | `bash ci/local-ci.sh sanitizer` (container) | configured, `159 registered TIMEOUT budgets multiplied by 5`; build OOM-killed at `[332/516]` on `tests/MoveFaceTest.cpp` — **not a pass** |
 | `bash ci/local-ci.sh diagnostics` | `sanitizer driver: g++`, `/usr/lib/gcc/x86_64-linux-gnu/13/libasan.so`, `libclang: cursor-kinds=209`, `OCC_VERSION_COMPLETE "7.9.3"` |
+| `gh run view 47655703711` (quality, head `55eb081`) | **success**, 13:33:49Z → 13:49:37Z = 15 m 48 s; log shows `self-tests: 31 passed, 0 failed`, then the corpus gate printing `analyzer versions differ from the baseline` (`libclang-python: baseline=cursor-kinds=290 current=cursor-kinds=209`, `clang++: baseline=clang version 23.1.6 current=Ubuntu clang version 18.1.3`, `g++: baseline=g++ (GCC) 16.2.1 current=g++ (Ubuntu 13.3.0)`) and `quality gate: 0 mandatory, 34 informational findings`, every one `new_complexity_breach ... version_sensitive=True` |
+| `gh run view 47655703773` (Build, head `55eb081`) | **success**, 13:33:49Z → 14:14:59Z = 41 m 10 s; `100% tests passed, 0 tests failed out of 186`, `Total Test time (real) = 1737.82 sec` |
 
 ### 35.6 Remaining problems and known limitations
 
@@ -4087,5 +4089,6 @@ acceptance can be called complete: a local reference-container sanitizer run on 
 ≥ 8 GB free (B1-F010, already green in CI run `47638600746`), and a CI pass of the changed-file
 gates over a real changed `src/`/`tests/` file, which PR #94 cannot supply because it changes
 none - the gates were instead demonstrated locally over `src/CadViewport.cpp` and
-`src/MoveFace.cpp`. The B1-F020 fixture correction must land and both the `Build` and `quality`
-workflows must be green on that head before the review starts.
+`src/MoveFace.cpp`. The B1-F020 fixture correction has landed as `fbfee86` and **both the
+`Build` and `quality` workflows are green on head `55eb081`** (quality `47655703711`, Build
+`47655703773`), so the review can start.

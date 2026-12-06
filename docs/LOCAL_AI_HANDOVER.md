@@ -591,4 +591,14 @@ run `47645991543` **failure**: 30 of 31 self-test legs passed and the sole failu
 finding`, after which the remaining quality steps were skipped. The cause is **B1-F020**
 (header-findings depend on `HeaderFilterRegex` and clang-tidy 18.1.3 hides them), and the
 fixture in `tools/quality/selftest.py` now sets `HeaderFilterRegex: '.*'` with the measured
-truth table in a comment; the leg passes in both supported environments.
+truth table in a comment; the leg passes in both supported environments. The fix landed as
+`fbfee86` (with the timing row as `55eb081`), and on that head both PR checks are green:
+quality run `47655703711` **success in 15 m 48 s** with `self-tests: 31 passed, 0 failed`,
+and Build run `47655703773` **success in 41 m 10 s** with **100% tests passed, 0 tests
+failed out of 186** and `Total Test time (real) = 1737.82 sec`. That quality run is also the
+first direct evidence of the B1-F016 version guard doing its job on a cross-toolchain diff:
+the corpus gate printed `analyzer versions differ from the baseline` (`libclang-python:
+baseline=cursor-kinds=290 current=cursor-kinds=209`, `clang++: baseline=clang version 23.1.6
+current=Ubuntu clang version 18.1.3`, `g++: baseline=g++ (GCC) 16.2.1 current=g++ (Ubuntu
+13.3.0)`) and then **0 mandatory, 34 informational findings**, every one of them
+`new_complexity_breach ... version_sensitive=True`.

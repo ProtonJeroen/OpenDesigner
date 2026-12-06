@@ -1256,6 +1256,15 @@ run at 67.2 s predates the five gate-identity legs); the same 31 legs pass in 1.
 the reference container, where clang-tidy 18.1.3 starts far faster than the Fedora 23.1.6
 binaries. `gate` (`quality.py check`) reports 0 mandatory and 0 informational
 findings against this baseline in 37.8 s (92.3 s on the first run of this session).
+The same gate on the CI toolchain behaves as the version guard intends: quality run
+`47655703711` for head `55eb081` printed `analyzer versions differ from the baseline`
+(`libclang-python: baseline=cursor-kinds=290 current=cursor-kinds=209`, `clang++: baseline=clang
+version 23.1.6 current=Ubuntu clang version 18.1.3`, `g++: baseline=g++ (GCC) 16.2.1
+current=g++ (Ubuntu 13.3.0)`) and then **0 mandatory, 34 informational findings**, every one
+of them a `new_complexity_breach` marked `version_sensitive=True`. Those 34 rows are not
+treated as new debt and not folded into this baseline: they are the expected consequence of
+comparing a 23.1.6-measured baseline against a 18.1.3 measurement, and they are the reason
+the committed baseline is labelled with the toolchain that produced it.
 
 | Measurement | A3 | B1 host | Explanation of the difference |
 |---|---|---|---|
