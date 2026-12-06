@@ -221,7 +221,7 @@ jobs:
           fi
           echo "changed source files: ${#files[@]}"
           # Same incremental contract as the warning gate: findings are matched
-          # against docs/quality-baseline/tidy.json by identity, so the 1206
+          # against docs/quality-baseline/tidy.json by identity, so the 1093
           # historical mandatory-tier findings in the corpus do not block a PR
           # that touches the files carrying them. Only a finding the baseline
           # has never seen is mandatory, and only when the analyzer versions
