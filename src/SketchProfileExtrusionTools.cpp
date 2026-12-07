@@ -35,10 +35,10 @@ void CadViewport::startProfileSweep(bool revolving) {
     std::vector<Handle(SelectMgr_EntityOwner)> retainedOwners;
     for(context_->InitSelected();context_->MoreSelected();context_->NextSelected())retainedOwners.push_back(context_->SelectedOwner());
     resetModelingTools();
-    commandSession_.emplace();auto& session=*commandSession_;session.kind=revolving?CommandSession::Kind::Revolve:CommandSession::Kind::Extrude;session.valid=false;
-    session.selection=selectedPartIndices_;session.sweep=std::make_shared<ProfileSweepState>();auto& state=*session.sweep;
+    auto* session = engageCommandSession(revolving?CommandSession::Kind::Revolve:CommandSession::Kind::Extrude);session->valid=false;
+    session->selection=selectedPartIndices_;session->sweep=std::make_shared<ProfileSweepState>();auto& state=*session->sweep;
     state.workplane=plane;state.sketches=sketchEntities_;state.originals=boxes_;state.sketchSelection=selectedSketchIds_;state.constructionSelection=selectedConstructionIds_;
-    session.owners=std::move(retainedOwners);
+    session->owners=std::move(retainedOwners);
     const auto validated=SketchProfileValidation::validate(state.sketches,plane.id);
     if(validated.status!=SketchProfileValidation::Status::Valid) state.sourceError=validated.diagnostics.empty()?tr("Invalid Profile."):validated.diagnostics.front().message;
     else {
@@ -87,24 +87,30 @@ void CadViewport::startProfileSweep(bool revolving) {
 }
 QString CadViewport::extrusionTargetError(size_t index) const {
     const auto error=solidTargetError(index);if(!error.isEmpty())return error;
-    if(commandSession_->sweep->operation==ModelingOperation::AddMaterial) {
+    const auto* session = activeSession("extrusionTargetError");
+    if(!session) return {};
+    if(session->sweep->operation==ModelingOperation::AddMaterial) {
         size_t count=0;for(TopExp_Explorer it(boxes_[index].shape,TopAbs_SOLID);it.More();it.Next())++count;
         if(count!=1)return tr("Add Material requires one connected target solid.");
     }
     return {};
 }
 void CadViewport::pickExtrusionTarget() {
-    if(commandSession_->kind==CommandSession::Kind::Revolve)commandSession_->sweep->axisPicking=false;
+    const auto* session = activeSession("pickExtrusionTarget");
+    if(!session) return;
+    if(session->kind==CommandSession::Kind::Revolve)session->sweep->axisPicking=false;
     auto* target=sweepControls_->findChild<QComboBox*>("extrusionTarget");
     target->setCurrentIndex(0);
     refreshProfileSweep();
-    if(commandSession_->kind==CommandSession::Kind::Revolve)refreshSketchPicking();
+    if(session->kind==CommandSession::Kind::Revolve)refreshSketchPicking();
     beginTargetPicking([this](size_t i){return extrusionTargetError(i);},[this](const QString& id){
         if(const auto index=partIndexForId(id))chooseExtrusionTarget({*index});
     });
 }
 void CadViewport::setExtrusionOperation(ModelingOperation operation) {
-    auto& state=*commandSession_->sweep;
+    const auto* session = activeSession("setExtrusionOperation");
+    if(!session) return;
+    auto& state=*session->sweep;
     cancelTargetPicking();
     // Restore a hidden Remove preview target before changing mode or target.
     if(state.operation==ModelingOperation::RemoveMaterial && state.target && isPartVisible(*state.target))context_->Display(boxes_[*state.target].presentation,Standard_False);
@@ -112,7 +118,7 @@ void CadViewport::setExtrusionOperation(ModelingOperation operation) {
     const bool removing=operation==ModelingOperation::RemoveMaterial;
     const bool targeted=operation!=ModelingOperation::NewSolid;
     sweepControls_->findChild<QPushButton*>("pickTargetPart")->setVisible(targeted);
-    if(commandSession_->kind==CommandSession::Kind::Revolve) {
+    if(session->kind==CommandSession::Kind::Revolve) {
         state.axisPicking=!state.axis.has_value();refreshSketchPicking();
     } else {
         for(const auto* name:{"cutProfilesLabel","cutProfiles","cutMode","cutReverse"})
@@ -215,7 +221,9 @@ void CadViewport::finishProfileSweep(bool confirm) {
     if(!commandSession_ || !commandSession_->sweep)return;
     if(confirm){refreshProfileSweep();if(!commandSession_->valid)return;}
     cancelTargetPicking();
-    auto session=std::move(*commandSession_);commandSession_.reset();const auto state=session.sweep;
+    auto* live=activeSession("finishProfileSweep");
+    if(!live) return;
+    auto session=std::move(*live);commandSession_.reset();const auto state=session.sweep;
     if(state->operation==ModelingOperation::RemoveMaterial && state->target && isPartVisible(*state->target))context_->Display(boxes_[*state->target].presentation,Standard_False);
     if(!session.preview.IsNull())context_->Remove(session.preview,Standard_False);
     delete sweepControls_;sweepControls_=nullptr;commandPanel_->hide();commandButtons_->hide();resetModelingTools();

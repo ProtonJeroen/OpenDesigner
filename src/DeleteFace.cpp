@@ -49,24 +49,23 @@ void CadViewport::deleteFace() {
         change.faceChange=std::make_shared<FaceChange>(FaceChange{before,after});
         changes.push_back(change);
     }
-    beginCommandSession(CommandSession::Kind::DeleteFace,selection.parts,gp_Dir(1,0,0));
-    auto& session=*commandSession_;
-    session.changes=std::move(changes);session.deletedFaces=selection.faces;
-    session.changed=true;session.valid=false;
+    auto* session = beginCommandSession(CommandSession::Kind::DeleteFace,selection.parts,gp_Dir(1,0,0));
+    session->changes=std::move(changes);session->deletedFaces=selection.faces;
+    session->changed=true;session->valid=false;
     commandPanel_->setWindowTitle(tr("Delete Face Preview"));
     dragDimension_->hide();
     faceAlignTargetLabel_->setText(tr("Delete %1 face(s) on %2 Part(s)").arg(selection.faces.size()).arg(selection.parts.size()));
     faceAlignTargetLabel_->show();
     commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
-    for(const auto& change:session.changes) {
+    for(const auto& change:session->changes) {
         const auto preview=createFacePreview(change.faceChange->before,change.faceChange->after.shape,error);
         if(preview.IsNull()) {
             cancelCommandSession();reportGeometryFailure(tr("Delete Face"),error,true);return;
         }
-        session.facePreviews.push_back(preview);
+        session->facePreviews.push_back(preview);
     }
-    for(const auto& change:session.changes) context_->Erase(change.faceChange->before.presentation,Standard_False);
-    session.valid=true;session.state=CommandSession::State::Preview;
+    for(const auto& change:session->changes) context_->Erase(change.faceChange->before.presentation,Standard_False);
+    session->valid=true;session->state=CommandSession::State::Preview;
     commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(true);
     commandPanel_->adjustSize();commandPanel_->activateWindow();
     commandButtons_->button(QDialogButtonBox::Ok)->setFocus();

@@ -66,7 +66,9 @@ Sketch::Point acceptedPoint(const Sketch::Ellipse& e,const std::optional<double>
 }
 }
 void CadViewport::acceptSketchEllipsePoint(Sketch::Point point) {
-    auto& d=*commandSession_->drawing;auto e=d.ellipse;auto start=d.ellipseStart,end=d.ellipseEnd,sweep=d.sweep;QString error;
+    const auto* session = activeSession("acceptSketchEllipsePoint");
+    if(!session) return;
+    auto& d=*session->drawing;auto e=d.ellipse;auto start=d.ellipseStart,end=d.ellipseEnd,sweep=d.sweep;QString error;
     if(!mouseInput(e,start,end,sweep,d.points.size(),point,sketchDrawingPanel_->direction->currentIndex()==1,error)) {
         sketchDrawingPanel_->setStep(int(d.points.size()),false,false,error);return;
     }
@@ -80,7 +82,9 @@ void CadViewport::acceptSketchEllipsePoint(Sketch::Point point) {
     refreshSketchDrawing();
 }
 void CadViewport::useSketchEllipseNumeric() {
-    auto& d=*commandSession_->drawing;auto e=d.ellipse;auto start=d.ellipseStart,end=d.ellipseEnd,sweep=d.sweep;QString error;
+    const auto* session = activeSession("useSketchEllipseNumeric");
+    if(!session) return;
+    auto& d=*session->drawing;auto e=d.ellipse;auto start=d.ellipseStart,end=d.ellipseEnd,sweep=d.sweep;QString error;
     if(!numericInput(e,start,end,sweep,d.points.size(),false,*sketchDrawingPanel_,error)) {
         sketchDrawingPanel_->setStep(int(d.points.size()),false,false,error);return;
     }
@@ -107,8 +111,10 @@ void CadViewport::editSketchEllipseParameters() {
     refreshSketchDrawing();
 }
 void CadViewport::changeSketchEllipseDirection() {
-    auto& d=*commandSession_->drawing;auto* p=sketchDrawingPanel_;const bool clockwise=p->direction->currentIndex()==1;
-    if(d.complete && !commandSession_->valid) {
+    auto* session = activeSession("changeSketchEllipseDirection");
+    if(!session) return;
+    auto& d=*session->drawing;auto* p=sketchDrawingPanel_;const bool clockwise=p->direction->currentIndex()==1;
+    if(d.complete && !session->valid) {
         const QSignalBlocker block(p->direction);p->direction->setCurrentIndex(d.sweep.value_or(1)<0?1:0);
         emit statusMessage(tr("Fix the invalid ellipse parameters before changing direction."));return;
     }
@@ -123,14 +129,16 @@ void CadViewport::changeSketchEllipseDirection() {
     p->resetEllipseEdits();refreshSketchDrawing();
 }
 void CadViewport::refreshSketchEllipseDrawing() {
-    auto& session=*commandSession_;auto& d=*session.drawing;auto* p=sketchDrawingPanel_;
+    auto* session = activeSession("refreshSketchEllipseDrawing");
+    if(!session) return;
+    auto& d=*session->drawing;auto* p=sketchDrawingPanel_;
     auto e=d.ellipse;auto start=d.ellipseStart,end=d.ellipseEnd,sweep=d.sweep;QString error;
     const auto n=d.points.size();const bool numeric=p->hasEllipseEdits();
     const bool input=numeric || (d.cursor && !d.complete);
     bool usable=true;
     if(numeric) usable=numericInput(e,start,end,sweep,n,d.complete,*p,error);
     else if(input) usable=mouseInput(e,start,end,sweep,n,*d.cursor,p->direction->currentIndex()==1,error);
-    session.sketch->after=session.sketch->before;session.sketchDisplayCandidates.clear();session.valid=false;std::set<QString> shown;
+    session->sketch->after=session->sketch->before;session->sketchDisplayCandidates.clear();session->valid=false;std::set<QString> shown;
     std::vector<Sketch::Entity> candidates;
     const auto present=[&](Sketch::Entity entity,const QString& id) {entity.id=id;candidates.push_back(entity);};
     try {
@@ -144,7 +152,7 @@ void CadViewport::refreshSketchEllipseDrawing() {
                         d.ellipse=e;d.ellipseStart=start;d.ellipseEnd=end;d.sweep=sweep;
                         d.points[0]=e.center;d.points[1]=Sketch::ellipsePoint(e,0);d.points[2]=Sketch::ellipsePoint(e,std::numbers::pi/2);
                         if(start) {d.points[3]=Sketch::ellipsePoint(e,*start);d.points[4]=Sketch::ellipsePoint(e,*end);}
-                        session.sketch->after.push_back(d.candidate);session.valid=true;
+                        session->sketch->after.push_back(d.candidate);session->valid=true;
                     }
                 }
             }
@@ -152,21 +160,21 @@ void CadViewport::refreshSketchEllipseDrawing() {
                 auto axis=d.candidate;axis.geometry=Sketch::Segment{e.center,Sketch::ellipsePoint(e,0)};present(axis,d.candidate.id+":axis");
             }
         }
-        session.sketchDisplayCandidates=candidates;
+        session->sketchDisplayCandidates=candidates;
         for(const auto& entity:candidates) {
             auto fresh=sketchPresentation(entity,*constructionObject(activeSketchWorkplaneId_),true);
             auto [it,inserted]=sketchPreviews_.try_emplace(entity.id,fresh);
             if(!inserted) {it->second->SetShape(fresh->Shape());it->second->SetAttributes(fresh->Attributes());context_->Redisplay(it->second,Standard_False);}
             displaySketchPresentation(entity,*constructionObject(activeSketchWorkplaneId_),it->second,true);shown.insert(entity.id);
         }
-    } catch(const Standard_Failure& failure) {session.sketchDisplayCandidates.clear();error=QString::fromUtf8(failure.GetMessageString());session.valid=false;session.sketch->after=session.sketch->before;}
+    } catch(const Standard_Failure& failure) {session->sketchDisplayCandidates.clear();error=QString::fromUtf8(failure.GetMessageString());session->valid=false;session->sketch->after=session->sketch->before;}
     for(auto it=sketchPreviews_.begin();it!=sketchPreviews_.end();) {
         if(!shown.contains(it->first)) {context_->Remove(it->second,Standard_False);it=sketchPreviews_.erase(it);}else ++it;
     }
-    session.state=session.valid?CommandSession::State::Preview:CommandSession::State::Parameters;
+    session->state=session->valid?CommandSession::State::Preview:CommandSession::State::Parameters;
     if(usable && !numeric) p->setEllipseValues(e,start.value_or(0),sweep.value_or(p->sweepParameter->value()*radians));
     if(d.snap && error.isEmpty()) error=d.snap->label;
-    p->setStep(int(n),d.complete,session.valid,error);updateSketchFeedback();
+    p->setStep(int(n),d.complete,session->valid,error);updateSketchFeedback();
     if(n==0 && input) showSketchMarker(sketchAnchorMarker_,e.center,Quantity_Color(0.1,0.65,1,Quantity_TOC_RGB));
     else if(start && n>=3) showSketchMarker(sketchAnchorMarker_,Sketch::ellipsePoint(e,*start),Quantity_Color(0.1,0.65,1,Quantity_TOC_RGB));
     updateConstructionLabels();view_->Redraw();

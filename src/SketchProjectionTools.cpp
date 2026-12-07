@@ -28,10 +28,10 @@ void CadViewport::startSketchProjection() {
     }
     const auto plane=*target;cancelCommandSession();const auto selection=selectedSketchIds_;
     initializeViewer();clearHistorySelection();clearSketchFeedback();
-    commandSession_.emplace();auto& session=*commandSession_;session.kind=CommandSession::Kind::Sketch;
-    session.sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});
-    session.projection=std::make_shared<SketchProjectionState>();session.projection->workplane=plane;
-    session.projection->previousSketchSelection=selection;session.valid=false;
+    auto* session = engageCommandSession(CommandSession::Kind::Sketch);
+    session->sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});
+    session->projection=std::make_shared<SketchProjectionState>();session->projection->workplane=plane;
+    session->projection->previousSketchSelection=selection;session->valid=false;
     auto* panel=sketchProjectionPanel_=new SketchProjectionPanel(plane.name,this);
     panel->modeChanged=[this]{changeSketchProjectionMode();};
     panel->clearSources=[this]{clearSketchProjectionSources();setFocus();};
@@ -96,7 +96,9 @@ bool CadViewport::validateSketchProjectionSources() {
 }
 void CadViewport::changeSketchProjectionMode() {
     if(!validateSketchProjectionSources() || !sketchProjectionPanel_) return;
-    auto& d=*commandSession_->projection;d.mode=static_cast<Mode>(sketchProjectionPanel_->mode->currentData().toInt());
+    const auto* session = activeSession("changeSketchProjectionMode");
+    if(!session) return;
+    auto& d=*session->projection;d.mode=static_cast<Mode>(sketchProjectionPanel_->mode->currentData().toInt());
     std::erase_if(d.sources,[&](const auto& ref){return !accepts(d.mode,ref.shape.ShapeType());});
     configureSketchProjectionPicking();captureSketchProjectionSelection();
 }
@@ -112,9 +114,11 @@ bool CadViewport::captureSketchProjectionSelection() {
     // rather than keeping a separate invisible operand selection.
     context_->ClearSelected(Standard_False);context_->ClearDetected(Standard_False);
     for(const auto& ref:refs) context_->AddOrRemoveSelected(ref.owner,Standard_False);
-    commandSession_->projection->sources=std::move(refs);
+    const auto* session = activeSession("captureSketchProjectionSelection");
+    if(!session) return false;
+    session->projection->sources=std::move(refs);
     std::vector<size_t> parts;
-    for(const auto& ref:commandSession_->projection->sources) if(std::find(parts.begin(),parts.end(),ref.partIndex)==parts.end()) parts.push_back(ref.partIndex);
+    for(const auto& ref:session->projection->sources) if(std::find(parts.begin(),parts.end(),ref.partIndex)==parts.end()) parts.push_back(ref.partIndex);
     emit partSelectionChanged(parts);refreshSketchProjection();return true;
 }
 bool CadViewport::sketchProjectionClick(const QPoint& pixel,Qt::KeyboardModifiers modifiers) {
@@ -137,50 +141,57 @@ void CadViewport::clearSketchProjectionSources() {
 }
 void CadViewport::refreshSketchProjection() {
     if(!validateSketchProjectionSources() || !sketchProjectionPanel_) return;
-    auto& s=*commandSession_;auto& d=*s.projection;
+    auto* s = activeSession("refreshSketchProjection");
+    if(!s) return;
+    auto& d=*s->projection;
     for(const auto& [id,p]:sketchPreviews_) context_->Remove(p,Standard_False);sketchPreviews_.clear();
-    s.sketch->after=s.sketch->before;s.sketchDisplayCandidates.clear();s.valid=false;
+    s->sketch->after=s->sketch->before;s->sketchDisplayCandidates.clear();s->valid=false;
     std::vector<SketchProjection::Source> sources;QStringList labels;
     for(const auto& ref:d.sources) {
         const auto label=tr("%1. %2 / %3").arg(sources.size()+1).arg(boxes_[ref.partIndex].name,typeName(ref.shape.ShapeType()));
         labels<<label;sources.push_back({ref.shape,ref.placement,label});
     }
-    auto result=SketchProjection::project(sources,d.workplane,s.sketch->before);
+    auto result=SketchProjection::project(sources,d.workplane,s->sketch->before);
     for(auto& value:result.additions) {
         const auto prior=std::find_if(d.result.additions.begin(),d.result.additions.end(),[&](const auto& old){return old.geometry==value.geometry && old.workplaneId==value.workplaneId;});
         if(prior!=d.result.additions.end()) value.id=prior->id;
     }
     QStringList diagnostics;for(const auto& item:result.diagnostics) diagnostics<<tr("%1%2").arg(item.sourceLabel.isEmpty()?QString():item.sourceLabel+": ",item.message);
     if(result.success) {
-        s.sketch->after.insert(s.sketch->after.end(),result.additions.begin(),result.additions.end());
+        s->sketch->after.insert(s->sketch->after.end(),result.additions.begin(),result.additions.end());
         try {
             for(const auto& value:result.additions) {
                 auto presentation=sketchPresentation(value,d.workplane,true);sketchPreviews_[value.id]=presentation;
                 displaySketchPresentation(value,d.workplane,presentation,true);context_->SetZLayer(presentation,Graphic3d_ZLayerId_Topmost);
             }
-            s.valid=!sources.empty();
+            s->valid=!sources.empty();
         } catch(const Standard_Failure& failure) {
             for(const auto& [id,p]:sketchPreviews_) context_->Remove(p,Standard_False);sketchPreviews_.clear();
-            s.sketch->after=s.sketch->before;result.success=false;result.additions.clear();diagnostics<<tr("Cannot display preview: %1").arg(QString::fromUtf8(failure.GetMessageString()));
+            s->sketch->after=s->sketch->before;result.success=false;result.additions.clear();diagnostics<<tr("Cannot display preview: %1").arg(QString::fromUtf8(failure.GetMessageString()));
         }
     }
     const auto message=sources.empty()?tr("Choose 3D sources in the viewport. Ctrl+click adds/removes.")
         :!result.success?tr("Projection refused. No partial result will be added; remove the invalid sources or Cancel.")
         :result.additions.empty()?tr("All geometry already exists. OK closes without a document or history change.")
         :tr("Blue preview only. OK adds all entities in one operation; Cancel leaves the document unchanged.");
-    sketchProjectionPanel_->setResult(labels,int(result.additions.size()),message,diagnostics,s.valid);
-    d.result=std::move(result);s.state=s.valid?CommandSession::State::Preview:CommandSession::State::Selection;
+    sketchProjectionPanel_->setResult(labels,int(result.additions.size()),message,diagnostics,s->valid);
+    d.result=std::move(result);s->state=s->valid?CommandSession::State::Preview:CommandSession::State::Selection;
     emit statusMessage(message);updateConstructionLabels();view_->Redraw();
 }
 bool CadViewport::confirmSketchProjection() {
     if(!validateSketchProjectionSources()) return false;
-    const auto previous=commandSession_->projection->result.additions;
-    const bool wasSuccessful=commandSession_->projection->result.success;
-    refreshSketchProjection();if(!commandSession_ || !commandSession_->projection) return false;
-    if(commandSession_->projection->result.success!=wasSuccessful || commandSession_->projection->result.additions!=previous) {
+    const auto* session = activeSession("confirmSketchProjection");
+    if(!session) return false;
+    const auto previous=session->projection->result.additions;
+    const bool wasSuccessful=session->projection->result.success;
+    refreshSketchProjection();
+    // refreshSketchProjection() can cancel the session: re-acquire before reading it.
+    session = activeSession("confirmSketchProjection");
+    if(!session || !session->projection) return false;
+    if(session->projection->result.success!=wasSuccessful || session->projection->result.additions!=previous) {
         cancelCommandSession();emit statusMessage(tr("Project 3D Geometry cancelled: source geometry changed since the preview. Select it again."));return false;
     }
-    if(!commandSession_->valid) {emit statusMessage(tr("Choose a valid projection batch before OK."));return false;}
+    if(!session->valid) {emit statusMessage(tr("Choose a valid projection batch before OK."));return false;}
     return true;
 }
 void CadViewport::closeSketchProjectionPanel() {

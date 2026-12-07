@@ -101,15 +101,14 @@ void CadViewport::beginBooleanSession(BooleanOperation operation) {
     endSketchEditing();
     cancelCommandSession();
     const auto selected=selectedBooleanParts();
-    beginCommandSession(CommandSession::Kind::Boolean,{},gp_Dir(1,0,0));
-    auto& session=*commandSession_;
-    session.operation=operation;
-    session.initialParts=selected;
+    auto* session = beginCommandSession(CommandSession::Kind::Boolean,{},gp_Dir(1,0,0));
+    session->operation=operation;
+    session->initialParts=selected;
     for(const auto index:selected) if(isPartVisible(index)) {
-        if(!session.target) session.target=index;
-        else session.tools.push_back(index);
+        if(!session->target) session->target=index;
+        else session->tools.push_back(index);
     }
-    session.chooseTarget=!session.target;
+    session->chooseTarget=!session->target;
     movePartMode_=directMoveMode_=rotateMode_=false;
     emit transformModesChanged(false,false,false);
     hideFaceArrow(); hideMoveAxes(); hideRotationRings();
@@ -152,54 +151,57 @@ void CadViewport::beginBooleanSession(BooleanOperation operation) {
     emit statusMessage(tr("Boolean: select Target, then click Tool Parts to add/remove; Preview, OK/Enter or Cancel/Esc."));
 }
 void CadViewport::selectBooleanParts(const std::vector<size_t>& indices,bool toggle) {
-    auto& session=*commandSession_;
-    if(session.chooseTarget) {
+    auto* session = activeSession("selectBooleanParts");
+    if(!session) return;
+    if(session->chooseTarget) {
         for(const auto index:indices) if(isPartVisible(index)) {
-            session.target=index; session.chooseTarget=false;
-            session.tools.erase(std::remove(session.tools.begin(),session.tools.end(),index),session.tools.end());
+            session->target=index; session->chooseTarget=false;
+            session->tools.erase(std::remove(session->tools.begin(),session->tools.end(),index),session->tools.end());
             break;
         }
     } else {
-        if(!toggle) session.tools.clear(); // Browser multi-selection describes the tool set.
-        for(const auto index:indices) if(isPartVisible(index) && session.target!=index) {
-            auto found=std::find(session.tools.begin(),session.tools.end(),index);
-            if(found==session.tools.end()) session.tools.push_back(index);
-            else if(toggle) session.tools.erase(found);
+        if(!toggle) session->tools.clear(); // Browser multi-selection describes the tool set.
+        for(const auto index:indices) if(isPartVisible(index) && session->target!=index) {
+            auto found=std::find(session->tools.begin(),session->tools.end(),index);
+            if(found==session->tools.end()) session->tools.push_back(index);
+            else if(toggle) session->tools.erase(found);
         }
     }
     updateBooleanControls();
 }
 void CadViewport::updateBooleanControls() {
-    auto& session=*commandSession_;
-    if(!session.preview.IsNull()) { context_->Remove(session.preview,Standard_False); session.preview.Nullify(); }
-    session.booleanChange.reset(); session.valid=false; session.state=CommandSession::State::Selection;
+    auto* session = activeSession("updateBooleanControls");
+    if(!session) return;
+    if(!session->preview.IsNull()) { context_->Remove(session->preview,Standard_False); session->preview.Nullify(); }
+    session->booleanChange.reset(); session->valid=false; session->state=CommandSession::State::Selection;
     auto* target=booleanControls_->findChild<QLabel*>("booleanTarget");
-    target->setText(session.target ? tr("Target: %1 [part %2]").arg(partName(*session.target)).arg(*session.target+1) : tr("Target: select a visible Part"));
+    target->setText(session->target ? tr("Target: %1 [part %2]").arg(partName(*session->target)).arg(*session->target+1) : tr("Target: select a visible Part"));
     auto* tools=booleanControls_->findChild<QListWidget*>("booleanTools"); tools->clear();
-    for(const auto index:session.tools) {
+    for(const auto index:session->tools) {
         auto* item=new QListWidgetItem(tr("Tool: %1 [part %2]").arg(partName(index)).arg(index+1),tools);
         item->setData(Qt::UserRole,QVariant::fromValue<qulonglong>(index));
     }
-    commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(session.target && !session.tools.empty());
+    commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(session->target && !session->tools.empty());
     view_->Redraw();
 }
 bool CadViewport::previewBooleanSession() {
-    auto& session=*commandSession_;
-    if(!session.preview.IsNull()) { context_->Remove(session.preview,Standard_True); session.preview.Nullify(); }
-    session.booleanChange.reset(); session.valid=false; session.state=CommandSession::State::Parameters;
-    if(!session.target || session.tools.empty()) return false;
-    std::vector<size_t> operands{*session.target};
-    operands.insert(operands.end(),session.tools.begin(),session.tools.end());
+    auto* session = activeSession("previewBooleanSession");
+    if(!session) return false;
+    if(!session->preview.IsNull()) { context_->Remove(session->preview,Standard_True); session->preview.Nullify(); }
+    session->booleanChange.reset(); session->valid=false; session->state=CommandSession::State::Parameters;
+    if(!session->target || session->tools.empty()) return false;
+    std::vector<size_t> operands{*session->target};
+    operands.insert(operands.end(),session->tools.begin(),session->tools.end());
     for(const auto index:operands) if(!isPartVisible(index)) return false;
-    if(!calculateBoolean(session.operation,operands,session.target,session.keepTools,true)) return false;
-    session.preview=new AIS_Shape(session.booleanChange->resultState.shape);
-    session.preview->SetColor(Quantity_NOC_ORANGE);
-    session.preview->SetTransparency(0.35);
-    context_->Display(session.preview,Standard_False);
-    context_->SetDisplayMode(session.preview,AIS_Shaded,Standard_False);
-    context_->SetZLayer(session.preview,Graphic3d_ZLayerId_Topmost);
-    context_->Deactivate(session.preview);
-    session.valid=true; session.state=CommandSession::State::Preview;
+    if(!calculateBoolean(session->operation,operands,session->target,session->keepTools,true)) return false;
+    session->preview=new AIS_Shape(session->booleanChange->resultState.shape);
+    session->preview->SetColor(Quantity_NOC_ORANGE);
+    session->preview->SetTransparency(0.35);
+    context_->Display(session->preview,Standard_False);
+    context_->SetDisplayMode(session->preview,AIS_Shaded,Standard_False);
+    context_->SetZLayer(session->preview,Graphic3d_ZLayerId_Topmost);
+    context_->Deactivate(session->preview);
+    session->valid=true; session->state=CommandSession::State::Preview;
     view_->Redraw(); return true;
 }
 void CadViewport::commitBooleanChange(const std::shared_ptr<BooleanChange>& command) {

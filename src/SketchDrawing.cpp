@@ -122,12 +122,12 @@ void CadViewport::startSketchDrawing(Sketch::DrawTool tool,Sketch::Role role) {
     const auto* owner=constructionObject(activeSketchWorkplaneId_);if(!owner) return;
     if(tool==Sketch::DrawTool::Spline && (!constructionShown(*owner) || !owner->selectable)) return;
     cancelCommandSession();clearHistorySelection();refreshSketchPicking();
-    commandSession_.emplace();auto& session=*commandSession_;session.kind=CommandSession::Kind::Sketch;
-    session.sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});
-    session.drawing=std::make_shared<SketchDrawingState>();auto& drawing=*session.drawing;
+    auto* session = engageCommandSession(CommandSession::Kind::Sketch);
+    session->sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});
+    session->drawing=std::make_shared<SketchDrawingState>();auto& drawing=*session->drawing;
     drawing.tool=tool;drawing.candidate.workplaneId=owner->id;
     drawing.candidate.role=Sketch::infiniteLineTool(tool)?Sketch::Role::Construction:role;
-    session.valid=false;session.state=CommandSession::State::Selection;
+    session->valid=false;session->state=CommandSession::State::Selection;
     for(const auto& target:Sketch::snapTargets(sketchEntities_,owner->id,{})) if(target.kind==Sketch::SnapKind::Intersection) drawing.intersections.push_back(target);
     sketchDrawingPanel_=new SketchDrawingPanel(tool,drawing.candidate.role,owner->name,this);
     sketchDrawingPanel_->useXY=[this]{useSketchNumeric(false);};sketchDrawingPanel_->usePolar=[this]{useSketchNumeric(true);};
@@ -304,14 +304,16 @@ void CadViewport::refreshSketchDrawing() {
     sketchDrawingPanel_->setStep(int(d.points.size()),d.complete,session.valid,feedback);updateSketchFeedback();updateConstructionLabels();view_->Redraw();
 }
 void CadViewport::refreshSketchSplineDrawing() {
-    auto& session=*commandSession_;auto& d=*session.drawing;
+    auto* session = activeSession("refreshSketchSplineDrawing");
+    if(!session) return;
+    auto& d=*session->drawing;
     const auto* owner=constructionObject(activeSketchWorkplaneId_);
     for(const auto& [id,p]:sketchPreviews_) context_->Remove(p,Standard_False);
-    sketchPreviews_.clear();session.sketchDisplayCandidates.clear();session.sketch->after=session.sketch->before;
-    session.valid=false;d.complete=false;QString error;
+    sketchPreviews_.clear();session->sketchDisplayCandidates.clear();session->sketch->after=session->sketch->before;
+    session->valid=false;d.complete=false;QString error;
     d.candidate.geometry=Sketch::Spline{d.points};
     if(d.points.size()>=3 && Sketch::valid(d.candidate,error)) {
-        session.sketch->after.push_back(d.candidate);session.valid=true;d.complete=true;
+        session->sketch->after.push_back(d.candidate);session->valid=true;d.complete=true;
     }
     auto points=d.points;
     if(d.cursor) points.push_back(*d.cursor);
@@ -326,13 +328,13 @@ void CadViewport::refreshSketchSplineDrawing() {
         try {
             auto presentation=sketchPresentation(display,*owner,true);
             sketchPreviews_[display.id]=presentation;displaySketchPresentation(display,*owner,presentation,true);
-            session.sketchDisplayCandidates={display};return true;
+            session->sketchDisplayCandidates={display};return true;
         } catch(const Standard_Failure& failure) {error=QString::fromUtf8(failure.GetMessageString());return false;}
     };
     if(!preview(points) && d.cursor) preview(d.points);
-    session.state=session.valid?CommandSession::State::Preview:CommandSession::State::Parameters;
+    session->state=session->valid?CommandSession::State::Preview:CommandSession::State::Parameters;
     if(d.cursor) sketchDrawingPanel_->setCursor(*d.cursor,0,0);
-    sketchDrawingPanel_->setStep(int(d.points.size()),d.complete,session.valid,error);
+    sketchDrawingPanel_->setStep(int(d.points.size()),d.complete,session->valid,error);
     updateSketchFeedback();updateConstructionLabels();view_->Redraw();
 }
 void CadViewport::updateSketchFeedback() {

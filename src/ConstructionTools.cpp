@@ -255,9 +255,9 @@ void CadViewport::startConstruction(Method method,const QString& targetId) {
     }
     if(!editing) session->candidate.name=namePrefix(d.kind)+QString::number(constructionNameCounters_[size_t(d.kind)]+1);
     if(target && (d.edit || method==Method::PointXYZ)) {session->targetId=target->id;session->candidate=*target;}
-    commandSession_.emplace();commandSession_->kind=CommandSession::Kind::Construction;commandSession_->construction=session;
-    commandSession_->selection=selectedPartIndices_;
-    for(context_->InitSelected();context_->MoreSelected();context_->NextSelected()) commandSession_->owners.push_back(context_->SelectedOwner());
+    auto* command = engageCommandSession(CommandSession::Kind::Construction);command->construction=session;
+    command->selection=selectedPartIndices_;
+    for(context_->InitSelected();context_->MoreSelected();context_->NextSelected()) command->owners.push_back(context_->SelectedOwner());
     constructionPanel_=new ConstructionPanel(d,this);constructionPanel_->name->setText(session->candidate.name);
     session->choices.resize(d.roles.size());
     for(size_t role=0;role<d.roles.size();++role) {
@@ -311,7 +311,9 @@ void CadViewport::startConstruction(Method method,const QString& targetId) {
 bool CadViewport::acceptConstructionChoice(size_t role,const QString& key) {
     if(!constructionPanel_ || role>=constructionPanel_->roles.size()) return false;
     const int index=constructionPanel_->roles[role]->findData(key);if(index<1) return false;
-    commandSession_->construction->pickRole=-1;restoreConstructionPicker();constructionPanel_->roles[role]->setCurrentIndex(index);previewConstruction();return true;
+    auto* session = activeSession("acceptConstructionChoice");
+    if(!session) return false;
+    session->construction->pickRole=-1;restoreConstructionPicker();constructionPanel_->roles[role]->setCurrentIndex(index);previewConstruction();return true;
 }
 void CadViewport::chooseConstructionRole(size_t role) {
     if(!commandSession_ || !commandSession_->construction || role>=commandSession_->construction->choices.size()) return;
@@ -334,7 +336,9 @@ void CadViewport::restoreConstructionPicker() {
     }
 }
 bool CadViewport::captureConstructionReference(const QPoint& point) {
-    auto& state=*commandSession_->construction;
+    auto* session = activeSession("captureConstructionReference");
+    if(!session) return false;
+    auto& state=*session->construction;
     if(state.pickRole<0) return false;
     const size_t role=size_t(state.pickRole);
     // v0.5.3: Sketch points and lines supply Point / Line / Axis operands
@@ -439,7 +443,9 @@ bool CadViewport::previewConstruction() {
     updateConstructionLabels();view_->Invalidate();view_->Redraw();return validCandidate;
 }
 void CadViewport::closeConstructionSession(bool confirm) {
-    auto session=std::move(*commandSession_);commandSession_.reset();
+    auto* live=activeSession("closeConstructionSession");
+    if(!live) return;
+    auto session=std::move(*live);commandSession_.reset();
     for(const auto& [id,p]:sketchPreviews_) context_->Remove(p,Standard_False);
     sketchPreviews_.clear();
     if(!session.preview.IsNull()) context_->Remove(session.preview,Standard_False);
@@ -476,7 +482,9 @@ void CadViewport::clearConstructionHandles() {
     constructionHandles_.clear();
 }
 void CadViewport::displayConstructionHandles() {
-    const auto& state=*commandSession_->construction;const auto method=state.request.method;
+    auto* session = activeSession("displayConstructionHandles");
+    if(!session) return;
+    const auto& state=*session->construction;const auto method=state.request.method;
     if(method!=Method::PlaneMove && method!=Method::AxisMove && method!=Method::PlaneRotate && method!=Method::AxisRotate) return;
     constructionRotating_=method==Method::PlaneRotate || method==Method::AxisRotate;
     constructionHandleLength_=std::max(1.e-4,worldLengthForPixels(75));
@@ -498,7 +506,9 @@ void CadViewport::displayConstructionHandles() {
     }
 }
 double CadViewport::constructionCursorAngle(const QPoint& point) const {
-    const auto center=commandSession_->construction->request.references[0].frame.Location();
+    const auto* session = activeSession("constructionCursorAngle");
+    if(!session) return 0;
+    const auto center=session->construction->request.references[0].frame.Location();
     const int axis=constructionDragAxis_;const gp_Dir normal(axis==0?1:0,axis==1?1:0,axis==2?1:0);
     const gp_Circ circle(gp_Ax2(center,normal),constructionHandleLength_);
     double best=1.e100,result=0;
