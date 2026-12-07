@@ -178,10 +178,15 @@ bool CadViewport::sketchDrawingMove(const QPoint& pixel,Qt::KeyboardModifiers mo
     refreshSketchDrawing();return true;
 }
 bool CadViewport::sketchDrawingClick(const QPoint& pixel,Qt::KeyboardModifiers modifiers) {
-    if(!commandSession_ || !commandSession_->drawing) return false;
-    if(commandSession_->drawing->complete && commandSession_->drawing->tool!=Sketch::DrawTool::Spline) return true;
+    const auto* live = findSession();
+    if(!live || !live->drawing) return false;
+    if(live->drawing->complete && live->drawing->tool!=Sketch::DrawTool::Spline) return true;
     sketchDrawingMove(pixel,modifiers);
-    if(commandSession_->drawing->cursor) acceptSketchPoint(*commandSession_->drawing->cursor);
+    // The move can replace or close the session, so the handle is re-acquired
+    // afterwards rather than carried across the call.
+    live = findSession();
+    if(!live || !live->drawing) return false;
+    if(const auto cursor = live->drawing->cursor) acceptSketchPoint(*cursor);
     return true;
 }
 void CadViewport::acceptSketchPoint(Sketch::Point point) {
