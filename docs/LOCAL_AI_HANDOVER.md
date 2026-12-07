@@ -101,6 +101,11 @@ These are **build groupings**, not a claim of fully isolated architectural layer
 - New/Open reset sessions/history/selection; Save/Save As preserve current session and write confirmed state.
 - A topology-changing operation must not rely on primitive metadata or stale subshape IDs.
 - Never broaden certified geometry scope by removing safety checks simply to pass a test.
+- Command sessions go through the `CadViewport` accessors, never `commandSession_` directly:
+  `engageCommandSession` is the only writer, `activeSession(site)` refuses with a diagnosis
+  when no session is active, `findSession()` probes legal absence, `closeCommandSession` is
+  the only closer. A `CommandSession*` handle is valid only until the next session-mutating
+  call or `emit`; re-acquire it rather than caching across one.
 
 ## 6. Geometry and regression lessons
 **OCCT and material equivalence:** after Boolean/face edits, remove redundant seams only when material equivalence and connectivity are certified. Shared B-Rep reconstruction has bounded planar-cell logic; unrestricted blends/freeform/complex trims remain open. Geometry and occupancy must be tested independently of triangulation.
@@ -220,6 +225,32 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 10. At handoff, leave a clean or precisely described working tree, with no unsupported success claims.
 
 ## 12. Immediate next investigation
+
+**As of 2026-12-07 package B2 — command-session invariants — is implemented and delivered
+for review** on `refactor/v0.5.7-b2-command-session-invariants` (baseline `dd0ef25`, the
+merge of PR #95, which the maintainer merged). It is the first production-C++ package after
+B1: 23 files, +684/-435, no geometry, tolerance, certification, persistence, selection or
+Undo/Redo change. Two facts a fresh session must not re-derive. **(1) The `commandSession_`
+contract is now explicit and is the pattern to follow in later `CadViewport` packages:**
+`engageCommandSession(kind)` is the only writer of the optional and writes it as
+`commandSession_.emplace(CommandSession{})`; readers are `activeSession(site)` (requires a
+session, diagnoses absence with the call site through `reportAbsentSession`, returns
+`nullptr`, caller refuses), `findSession()` (silent probe for legal absence) and
+`beginCommandSession(...)` (returns the `CommandSession*` handle); `closeCommandSession(bool)`
+is the single total closer. A cached handle is valid only until the next session-mutating
+call, so re-acquire after every mutation or `emit`. Per decision D6 an invalid access is
+diagnosed and the operation refused — no exceptions, no silent swallow. **(2) B1-F010 is
+closed as a side effect:** the committed baseline's 10 clang-18.1.3
+`is_constructible_v<CadViewport::CommandSession>` compile failures are gone — the reference
+container now reports `files_analysed=149, failed_files=13`, all 13 being `no compile-database
+entry` — so the changed-file gates can now analyse the `CadViewport` translation units for
+real, and the bare `emplace()` form must still be avoided in new code. B2 also produced the
+first genuine changed-file CI gate exercise (22 changed `src/`+`tests/` files, both scoped
+gates exit 0, no `not applicable`) and measured the contract's cost: two new
+`ccn_gt_15_production` breach identities, informational by D10. Full detail is
+`docs/CODE_QUALITY_AUDIT.md` §17 and `docs/ROADMAP.md` — do not restate it here. B3 is not
+authorised until the maintainer reviews and merges the B2 pull request. The paragraphs below
+are the pre-B2 state, kept for history.
 
 **As of 2026-12-06 package B1.1 — quality baseline alignment — is implemented and delivered
 for review** on `fix/v0.5.7-b1.1-quality-baseline-alignment` (baseline `7faf609`, the merge of

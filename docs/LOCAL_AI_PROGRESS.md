@@ -4213,3 +4213,159 @@ hand the review to the maintainer. B2 starts only after B1.1 is merged; its
 first production-code change will be the first real changed-file CI validation
 of the mandatory gates.
 
+## 37. Code Quality & Architecture Improvement — Package B2 (2026-12-07, command-session invariants)
+
+**Snapshot:** 2026-12-07 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b2-command-session-invariants` @ baseline `dd0ef25`
+(`origin/develop` after the maintainer merged PR #95) | **Audience:** Mistral Vibe |
+**Verified by execution in this session:** sections 37.3-37.5.
+
+### 37.1 Task objective and completion status
+
+Package B2: make the `CadViewport::commandSession_` lifecycle and its access preconditions
+explicit instead of relying on scattered implicit assumptions, with no change to user-visible
+modelling behaviour. This is production-C++ work, not quality-infrastructure work, and it is
+also the first package whose C++ changes exercise the changed-file quality gates in CI.
+
+Implemented and validated; three code commits (`f7c3ea9` contract, `7bc3519` call sites,
+`8bc571a` regression leg), 23 files, +684/-435. Documentation updates are in the worktree
+uncommitted at the time of writing. Not pushed, no PR yet. B3-B9 not started; no PartStore,
+no new features, no quality-framework rewrite, no repository-wide formatting, no tolerance
+or test weakening, baseline JSONs untouched.
+
+### 37.2 Root cause and technical decisions
+
+**Root cause.** `commandSession_` was a `std::optional<CommandSession>` written in 10 places
+and read through `commandSession_->` in 359 places across 18 translation units, with the
+precondition carried by callback ordering rather than by code. Nothing in the source said
+which handlers require a session, which treat absence as legal, or which must re-acquire a
+handle after a call that can replace the session.
+
+**Decision: one writer, three named readers, one closer.** In `src/CadViewport.h`:
+
+- `engageCommandSession(CommandSession::Kind)` is the only writer of the optional
+  (`src/CadViewport.cpp:300`). It writes `commandSession_.emplace(CommandSession{})`, and
+  the comment there records why: clang 18.1.3 mis-evaluates
+  `is_constructible_v<CadViewport::CommandSession>` for a bare `emplace()`, which is finding
+  **B1-F010** and left 10 production translation units unanalysable in the reference
+  container.
+- `activeSession(const char* site)` (const and non-const overloads) is the diagnosed
+  accessor: on absence it calls the anonymous-namespace `reportAbsentSession`
+  (`src/CadViewport.cpp:313`, a `qWarning()` naming the site) and returns `nullptr`, and the
+  caller refuses the operation. This is decision D6: diagnose specifically, refuse safely,
+  no new exception-based control flow, no silent swallow, no weakened assertion.
+- `findSession()` (both overloads) is the silent probe for the paths where absence is a
+  legal state, so the two cases stay distinguishable instead of every read printing a warning.
+- `beginCommandSession(...)` now returns the engaged `CommandSession*` instead of `void`, so a
+  handler never re-reads the member to obtain the session it just started.
+- `closeCommandSession(bool confirm)` (pre-existing at `src/CadViewport.h:840`) is now total:
+  it obtains the handle through `activeSession("closeCommandSession")` at
+  `src/CadViewport.cpp:522` and returns when there is nothing to close.
+- `hasActiveSession()` for the ordering-sensitive checks, and three record-level helpers
+  (`movePreviewMayCommit`, `failMovePreview`, `beginMovePreviewCertification`) that name
+  decisions the existing `MovePreviewPhase` state machine already encodes. They add no state
+  and change no transition.
+
+**Handle lifetime rule, stated in the header:** never keep a `CommandSession*` across a call
+that can cancel or re-engage; re-acquire. The 18 changed translation units were audited
+against that rule. Qt signal callbacks that reach handlers outside that set are the known
+residual (see 37.5).
+
+**Deliberate non-goals.** No mechanical optional checks at the 33 sites where a guard already
+exists in the same function and clang-tidy merely cannot carry it across intervening calls;
+no new classes, wrappers or layers; `src/SketchEllipseDrawing.cpp:114` keeps a non-const
+handle because that function mutates through it.
+
+### 37.3 Files changed and why
+
+- `src/CadViewport.h` (+39/-2): the access contract, the record-level helpers, and
+  `friend struct CommandSessionInvariantTest`.
+- `src/CadViewport.cpp` (+224/-...): accessor implementations, `beginCommandSession`
+  returning the handle, `closeCommandSession` made total, call sites inside the class.
+- `src/MainWindow.h` (+1): friend declaration for the new test struct.
+- 17 command-tool translation units (`BooleanOperations`, `ConstructionTools`, `DeleteFace`,
+  `EdgeBlendOperations`, `FaceOperations`, `MoveFace`, `SelectionContext`,
+  `SketchConstructionTools`, `SketchDrawing`, `SketchEllipseDrawing`, `SketchExtendTools`,
+  `SketchOverdrawTools`, `SketchProfileExtrusionTools`, `SketchProfileRevolutionTools`,
+  `SketchProjectionTools`, `SketchTools`, `SketchTrimTools`): each session access now goes
+  through `activeSession(site)` or `findSession()` with an explicit refusal, read-only paths
+  bind `const auto*`, and handles are re-acquired after anything that can replace the session.
+  Kind guards keep their existing semantics: a wrong-kind session is left untouched rather
+  than cancelled or replaced.
+- `tests/CommandSessionInvariantTest.cpp` (new, 106 lines) and `tests/SelectionContextTest.cpp`
+  (+2 dispatch lines): four legs behind `--session-invariants`.
+- `CMakeLists.txt` (+4/-1): the new source in `OpenDesignerSelectionContextTests`, plus
+  `add_test(NAME command-session-invariants ...)` with `TIMEOUT 120 RUN_SERIAL TRUE`.
+  Registration counts move to **190 `add_test(` calls / 191 test names**, **189 names locally**
+  (`move-face-box-shadow-observation` gated off), **187 in CI** - verified with
+  `grep -c add_test( CMakeLists.txt` and `ctest --test-dir build -N`. `AGENTS.md` and
+  `CLAUDE.md` carry the same three numbers.
+- Docs: `docs/REFACTORING_PLAN.md` (8.4 delivered state, planned-vs-shipped API table, §14.1),
+  `docs/CODE_QUALITY_AUDIT.md` §17 (findings B2-F001..B2-F005, validation table, limitations),
+  `docs/ROADMAP.md` (Package B2 section), `docs/LOCAL_AI_HANDOVER.md` (§12 lead paragraph,
+  §5 session-contract bullet).
+
+### 37.4 Commands executed with results
+
+All host commands ran on Fedora 45 (clang/clang-tidy/clang-format 23.1.6, g++ 16.2.1, cmake
+4.3.0, Python 3.15.2); the container route ran clang 18.1.3. The two sets are never mixed
+(B1-F016, B1.1-F003).
+
+| Command | Result |
+|---|---|
+| `cmake --build build -j4` | exit 0; 63 targets in the implementation pass; a re-measured rebuild of the same change set took 407.993 s |
+| `ci/validation.sh gui "command-session-invariants"` | 1/1 PASS |
+| `ci/validation.sh gui "command-|session"` | 48/48 PASS |
+| `ci/validation.sh native` | **189/189 PASS, 0 failed**, `Total Test time (real) = 1343.32 s`, wall 22m23.538 s, exit 0, dedicated display :100 |
+| `python3 tools/quality/quality.py selftest` | `self-tests: 34 passed, 0 failed` |
+| `python3 tools/quality/quality.py check --changed-from origin/develop --workers 4 --worker-timeout 600` | exit 0 in 38.3 s, `0 mandatory, 1 informational findings`, `scoped against 23 changed files`, version guard firing |
+| `python3 tools/quality/quality.py warnings --only <22 changed files> --gate` | exit 0, `files_analysed=20, failed_files=0, correctness_class=0`, 12 warnings in 5 unique style-class signatures, `0 mandatory, 0 new findings` |
+| `python3 tools/quality/quality.py tidy --only <22 changed files> --gate` | exit 0, `files_analysed=20, failed_files=0, findings=7574, by_tier {'I': 7239, 'M': 335}`, `0 mandatory, 154 new findings` printed as informational only (host-vs-container version guard) |
+| `ci/local-ci.sh quality` | exit 0 in 25m49.6s, `self-tests: 34 passed, 0 failed`, `0 mandatory, 1 informational findings` (`corpus_file_count_change: class=test, new=107, old=106`), warnings `files_analysed=149 failed_files=13`, tidy `findings=24767 unique_signatures=863 by_tier: {'I': 23698, 'M': 1069}`, formatting `deviating_files=216` |
+| `ci/local-ci.sh cleanup` | `podman ps` empty afterwards |
+
+Not run in this session: the reference-container sanitizer suite, the HiDPI framebuffer
+opt-in leg (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`), the two CI-gated legs
+(`command-panel-cross-screen`, `experimental-whole-section-lines`), and the GitHub
+`Build`/`Quality` workflows, which need the push.
+
+### 37.5 Remaining problems and known limitations
+
+- **B1-F010 closed as a side effect, not by design.** The committed baseline's 10 clang-18.1.3
+  `is_constructible_v<CadViewport::CommandSession>` compile failures are gone: the container
+  now reports `files_analysed=149, failed_files=13`, all 13 being `no compile-database entry`
+  (11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp` gated on
+  Qt >= 6.11, `tests/experimental/BoxShadowObservation.cpp` gated on
+  `-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON`). The upstream clang defect is unchanged: any new
+  bare `emplace()` of that nested record reintroduces the hole.
+- **B2-F003, header coverage.** `warnings.measure` and `tidy.measure` filter `--only` to
+  `.cpp`, so a changed header is analysed only through a changed includer. Both changed
+  headers were covered here (36 headers produced findings, `src/CadViewport.h` 9,
+  `src/MainWindow.h` 1), but a changed header with no changed includer would get none.
+- **B2-F004, cost of the contract.** Host like-for-like: `ccn_gt_15_production` 85 -> 87 with
+  two new breach identities (`src/MoveFace.cpp:startMoveFace` 16,
+  `src/SketchProfileExtrusionTools.cpp:finishProfileSweep` 16), `functions.production`
+  960 -> 970, `classes_size.max_methods_production` 375 -> 381,
+  `max_physical_lines_production` 888 -> 923. Both functions were already breaches in the
+  container baseline (17 and 20); new breach identities and aggregate sizes are informational
+  by D10, so nothing gated fired.
+- **B2-F005, residue of the optional sweep.** 65 `bugprone-unchecked-optional-access`
+  instances remain over the 21-file corpus (163 -> 65); 33 are `commandSession_` accesses
+  downstream of an in-function entry guard clang-tidy cannot carry across intervening calls,
+  32 belong to unrelated optionals. Left as information deliberately.
+- A cached `CommandSession*` is valid only until the next session-mutating call or `emit`;
+  handlers reached through Qt signals from outside the 18 audited units are the residual risk.
+- 31 zero-record corpus files in the container against 9 on the host (B1.1-F004 unchanged).
+- The focused sanitizer run for the session-lifetime paths is in flight at the time of writing
+  (`ci/validation.sh sanitizer 'command-session-invariants|command-sessions|command-panel|construction-sessions'`,
+  log `/tmp/b2-san.log`); until its output is read it must be reported as not yet known.
+
+### 37.6 Exact next recommended development step
+
+Read `/tmp/b2-san.log` for the focused sanitizer result, then commit the documentation set,
+push this branch once (normal push, no force) and open the PR against `develop`. Confirm
+GitHub `Build` and `Quality` on the final head, recording the merge base, the changed-file
+count (22 `src/`+`tests/` files), both gate exit codes and the absence of any `not applicable`
+line. Hand the review to the maintainer; B3 (the `finishLocal` interface refactoring) starts
+only after B2 is merged.
+

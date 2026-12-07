@@ -492,6 +492,36 @@ Design goal: **one explicit invariant, not 166 defensive checks.**
 | Rollback | One revertable commit series; no geometry touched, so a revert cannot change a shape |
 | Risk | Low for geometry, medium for UI behaviour: the failure policy must be reviewed by the maintainer before merge |
 
+### 8.4 Delivered state (B2, measured 2026-12-07)
+
+Branch `refactor/v0.5.7-b2-command-session-invariants` from `origin/develop` @ `dd0ef25`;
+commits `f7c3ea9` (contract), `7bc3519` (call sites), `8bc571a` (regression leg); 23 files,
++684/-435. No geometry, tolerance, certification, persistence or Undo code touched.
+
+The shipped access contract differs from §8.2 in one respect, and the difference is deliberate:
+
+| Planned | Shipped | Why |
+|---|---|---|
+| `CommandSession& requireActiveSession(const char* site)` | `CommandSession* activeSession(const char* site)` (const and non-const overloads) | Decision D6 requires "diagnose, then refuse safely" with no new exception-based control flow. A reference-returning accessor cannot express refusal at a call site without either throwing or wrapping the result in `std::optional` at all 166 sites. A nullable pointer makes the refusal the caller's visible next line (`if(!session) return;`), which is the project's existing atomic-refusal shape. |
+| `bool hasActiveSession() const` | `CommandSession* findSession() const` | The two legal-absence probes (`moveInputSnapshot`, `moveSourceUnchanged`, the pending-numeric comparison) need the record itself when present, not just a boolean, and must not emit a diagnostic: absence there is a normal state, not a violated precondition. |
+| `beginCommandSession` unchanged signature | returns the `CommandSession*` it engaged | Removes the "engage, then re-dereference" idiom at 22 sites; the handle returned is valid only until the next session-mutating call, which is stated at the definition. |
+| `engageCommandSession(kind)` | as planned, and it is the **only** writer of `commandSession_` | One writer, one disengagement path. It keeps the `commandSession_.emplace(CommandSession{})` form required by the B1-F010 clang 18.1.3 workaround. |
+
+`closeCommandSession(bool confirm)` is now total: the engagement decision is taken once at the
+top, so the three implicit preconditions recorded in §8.1 are gone.
+
+Measured on the 21 changed `src/` files, both sides with the same host toolchain (clang-tidy
+23.1.6, `--only` over the same file list): `bugprone-unchecked-optional-access` instances
+161 -> 63, tier M findings 436 -> 338, 0 new tidy identities, 2 identities removed. The
+informational cost is recorded rather than hidden: `ccn_gt_15_production` 85 -> 87
+(`src/MoveFace.cpp:startMoveFace` and `src/SketchProfileExtrusionTools.cpp:finishProfileSweep`
+each reach CCN 16 through the added refusal branches), `functions.production` 960 -> 970,
+`max_physical_lines_production` 888 -> 923. Nesting depth did not increase in any file.
+
+Residual, deliberately not chased: `src/SketchEllipseDrawing.cpp:114` keeps a non-const handle
+because the function mutates through it, and 31 unrelated optional-access findings in the
+changed files belong to other objects and are out of B2 scope.
+
 ---
 
 ## 9. P2 — Geometry implementation readability
@@ -898,7 +928,8 @@ are **deferred to a follow-up documentation task**: the six
 `docs/architecture/<module>.md` files. The certification index and the per-header context
 footprint from the same §13 row are delivered. The **reference-container sanitizer suite
 has not been executed** - the build was killed by host memory pressure at `[332/516]` -
-so the Fedora host Clang run remains the authoritative sanitizer evidence. **B2-B10
+so the Fedora host Clang run remains the authoritative sanitizer evidence. **B2 is delivered and
+under review** on branch `refactor/v0.5.7-b2-command-session-invariants` (§8.4); **B3-B10
 remain unstarted.**
 
 ### 14.2 Dependency graph

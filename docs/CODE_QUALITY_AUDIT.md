@@ -1278,3 +1278,130 @@ this document.
   production code.
 - `sanitizer.json` remains a Fedora-host artifact: the reference-container
   sanitizer suite was not executed in B1 and is not re-run in B1.1.
+
+## 17. Package B2 record (2026-12-07, command-session invariants)
+
+Snapshot: branch `refactor/v0.5.7-b2-command-session-invariants`, baseline
+`dd0ef25` = `origin/develop` after the maintainer merged PR #95. Worktree
+`/home/Jeroen/OpenDesigner-develop`. B2 is the first package after B1 and B1.1 that
+changes production C++, so it is also the first genuine exercise of the changed-file
+quality gates. Every figure below comes from a command run in this session; host
+(clang 23.1.6) and reference-container (clang 18.1.3) numbers are kept apart per
+B1-F016 and B1.1-F003.
+
+**B2-F001 - the B1-F010 reference-toolchain coverage hole closed as a side effect of
+the session contract (resolved).** The committed `warnings.json` and `tidy.json`
+record `failed_files: 23`, of which 10 production translation units (`src/CadViewport.cpp`,
+`src/ConstructionTools.cpp`, `src/SketchConstructionTools.cpp`, `src/SketchDrawing.cpp`,
+`src/SketchExtendTools.cpp`, `src/SketchOverdrawTools.cpp`,
+`src/SketchProfileExtrusionTools.cpp`, `src/SketchProjectionTools.cpp`,
+`src/SketchTools.cpp`, `src/SketchTrimTools.cpp`) failed with
+`candidate template ignored: requirement 'is_constructible_v<CadViewport::CommandSession>'
+was not satisfied [with _Args = <>]`. After B2 the same container route reports
+`files_analysed=149` (was 148: the new test translation unit) and
+`failed_files=13`, and all 13 remaining failures are `no compile-database entry`:
+none of the 10 production units fails any more. The cause is the shape of engagement:
+`engageCommandSession` writes the session with `commandSession_.emplace(CommandSession{})`,
+which clang 18.1.3 accepts, while the bare `emplace()` form recorded in B1-F010 is the
+form it mis-evaluates. Corpus effect in the reference toolchain: tidy went from
+`I 23283 / M 1093 / unclassified 10` (B1.1) to `I 23698 / M 1069` over 149 files, i.e.
+the newly analysable units contribute 415 informational findings and remove 24
+correctness-class ones. The upstream clang defect itself is unchanged, and the
+B1-F010 reproducer stays valid for any future bare `emplace()` of a nested record.
+
+**B2-F002 - the changed-file gates genuinely exercise C++ changes (first time, verified).**
+Rehearsed on the host with the exact CI commands over the 22 changed `src/` and `tests/`
+files: `warnings --only <files> --gate` reports `files_analysed=20, failed_files=0`,
+`correctness_class=0`, 12 warnings in 5 unique style-class signatures, exit 0,
+`0 mandatory, 0 new findings against warnings.json`; `tidy --only <files> --gate` reports
+`files_analysed=20, failed_files=0`, `findings=7574`, `by_tier: {'I': 7239, 'M': 335}`,
+exit 0, `0 mandatory, 154 new findings` - and those 154 print as informational only
+because the host analyzer set differs from the container baseline, which is the B1-F016
+guard working as designed. Neither gate printed `not applicable`, the merge base
+resolved to `dd0ef25`, and no selected file failed to analyse.
+
+**B2-F003 - changed headers are analysed only through changed translation units that
+include them (documented, not changed).** `warnings.measure` and `tidy.measure` filter
+`--only` to `.cpp`, so a header is analysed as part of every selected unit that includes
+it. Measured on the B2 change: the scoped tidy run produced findings in **36** header
+files, including both changed headers - `src/CadViewport.h` (9 findings) and
+`src/MainWindow.h` (1) - so the B2 header changes do receive coverage. A changed header
+with no changed includer would receive none; that case is absent here, and the narrow
+fix (expand a changed header to its includers) is a follow-up measurement-engine step,
+not part of B2.
+
+**B2-F004 - the corpus-size cost of the contract is real, measured, and not gated
+(informational by policy D10).** Host like-for-like (same toolchain both sides,
+corpus-wide): `ccn_gt_15_production` **85 -> 87** with two new breach identities
+`src/MoveFace.cpp:startMoveFace` (16) and
+`src/SketchProfileExtrusionTools.cpp:finishProfileSweep` (16), both pushed over the
+threshold by the added refusal branches; `functions.production` 960 -> 970;
+`classes_size.max_methods_production` 375 -> 381 and
+`max_physical_lines_production` 888 -> 923, which is the `CadViewport` class carrying
+the accessor layer. In the reference container the same two functions were already
+breaches before B2 (17 and 20), so the container gate printed `0 mandatory, 1
+informational findings` with the only informational being
+`corpus_file_count_change: class=test, new=107, old=106` from the new test unit.
+Aggregate size metrics are printed rather than gated, and a new breach identity is
+informational by D10; the mandatory metrics classes - include cycles, upward include
+edges, kernel-boundary Qt includes, protected-path changes - all stayed at zero.
+
+**B2-F005 - the optional-access reduction, measured like for like, with the residue
+characterised rather than swept.** Host clang-tidy 23.1.6 over the same 21-file
+command-session corpus (the changed translation units plus `src/EdgeBlendFeatures.cpp` and
+`src/ReferencePicking.cpp`, which also touch the session) with the same `.clang-tidy`
+config on both sides: `bugprone-unchecked-optional-access` instances **163 -> 65**, tier-M
+findings **436 -> 338**, total findings 7679 -> 7646, `unique_signatures` 330 -> 330. At
+identity level **7 identities disappeared and all were tier M** - the check no longer fires
+at all in `src/BooleanOperations.cpp` (4), `src/DeleteFace.cpp` (1),
+`src/EdgeBlendOperations.cpp` (3), `src/FaceOperations.cpp` (4), `src/SelectionContext.cpp`
+(2), `src/SketchProjectionTools.cpp` (6) and `src/SketchTools.cpp` (17) - while **7 new
+identities appeared and all are tier I** (`readability-qualified-auto`,
+`misc-const-correctness`, `misc-use-anonymous-namespace`): **no new correctness-class
+finding**. The residue was inspected rather than assumed. Of the 65 remaining instances,
+**33** sit on `commandSession_` lines inside functions that already guard the session at
+entry and where clang-tidy cannot carry that guard across the intervening presentation
+calls: `sketchExtendClick` returns on `!commandSession_` at `src/SketchExtendTools.cpp:34`
+before the access at line 41; `previewConstruction` guards at
+`src/ConstructionTools.cpp:385` before lines 405-434; `applyFaceState` guards at
+`src/MoveFace.cpp:635` before 639-641; the drag handlers guard inline at
+`src/CadViewport.cpp:3284` before 3288-3292; `closeCommandSession` obtains the handle
+through `activeSession` at `src/CadViewport.cpp:522` and then moves the optional at line
+529. The other 32 belong to unrelated optionals (`resolved.point`, `resolved.line`,
+sketch-edit temporaries). Adding a redundant check at those 33 sites would satisfy the
+checker without adding a guarantee, so they are left as information per the B2 brief.
+
+### Validation executed in B2
+
+| Command | Environment | Result |
+|---|---|---|
+| `cmake --build build -j4` | Fedora host, clang 23.1.6 / g++ 16.2.1 | exit 0; the B2 change set compiled 63 targets in the implementation pass, and a re-measured rebuild of the same change set (changed sources and headers touched, 217 dependent targets) took **407.993 s** wall clock |
+| `ci/validation.sh gui "command-session-invariants"` | Fedora host, own Xvfb | 1/1 PASS |
+| `ci/validation.sh gui "command-|session"` | Fedora host, own Xvfb | 48/48 PASS |
+| `ci/validation.sh native` | Fedora host, own Xvfb display :100, `ctest -j2` | **189/189 PASS, 0 failed**, `Total Test time (real) = 1343.32 s`, wall clock 22m23.538 s, exit 0 |
+| `python3 tools/quality/quality.py selftest` | Fedora host | `self-tests: 34 passed, 0 failed` |
+| `python3 tools/quality/quality.py check --changed-from origin/develop --workers 4 --worker-timeout 600` | Fedora host against the container baseline, final head | exit 0 in 38.3 s, `0 mandatory, 1 informational findings` (`corpus_file_count_change: class=test, new=107, old=106`), `scoped against 23 changed files`, `unmeasured corpus files: 9 (carried from the baseline: 9)`, version guard firing |
+| `python3 tools/quality/quality.py warnings --only <22 changed files> --gate` | Fedora host | exit 0, see B2-F002 |
+| `python3 tools/quality/quality.py tidy --only <22 changed files> --gate` | Fedora host | exit 0, see B2-F002 |
+| `ci/local-ci.sh quality` | reference container, clang 18.1.3 | exit 0, 25m49.6s wall clock, `self-tests: 34 passed, 0 failed`, `0 mandatory, 1 informational findings`, warnings `files_analysed=149 failed_files=13`, tidy `findings=24767 unique_signatures=863 by_tier: {'I': 23698, 'M': 1069}`, no version-mismatch lines printed |
+| `ci/local-ci.sh cleanup` | host | `podman ps` empty after the run (B0-F002 re-validated) |
+
+### Remaining limitations after B2
+
+- 13 corpus files are still unanalysable in the reference container (no compile-database
+  entry): 11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp`
+  (Qt >= 6.11) and `tests/experimental/BoxShadowObservation.cpp`
+  (`-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON`). The 10 B1-F010 compile failures are gone.
+- 31 zero-record corpus files in the container against 9 on the host (B1.1-F004 unchanged).
+- Host and container measurements are not comparable at row level; the container run is
+  authoritative for the mandatory gates and the host runs are rehearsals.
+- A cached `CommandSession*` handle is valid only until the next session-mutating call.
+  The 22 translation units that touch the session were audited for that; Qt signal callbacks
+  that reach handlers outside that set are the known limitation, mitigated by re-acquiring
+  the handle after every mutation or `emit`.
+- `src/SketchEllipseDrawing.cpp:114` keeps a non-const handle because the function mutates
+  through it; clang-tidy's top-level-const suggestion there is left as information.
+- 65 `bugprone-unchecked-optional-access` instances remain over the measured corpus: 33 are
+  `commandSession_` accesses downstream of an in-function entry guard that clang-tidy cannot
+  carry across the intervening calls (B2-F005), and 32 belong to unrelated optionals. None
+  was converted, by design.
