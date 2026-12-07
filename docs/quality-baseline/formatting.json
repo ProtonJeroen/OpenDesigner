@@ -109,22 +109,22 @@
    "total_lines": 110
   },
   {
-   "deviating_lines": 208,
+   "deviating_lines": 207,
    "file": "src/BooleanOperations.cpp",
    "status": "deviating",
-   "total_lines": 439
+   "total_lines": 441
   },
   {
-   "deviating_lines": 1390,
+   "deviating_lines": 1397,
    "file": "src/CadViewport.cpp",
    "status": "deviating",
-   "total_lines": 3437
+   "total_lines": 3479
   },
   {
-   "deviating_lines": 122,
+   "deviating_lines": 125,
    "file": "src/CadViewport.h",
    "status": "deviating",
-   "total_lines": 943
+   "total_lines": 978
   },
   {
    "deviating_lines": 13,
@@ -175,10 +175,10 @@
    "total_lines": 36
   },
   {
-   "deviating_lines": 426,
+   "deviating_lines": 432,
    "file": "src/ConstructionTools.cpp",
    "status": "deviating",
-   "total_lines": 573
+   "total_lines": 583
   },
   {
    "deviating_lines": 1459,
@@ -211,10 +211,10 @@
    "total_lines": 17
   },
   {
-   "deviating_lines": 42,
+   "deviating_lines": 41,
    "file": "src/DeleteFace.cpp",
    "status": "deviating",
-   "total_lines": 75
+   "total_lines": 74
   },
   {
    "deviating_lines": 173,
@@ -244,7 +244,7 @@
    "deviating_lines": 163,
    "file": "src/EdgeBlendOperations.cpp",
    "status": "deviating",
-   "total_lines": 218
+   "total_lines": 219
   },
   {
    "deviating_lines": 18,
@@ -292,7 +292,7 @@
    "deviating_lines": 4,
    "file": "src/MainWindow.h",
    "status": "deviating",
-   "total_lines": 62
+   "total_lines": 63
   },
   {
    "deviating_lines": 4,
@@ -307,10 +307,10 @@
    "total_lines": 4
   },
   {
-   "deviating_lines": 448,
+   "deviating_lines": 449,
    "file": "src/MoveFace.cpp",
    "status": "deviating",
-   "total_lines": 653
+   "total_lines": 662
   },
   {
    "deviating_lines": 168,
@@ -394,7 +394,7 @@
    "deviating_lines": 408,
    "file": "src/SelectionContext.cpp",
    "status": "deviating",
-   "total_lines": 548
+   "total_lines": 549
   },
   {
    "deviating_lines": 126,
@@ -421,7 +421,7 @@
    "total_lines": 30
   },
   {
-   "deviating_lines": 149,
+   "deviating_lines": 148,
    "file": "src/SketchConstructionTools.cpp",
    "status": "deviating",
    "total_lines": 191
@@ -457,10 +457,10 @@
    "total_lines": 32
   },
   {
-   "deviating_lines": 325,
+   "deviating_lines": 326,
    "file": "src/SketchDrawing.cpp",
    "status": "deviating",
-   "total_lines": 398
+   "total_lines": 405
   },
   {
    "deviating_lines": 141,
@@ -475,13 +475,13 @@
    "total_lines": 49
   },
   {
-   "deviating_lines": 131,
+   "deviating_lines": 135,
    "file": "src/SketchEllipseDrawing.cpp",
    "status": "deviating",
-   "total_lines": 173
+   "total_lines": 181
   },
   {
-   "deviating_lines": 59,
+   "deviating_lines": 58,
    "file": "src/SketchExtendTools.cpp",
    "status": "deviating",
    "total_lines": 85
@@ -523,7 +523,7 @@
    "total_lines": 22
   },
   {
-   "deviating_lines": 129,
+   "deviating_lines": 128,
    "file": "src/SketchOverdrawTools.cpp",
    "status": "deviating",
    "total_lines": 166
@@ -553,10 +553,10 @@
    "total_lines": 18
   },
   {
-   "deviating_lines": 200,
+   "deviating_lines": 205,
    "file": "src/SketchProfileExtrusionTools.cpp",
    "status": "deviating",
-   "total_lines": 268
+   "total_lines": 276
   },
   {
    "deviating_lines": 80,
@@ -571,10 +571,10 @@
    "total_lines": 16
   },
   {
-   "deviating_lines": 95,
+   "deviating_lines": 99,
    "file": "src/SketchProfileRevolutionTools.cpp",
    "status": "deviating",
-   "total_lines": 126
+   "total_lines": 134
   },
   {
    "deviating_lines": 7,
@@ -619,10 +619,10 @@
    "total_lines": 29
   },
   {
-   "deviating_lines": 146,
+   "deviating_lines": 149,
    "file": "src/SketchProjectionTools.cpp",
    "status": "deviating",
-   "total_lines": 191
+   "total_lines": 202
   },
   {
    "deviating_lines": 286,
@@ -646,10 +646,10 @@
    "deviating_lines": 234,
    "file": "src/SketchTools.cpp",
    "status": "deviating",
-   "total_lines": 310
+   "total_lines": 314
   },
   {
-   "deviating_lines": 52,
+   "deviating_lines": 51,
    "file": "src/SketchTrimTools.cpp",
    "status": "deviating",
    "total_lines": 86
@@ -713,6 +713,12 @@
    "file": "tests/CommandPanelTestHelpers.h",
    "status": "deviating",
    "total_lines": 48
+  },
+  {
+   "deviating_lines": 52,
+   "file": "tests/CommandSessionInvariantTest.cpp",
+   "status": "deviating",
+   "total_lines": 118
   },
   {
    "deviating_lines": 229,
@@ -871,10 +877,10 @@
    "total_lines": 63
   },
   {
-   "deviating_lines": 455,
+   "deviating_lines": 456,
    "file": "tests/SelectionContextTest.cpp",
    "status": "deviating",
-   "total_lines": 595
+   "total_lines": 597
   },
   {
    "deviating_lines": 103,
@@ -1301,10 +1307,10 @@
   "binary": "/usr/bin/clang-format",
   "clean": 1,
   "config": "tools/quality/config/clang-format.yaml",
-  "corpus_lines": 53415,
-  "deviating_files": 215,
-  "deviating_lines": 37144,
+  "corpus_lines": 53681,
+  "deviating_files": 216,
+  "deviating_lines": 37225,
   "errors": 0,
-  "files": 216
+  "files": 217
  }
 }
