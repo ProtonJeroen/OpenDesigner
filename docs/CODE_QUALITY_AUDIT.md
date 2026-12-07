@@ -1377,7 +1377,7 @@ checker without adding a guarantee, so they are left as information per the B2 b
 |---|---|---|
 | `cmake --build build -j4` | Fedora host, clang 23.1.6 / g++ 16.2.1 | exit 0; the B2 change set compiled 63 targets in the implementation pass, and a re-measured rebuild of the same change set (changed sources and headers touched, 217 dependent targets) took **407.993 s** wall clock |
 | `ci/validation.sh gui "command-session-invariants"` | Fedora host, own Xvfb | 1/1 PASS |
-| `ci/validation.sh gui "command-|session"` | Fedora host, own Xvfb | 48/48 PASS |
+| `ci/validation.sh gui "command-\|session"` | Fedora host, own Xvfb | 48/48 PASS |
 | `ci/validation.sh native` | Fedora host, own Xvfb display :100, `ctest -j2` | **189/189 PASS, 0 failed**, `Total Test time (real) = 1343.32 s`, wall clock 22m23.538 s, exit 0 |
 | `python3 tools/quality/quality.py selftest` | Fedora host | `self-tests: 34 passed, 0 failed` |
 | `python3 tools/quality/quality.py check --changed-from origin/develop --workers 4 --worker-timeout 600` | Fedora host against the container baseline, final head | exit 0 in 38.3 s, `0 mandatory, 1 informational findings` (`corpus_file_count_change: class=test, new=107, old=106`), `scoped against 23 changed files`, `unmeasured corpus files: 9 (carried from the baseline: 9)`, version guard firing |
@@ -1385,6 +1385,7 @@ checker without adding a guarantee, so they are left as information per the B2 b
 | `python3 tools/quality/quality.py tidy --only <22 changed files> --gate` | Fedora host | exit 0, see B2-F002 |
 | `ci/local-ci.sh quality` | reference container, clang 18.1.3 | exit 0, 25m49.6s wall clock, `self-tests: 34 passed, 0 failed`, `0 mandatory, 1 informational findings`, warnings `files_analysed=149 failed_files=13`, tidy `findings=24767 unique_signatures=863 by_tier: {'I': 23698, 'M': 1069}`, no version-mismatch lines printed |
 | `ci/local-ci.sh cleanup` | host | `podman ps` empty after the run (B0-F002 re-validated) |
+| `ci/validation.sh sanitizer 'command-session-invariants\|command-sessions\|command-panel\|construction-sessions'` | Fedora host, Clang ASan+UBSan in `build-san/` | exit 0, wall clock 11m17.2s (273-target rebuild), `100% tests passed, 0 tests failed out of 8`, `Total Test time (real) = 33.13 s`, no `AddressSanitizer`, `runtime-error` or `ERROR:` markers in the log |
 
 ### Remaining limitations after B2
 

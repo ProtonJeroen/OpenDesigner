@@ -2312,8 +2312,10 @@ tolerance, certification, persistence, selection or Undo/Redo behaviour changed.
   untouched, and that closing a session is idempotent. Existing assertions preserved;
   no delays added, no GUI assertion weakened.
 - **Validation.** Fedora host: `cmake --build build -j4` exit 0; `command-session-invariants`
-  1/1 PASS; `command-|session` 48/48 PASS; `ci/validation.sh native` full CTest suite;
-  `quality.py selftest` 34/34; `check --changed-from origin/develop` exit 0; scoped
+  1/1 PASS; `command-|session` 48/48 PASS; `ci/validation.sh native` **189/189 PASS, 0 failed**
+  (1343.32 s of test time); focused `ci/validation.sh sanitizer` over the session-lifetime
+  legs **8/8 PASS** with no sanitizer diagnostics (33.13 s of test time); `quality.py selftest`
+  34/34; `check --changed-from origin/develop` exit 0; scoped
   warnings and tidy gates exit 0. Reference container: `ci/local-ci.sh quality` exit 0 in
   25m49.6s with `0 mandatory, 1 informational findings`, and `ci/local-ci.sh cleanup` leaving
   `podman ps` empty.

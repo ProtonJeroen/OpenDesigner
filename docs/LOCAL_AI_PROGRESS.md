@@ -4315,7 +4315,7 @@ All host commands ran on Fedora 45 (clang/clang-tidy/clang-format 23.1.6, g++ 16
 |---|---|
 | `cmake --build build -j4` | exit 0; 63 targets in the implementation pass; a re-measured rebuild of the same change set took 407.993 s |
 | `ci/validation.sh gui "command-session-invariants"` | 1/1 PASS |
-| `ci/validation.sh gui "command-|session"` | 48/48 PASS |
+| `ci/validation.sh gui "command-\|session"` | 48/48 PASS |
 | `ci/validation.sh native` | **189/189 PASS, 0 failed**, `Total Test time (real) = 1343.32 s`, wall 22m23.538 s, exit 0, dedicated display :100 |
 | `python3 tools/quality/quality.py selftest` | `self-tests: 34 passed, 0 failed` |
 | `python3 tools/quality/quality.py check --changed-from origin/develop --workers 4 --worker-timeout 600` | exit 0 in 38.3 s, `0 mandatory, 1 informational findings`, `scoped against 23 changed files`, version guard firing |
@@ -4323,6 +4323,7 @@ All host commands ran on Fedora 45 (clang/clang-tidy/clang-format 23.1.6, g++ 16
 | `python3 tools/quality/quality.py tidy --only <22 changed files> --gate` | exit 0, `files_analysed=20, failed_files=0, findings=7574, by_tier {'I': 7239, 'M': 335}`, `0 mandatory, 154 new findings` printed as informational only (host-vs-container version guard) |
 | `ci/local-ci.sh quality` | exit 0 in 25m49.6s, `self-tests: 34 passed, 0 failed`, `0 mandatory, 1 informational findings` (`corpus_file_count_change: class=test, new=107, old=106`), warnings `files_analysed=149 failed_files=13`, tidy `findings=24767 unique_signatures=863 by_tier: {'I': 23698, 'M': 1069}`, formatting `deviating_files=216` |
 | `ci/local-ci.sh cleanup` | `podman ps` empty afterwards |
+| `ci/validation.sh sanitizer 'command-session-invariants\|command-sessions\|command-panel\|construction-sessions'` | exit 0 in 11m17.2s wall (273-target ASan+UBSan rebuild in `build-san/`), `100% tests passed, 0 tests failed out of 8`, `Total Test time (real) = 33.13 sec`, zero `AddressSanitizer`/`runtime-error`/`ERROR:` markers in the log |
 
 Not run in this session: the reference-container sanitizer suite, the HiDPI framebuffer
 opt-in leg (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`), the two CI-gated legs
@@ -4356,14 +4357,19 @@ opt-in leg (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`), the two CI-gate
 - A cached `CommandSession*` is valid only until the next session-mutating call or `emit`;
   handlers reached through Qt signals from outside the 18 audited units are the residual risk.
 - 31 zero-record corpus files in the container against 9 on the host (B1.1-F004 unchanged).
-- The focused sanitizer run for the session-lifetime paths is in flight at the time of writing
-  (`ci/validation.sh sanitizer 'command-session-invariants|command-sessions|command-panel|construction-sessions'`,
-  log `/tmp/b2-san.log`); until its output is read it must be reported as not yet known.
+- The focused sanitizer run for the session-lifetime paths completed on the Fedora host
+  (Clang ASan+UBSan in `build-san/`): 8 legs, all passed, 33.13 s of test time, no
+  sanitizer diagnostics in the log. Legs: `command-session-invariants` 1.36 s,
+  `command-sessions` 6.80 s, `construction-sessions` 5.89 s,
+  `sketch-construction-sessions` 4.01 s, `command-panel-sessions` 5.90 s,
+  `command-panel-cross-screen` 28.53 s (this leg runs on the host because its Qt is
+  >= 6.11, and is gated out of the CI image), `command-panel-positioning-hidpi` 1.66 s,
+  `command-panel-positioning` 1.58 s. The reference-container sanitizer suite stays
+  unexecuted, as in B1.
 
 ### 37.6 Exact next recommended development step
 
-Read `/tmp/b2-san.log` for the focused sanitizer result, then commit the documentation set,
-push this branch once (normal push, no force) and open the PR against `develop`. Confirm
+Push this branch once (normal push, no force) and open the PR against `develop`. Confirm
 GitHub `Build` and `Quality` on the final head, recording the merge base, the changed-file
 count (22 `src/`+`tests/` files), both gate exit codes and the absence of any `not applicable`
 line. Hand the review to the maintainer; B3 (the `finishLocal` interface refactoring) starts
