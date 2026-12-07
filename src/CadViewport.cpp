@@ -242,24 +242,25 @@ void CadViewport::stopMoveNumericPreview() {
 }
 void CadViewport::invalidateMoveNumericContext() {
     stopMoveNumericPreview();
-    if(!commandSession_||commandSession_->kind!=CommandSession::Kind::MoveFace)return;
-    auto& s=*commandSession_;
-    s.moveNumericContextInvalidated=true;s.movePreviewCertificate.reset();
-    s.valid=false;s.state=CommandSession::State::Parameters;s.candidate.Nullify();
-    if(s.changes.size()==1)s.changes.front().faceChange.reset();
+    auto* s = findSession();
+    if(!s||s->kind!=CommandSession::Kind::MoveFace)return;
+    s->moveNumericContextInvalidated=true;s->movePreviewCertificate.reset();
+    s->valid=false;s->state=CommandSession::State::Parameters;s->candidate.Nullify();
+    if(s->changes.size()==1)s->changes.front().faceChange.reset();
     QString error;
-    if(s.faceBefore)presentFacePreview(*s.faceBefore,false,error);
-    if(s.provisionalPreviewEnabled)s.movePreviewPhase=CommandSession::MovePreviewPhase::Failed;
+    if(s->faceBefore)presentFacePreview(*s->faceBefore,false,error);
+    s->failMovePreview();
     emit statusMessage(tr("Move Face source or selection changed. Cancel and select the Face again."));
 }
 bool CadViewport::consumeMoveNumericPreview() {
     if(!pendingMoveNumeric_)return true;
     const auto request=*pendingMoveNumeric_;
-    bool matches=commandSession_&&commandSession_->kind==CommandSession::Kind::MoveFace
-        &&request.revision==moveNumericRevision_&&commandSession_->faceBefore==request.before
-        &&commandSession_->face.IsEqual(request.face)&&dragDimension_->text()==request.text
-        &&commandSession_->moveSourceSnapshot==request.source&&moveSourceUnchanged()
-        &&selectedPartIndices_==request.selection&&!commandSession_->moveNumericContextInvalidated;
+    const auto* session=findSession();
+    bool matches=session&&session->kind==CommandSession::Kind::MoveFace
+        &&request.revision==moveNumericRevision_&&session->faceBefore==request.before
+        &&session->face.IsEqual(request.face)&&dragDimension_->text()==request.text
+        &&session->moveSourceSnapshot==request.source&&moveSourceUnchanged()
+        &&selectedPartIndices_==request.selection&&!session->moveNumericContextInvalidated;
     std::vector<Handle(SelectMgr_EntityOwner)> owners;
     for(context_->InitSelected();context_->MoreSelected();context_->NextSelected())owners.push_back(context_->SelectedOwner());
     matches=matches&&owners==request.owners;
@@ -268,24 +269,24 @@ bool CadViewport::consumeMoveNumericPreview() {
     return true;
 }
 bool CadViewport::scheduleMoveNumericPreview() {
-    if(!commandSession_||commandSession_->kind!=CommandSession::Kind::MoveFace
-        ||!commandSession_->allowEllipticalCapMove||commandSession_->moveFeature!=MoveFaceFeature::Planar
-        ||commandSession_->moveSourceSnapshot.isEmpty()||moveFaceByPoints()||dragDimension_->isReadOnly())return false;
+    auto* s=findSession();
+    if(!s||s->kind!=CommandSession::Kind::MoveFace
+        ||!s->allowEllipticalCapMove||s->moveFeature!=MoveFaceFeature::Planar
+        ||s->moveSourceSnapshot.isEmpty()||moveFaceByPoints()||dragDimension_->isReadOnly())return false;
     BRepTiming::Scope timing("MoveFace.numericInputScheduled");
     stopMoveNumericPreview();
-    auto& s=*commandSession_;
-    s.movePreviewCertificate.reset();s.valid=false;s.state=CommandSession::State::Parameters;
-    s.geometryError.clear();s.candidate.Nullify();
-    if(s.changes.size()==1)s.changes.front().faceChange.reset();
-    if(s.moveNumericContextInvalidated||!moveSourceUnchanged()) {invalidateMoveNumericContext();return true;}
+    s->movePreviewCertificate.reset();s->valid=false;s->state=CommandSession::State::Parameters;
+    s->geometryError.clear();s->candidate.Nullify();
+    if(s->changes.size()==1)s->changes.front().faceChange.reset();
+    if(s->moveNumericContextInvalidated||!moveSourceUnchanged()) {invalidateMoveNumericContext();return true;}
     const auto selected=selectionContext();
-    if(!selected.faces.empty()&&(selected.faces.size()!=1||selected.faces.front().partIndex!=s.changes.front().partIndex
-        ||!selected.faces.front().face.IsEqual(s.face))) {invalidateMoveNumericContext();return true;}
+    if(!selected.faces.empty()&&(selected.faces.size()!=1||selected.faces.front().partIndex!=s->changes.front().partIndex
+        ||!selected.faces.front().face.IsEqual(s->face))) {invalidateMoveNumericContext();return true;}
     bool ok=false;const double value=QLocale().toDouble(dimensionNumber(dragDimension_->text()),&ok);
     if(!ok||!std::isfinite(value)||!dragDimension_->hasAcceptableInput())return false;
-    QString error;presentFacePreview(*s.faceBefore,false,error);
-    if(!moveFaceArrow_.IsNull())displayPullArrow(moveFaceArrow_,s.pivot,gp_Vec(s.direction));
-    PendingMoveNumeric request{moveNumericRevision_,dragDimension_->text(),s.face,s.faceBefore,s.moveSourceSnapshot,{},selectedPartIndices_};
+    QString error;presentFacePreview(*s->faceBefore,false,error);
+    if(!moveFaceArrow_.IsNull())displayPullArrow(moveFaceArrow_,s->pivot,gp_Vec(s->direction));
+    PendingMoveNumeric request{moveNumericRevision_,dragDimension_->text(),s->face,s->faceBefore,s->moveSourceSnapshot,{},selectedPartIndices_};
     for(context_->InitSelected();context_->MoreSelected();context_->NextSelected())request.owners.push_back(context_->SelectedOwner());
     pendingMoveNumeric_=std::move(request);
     // Enabled means OK may synchronously certify, never that this input has a
@@ -296,32 +297,62 @@ bool CadViewport::scheduleMoveNumericPreview() {
     emit statusMessage(tr("Move Face: preview pending. OK/Enter applies the current value."));
     return true;
 }
-void CadViewport::beginCommandSession(CommandSession::Kind kind,
+CadViewport::CommandSession* CadViewport::engageCommandSession(CommandSession::Kind kind) {
+    // Engagement is the only writer of commandSession_, and it always succeeds:
+    // the caller must have cancelled any live session first. `CommandSession{}`
+    // instead of a bare emplace() keeps clang 18.1.3 able to analyse this
+    // translation unit (finding B1-F010: it mis-evaluates is_constructible_v for
+    // this nested record, which otherwise leaves CadViewport.cpp unmeasured).
+    commandSession_.emplace(CommandSession{});
+    auto& session = *commandSession_;
+    session.kind = kind;
+    session.state = CommandSession::State::Selection;
+    return &session;
+}
+namespace {
+void reportAbsentSession(const char* site) {
+    qWarning().noquote() << "Command session required by" << site
+        << "but no command session is active: the operation is refused and the model is untouched.";
+}
+}
+CadViewport::CommandSession* CadViewport::activeSession(const char* site) {
+    if(!commandSession_) reportAbsentSession(site);
+    return commandSession_ ? &commandSession_.value() : nullptr;
+}
+const CadViewport::CommandSession* CadViewport::activeSession(const char* site) const {
+    if(!commandSession_) reportAbsentSession(site);
+    return commandSession_ ? &commandSession_.value() : nullptr;
+}
+CadViewport::CommandSession* CadViewport::findSession() {
+    return commandSession_ ? &commandSession_.value() : nullptr;
+}
+const CadViewport::CommandSession* CadViewport::findSession() const {
+    return commandSession_ ? &commandSession_.value() : nullptr;
+}
+CadViewport::CommandSession* CadViewport::beginCommandSession(CommandSession::Kind kind,
         const std::vector<size_t>& indices, const gp_Dir& direction, const gp_Pnt& pivot) {
     BRepTiming::Scope timingScope("CadViewport.CadViewport::beginCommandSession");
     stopMoveNumericPreview();
     if(kind!=CommandSession::Kind::Sketch) endSketchEditing();
     if(commandSession_) cancelCommandSession();
-    commandSession_.emplace();
-    auto& session = *commandSession_;
-    session.kind = kind;
+    auto* session = engageCommandSession(kind);
     {const QSignalBlocker block(keepBlends_);keepBlends_->setChecked(true);}
     keepBlends_->setEnabled(true);
     keepBlends_->setToolTip(tr("Preserve dependent transitions on a supporting face; OFF restores only affected sharp intersections."));
     keepBlends_->setVisible(kind==CommandSession::Kind::MoveFace||kind==CommandSession::Kind::RotateFace||kind==CommandSession::Kind::Pull);
     auto* validator=const_cast<QDoubleValidator*>(qobject_cast<const QDoubleValidator*>(dragDimension_->validator()));
     validator->setDecimals(kind==CommandSession::Kind::Fillet || kind==CommandSession::Kind::Chamfer ? 17 : 2);
-    session.selection = selectedPartIndices_;
+    session->selection = selectedPartIndices_;
     for (context_->InitSelected(); context_->MoreSelected(); context_->NextSelected())
-        session.owners.push_back(context_->SelectedOwner());
+        session->owners.push_back(context_->SelectedOwner());
     for (const auto index : indices) {
         const auto& part = boxes_[index];
-        session.changes.push_back({index,part.min,part.max,part.min,part.max,
+        session->changes.push_back({index,part.min,part.max,part.min,part.max,
                                    part.orientation,part.orientation});
     }
-    session.direction = direction;
-    session.pivot = pivot;
-    session.state = CommandSession::State::Parameters;
+    session->direction = direction;
+    session->pivot = pivot;
+    session->state = CommandSession::State::Parameters;
     const QString title = kind==CommandSession::Kind::Move ? tr("Move Part Preview")
         : kind==CommandSession::Kind::Rotate ? tr("Rotate Part Preview")
         : kind==CommandSession::Kind::MoveFace ? tr("Move Face Preview")
@@ -347,6 +378,7 @@ void CadViewport::beginCommandSession(CommandSession::Kind kind,
         faceAlignReferenceLabel_->setText(tr("Reference: select a planar face"));
     }
     showCommandControls(dragStart_);
+    return session;
 }
 void CadViewport::showCommandControls(const QPoint&) {
     dragDimension_->show(); commandButtons_->show();
@@ -355,30 +387,30 @@ void CadViewport::showCommandControls(const QPoint&) {
 void CadViewport::showCommandPanel(QWidget* panel) {commandPanelPositioner_->show(panel);}
 bool CadViewport::previewCommand(double value) {
     BRepTiming::Scope timingScope("CadViewport.CadViewport::previewCommand");
-    if(commandSession_&&commandSession_->kind==CommandSession::Kind::MoveFace)stopMoveNumericPreview();
-    if(commandSession_ && commandSession_->kind==CommandSession::Kind::DeleteFace) return commandSession_->valid;
-    if (!commandSession_ || !std::isfinite(value)) return false;
-    if (commandSession_->kind==CommandSession::Kind::Fillet || commandSession_->kind==CommandSession::Kind::Chamfer) return previewEdgeBlend(value);
-    if (commandSession_->kind==CommandSession::Kind::MoveFace) return previewMoveFace(value);
-    if (commandSession_->kind==CommandSession::Kind::RotateFace || commandSession_->kind==CommandSession::Kind::AlignFace)
+    auto* session=findSession();
+    if(session&&session->kind==CommandSession::Kind::MoveFace)stopMoveNumericPreview();
+    if(session&&session->kind==CommandSession::Kind::DeleteFace) return session->valid;
+    if (!session || !std::isfinite(value)) return false;
+    if (session->kind==CommandSession::Kind::Fillet || session->kind==CommandSession::Kind::Chamfer) return previewEdgeBlend(value);
+    if (session->kind==CommandSession::Kind::MoveFace) return previewMoveFace(value);
+    if (session->kind==CommandSession::Kind::RotateFace || session->kind==CommandSession::Kind::AlignFace)
         return previewFaceTransform(value);
-    if (commandSession_->kind==CommandSession::Kind::Pull) return previewPrimitivePull(value);
-    auto& session = *commandSession_;
-    session.value = value;
-    if (session.kind == CommandSession::Kind::Rotate)
-        session.delta.SetRotation(gp_Ax1(session.pivot,session.direction),value*std::acos(-1.0)/180.0);
-    else session.delta.SetTranslation(gp_Vec(session.direction)*value);
-    for (auto& change : session.changes) {
-        change.afterOrientation = session.delta * change.beforeOrientation;
+    if (session->kind==CommandSession::Kind::Pull) return previewPrimitivePull(value);
+    session->value = value;
+    if (session->kind == CommandSession::Kind::Rotate)
+        session->delta.SetRotation(gp_Ax1(session->pivot,session->direction),value*std::acos(-1.0)/180.0);
+    else session->delta.SetTranslation(gp_Vec(session->direction)*value);
+    for (auto& change : session->changes) {
+        change.afterOrientation = session->delta * change.beforeOrientation;
         // Preview touches only AIS: canonical geometry, metadata and selection stay intact.
         boxes_[change.partIndex].presentation->SetLocalTransformation(change.afterOrientation);
         context_->Redisplay(boxes_[change.partIndex].presentation,Standard_False);
     }
-    session.state = CommandSession::State::Preview;
+    session->state = CommandSession::State::Preview;
     if (directMoveMode_) updateMoveAxes();
     if (rotateMode_) updateRotationRings();
     if (arrowVisible_ && !faceArrow_.IsNull()) {
-        faceArrow_->SetLocalTransformation(session.delta);
+        faceArrow_->SetLocalTransformation(session->delta);
         context_->Redisplay(faceArrow_,Standard_False);
     }
     view_->Redraw();
@@ -387,105 +419,113 @@ bool CadViewport::previewCommand(double value) {
 bool CadViewport::updateCommandParameter(bool reportError) {
     BRepTiming::Scope timingScope("CadViewport.CadViewport::updateCommandParameter");
     if(!consumeMoveNumericPreview())return false;
-    if(commandSession_) commandSession_->geometryError.clear();
+    if(auto* session=findSession(); session) session->geometryError.clear();
     // Move Face by Points has no numeric input: the points define the value.
     if(moveFaceByPoints()) return previewCommand(0.0);
     bool ok = false;
     double value = QLocale().toDouble(dimensionNumber(dragDimension_->text()), &ok);
     if (!ok || !std::isfinite(value) || !dragDimension_->hasAcceptableInput()) {
-        const bool faceCommand=commandSession_ && (commandSession_->kind==CommandSession::Kind::MoveFace
-            || commandSession_->kind==CommandSession::Kind::RotateFace || commandSession_->kind==CommandSession::Kind::AlignFace || commandSession_->kind==CommandSession::Kind::Fillet || commandSession_->kind==CommandSession::Kind::Chamfer);
-        if(faceCommand && commandSession_->faceBefore) {
-            commandSession_->movePreviewCertificate.reset();
-            commandSession_->valid=false;
-            commandSession_->state=CommandSession::State::Parameters;
+        auto* session=findSession();
+        const bool faceCommand=session && (session->kind==CommandSession::Kind::MoveFace
+            || session->kind==CommandSession::Kind::RotateFace || session->kind==CommandSession::Kind::AlignFace
+            || session->kind==CommandSession::Kind::Fillet || session->kind==CommandSession::Kind::Chamfer);
+        if(faceCommand && session->faceBefore) {
+            session->movePreviewCertificate.reset();
+            session->valid=false;
+            session->state=CommandSession::State::Parameters;
             QString error;
-            presentFacePreview(*commandSession_->faceBefore,false,error);
-            if(commandSession_->provisionalPreviewEnabled)commandSession_->movePreviewPhase=CommandSession::MovePreviewPhase::Failed;
-            if(commandSession_->kind==CommandSession::Kind::MoveFace && commandSession_->moveFeature!=MoveFaceFeature::Planar
-               && commandSession_->lateralDirectionReady && !moveFaceArrow_.IsNull())
-                displayPullArrow(moveFaceArrow_,commandSession_->pivot,gp_Vec(commandSession_->direction));
+            presentFacePreview(*session->faceBefore,false,error);
+            session->failMovePreview();
+            if(session->kind==CommandSession::Kind::MoveFace && session->moveFeature!=MoveFaceFeature::Planar
+               && session->lateralDirectionReady && !moveFaceArrow_.IsNull())
+                displayPullArrow(moveFaceArrow_,session->pivot,gp_Vec(session->direction));
             redrawFacePreview();
         }
         if (reportError || faceCommand) emit statusMessage(tr("Enter a valid finite angle or distance before confirming."));
         return false;
     }
-    if(commandSession_ && commandSession_->kind==CommandSession::Kind::Pull && primitivePullDragging_)
+    if(auto* session=findSession(); session&&session->kind==CommandSession::Kind::Pull&&primitivePullDragging_)
         value=(value-primitivePullStartDimension())/(primitivePullIsDiameter()?2.0:1.0);
     const bool result=previewCommand(value);
-    if(result&&commandSession_&&commandSession_->kind==CommandSession::Kind::MoveFace&&commandSession_->valid)
+    // Re-acquired: preview paths may replace the session, so no handle is kept across them.
+    if(auto* session=findSession(); result&&session&&session->kind==CommandSession::Kind::MoveFace&&session->valid)
         emit statusMessage(tr("Move Face preview ready. OK/Enter applies; Cancel/Esc discards."));
     return result;
 }
 void CadViewport::confirmCommandSession() {
     BRepTiming::Scope timingScope("CadViewport.CadViewport::confirmCommandSession");
     if(!consumeMoveNumericPreview())return;
-    if(commandSession_&&commandSession_->kind==CommandSession::Kind::MoveFace&&commandSession_->moveNumericContextInvalidated) {
+    auto* session=findSession();
+    if(session&&session->kind==CommandSession::Kind::MoveFace&&session->moveNumericContextInvalidated) {
         invalidateMoveNumericContext();return;
     }
-    if(commandSession_&&commandSession_->kind==CommandSession::Kind::MoveFace
-       &&commandSession_->provisionalPreviewEnabled&&commandSession_->provisional
-       &&commandSession_->directionSource==MoveDirectionSource::FaceNormal
+    if(session&&session->kind==CommandSession::Kind::MoveFace
+       &&session->provisionalPreviewEnabled&&session->provisional
+       &&session->directionSource==MoveDirectionSource::FaceNormal
        &&(!moveSourceUnchanged()||!moveProvisionalSelectionUnchanged())) {
         invalidateMoveNumericContext();return;
     }
-    if(commandSession_ && commandSession_->sweep) {finishProfileSweep(true);return;}
-    if(commandSession_ && commandSession_->kind==CommandSession::Kind::Sketch) {finishSketchEdit(true);return;}
-    if(commandSession_ && commandSession_->kind==CommandSession::Kind::Construction) {
+    // Each branch below ends the session, so none of them falls through to another.
+    if(session&&session->sweep) {finishProfileSweep(true);return;}
+    if(session&&session->kind==CommandSession::Kind::Sketch) {finishSketchEdit(true);return;}
+    if(session&&session->kind==CommandSession::Kind::Construction) {
         if(constructionPanel_) constructionPanel_->finishEditing();
         if(previewConstruction()) closeConstructionSession(true);
         return;
     }
-    if(commandSession_ && commandSession_->kind==CommandSession::Kind::DeleteFace) {
-        if(commandSession_->valid && commandSession_->changed) closeCommandSession(true);
+    if(session&&session->kind==CommandSession::Kind::DeleteFace) {
+        if(session->valid && session->changed) closeCommandSession(true);
         return;
     }
-    if(commandSession_ && commandSession_->kind==CommandSession::Kind::Boolean) {
+    if(session&&session->kind==CommandSession::Kind::Boolean) {
         if(previewBooleanSession()) closeCommandSession(true);
         return;
     }
-    if(commandSession_&&commandSession_->kind==CommandSession::Kind::MoveFace&&!moveFaceByPoints()) {
+    if(session&&session->kind==CommandSession::Kind::MoveFace&&!moveFaceByPoints()) {
         bool ok=false;const double value=QLocale().toDouble(dimensionNumber(dragDimension_->text()),&ok);
         if(ok&&std::isfinite(value)&&dragDimension_->hasAcceptableInput()&&reuseMovePreview(value)) {
             closeCommandSession(true);return;
         }
     }
-    if (commandSession_) {
+    // Re-acquired: the branches above, and reuseMovePreview, may have ended the session.
+    if(auto* live=findSession(); live) {
         bool ready=false;
-        if(commandSession_->kind==CommandSession::Kind::MoveFace) {
+        if(live->kind==CommandSession::Kind::MoveFace) {
             // Only the full production path may satisfy OK, including pending
             // numeric input. No provisional bool/result can reach commit.
             QScopedValueRollback<bool> full(forceCertifiedMovePreview_,true);
-            if(commandSession_->provisionalPreviewEnabled)
-                commandSession_->movePreviewPhase=CommandSession::MovePreviewPhase::Certifying;
+            live->beginMovePreviewCertification();
             ready=updateCommandParameter();
         } else ready=updateCommandParameter();
         if(ready) closeCommandSession(true);
-        else if(!commandSession_->geometryError.isEmpty())
-            reportGeometryFailure(commandPanel_->windowTitle().remove(tr(" Preview")),commandSession_->geometryError,true);
+        else if(!live->geometryError.isEmpty())
+            reportGeometryFailure(commandPanel_->windowTitle().remove(tr(" Preview")),live->geometryError,true);
     }
 }
 void CadViewport::cancelCommandSession() {
     stopMoveNumericPreview();
     cancelTargetPicking();
-    if(commandSession_ && commandSession_->sweep) {finishProfileSweep(false);return;}
-    if(commandSession_ && commandSession_->kind==CommandSession::Kind::Sketch) {finishSketchEdit(false);return;}
-    if(commandSession_ && commandSession_->kind==CommandSession::Kind::Construction) {
+    auto* session=findSession();
+    if(session&&session->sweep) {finishProfileSweep(false);return;}
+    if(session&&session->kind==CommandSession::Kind::Sketch) {finishSketchEdit(false);return;}
+    if(session&&session->kind==CommandSession::Kind::Construction) {
         closeConstructionSession(false);return;
     }
     moveFacePicking_=false;
-    if (commandSession_) closeCommandSession(false);
+    if (hasActiveSession()) closeCommandSession(false);
     else resetModelingTools();
 }
 void CadViewport::closeCommandSession(bool confirm) {
     BRepTiming::Scope timingScope("CadViewport.CadViewport::closeCommandSession");
-    if(confirm&&commandSession_->kind==CommandSession::Kind::MoveFace&&commandSession_->provisionalPreviewEnabled
-       &&(!commandSession_->valid||!commandSession_->provisionalCandidate().IsNull()
-          ||commandSession_->movePreviewPhase==CommandSession::MovePreviewPhase::Certifying))return;
-    if(!confirm&&commandSession_->kind==CommandSession::Kind::MoveFace)
-        commandSession_->movePreviewPhase=CommandSession::MovePreviewPhase::Cancelled;
+    // Total: closing without a live session is a diagnosed no-op, so callers no
+    // longer carry the engagement decision themselves.
+    auto* live = activeSession("closeCommandSession");
+    if(!live) return;
+    if(confirm && live->kind==CommandSession::Kind::MoveFace && !live->movePreviewMayCommit()) return;
+    if(!confirm && live->kind==CommandSession::Kind::MoveFace)
+        live->movePreviewPhase=CommandSession::MovePreviewPhase::Cancelled;
     stopMoveNumericPreview();
-    commandSession_->state = confirm ? CommandSession::State::Confirmed : CommandSession::State::Cancelled;
+    live->state = confirm ? CommandSession::State::Confirmed : CommandSession::State::Cancelled;
     const auto session = std::move(*commandSession_);
     commandSession_.reset();
     if(session.kind==CommandSession::Kind::Boolean) {
