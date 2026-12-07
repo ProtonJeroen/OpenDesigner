@@ -6,6 +6,11 @@
 // and a wrong-kind handler leaves the live session untouched. Geometry,
 // tolerances and command semantics are covered by the existing session suites;
 // this file only covers the lifecycle contract.
+//
+// The legs read the session through findSession() rather than through the
+// optional itself, and re-acquire the handle after every call that can replace
+// or disengage the session: that is the handle-lifetime rule the contract
+// states, exercised here.
 
 #include "CadViewport.h"
 #include "MainWindow.h"
@@ -27,9 +32,11 @@ struct CommandSessionInvariantTest {
     static void absentSessionRefused() {
         MainWindow window;window.show();QApplication::processEvents();settle();
         auto& v=*window.viewport_;
-        check(!v.commandSession_,"a fresh viewport must not carry a command session");
-        const auto undo=v.undoStack_.size(),redo=v.redoStack_.size();
-        const auto parts=v.boxes_.size(),sketch=v.sketchEntities_.size();
+        check(!v.findSession(),"a fresh viewport must not carry a command session");
+        const auto undo=v.undoStack_.size();
+        const auto redo=v.redoStack_.size();
+        const auto parts=v.boxes_.size();
+        const auto sketch=v.sketchEntities_.size();
         // Every handler that requires a session must refuse it: the diagnostic
         // goes to qWarning and the model stays untouched.
         check(!v.previewCommand(1.0),"previewCommand ran without an active session");
@@ -41,7 +48,7 @@ struct CommandSessionInvariantTest {
         v.cancelCommandSession();v.cancelCommandSession();
         v.closeConstructionSession(false);
         v.finishSketchEdit(false);
-        check(!v.commandSession_ && v.undoStack_.size()==undo && v.redoStack_.size()==redo
+        check(!v.findSession() && v.undoStack_.size()==undo && v.redoStack_.size()==redo
             && v.boxes_.size()==parts && v.sketchEntities_.size()==sketch,
             "session-less handlers must refuse without touching history or the model");
     }
@@ -50,26 +57,29 @@ struct CommandSessionInvariantTest {
         MainWindow window;window.show();QApplication::processEvents();settle();
         auto& v=*window.viewport_;
         v.beginCommandSession(Session::Kind::Pull,{},gp_Dir(1,0,0));
-        check(v.commandSession_ && v.commandSession_->kind==Session::Kind::Pull
-            && v.commandSession_->state==Session::State::Parameters,"begin did not engage a Pull session");
-        check(v.activeSession("creationReplacementAndCancellation")==&*v.commandSession_,
+        auto* engaged=v.findSession();
+        check(engaged && engaged->kind==Session::Kind::Pull
+            && engaged->state==Session::State::Parameters,"begin did not engage a Pull session");
+        check(engaged==v.activeSession("creationReplacementAndCancellation"),
             "activeSession did not return the engaged session");
         // A new command replaces the session instead of reusing the previous one.
         v.beginCommandSession(Session::Kind::Move,{},gp_Dir(1,0,0));
-        check(v.commandSession_ && v.commandSession_->kind==Session::Kind::Move
-            && v.commandSession_->changes.empty() && v.commandSession_->state==Session::State::Parameters
-            && v.commandSession_->value==0.0 && !v.commandSession_->changed,
+        auto* replaced=v.findSession();
+        check(replaced && replaced->kind==Session::Kind::Move
+            && replaced->changes.empty() && replaced->state==Session::State::Parameters
+            && replaced->value==0.0 && !replaced->changed,
             "replacement kept state from the previous command");
         // Escape closes the session exactly as Cancel does.
         key(v,Qt::Key_Escape);
-        check(!v.commandSession_,"Escape left a command session active");
+        check(!v.findSession(),"Escape left a command session active");
         // Repeated execution: the same command started again is a fresh session.
         v.beginCommandSession(Session::Kind::Move,{},gp_Dir(1,0,0));
-        check(v.commandSession_ && v.commandSession_->kind==Session::Kind::Move,"restart lost the session");
+        auto* restarted=v.findSession();
+        check(restarted && restarted->kind==Session::Kind::Move,"restart lost the session");
         v.cancelCommandSession();
-        check(!v.commandSession_,"cancel did not disengage the session");
+        check(!v.findSession(),"cancel did not disengage the session");
         v.cancelCommandSession();
-        check(!v.commandSession_,"a second cancel must stay inert");
+        check(!v.findSession(),"a second cancel must stay inert");
     }
 
     static void wrongKindLeavesSessionAlone() {
@@ -78,7 +88,9 @@ struct CommandSessionInvariantTest {
         v.beginCommandSession(Session::Kind::Move,{},gp_Dir(1,0,0));
         // A Sketch handler must not consume or mutate a Move session.
         v.finishSketchEdit(false);
-        check(v.commandSession_ && v.commandSession_->kind==Session::Kind::Move
+        // The handle is re-acquired after the call that could have replaced it.
+        auto* live=v.findSession();
+        check(live && live->kind==Session::Kind::Move
             && v.undoStack_.empty() && v.sketchEntities_.empty(),
             "a wrong-kind handler consumed or mutated the live session");
         v.cancelCommandSession();
@@ -88,12 +100,12 @@ struct CommandSessionInvariantTest {
         MainWindow window;window.show();QApplication::processEvents();settle();
         auto& v=*window.viewport_;
         v.startConstruction(Construction::Method::PointXYZ);
-        check(v.commandSession_ && v.constructionPanel_,"construction session was not started");
+        check(v.findSession() && v.constructionPanel_,"construction session was not started");
         v.closeConstructionSession(false);
-        check(!v.commandSession_ && !v.constructionPanel_,"the first close did not disengage the session");
+        check(!v.findSession() && !v.constructionPanel_,"the first close did not disengage the session");
         // The session is gone: a second close must not move out of an empty optional.
         v.closeConstructionSession(false);
-        check(!v.commandSession_ && v.constructions_.empty() && v.undoStack_.empty(),
+        check(!v.findSession() && v.constructions_.empty() && v.undoStack_.empty(),
             "a repeated close must stay inert and must not commit anything");
     }
 };
