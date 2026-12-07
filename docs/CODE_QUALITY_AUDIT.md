@@ -1456,6 +1456,22 @@ head. The split was measured twice by independent routes - the engine's
 per-file counts, and a direct single-check clang-tidy pass that pairs each
 warning with the source line printed under it - and both give 62/30/32.
 
+**Gate re-run at the delivered head.** Both workflows were re-triggered on head
+`37feeff` at `2026-12-07T21:40:19Z`: Quality run `47925516118` **exit 0** in 16m11s,
+Build run `47925516126` **exit 0** in 24m51s. The Quality log shows the gate working
+on real files rather than on a skip path: `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`,
+`changed source or test files: 22`, `changed source files: 22` in each of the three
+changed-file steps, warnings `files_analysed=20 failed_files=0 correctness_class=0
+open_designer_warnings=12 unique_open_designer_warnings=5` -> `quality gate: 0
+mandatory, 0 new findings against warnings.json`, clang-tidy `checks_enabled=243
+files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `quality
+gate: 0 mandatory, 0 new findings against tidy.json`, formatting `files=22
+deviating_files=22 deviating_lines=5626` (advisory, non-gating), and the whole-corpus
+gate `quality gate: 0 mandatory, 0 informational findings` after `self-tests: 34
+passed, 0 failed`. No gate printed `not applicable`, no changed file failed to
+analyse, and the CI tidy totals match the local reference-container scoped gate at
+the same head (6691 findings, 174 signatures) exactly.
+
 ### Validation executed in B2
 
 | Command | Environment | Result |
@@ -1473,6 +1489,7 @@ warning with the source line printed under it - and both give 62/30/32.
 | `ci/validation.sh sanitizer 'command-session-invariants\|command-sessions\|command-panel\|construction-sessions'` | Fedora host, Clang ASan+UBSan in `build-san/` | exit 0, wall clock 11m17.2s (273-target rebuild), `100% tests passed, 0 tests failed out of 8`, `Total Test time (real) = 33.13 s`, no `AddressSanitizer`, `runtime-error` or `ERROR:` markers in the log |
 | GitHub Build workflow, pushed head `b322057` | GitHub Actions, Ubuntu 24.04, clang 18.1.3 | run `47897863027` exit 0 |
 | GitHub Quality workflow, pushed head `b322057` | GitHub Actions | run `47897863005` **exit 1**: `changed source files: 22`, tidy `files_analysed=20 failed_files=0 findings=6696 unique_signatures=178`, `8 mandatory, 12 new findings against tidy.json` - the B2-F006 blocker |
+| GitHub `Quality` and `Build` workflows, delivered head `37feeff` | GitHub Actions, Ubuntu 24.04, clang 18.1.3 | Quality run `47925516118` **exit 0** in 16m11s and Build run `47925516126` **exit 0** in 24m51s; `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, both changed-file gates `0 mandatory, 0 new findings`, no `not applicable` branch taken |
 | `ci/local-ci.sh build` then the four measurement commands | reference container, clang 18.1.3, fixed head | build exit 0; measurement exit 0 in 14m51.79 s: tidy `findings=24762 unique_signatures=859 by_tier: {'I': 23696, 'M': 1066} failed_files=13 files_analysed=149`, warnings `open_designer_warnings=123 unique=41 correctness_class=0 failed_files=13`, format `corpus_lines=53681 deviating_files=216 deviating_lines=37225 files=217` |
 | `ci/local-ci.sh stage` then `quality.py warnings --gate` and `quality.py tidy --gate` over the changed files | reference container, clang 18.1.3, fixed head | gate exit 0 in 2m11.2 s: warnings `files_analysed=20 failed_files=0 correctness_class=0` -> `0 mandatory, 0 new findings against warnings.json`; tidy `files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings against tidy.json` |
 | `python3 tools/quality/quality.py tidy --compile-db build-audit/compile_commands.json --only <22 changed files>` | Fedora host, clang-tidy 23.1.6, fixed head | exit 0 in 1m17.4 s, `files_analysed=22 failed_files=0 findings=7939 unique_signatures=322 by_tier: {'I': 7597, 'M': 342}`, 62 `bugprone-unchecked-optional-access` instances (B2-F006) |

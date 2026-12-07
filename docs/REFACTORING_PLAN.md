@@ -538,6 +538,13 @@ documented baseline regeneration in the reference container (tier M 1,093 -> 1,0
 `failed_files` 23 -> 13) plus closing the two derefs that were B2's own: `closeCommandSession`
 moves the optional through the handle `activeSession()` proved, and `sketchDrawingClick`
 re-acquires its handle after `sketchDrawingMove` instead of re-dereferencing the member.
+Those two closes remove three findings on the Fedora host but two in the reference toolchain
+(container corpus 24764 -> 24762 findings, tier M 1068 -> 1066), so one deref is reported by
+clang 23.1.6 only; the before-and-after numbers in this section are host-side and the
+committed baseline is container-side, and they are never mixed. The re-run on the delivered
+head is green: Quality run `47925516118` exit 0 in 16m11s with `changed source or test
+files: 22` and both changed-file gates at `0 mandatory, 0 new findings`, Build run
+`47925516126` exit 0 in 24m51s.
 
 ---
 

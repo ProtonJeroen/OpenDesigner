@@ -2327,7 +2327,11 @@ tolerance, certification, persistence, selection or Undo/Redo behaviour changed.
   gate over the changed files then reports `0 mandatory, 0 new findings` for warnings and
   tidy alike. `ci/validation.sh gui "command-|session|drawing"` is 51/51 PASS serially; under
   `-j2` one leg (`delete-part-sessions`) fails on X-server keyboard-focus contention and
-  passes in isolation.
+  passes in isolation. The re-run on the delivered head `37feeff` is green: Quality run
+  `47925516118` exit 0 in 16m11s with `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`,
+  `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0` and
+  clang-tidy `files_analysed=20 failed_files=0 findings=6691 unique_signatures=174`, both
+  gates `0 mandatory, 0 new findings`, and Build run `47925516126` exit 0 in 24m51s.
 
 **Remaining B2 limitations.** 13 corpus files stay unanalysable in the reference container
 (11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp` gated on
@@ -2339,9 +2343,9 @@ translation units are the known residual, mitigated by re-acquiring the handle a
 mutation or `emit`. The committed baselines were regenerated in the reference container at
 B2-F006: tier M 1,093 -> 1,066, tier I 23,283 -> 23,696, `failed_files` 23 -> 13, and the
 10 `clang-diagnostic-error` rows that had hidden those files from the baseline are gone.
-**Next step:** push the B2-F006 commits to PR #96, confirm `Build` and `Quality` green on
-the final head, and hand the review to the maintainer; B3 (the `finishLocal` interface
-refactoring) starts only after B2 is merged.
+**Next step:** the B2-F006 commits are pushed and both workflows are green on the final
+head (Quality `47925516118`, Build `47925516126`); B2 is ready for maintainer review, and
+B3 (the `finishLocal` interface refactoring) starts only after B2 is merged.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
