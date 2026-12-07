@@ -2331,7 +2331,10 @@ tolerance, certification, persistence, selection or Undo/Redo behaviour changed.
   `47925516118` exit 0 in 16m11s with `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`,
   `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0` and
   clang-tidy `files_analysed=20 failed_files=0 findings=6691 unique_signatures=174`, both
-  gates `0 mandatory, 0 new findings`, and Build run `47925516126` exit 0 in 24m51s.
+  gates `0 mandatory, 0 new findings`, and Build run `47925516126` exit 0 in 24m51s. The
+  delivery-records push re-triggered both workflows on the final PR head `292a00f` with the
+  same outcome: Quality run `47935247294` exit 0 in 27m58s, Build run `47935247408` exit 0
+  in 31m37s.
 
 **Remaining B2 limitations.** 13 corpus files stay unanalysable in the reference container
 (11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp` gated on

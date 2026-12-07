@@ -544,7 +544,8 @@ clang 23.1.6 only; the before-and-after numbers in this section are host-side an
 committed baseline is container-side, and they are never mixed. The re-run on the delivered
 head is green: Quality run `47925516118` exit 0 in 16m11s with `changed source or test
 files: 22` and both changed-file gates at `0 mandatory, 0 new findings`, Build run
-`47925516126` exit 0 in 24m51s.
+`47925516126` exit 0 in 24m51s, and the same pair green on the final PR head `292a00f`
+(Quality `47935247294`, Build `47935247408`).
 
 ---
 

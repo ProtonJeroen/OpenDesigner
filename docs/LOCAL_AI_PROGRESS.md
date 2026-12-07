@@ -4237,8 +4237,9 @@ regenerated through the documented reference-container route and never hand-edit
 reason is recorded as B2-F006 in `docs/CODE_QUALITY_AUDIT.md` §17. Both workflows are green
 on the pushed head: Quality run `47925516118` exit 0 in 16m11s and Build run
 `47925516126` exit 0 in 24m51s, with the changed-file gates analysing 22 files rather
-than skipping. The delivery-records commit (this section, the handover and the task-time
-CSV) follows on the same branch.
+than skipping; they are green again on the final PR head `292a00f` (Quality `47935247294`
+exit 0 in 27m58s, Build `47935247408` exit 0 in 31m37s). The delivery-records commit (this
+section, the handover and the task-time CSV) follows on the same branch.
 
 ### 37.2 Root cause and technical decisions
 
@@ -4342,6 +4343,7 @@ All host commands ran on Fedora 45 (clang/clang-tidy/clang-format 23.1.6, g++ 16
 | GitHub `Build` / `Quality` at head `b322057` | Build run `47897863027` exit 0; Quality run `47897863005` **exit 1**: `changed source files: 22`, tidy `files_analysed=20 failed_files=0 findings=6696 unique_signatures=178`, `8 mandatory, 12 new findings against tidy.json` |
 | `ci/validation.sh native` (delivered head, after the two deref closes) | Fedora host, own Xvfb display :101, `ctest -j2` | **189/189 PASS, 0 failed**, `Total Test time (real) = 756.29 s`, wall clock 12m36.5s, exit 0 (`/tmp/b2-native-delivery.log`) |
 | `gh run watch` of the re-triggered workflows at head `37feeff` (`/tmp/b2-ci-quality.log`, `/tmp/b2-ci-build.log`) | Quality run `47925516118` **exit 0** in 16m11s (`QUALITY_EXIT=0`): `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0 open_designer_warnings=12 unique=5 correctness_class=0` -> `0 mandatory, 0 new findings`, tidy `checks_enabled=243 files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings`, format `files=22 deviating_files=22 deviating_lines=5626`, corpus gate `0 mandatory, 0 informational`, `self-tests: 34 passed, 0 failed`; Build run `47925516126` **exit 0** in 24m51s (`BUILD_EXIT=0`) |
+| `gh run watch` of the workflows re-triggered by the delivery-records push at final PR head `292a00f` (`/tmp/b2-ci2-quality.log`, `/tmp/b2-ci2-build.log`) | Quality run `47935247294` **exit 0** in 27m58s (`QUALITY_EXIT=0`): `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0` -> `0 mandatory, 0 new findings`, tidy `checks_enabled=243 files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings`, `self-tests: 34 passed, 0 failed`, corpus gate `0 mandatory, 0 informational`; Build run `47935247408` **exit 0** in 31m37s (`BUILD_EXIT=0`) |
 
 Not run in this session: the reference-container sanitizer suite, the HiDPI framebuffer
 opt-in leg (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`), the two CI-gated legs
@@ -4420,6 +4422,9 @@ against tidy.json`, and no `not applicable` line in either gate. The remaining s
 the delivery-records commit (this section, `docs/LOCAL_AI_HANDOVER.md`,
 `docs/LOCAL_AI_TASK_TIMES.csv`) and one normal push; then hand the review to the
 maintainer. B3 (the `finishLocal` interface refactoring) starts only after B2 is merged.
+Both workflows are also green on the final PR head `292a00f`: Quality run `47935247294`
+exit 0 in 27m58s with `changed source or test files: 22` and both changed-file gates at
+`0 mandatory, 0 new findings`, Build run `47935247408` exit 0 in 31m37s.
 Two traps for
 the next session: a GUI leg that fails under parallel `ctest` must be re-run serially before
 the suite is called clean (`delete-part-sessions` loses keyboard focus to a sibling Qt
