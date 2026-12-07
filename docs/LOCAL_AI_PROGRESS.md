@@ -4227,11 +4227,18 @@ explicit instead of relying on scattered implicit assumptions, with no change to
 modelling behaviour. This is production-C++ work, not quality-infrastructure work, and it is
 also the first package whose C++ changes exercise the changed-file quality gates in CI.
 
-Implemented and validated; three code commits (`f7c3ea9` contract, `7bc3519` call sites,
-`8bc571a` regression leg), 23 files, +684/-435. Documentation updates are in the worktree
-uncommitted at the time of writing. Not pushed, no PR yet. B3-B9 not started; no PartStore,
-no new features, no quality-framework rewrite, no repository-wide formatting, no tolerance
-or test weakening, baseline JSONs untouched.
+Implemented, validated and delivered for review as **PR #96** on
+`refactor/v0.5.7-b2-command-session-invariants`: 12 commits, 36 files, +1731/-1151 including
+the four regenerated baseline JSONs. The pushed head is `37feeff`; the PR head was `b322057`
+when the first GitHub Quality run blocked (B2-F006) and was updated by a normal push, no
+force. B3-B9 not started; no PartStore, no new features, no quality-framework rewrite, no
+repository-wide formatting, no tolerance or test weakening. The baseline JSONs were
+regenerated through the documented reference-container route and never hand-edited; the
+reason is recorded as B2-F006 in `docs/CODE_QUALITY_AUDIT.md` §17. Both workflows are green
+on the pushed head: Quality run `47925516118` exit 0 in 16m11s and Build run
+`47925516126` exit 0 in 24m51s, with the changed-file gates analysing 22 files rather
+than skipping. The delivery-records commit (this section, the handover and the task-time
+CSV) follows on the same branch.
 
 ### 37.2 Root cause and technical decisions
 
@@ -4301,9 +4308,10 @@ handle because that function mutates through it.
   `grep -c add_test( CMakeLists.txt` and `ctest --test-dir build -N`. `AGENTS.md` and
   `CLAUDE.md` carry the same three numbers.
 - Docs: `docs/REFACTORING_PLAN.md` (8.4 delivered state, planned-vs-shipped API table, §14.1),
-  `docs/CODE_QUALITY_AUDIT.md` §17 (findings B2-F001..B2-F005, validation table, limitations),
+  `docs/CODE_QUALITY_AUDIT.md` §17 (findings B2-F001..B2-F006, validation table, limitations),
   `docs/ROADMAP.md` (Package B2 section), `docs/LOCAL_AI_HANDOVER.md` (§12 lead paragraph,
-  §5 session-contract bullet).
+  §5 session-contract bullet), `docs/quality-baseline/README.md` (tier M composition and
+  the baseline regeneration history).
 
 ### 37.4 Commands executed with results
 
@@ -4324,11 +4332,22 @@ All host commands ran on Fedora 45 (clang/clang-tidy/clang-format 23.1.6, g++ 16
 | `ci/local-ci.sh quality` | exit 0 in 25m49.6s, `self-tests: 34 passed, 0 failed`, `0 mandatory, 1 informational findings` (`corpus_file_count_change: class=test, new=107, old=106`), warnings `files_analysed=149 failed_files=13`, tidy `findings=24767 unique_signatures=863 by_tier: {'I': 23698, 'M': 1069}`, formatting `deviating_files=216` |
 | `ci/local-ci.sh cleanup` | `podman ps` empty afterwards |
 | `ci/validation.sh sanitizer 'command-session-invariants\|command-sessions\|command-panel\|construction-sessions'` | exit 0 in 11m17.2s wall (273-target ASan+UBSan rebuild in `build-san/`), `100% tests passed, 0 tests failed out of 8`, `Total Test time (real) = 33.13 sec`, zero `AddressSanitizer`/`runtime-error`/`ERROR:` markers in the log |
+| `cmake --build build -j4` (fixed head, after the two deref closes) | exit 0 in 27.29 s |
+| `ci/validation.sh gui "command-\|session\|drawing"` | 51 legs, 50/51 under `-j2`: `delete-part-sessions` failed with `test keyboard focus unavailable` at `tests/DeletePartSessionTest.cpp:32` (`QApplication::focusWidget()==&widget`); the leg passes in isolation |
+| `OPENDESIGNER_VALIDATION_CTEST_JOBS=1 ci/validation.sh gui "command-\|session\|drawing"` | **51/51 PASS**, 270.22 s |
+| `ci/local-ci.sh build` then the four measurement commands (reference container, fixed head) | build exit 0; measurement exit 0 in 14m51.79 s: tidy `findings=24762 unique_signatures=859 by_tier: {'I': 23696, 'M': 1066} failed_files=13 files_analysed=149`, warnings `open_designer_warnings=123 unique=41 correctness_class=0 failed_files=13`, format `corpus_lines=53681 deviating_files=216 deviating_lines=37225 files=217` |
+| `ci/local-ci.sh stage` then `quality.py warnings --gate` and `quality.py tidy --gate` over the changed files (reference container) | gate exit 0 in 2m11.2 s: warnings `files_analysed=20 failed_files=0 correctness_class=0` -> `0 mandatory, 0 new findings against warnings.json`; tidy `files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings against tidy.json` |
+| `python3 tools/quality/quality.py tidy --compile-db build-audit/compile_commands.json --only <22 changed files>` (host, fixed head) | exit 0 in 1m17.4 s, `files_analysed=22 failed_files=0 findings=7939 unique_signatures=322 by_tier: {'I': 7597, 'M': 342}`, 62 `bugprone-unchecked-optional-access` instances |
+| direct single-check clang-tidy pass over the 12 reporting files | 62 instances = 30 on `commandSession_` lines + 32 on unrelated optionals, agreeing file by file with the engine's per-file counts |
+| GitHub `Build` / `Quality` at head `b322057` | Build run `47897863027` exit 0; Quality run `47897863005` **exit 1**: `changed source files: 22`, tidy `files_analysed=20 failed_files=0 findings=6696 unique_signatures=178`, `8 mandatory, 12 new findings against tidy.json` |
+| `ci/validation.sh native` (delivered head, after the two deref closes) | Fedora host, own Xvfb display :101, `ctest -j2` | **189/189 PASS, 0 failed**, `Total Test time (real) = 756.29 s`, wall clock 12m36.5s, exit 0 (`/tmp/b2-native-delivery.log`) |
+| `gh run watch` of the re-triggered workflows at head `37feeff` (`/tmp/b2-ci-quality.log`, `/tmp/b2-ci-build.log`) | Quality run `47925516118` **exit 0** in 16m11s (`QUALITY_EXIT=0`): `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0 open_designer_warnings=12 unique=5 correctness_class=0` -> `0 mandatory, 0 new findings`, tidy `checks_enabled=243 files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings`, format `files=22 deviating_files=22 deviating_lines=5626`, corpus gate `0 mandatory, 0 informational`, `self-tests: 34 passed, 0 failed`; Build run `47925516126` **exit 0** in 24m51s (`BUILD_EXIT=0`) |
 
 Not run in this session: the reference-container sanitizer suite, the HiDPI framebuffer
 opt-in leg (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`), the two CI-gated legs
-(`command-panel-cross-screen`, `experimental-whole-section-lines`), and the GitHub
-`Build`/`Quality` workflows, which need the push.
+(`command-panel-cross-screen`, `experimental-whole-section-lines`). The GitHub
+`Build`/`Quality` workflows ran on the pushed head; the first Quality run blocked and is
+recorded as B2-F006, and the re-run on head `37feeff` is tracked below.
 
 ### 37.5 Remaining problems and known limitations
 
@@ -4354,6 +4373,28 @@ opt-in leg (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`), the two CI-gate
   instances remain over the 21-file corpus (163 -> 65); 33 are `commandSession_` accesses
   downstream of an in-function entry guard clang-tidy cannot carry across intervening calls,
   32 belong to unrelated optionals. Left as information deliberately.
+- **B2-F006, the changed-file gate and a baseline that could not see its own files.** The
+  first GitHub Quality run of the branch (run `47897863005`, exit 1) reported `8 mandatory,
+  12 new findings against tidy.json` over `changed source files: 22`. `git blame` put the 8
+  mandatory findings on pre-B2 lines; only `tests/CommandSessionInvariantTest.cpp:55` was
+  B2 code, and it was fixed by reading the session through the contract handles (`219c9bb`).
+  The pre-existing findings looked new because the committed `tidy.json` carried 23
+  `failures`, 10 of them `clang-tidy exit 1` on the B1-F010 units: a file the analyzer
+  cannot compile contributes no rows, so nothing in it was recorded as history, and B2-F001
+  made those units analysable. Response: close the two derefs that were B2's own
+  (`src/CadViewport.cpp:529` through the handle `activeSession()` proved, and
+  `src/SketchDrawing.cpp:184` plus the post-move re-deref in `sketchDrawingClick`), then
+  regenerate the four baselines in the reference container (tier M 1,093 -> 1,066, tier
+  I 23,283 -> 23,696, `failed_files` 23 -> 13, warnings 133 -> 123 rows). The regeneration
+  added 6 identities while removing 17 and leaves the B2 lines out of the baseline, so the
+  gate was not widened; the scoped container gate then prints `0 mandatory, 0 new
+  findings` for both analyzers. Re-measured at the fixed head over the 22 changed
+  translation units: **62 = 30 `commandSession_` + 32 unrelated**, by two independent
+  routes. The two deref closes removed three findings on the Fedora host but only two in
+  the reference toolchain: the container corpus went 24764 -> 24762 findings and tier M
+  1068 -> 1066 between the pre-fix container measurement (`/tmp/b2-container-measure.log`,
+  20:12Z) and the regenerated baseline, so one of the three derefs is reported by clang
+  23.1.6 only.
 - A cached `CommandSession*` is valid only until the next session-mutating call or `emit`;
   handlers reached through Qt signals from outside the 18 audited units are the residual risk.
 - 31 zero-record corpus files in the container against 9 on the host (B1.1-F004 unchanged).
@@ -4369,9 +4410,20 @@ opt-in leg (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`), the two CI-gate
 
 ### 37.6 Exact next recommended development step
 
-Push this branch once (normal push, no force) and open the PR against `develop`. Confirm
-GitHub `Build` and `Quality` on the final head, recording the merge base, the changed-file
-count (22 `src/`+`tests/` files), both gate exit codes and the absence of any `not applicable`
-line. Hand the review to the maintainer; B3 (the `finishLocal` interface refactoring) starts
-only after B2 is merged.
+The branch is pushed (`b322057..37feeff`) and PR #96 is open. GitHub `Build` (run
+`47925516126`, **exit 0** in 24m51s) and `Quality` (run `47925516118`, **exit 0** in 16m11s)
+are green on head `37feeff`: `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`,
+`changed source or test files: 22`, warnings `files_analysed=20 failed_files=0` ->
+`0 mandatory, 0 new findings against warnings.json`, clang-tidy `files_analysed=20
+failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings
+against tidy.json`, and no `not applicable` line in either gate. The remaining step is
+the delivery-records commit (this section, `docs/LOCAL_AI_HANDOVER.md`,
+`docs/LOCAL_AI_TASK_TIMES.csv`) and one normal push; then hand the review to the
+maintainer. B3 (the `finishLocal` interface refactoring) starts only after B2 is merged.
+Two traps for
+the next session: a GUI leg that fails under parallel `ctest` must be re-run serially before
+the suite is called clean (`delete-part-sessions` loses keyboard focus to a sibling Qt
+process), and a changed-file gate that reports pre-existing code as new means the baseline
+has gone stale with respect to its analyzer - regenerate it in the reference container,
+never widen the gate.
 
