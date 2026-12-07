@@ -526,7 +526,9 @@ void CadViewport::closeCommandSession(bool confirm) {
         live->movePreviewPhase=CommandSession::MovePreviewPhase::Cancelled;
     stopMoveNumericPreview();
     live->state = confirm ? CommandSession::State::Confirmed : CommandSession::State::Cancelled;
-    const auto session = std::move(*commandSession_);
+    // The checked handle from activeSession() is the only route to the session,
+    // so the move-out is guarded by the same contract that guards every read.
+    const auto session = std::move(*live);
     commandSession_.reset();
     if(session.kind==CommandSession::Kind::Boolean) {
         if(!session.preview.IsNull()) context_->Remove(session.preview,Standard_False);
