@@ -495,8 +495,11 @@ Design goal: **one explicit invariant, not 166 defensive checks.**
 ### 8.4 Delivered state (B2, measured 2026-12-07)
 
 Branch `refactor/v0.5.7-b2-command-session-invariants` from `origin/develop` @ `dd0ef25`;
-commits `f7c3ea9` (contract), `7bc3519` (call sites), `8bc571a` (regression leg); 23 files,
-+684/-435. No geometry, tolerance, certification, persistence or Undo code touched.
+commits `f7c3ea9` (contract), `7bc3519` (call sites), `8bc571a` (regression leg), `f2561c6`
+/`66dc929`/`b322057` (records), `219c9bb` (test legs through the handles), `a4478ff`/`c2a83d3`
+(the two derefs B2-F006 closed), `1f4b89b` (baseline regeneration), `38eee7b` (audit record);
+36 files, +1731/-1151 including the four regenerated baselines. No geometry, tolerance,
+certification, persistence or Undo code touched.
 
 The shipped access contract differs from §8.2 in one respect, and the difference is deliberate:
 
@@ -510,17 +513,31 @@ The shipped access contract differs from §8.2 in one respect, and the differenc
 `closeCommandSession(bool confirm)` is now total: the engagement decision is taken once at the
 top, so the three implicit preconditions recorded in §8.1 are gone.
 
-Measured on the 21 changed `src/` files, both sides with the same host toolchain (clang-tidy
-23.1.6, `--only` over the same file list): `bugprone-unchecked-optional-access` instances
-161 -> 63, tier M findings 436 -> 338, 0 new tidy identities, 2 identities removed. The
-informational cost is recorded rather than hidden: `ccn_gt_15_production` 85 -> 87
+Measured at the final head over the 22 changed `src/` files with the host toolchain
+(clang-tidy 23.1.6, project `.clang-tidy`, `--only` over that file list):
+`bugprone-unchecked-optional-access` **62** instances, `files_analysed=22 failed_files=0`,
+`findings=7939 unique_signatures=322`, tier M 342. The matching before side (B2-F005, same
+toolchain, 21-file command-session corpus) was **163** instances and 436 tier M findings;
+the two extra changed files contribute no optional-access findings. The residue was split
+by measurement rather than inspection: 30 instances sit on `commandSession_` lines
+downstream of an in-function entry guard clang-tidy cannot carry across the intervening
+calls, 32 belong to unrelated optionals. The informational cost is recorded rather than
+hidden: `ccn_gt_15_production` 85 -> 87
 (`src/MoveFace.cpp:startMoveFace` and `src/SketchProfileExtrusionTools.cpp:finishProfileSweep`
 each reach CCN 16 through the added refusal branches), `functions.production` 960 -> 970,
 `max_physical_lines_production` 888 -> 923. Nesting depth did not increase in any file.
 
 Residual, deliberately not chased: `src/SketchEllipseDrawing.cpp:114` keeps a non-const handle
-because the function mutates through it, and 31 unrelated optional-access findings in the
-changed files belong to other objects and are out of B2 scope.
+because the function mutates through it, and the 62 remaining optional-access findings are
+either guarded at function entry or belong to other objects; both are out of B2 scope.
+
+**Gate consequence (B2-F006).** Making the 10 B1-F010 units analysable meant their historical
+findings entered the changed-file comparison for the first time, and the first GitHub Quality
+run blocked on them (`8 mandatory, 12 new findings against tidy.json`). The response was the
+documented baseline regeneration in the reference container (tier M 1,093 -> 1,066,
+`failed_files` 23 -> 13) plus closing the two derefs that were B2's own: `closeCommandSession`
+moves the optional through the handle `activeSession()` proved, and `sketchDrawingClick`
+re-acquires its handle after `sketchDrawingMove` instead of re-dereferencing the member.
 
 ---
 

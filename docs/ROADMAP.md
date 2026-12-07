@@ -2318,7 +2318,16 @@ tolerance, certification, persistence, selection or Undo/Redo behaviour changed.
   34/34; `check --changed-from origin/develop` exit 0; scoped
   warnings and tidy gates exit 0. Reference container: `ci/local-ci.sh quality` exit 0 in
   25m49.6s with `0 mandatory, 1 informational findings`, and `ci/local-ci.sh cleanup` leaving
-  `podman ps` empty.
+  `podman ps` empty. GitHub: the first Quality run of the pushed head (run `47897863005`)
+  exited 1 with `8 mandatory, 12 new findings against tidy.json` over `changed source files:
+  22`, while `Build` (run `47897863027`) exited 0. 8 of the 9 source findings sit on pre-B2
+  lines, in the 10 translation units that had never contributed a baseline row because clang
+  18.1.3 could not compile them (B2-F006); the findings in B2 code were closed in the source.
+  The four baselines were regenerated in the reference container, and the scoped container
+  gate over the changed files then reports `0 mandatory, 0 new findings` for warnings and
+  tidy alike. `ci/validation.sh gui "command-|session|drawing"` is 51/51 PASS serially; under
+  `-j2` one leg (`delete-part-sessions`) fails on X-server keyboard-focus contention and
+  passes in isolation.
 
 **Remaining B2 limitations.** 13 corpus files stay unanalysable in the reference container
 (11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp` gated on
@@ -2327,7 +2336,10 @@ Qt >= 6.11, `tests/experimental/BoxShadowObservation.cpp` gated on
 host (B1.1-F004 unchanged); a cached `CommandSession*` handle is valid only until the next
 session-mutating call, and Qt signal callbacks reaching handlers outside the 22 audited
 translation units are the known residual, mitigated by re-acquiring the handle after every
-mutation or `emit`. **Next step:** push, open the PR, confirm `Build` and `Quality` green on
+mutation or `emit`. The committed baselines were regenerated in the reference container at
+B2-F006: tier M 1,093 -> 1,066, tier I 23,283 -> 23,696, `failed_files` 23 -> 13, and the
+10 `clang-diagnostic-error` rows that had hidden those files from the baseline are gone.
+**Next step:** push the B2-F006 commits to PR #96, confirm `Build` and `Quality` green on
 the final head, and hand the review to the maintainer; B3 (the `finishLocal` interface
 refactoring) starts only after B2 is merged.
 
