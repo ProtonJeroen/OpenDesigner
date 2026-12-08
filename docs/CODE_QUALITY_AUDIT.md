@@ -1477,6 +1477,25 @@ final PR head as well: Quality run `47935247294` exit 0 in 27m58s with the same
 warnings `files_analysed=20 failed_files=0` and clang-tidy `findings=6691 unique_signatures=174`
 both at `0 mandatory, 0 new findings`, and Build run `47935247408` exit 0 in 31m37s.
 
+**B2 physical acceptance (2026-12-08, PR #96 @ `9aa9e4e`).** The maintainer completed the
+manual round on the Fedora KDE/Wayland desktop: **14/14 PASS, no observations, no
+deviations** across checks **B2.01-B2.14**. The round was run by the maintainer, not by
+this session, and is recorded as maintainer-reported. The maintainer supplied the round
+as the 14 check IDs and their results; no per-check wording came with it, so the scope
+below is the B2 manual acceptance scope already on record in this repository rather than
+the maintainer's own labels: the reviewer checklist in PR #96 (numeric move-face preview
+typed then Tab then Escape, Enter committing exactly one Undo step and Cancel committing
+none, a wrong-kind handler refused with the live session intact, a second command
+replacing the live session without a crash or stale preview, command-panel positioning
+under HiDPI scaling), the behaviours asserted by the `command-session-invariants` leg
+(refusal with no session active, the numeric-preview schedule/consume/invalidate path
+leaving `pendingMoveNumeric_` clear and history untouched, idempotent closing, a
+repeated cancel leaving no session), and the B0 carry-forward panel, focus and scaling
+checks. With this round the package's outstanding manual acceptance requirement is
+**closed for the tested desktop configuration**; the merge decision stays with the
+maintainer, PR #96 remains open and unmerged, and B3 stays unauthorised until it is
+merged.
+
 ### Validation executed in B2
 
 | Command | Environment | Result |
@@ -1496,12 +1515,18 @@ both at `0 mandatory, 0 new findings`, and Build run `47935247408` exit 0 in 31m
 | GitHub Quality workflow, pushed head `b322057` | GitHub Actions | run `47897863005` **exit 1**: `changed source files: 22`, tidy `files_analysed=20 failed_files=0 findings=6696 unique_signatures=178`, `8 mandatory, 12 new findings against tidy.json` - the B2-F006 blocker |
 | GitHub `Quality` and `Build` workflows, delivered head `37feeff` | GitHub Actions, Ubuntu 24.04, clang 18.1.3 | Quality run `47925516118` **exit 0** in 16m11s and Build run `47925516126` **exit 0** in 24m51s; `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, both changed-file gates `0 mandatory, 0 new findings`, no `not applicable` branch taken |
 | GitHub `Quality` and `Build` workflows, final PR head `292a00f` | GitHub Actions, Ubuntu 24.04, clang 18.1.3 | Quality run `47935247294` **exit 0** in 27m58s with `changed source or test files: 22`, tidy `findings=6691 unique_signatures=174` and both changed-file gates `0 mandatory, 0 new findings`; Build run `47935247408` **exit 0** in 31m37s |
+| GitHub `Quality` and `Build` workflows, acceptance-record head `9aa9e4e` | GitHub Actions, Ubuntu 24.04, clang 18.1.3 | Quality run `47941299643` **exit 0** in 19m10s with `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0 correctness_class=0 open_designer_warnings=12 unique=5` -> `0 mandatory, 0 new findings against warnings.json`, clang-tidy `checks_enabled=243 files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings against tidy.json`, formatting `files=22 deviating_files=22 deviating_lines=5626` (advisory), corpus gate `0 mandatory, 0 informational findings`, `self-tests: 34 passed, 0 failed`; Build run `47941299511` **exit 0** in 32m07s with `100% tests passed, 0 tests failed out of 187`, `Total Test time (real) = 1383.78 sec`, `command-session-invariants` 0.80 s and `delete-part-sessions` 5.39 s both Passed, kernel line `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3)` |
 | `ci/local-ci.sh build` then the four measurement commands | reference container, clang 18.1.3, fixed head | build exit 0; measurement exit 0 in 14m51.79 s: tidy `findings=24762 unique_signatures=859 by_tier: {'I': 23696, 'M': 1066} failed_files=13 files_analysed=149`, warnings `open_designer_warnings=123 unique=41 correctness_class=0 failed_files=13`, format `corpus_lines=53681 deviating_files=216 deviating_lines=37225 files=217` |
 | `ci/local-ci.sh stage` then `quality.py warnings --gate` and `quality.py tidy --gate` over the changed files | reference container, clang 18.1.3, fixed head | gate exit 0 in 2m11.2 s: warnings `files_analysed=20 failed_files=0 correctness_class=0` -> `0 mandatory, 0 new findings against warnings.json`; tidy `files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings against tidy.json` |
 | `python3 tools/quality/quality.py tidy --compile-db build-audit/compile_commands.json --only <22 changed files>` | Fedora host, clang-tidy 23.1.6, fixed head | exit 0 in 1m17.4 s, `files_analysed=22 failed_files=0 findings=7939 unique_signatures=322 by_tier: {'I': 7597, 'M': 342}`, 62 `bugprone-unchecked-optional-access` instances (B2-F006) |
 | `ci/validation.sh gui "command-\|session\|drawing"` | Fedora host, own Xvfb, `ctest -j2` | 50/51 legs: `delete-part-sessions` failed with `test keyboard focus unavailable` at `tests/DeletePartSessionTest.cpp:32` (`QApplication::focusWidget()==&widget`); the same leg passes in isolation and **51/51 PASS** with `OPENDESIGNER_VALIDATION_CTEST_JOBS=1` (270.22 s); the original 48-leg group is 48/48 PASS under `-j2` |
 
 ### Remaining limitations after B2
+
+The maintainer's physical round closed the package's manual acceptance requirement for the
+tested Fedora KDE/Wayland desktop configuration (14/14 PASS, B2.01-B2.14, 2026-12-08).
+Everything below stays open, and PR #96 stays open and unmerged until the maintainer
+merges it.
 
 - 13 corpus files are still unanalysable in the reference container (no compile-database
   entry): 11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp`

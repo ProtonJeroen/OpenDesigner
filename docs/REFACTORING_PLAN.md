@@ -547,6 +547,13 @@ files: 22` and both changed-file gates at `0 mandatory, 0 new findings`, Build r
 `47925516126` exit 0 in 24m51s, and the same pair green on the final PR head `292a00f`
 (Quality `47935247294`, Build `47935247408`).
 
+**Accepted (2026-12-08, PR #96 @ `9aa9e4e`).** The maintainer's physical round on the
+Fedora KDE/Wayland desktop passed **14/14** manual checks (B2.01-B2.14) with no
+observations and no deviations, closing the package's manual acceptance requirement
+for the tested desktop configuration. The round is maintainer-reported; this session
+executed no GUI check. PR #96 stays open and unmerged, and B3 stays unauthorised
+until the maintainer merges it.
+
 ---
 
 ## 9. P2 — Geometry implementation readability
@@ -953,9 +960,12 @@ are **deferred to a follow-up documentation task**: the six
 `docs/architecture/<module>.md` files. The certification index and the per-header context
 footprint from the same §13 row are delivered. The **reference-container sanitizer suite
 has not been executed** - the build was killed by host memory pressure at `[332/516]` -
-so the Fedora host Clang run remains the authoritative sanitizer evidence. **B2 is delivered and
-under review** on branch `refactor/v0.5.7-b2-command-session-invariants` (§8.4); **B3-B10
-remain unstarted.**
+so the Fedora host Clang run remains the authoritative sanitizer evidence. **B2 is delivered and accepted for delivery** on branch
+`refactor/v0.5.7-b2-command-session-invariants` (§8.4): the maintainer's physical round
+on the Fedora KDE/Wayland desktop passed **14/14** manual checks (B2.01-B2.14) with no
+observations and no deviations on 2026-12-08, and `Quality` and `Build` are green on
+the acceptance head `9aa9e4e` (runs `47941299643`, `47941299511`). **PR #96 stays open
+and unmerged until the maintainer merges it; B3-B10 remain unstarted.**
 
 ### 14.2 Dependency graph
 

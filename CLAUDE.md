@@ -26,7 +26,9 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
   resolved on the validated Fedora KDE/Wayland environment; D3 (mixed-DPI multi-monitor) stays open.
   The audit's implementation programme is in progress: package B0 is merged (#93), packages B1
   and B1.1 are merged (#94, #95), package B2 (command-session access contract in `CadViewport`)
-  is under review; merged infrastructure is not a v0.5.7 release. Its remaining acceptance and
+  is delivered and accepted for delivery as open PR #96 (maintainer physical acceptance
+  14/14 PASS on 2026-12-08), unmerged; merged infrastructure is not a v0.5.7 release. Its
+  remaining acceptance and
   release gates stay open in `docs/ROADMAP.md`.
 - v0.5.8 (planned): advanced Hole Editing. Later: Sweep with 3D spline paths, Loft, broader Align and Assemblies, packaging. Task-specific instructions come from the prompt of each session.
 

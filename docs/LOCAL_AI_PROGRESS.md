@@ -4432,3 +4432,93 @@ process), and a changed-file gate that reports pre-existing code as new means th
 has gone stale with respect to its analyzer - regenerate it in the reference container,
 never widen the gate.
 
+## 38. Code Quality & Architecture Improvement — Package B2 final physical acceptance and delivery records (2026-12-08, documentation and acceptance records only)
+
+**Snapshot date:** 2026-12-08. **Worktree:** `/home/Jeroen/OpenDesigner-develop`.
+**Branch:** `refactor/v0.5.7-b2-command-session-invariants`. **Baseline commit at session
+start:** `9aa9e4eab781a06f1e68c0660e7820774100e648`, equal to
+`origin/refactor/v0.5.7-b2-command-session-invariants` (0 ahead / 0 behind, clean working
+tree). **Verified by execution in this session:** the git state, the PR state, the CI run
+list and the downloaded CI logs for head `9aa9e4e`. **The 14 manual checks were run by
+the maintainer, not by this agent**, and are recorded as maintainer-reported.
+
+**Task objective and completion status — complete.** The maintainer completed physical
+acceptance of PR #96 at commit `9aa9e4e` on Fedora KDE/Wayland: **14/14 PASS, no
+observations, no deviations** across checks **B2.01-B2.14**. This session recorded that
+acceptance in the audit record, the roadmap, the refactoring plan, the long-lived handover,
+this handover and the PR description, and closed the package's outstanding manual
+acceptance requirement **for the tested desktop configuration**. No production code,
+regression test, CMake, tolerance, certification or baseline file was touched; the PR was
+not merged and branch protection was not touched.
+
+**Root cause and technical decisions.**
+- The acceptance round was reported to this session as the 14 check IDs and their results,
+  with no per-check wording. Rather than invent labels, the record states the round as
+  **B2.01-B2.14, 14/14 PASS, no observations, no deviations** and points at the B2 manual
+  acceptance scope already on record (the PR #96 reviewer checklist, the behaviours
+  asserted by the `command-session-invariants` leg, and the B0 carry-forward panel, focus
+  and scaling checks). The distinction between the maintainer's results and the repository's
+  scope wording is stated explicitly in `docs/CODE_QUALITY_AUDIT.md` §17 and
+  `docs/ROADMAP.md`.
+- Acceptance closes the manual gate, not the merge. Package B2 is marked **accepted for
+  delivery**, PR #96 stays **OPEN** with `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`
+  and an empty `reviewDecision`, and B3 stays unauthorised until the maintainer merges.
+- Every B2 finding and limitation is preserved: B2-F001..B2-F006, the 13 unanalysable
+  container files, the 31 container zero-record files, the host-versus-container
+  incomparability, the cached-handle lifetime residual, `src/SketchEllipseDrawing.cpp:114`,
+  the 62 remaining `bugprone-unchecked-optional-access` instances (30 guarded
+  `commandSession_` accesses + 32 unrelated optionals), the regenerated baselines and the
+  `delete-part-sessions` parallel-`ctest` keyboard-focus failure.
+
+**Files changed (documentation only).** `docs/CODE_QUALITY_AUDIT.md` §17 (acceptance
+block, a CI row for head `9aa9e4e`, an acceptance sentence above the unchanged limitations
+list). `docs/ROADMAP.md` (A5 package-status line, acceptance paragraph, rewritten **Next
+step**). `docs/REFACTORING_PLAN.md` (§8.4 accepted paragraph, §14.1 package-status
+sentence). `docs/LOCAL_AI_HANDOVER.md` (snapshot date, branch line, B2 status phrase,
+§12 lead paragraph). `AGENTS.md` and `CLAUDE.md` (the v0.5.7 status line, changed in the
+same commit so they cannot drift). `docs/LOCAL_AI_PROGRESS.md` (this section).
+`docs/LOCAL_AI_TASK_TIMES.csv` (one appended row).
+
+**Commands executed in this session, with results.**
+- `git status --short --branch`, `git log --oneline -6`, `git remote -v` → branch at
+  `9aa9e4e`, clean, tracking `origin/refactor/v0.5.7-b2-command-session-invariants`.
+- `gh pr view 96 ...` → **OPEN**, base `develop`, head `9aa9e4eab781a06f1e68c0660e7820774100e648`,
+  `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, `reviewDecision` empty, 36 files,
+  **+1864/-1152**.
+- `gh run list --branch refactor/v0.5.7-b2-command-session-invariants` → newest runs for
+  head `9aa9e4e`: `Quality` `47941299643` **success** (23:08:08Z-23:27:18Z, 19m10s) and
+  `Build` `47941299511` **success** (23:08:07Z-23:40:14Z, 32m07s).
+- `gh run view 47941299643 --log` (`/tmp/b2-accept-quality-9aa9e4e.log`) → `merge base:
+  dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`,
+  `changed source files: 22` in each changed-file step, warnings `files_analysed=20
+  failed_files=0 correctness_class=0 open_designer_warnings=12 unique=5` → `0 mandatory,
+  0 new findings against warnings.json`, clang-tidy `checks_enabled=243 files_analysed=20
+  failed_files=0 findings=6691 unique_signatures=174` → `0 mandatory, 0 new findings
+  against tidy.json`, formatting `files=22 deviating_files=22 deviating_lines=5626`
+  (advisory), corpus gate `0 mandatory, 0 informational findings`, `self-tests: 34 passed,
+  0 failed`, no `not applicable` branch taken.
+- `gh run view 47941299511 --log` (`/tmp/b2-accept-build-9aa9e4e.log`) → `100% tests
+  passed, 0 tests failed out of 187`, `Total Test time (real) = 1383.78 sec`, zero
+  `***Failed` / `***Timeout`, `command-session-invariants` Passed 0.80 s,
+  `delete-part-sessions` Passed 5.39 s, kernel line `Open CASCADE Technology 7.9.3
+  (minimum 7.9.3, reference 7.9.3)`.
+- **No build and no CTest command was executed in this session**: the task is documentation
+  and acceptance records only, so `build_seconds` and `test_seconds` stay `not measured`
+  in the CSV row. Prior validation on record for this branch: native Fedora **189/189**,
+  reference-container scoped gate **exit 0**, focused sanitizer **8/8**, quality self-tests
+  **34/34**, GitHub **187/187** at head `9aa9e4e`, physical acceptance **14/14**.
+
+**Remaining problems and known limitations.** All B2 limitations in `docs/CODE_QUALITY_AUDIT.md`
+§17 stay open (listed above in the "Root cause" section). PR #96 has no maintainer
+review decision recorded (`reviewDecision` empty). The docs-only push of this section's
+commit re-triggers `Quality` and `Build`; those runs are awaited after the push and
+reported in the session report, not claimed here in advance. D3 mixed-DPI multi-monitor,
+Windows and macOS remain unvalidated, and the reference-container sanitizer suite remains
+unexecuted.
+
+**Exact next recommended development step.** Let the maintainer merge PR #96 into
+`develop`. Only after that merge may B3 (the `BRepReconstruction::finishLocal` interface
+refactoring) start, from `origin/develop` at the merge commit. No further B2 work is
+planned: the implementation, validation, quality-gate and manual acceptance gates are all
+closed, and the residual findings are recorded as deliberate.
+

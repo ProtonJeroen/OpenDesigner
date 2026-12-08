@@ -1695,8 +1695,9 @@ evidence **and** the maintainer approves it.
 - [x] **A4 — Findings, Priorities and Refactoring Roadmap** (this record).
 - [ ] **A5 — Controlled Behaviour-Preserving Refactoring.** Work packages B0–B10 are
   specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered, accepted and merged**
-  (PR #93); **B1 is delivered and under review** (see the B1 record below); B2–B10 are
-  not started.
+  (PR #93); **B1 and its corrective package B1.1 are delivered, accepted and merged**
+  (PR #94, #95); **B2 is delivered and accepted for delivery, open as PR #96 awaiting
+  the maintainer's merge**; B3-B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
 
@@ -2346,9 +2347,25 @@ translation units are the known residual, mitigated by re-acquiring the handle a
 mutation or `emit`. The committed baselines were regenerated in the reference container at
 B2-F006: tier M 1,093 -> 1,066, tier I 23,283 -> 23,696, `failed_files` 23 -> 13, and the
 10 `clang-diagnostic-error` rows that had hidden those files from the baseline are gone.
-**Next step:** the B2-F006 commits are pushed and both workflows are green on the final
-head (Quality `47925516118`, Build `47925516126`); B2 is ready for maintainer review, and
-B3 (the `finishLocal` interface refactoring) starts only after B2 is merged.
+**Maintainer physical acceptance (2026-12-08, PR #96 @ `9aa9e4e`).** The maintainer
+completed the manual round on the Fedora KDE/Wayland desktop: **14/14 PASS, no
+observations, no deviations** across checks **B2.01-B2.14**. The round was run by the
+maintainer and is recorded as maintainer-reported; the scope it covered is the B2 manual
+acceptance scope on record in this document and in PR #96 - the reviewer checklist
+(numeric move-face preview with Tab and Escape, Enter committing exactly one Undo step
+and Cancel committing none, a wrong-kind handler refused with the live session intact,
+a second command replacing the live session without a crash or stale preview, command
+-panel positioning under HiDPI scaling), the behaviours asserted by the
+`command-session-invariants` leg, and the B0 carry-forward panel, focus and scaling
+checks. This closes the package's outstanding manual acceptance requirement **for the
+tested desktop configuration**; it does not close any of the limitations below.
+
+**Next step:** the acceptance records are committed and pushed (documentation only),
+`Quality` and `Build` are green on the acceptance head `9aa9e4e` (runs `47941299643`
+and `47941299511`, `100% tests passed, 0 tests failed out of 187`, `Total Test time
+(real) = 1383.78 sec`, both changed-file gates `0 mandatory, 0 new findings`), and
+package B2 is **accepted for delivery**. The remaining step is the maintainer's merge
+of PR #96; B3 (the `finishLocal` interface refactoring) starts only after that merge.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 

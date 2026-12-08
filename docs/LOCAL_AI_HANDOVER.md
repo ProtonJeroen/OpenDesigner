@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-07 | **Baseline:** `origin/develop` `dd0ef25` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`, **PR #93 — package B0 — merged** as `b9790da94b6cfab0af6256fa7fc64005226bb43a` (committer date `2026-12-05T19:07:13+01:00`), **PR #94 — package B1 — merged**, **PR #95 — package B1.1 — merged** as `dd0ef25`; local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `refactor/v0.5.7-b2-command-session-invariants` @ `292a00f` plus the CI-evidence commit that follows it (all B2 commits are pushed; `Build` and `Quality` are green on both `37feeff` and `292a00f`) (implementation package **B0 — Reliable Validation Environment — delivered as PR #93 and merged by the maintainer**; **B1 — Permanent Incremental Code Quality Controls — delivered as PR #94 and merged**; **B1.1 — quality baseline alignment — delivered as PR #95 and merged**; **B2 — command-session invariants — implemented, validated and delivered as PR #96, open and unmerged**; **B3–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-08 | **Baseline:** `origin/develop` `dd0ef25` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`, **PR #93 — package B0 — merged** as `b9790da94b6cfab0af6256fa7fc64005226bb43a` (committer date `2026-12-05T19:07:13+01:00`), **PR #94 — package B1 — merged**, **PR #95 — package B1.1 — merged** as `dd0ef25`; local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `refactor/v0.5.7-b2-command-session-invariants` @ `9aa9e4e` plus the acceptance-records commit that follows it (all B2 commits are pushed; `Build` and `Quality` are green on `37feeff`, `292a00f` and `9aa9e4e`) (implementation package **B0 — Reliable Validation Environment — delivered as PR #93 and merged by the maintainer**; **B1 — Permanent Incremental Code Quality Controls — delivered as PR #94 and merged**; **B1.1 — quality baseline alignment — delivered as PR #95 and merged**; **B2 — command-session invariants — implemented, validated, delivered as PR #96 and accepted by the maintainer's physical round (14/14 PASS, B2.01-B2.14), open and unmerged**; **B3–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -226,10 +226,12 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 
 ## 12. Immediate next investigation
 
-**As of 2026-12-07 package B2 — command-session invariants — is implemented and delivered
-for review** on `refactor/v0.5.7-b2-command-session-invariants` (baseline `dd0ef25`, the
+**As of 2026-12-08 package B2 — command-session invariants — is implemented, validated,
+delivered for review and accepted for delivery** on
+`refactor/v0.5.7-b2-command-session-invariants` (baseline `dd0ef25`, the
 merge of PR #95, which the maintainer merged). It is the first production-C++ package after
-B1: 36 files, +1731/-1151 including the four regenerated baselines, no geometry, tolerance,
+B1: 36 files, +1864/-1152 at head `9aa9e4e` including the four regenerated baselines, no
+geometry, tolerance,
 certification, persistence, selection or Undo/Redo change. Three facts a fresh session must
 not re-derive. **(1) The `commandSession_`
 contract is now explicit and is the pattern to follow in later `CadViewport` packages:**
@@ -255,9 +257,12 @@ container gate then reports `0 mandatory, 0 new findings` over the changed files
 regenerated baseline is not a wider gate: it added 6 identities while removing 17, and
 the lines B2 changed are absent from it. B2 also measured the contract's cost: two new
 `ccn_gt_15_production` breach identities, informational by D10. Full detail is
-`docs/CODE_QUALITY_AUDIT.md` §17 and `docs/ROADMAP.md` — do not restate it here. B3 is not
-authorised until the maintainer reviews and merges the B2 pull request. The paragraphs below
-are the pre-B2 state, kept for history.
+`docs/CODE_QUALITY_AUDIT.md` §17 and `docs/ROADMAP.md` — do not restate it here. The
+manual acceptance gate is now **closed**: the maintainer's physical round on the Fedora
+KDE/Wayland desktop passed **14/14** checks (B2.01-B2.14) with no observations and no
+deviations on 2026-12-08, recorded as maintainer-reported. B3 is not authorised until
+the maintainer merges PR #96, which stays open. The paragraphs below are the pre-B2
+state, kept for history.
 
 **As of 2026-12-06 package B1.1 — quality baseline alignment — is implemented and delivered
 for review** on `fix/v0.5.7-b1.1-quality-baseline-alignment` (baseline `7faf609`, the merge of
