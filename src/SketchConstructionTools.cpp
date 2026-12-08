@@ -21,12 +21,12 @@ void CadViewport::startSketchConstruction(Sketch::ConstructionTool tool) {
     if(!owner || !owner->visible || !owner->selectable) {emit statusMessage(tr("Activate a visible, unlocked Workplane first."));return;}
     const auto preselected=selectedSketchIds_;
     cancelCommandSession();clearHistorySelection();refreshSketchPicking();
-    commandSession_.emplace();auto& session=*commandSession_;session.kind=CommandSession::Kind::Sketch;
-    session.sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});
-    session.lineConstruction=std::make_shared<SketchConstructionState>();auto& d=*session.lineConstruction;d.tool=tool;
+    auto* session = engageCommandSession(CommandSession::Kind::Sketch);
+    session->sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});
+    session->lineConstruction=std::make_shared<SketchConstructionState>();auto& d=*session->lineConstruction;d.tool=tool;
     d.candidate.workplaneId=owner->id;d.candidate.role=Sketch::Role::Construction;
     d.candidate.name=tool==Sketch::ConstructionTool::OffsetLine?tr("Offset construction line"):tr("Common tangent construction line");
-    session.valid=false;
+    session->valid=false;
     auto* panel=sketchConstructionPanel_=new SketchConstructionPanel(tool,owner->name,this);
     QStringList choices;
     for(const auto& e:sketchEntities_) if(eligible(e,owner->id,tool)) {

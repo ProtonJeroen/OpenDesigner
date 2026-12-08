@@ -78,24 +78,26 @@ QByteArray CadViewport::movePartSnapshot(const CadPart& part) const {
     } catch(...) {return {};}
 }
 QByteArray CadViewport::moveInputSnapshot(double value) const {
-    const auto& s=*commandSession_;
-    if(s.kind!=CommandSession::Kind::MoveFace||!s.allowEllipticalCapMove||s.moveFeature!=MoveFaceFeature::Planar||s.blendSupport
-       ||s.directionSource!=MoveDirectionSource::FaceNormal||!s.directionReferences.empty()
-       ||!s.blendSource.features.empty()||!s.blendSource.sharp.IsNull()||!s.blendSource.certified.IsNull()) return {};
+    const auto* s = activeSession("moveInputSnapshot");
+    if(!s) return {};
+    if(s->kind!=CommandSession::Kind::MoveFace||!s->allowEllipticalCapMove||s->moveFeature!=MoveFaceFeature::Planar||s->blendSupport
+       ||s->directionSource!=MoveDirectionSource::FaceNormal||!s->directionReferences.empty()
+       ||!s->blendSource.features.empty()||!s->blendSource.sharp.IsNull()||!s->blendSource.certified.IsNull()) return {};
     QByteArray result;QDataStream out(&result,QIODevice::WriteOnly);
-    out<<value<<s.directionReverse<<s.allowEllipticalCapMove<<keepBlends_->isChecked()<<s.bossTrim;
-    for(const auto& vector:{s.direction,s.faceNormal}) out<<vector.X()<<vector.Y()<<vector.Z();
-    out<<s.pivot.X()<<s.pivot.Y()<<s.pivot.Z();
+    out<<value<<s->directionReverse<<s->allowEllipticalCapMove<<keepBlends_->isChecked()<<s->bossTrim;
+    for(const auto& vector:{s->direction,s->faceNormal}) out<<vector.X()<<vector.Y()<<vector.Z();
+    out<<s->pivot.X()<<s->pivot.Y()<<s->pivot.Z();
     return out.status()==QDataStream::Ok?result:QByteArray{};
 }
 bool CadViewport::moveSourceUnchanged() const {
-    const auto& s=*commandSession_;
-    if(s.moveSourceSnapshot.isEmpty()||s.moveSourceInvalidated||!s.faceBefore||s.changes.size()!=1||!isPartVisible(s.changes.front().partIndex)) return false;
-    const auto& current=boxes_[s.changes.front().partIndex];
-    if(current.presentation!=s.faceBefore->presentation||!current.shape.IsEqual(s.faceBefore->shape)) return false;
+    const auto* s = activeSession("moveSourceUnchanged");
+    if(!s) return false;
+    if(s->moveSourceSnapshot.isEmpty()||s->moveSourceInvalidated||!s->faceBefore||s->changes.size()!=1||!isPartVisible(s->changes.front().partIndex)) return false;
+    const auto& current=boxes_[s->changes.front().partIndex];
+    if(current.presentation!=s->faceBefore->presentation||!current.shape.IsEqual(s->faceBefore->shape)) return false;
     const auto now=movePartSnapshot(current);
-    return !s.moveSourceSnapshot.isEmpty()&&!now.isEmpty()&&now==s.moveSourceSnapshot
-        &&movePartSnapshot(*s.faceBefore)==s.moveSourceSnapshot;
+    return !s->moveSourceSnapshot.isEmpty()&&!now.isEmpty()&&now==s->moveSourceSnapshot
+        &&movePartSnapshot(*s->faceBefore)==s->moveSourceSnapshot;
 }
 bool CadViewport::moveProvisionalSelectionUnchanged() const {
     if(!commandSession_||commandSession_->moveSourceInvalidated||commandSession_->moveNumericContextInvalidated)return false;
@@ -115,30 +117,33 @@ bool CadViewport::moveProvisionalSelectionUnchanged() const {
 }
 void CadViewport::certifyMovePreview(double value) {
     BRepTiming::Scope timingScope("MoveFace.capturePreviewCertificate");
-    auto& s=*commandSession_;s.movePreviewCertificate.reset();
-    if(!s.valid||s.state!=CommandSession::State::Preview||std::abs(value)<1.e-7||s.candidate.IsNull()
-       ||s.preview.IsNull()||s.changes.size()!=1||!s.changes.front().faceChange||!moveSourceUnchanged()) return;
+    auto* s = activeSession("certifyMovePreview");
+    if(!s) return;
+    s->movePreviewCertificate.reset();
+    if(!s->valid||s->state!=CommandSession::State::Preview||std::abs(value)<1.e-7||s->candidate.IsNull()
+       ||s->preview.IsNull()||s->changes.size()!=1||!s->changes.front().faceChange||!moveSourceUnchanged()) return;
     const auto inputs=moveInputSnapshot(value);if(inputs.isEmpty()) return;
-    const auto change=s.changes.front().faceChange;
-    if(!s.candidate.IsEqual(change->after.shape)) return;
+    const auto change=s->changes.front().faceChange;
+    if(!s->candidate.IsEqual(change->after.shape)) return;
     const auto after=movePartSnapshot(change->after);if(after.isEmpty()) return;
-    CommandSession::MovePreviewCertificate proof{s.face,s.candidate,change,inputs,after,{},selectedPartIndices_};
+    CommandSession::MovePreviewCertificate proof{s->face,s->candidate,change,inputs,after,{},selectedPartIndices_};
     for(context_->InitSelected();context_->MoreSelected();context_->NextSelected()) proof.owners.push_back(context_->SelectedOwner());
-    s.movePreviewCertificate=std::move(proof);
+    s->movePreviewCertificate=std::move(proof);
 }
 bool CadViewport::reuseMovePreview(double value) {
     BRepTiming::Scope timingScope("MoveFace.reuseMovePreview");
-    auto& s=*commandSession_;
-    if(!s.movePreviewCertificate) return false;
-    const auto proof=std::move(*s.movePreviewCertificate);s.movePreviewCertificate.reset();
-    if(!s.valid||s.value!=value||s.state!=CommandSession::State::Preview||!s.geometryError.isEmpty()
-       ||!s.face.IsEqual(proof.face)||!s.candidate.IsEqual(proof.candidate)||!moveSourceUnchanged()
-       ||s.changes.front().faceChange!=proof.change||selectedPartIndices_!=proof.selection
-       ||!proof.change->before.shape.IsEqual(s.faceBefore->shape)
-       ||proof.change->before.presentation!=s.faceBefore->presentation||proof.change->after.presentation!=s.faceBefore->presentation
-       ||movePartSnapshot(proof.change->before)!=s.moveSourceSnapshot
+    auto* s = activeSession("reuseMovePreview");
+    if(!s) return false;
+    if(!s->movePreviewCertificate) return false;
+    const auto proof=std::move(*s->movePreviewCertificate);s->movePreviewCertificate.reset();
+    if(!s->valid||s->value!=value||s->state!=CommandSession::State::Preview||!s->geometryError.isEmpty()
+       ||!s->face.IsEqual(proof.face)||!s->candidate.IsEqual(proof.candidate)||!moveSourceUnchanged()
+       ||s->changes.front().faceChange!=proof.change||selectedPartIndices_!=proof.selection
+       ||!proof.change->before.shape.IsEqual(s->faceBefore->shape)
+       ||proof.change->before.presentation!=s->faceBefore->presentation||proof.change->after.presentation!=s->faceBefore->presentation
+       ||movePartSnapshot(proof.change->before)!=s->moveSourceSnapshot
        ||moveInputSnapshot(value)!=proof.inputs||movePartSnapshot(proof.change->after)!=proof.after
-       ||!s.candidate.IsEqual(proof.change->after.shape)||s.preview.IsNull()||!s.preview->Shape().IsEqual(s.candidate)) return false;
+       ||!s->candidate.IsEqual(proof.change->after.shape)||s->preview.IsNull()||!s->preview->Shape().IsEqual(s->candidate)) return false;
     std::vector<Handle(SelectMgr_EntityOwner)> owners;
     for(context_->InitSelected();context_->MoreSelected();context_->NextSelected()) owners.push_back(context_->SelectedOwner());
     if(owners!=proof.owners) return false;
@@ -276,17 +281,17 @@ bool CadViewport::startMoveFace(size_t index, const TopoDS_Face& face,bool allow
     const gp_Pnt worldCenter=center.Transformed(part.orientation);
     const gp_Dir worldNormal=normal.Transformed(part.orientation);
     hideFaceArrow(); hideMoveAxes(); hideRotationRings();
-    beginCommandSession(CommandSession::Kind::MoveFace,{index},worldNormal,worldCenter);
-    commandSession_->face=face;
-    commandSession_->provisionalPreviewEnabled=qEnvironmentVariableIntValue("OPENDESIGNER_ENABLE_PROVISIONAL_BOX_PREVIEW")==1;
-    commandSession_->allowEllipticalCapMove=allowEllipticalCapMove;
-    commandSession_->faceBefore=std::make_shared<CadPart>(part);
-    commandSession_->moveFeature=feature;
-    commandSession_->faceNormal=worldNormal;
-    commandSession_->blendSource=recipe;
-    commandSession_->blendSupport=recognized&&feature==MoveFaceFeature::Planar;
-    if(feature==MoveFaceFeature::Planar&&!commandSession_->blendSupport&&allowEllipticalCapMove)
-        commandSession_->moveSourceSnapshot=movePartSnapshot(part);
+    auto* session = beginCommandSession(CommandSession::Kind::MoveFace,{index},worldNormal,worldCenter);
+    session->face=face;
+    session->provisionalPreviewEnabled=qEnvironmentVariableIntValue("OPENDESIGNER_ENABLE_PROVISIONAL_BOX_PREVIEW")==1;
+    session->allowEllipticalCapMove=allowEllipticalCapMove;
+    session->faceBefore=std::make_shared<CadPart>(part);
+    session->moveFeature=feature;
+    session->faceNormal=worldNormal;
+    session->blendSource=recipe;
+    session->blendSupport=recognized&&feature==MoveFaceFeature::Planar;
+    if(feature==MoveFaceFeature::Planar&&!session->blendSupport&&allowEllipticalCapMove)
+        session->moveSourceSnapshot=movePartSnapshot(part);
     moveFacePicking_=false;moveDirectionPicking_=false;updateMoveDirectionControls();
     commandPanel_->setWindowTitle(tr("Move Face Preview"));
     dragDimension_->setToolTip(tr("Signed face offset in mm; positive is outward"));
@@ -295,7 +300,7 @@ bool CadViewport::startMoveFace(size_t index, const TopoDS_Face& face,bool allow
         displayPullArrow(moveFaceArrow_,worldCenter,gp_Vec(worldNormal));
         context_->SetZLayer(moveFaceArrow_,Graphic3d_ZLayerId_Topmost);
     } else {
-        commandSession_->cylinderAxisLocal=normal;
+        session->cylinderAxisLocal=normal;
         const QSignalBlocker directionBlock(cylinderMoveDirection_),angleBlock(cylinderMoveAngle_),policyBlock(cylinderBossBoundary_);
         cylinderMoveDirection_->setCurrentIndex(0);cylinderMoveAngle_->setValue(0);cylinderMoveAngle_->setEnabled(false);
         cylinderBossBoundary_->setCurrentIndex(0);
@@ -310,7 +315,7 @@ bool CadViewport::startMoveFace(size_t index, const TopoDS_Face& face,bool allow
         cylinderMoveLabel_->show();cylinderMoveDirection_->show();cylinderMoveAngle_->show();
         cylinderBossBoundary_->setVisible(feature==MoveFaceFeature::Boss);
         dragDimension_->setToolTip(tr("Signed displacement in mm along the orange lateral arrow. Choose a lateral reference and direction angle first."));
-        commandSession_->valid=false;commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
+        session->valid=false;commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
         showCommandPanel(commandPanel_);
     }
     clearHoverPick();
@@ -395,77 +400,79 @@ Handle(AIS_Shape) CadViewport::createFacePreview(const CadPart& before,const Top
 }
 bool CadViewport::presentFacePreview(const CadPart& before,bool changed,QString& error) {
     BRepTiming::Scope timingScope("bool CadViewport::presentFacePreview");
-    auto& session=*commandSession_;
-    if(session.provisional)session.provisional->candidate.Nullify();
-    if(session.movePreviewPhase==CommandSession::MovePreviewPhase::Provisional)
-        session.movePreviewPhase=CommandSession::MovePreviewPhase::Idle;
-    if(!session.preview.IsNull()) {
-        context_->Remove(session.preview,Standard_False);
-        session.preview.Nullify();
+    auto* session = activeSession("presentFacePreview");
+    if(!session) return false;
+    if(session->provisional)session->provisional->candidate.Nullify();
+    if(session->movePreviewPhase==CommandSession::MovePreviewPhase::Provisional)
+        session->movePreviewPhase=CommandSession::MovePreviewPhase::Idle;
+    if(!session->preview.IsNull()) {
+        context_->Remove(session->preview,Standard_False);
+        session->preview.Nullify();
     }
-    if(session.valid && changed) {
-        session.preview=createFacePreview(before,session.candidate,error);
-        session.valid=!session.preview.IsNull();
-        if(session.valid) context_->Erase(before.presentation,Standard_False);
+    if(session->valid && changed) {
+        session->preview=createFacePreview(before,session->candidate,error);
+        session->valid=!session->preview.IsNull();
+        if(session->valid) context_->Erase(before.presentation,Standard_False);
     }
-    if(!session.valid || !changed) {
+    if(!session->valid || !changed) {
         context_->Display(before.presentation,Standard_False);
         context_->Redisplay(before.presentation,Standard_False);
     }
-    if(!session.valid) {
-        session.candidate.Nullify();
-        session.changes.front().faceChange.reset();
+    if(!session->valid) {
+        session->candidate.Nullify();
+        session->changes.front().faceChange.reset();
     }
-    if(session.provisionalPreviewEnabled&&session.provisional) {
-        session.provisional->owners.clear();
-        for(context_->InitSelected();context_->MoreSelected();context_->NextSelected())session.provisional->owners.push_back(context_->SelectedOwner());
+    if(session->provisionalPreviewEnabled&&session->provisional) {
+        session->provisional->owners.clear();
+        for(context_->InitSelected();context_->MoreSelected();context_->NextSelected())session->provisional->owners.push_back(context_->SelectedOwner());
     }
-    commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(session.valid);
-    return session.valid;
+    commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(session->valid);
+    return session->valid;
 }
 bool CadViewport::previewMoveFace(double value) {
 #ifdef OPENDESIGNER_ENABLE_BOX_SHADOW
     const auto shadowStarted=std::chrono::steady_clock::now();
 #endif
     BRepTiming::Scope timingScope("MoveFace.CadViewport::previewMoveFace");
-    auto& session=*commandSession_;
+    auto* session = activeSession("previewMoveFace");
+    if(!session) return false;
     const auto evaluationRevision=moveNumericRevision_;
-    const auto evaluationBefore=session.faceBefore;
-    const auto evaluationFace=session.face;
-    if(session.moveNumericContextInvalidated) {invalidateMoveNumericContext();return false;}
-    session.movePreviewCertificate.reset();
-    if(!session.moveSourceSnapshot.isEmpty()&&!moveSourceUnchanged()) {
-        session.valid=false;session.state=CommandSession::State::Parameters;
-        session.candidate.Nullify();session.changes.front().faceChange.reset();
+    const auto evaluationBefore=session->faceBefore;
+    const auto evaluationFace=session->face;
+    if(session->moveNumericContextInvalidated) {invalidateMoveNumericContext();return false;}
+    session->movePreviewCertificate.reset();
+    if(!session->moveSourceSnapshot.isEmpty()&&!moveSourceUnchanged()) {
+        session->valid=false;session->state=CommandSession::State::Parameters;
+        session->candidate.Nullify();session->changes.front().faceChange.reset();
         QString error=tr("The source Part changed during Move Face. Cancel and select the Face again.");
-        presentFacePreview(*session.faceBefore,false,error);
-        if(session.provisionalPreviewEnabled)session.movePreviewPhase=CommandSession::MovePreviewPhase::Failed;
+        presentFacePreview(*session->faceBefore,false,error);
+        if(session->provisionalPreviewEnabled)session->movePreviewPhase=CommandSession::MovePreviewPhase::Failed;
         reportGeometryFailure(tr("Move Face"),error,false);return false;
     }
 #ifdef OPENDESIGNER_ENABLE_BOX_SHADOW
     // Disabled-by-default development observer. No verdict enters session state.
     BoxShadowObservation::Trace shadowTrace(evaluationBefore->shape,evaluationFace,
-        bool(evaluationBefore)&&session.moveFeature==MoveFaceFeature::Planar&&!session.blendSupport
-            &&session.directionSource==MoveDirectionSource::FaceNormal,shadowStarted);
+        bool(evaluationBefore)&&session->moveFeature==MoveFaceFeature::Planar&&!session->blendSupport
+            &&session->directionSource==MoveDirectionSource::FaceNormal,shadowStarted);
 #endif
-    session.value=value;
-    session.geometryError.clear();
+    session->value=value;
+    session->geometryError.clear();
     const auto& before=*evaluationBefore;
-    const auto evaluationBlends=session.blendSource;
+    const auto evaluationBlends=session->blendSource;
     QString error;
     // v0.5.3: a planar Face translated by value*d is the same solid as a normal
     // offset by value*(d.n); the certified planar path is reused unchanged.
     double normalFactor=1;bool directionReady=true;
-    if(session.moveFeature==MoveFaceFeature::Planar) {
-        gp_Dir direction;double length=0;directionReady=moveFaceDirection(session,direction,normalFactor,error,&length);
-        if(directionReady) session.direction=direction;
+    if(session->moveFeature==MoveFaceFeature::Planar) {
+        gp_Dir direction;double length=0;directionReady=moveFaceDirection(*session,direction,normalFactor,error,&length);
+        if(directionReady) session->direction=direction;
         // v0.5.4 By Points: the displacement is B - A; its length replaces the
         // typed distance, so the normal offset is exactly (B - A) . n.
-        if(session.directionSource==MoveDirectionSource::ByPoints) {value=directionReady?length:0;session.value=value;}
+        if(session->directionSource==MoveDirectionSource::ByPoints) {value=directionReady?length:0;session->value=value;}
     }
     // The initial spline capability is axial translation, not the generic
     // planar command's normal projection of an oblique reference direction.
-    if(directionReady&&session.moveFeature==MoveFaceFeature::Planar&&std::abs(std::abs(normalFactor)-1)>1.e-8) {
+    if(directionReady&&session->moveFeature==MoveFaceFeature::Planar&&std::abs(std::abs(normalFactor)-1)>1.e-8) {
         for(TopExp_Explorer it(before.shape,TopAbs_FACE);it.More();it.Next()) {
             const BRepAdaptor_Surface support(TopoDS::Face(it.Current()));
             if(support.GetType()==GeomAbs_BSplineSurface
@@ -482,16 +489,16 @@ bool CadViewport::previewMoveFace(double value) {
     // belong to the shared negotiation layer.
     namespace Provisional=BRepReconstruction::Provisional;
     std::optional<Provisional::PlanarMoveRequest> provisionalRequest;
-    if(session.provisionalPreviewEnabled&&!forceCertifiedMovePreview_&&directionReady&&!session.moveSourceSnapshot.isEmpty()) {
+    if(session->provisionalPreviewEnabled&&!forceCertifiedMovePreview_&&directionReady&&!session->moveSourceSnapshot.isEmpty()) {
         provisionalRequest.emplace();
         auto& request=*provisionalRequest;
         request.source=before.shape;request.face=evaluationFace;
         request.placement=before.orientation;request.displayed=before.presentation->LocalTransformation();
-        request.planarFaceMove=session.moveFeature==MoveFaceFeature::Planar;
-        request.blendFeatures=session.blendSupport;
-        request.alongOutwardNormal=session.directionSource==MoveDirectionSource::FaceNormal&&!session.directionReverse
-            &&session.directionReferences.empty();
-        request.invariantCapPolicy=session.allowEllipticalCapMove;
+        request.planarFaceMove=session->moveFeature==MoveFaceFeature::Planar;
+        request.blendFeatures=session->blendSupport;
+        request.alongOutwardNormal=session->directionSource==MoveDirectionSource::FaceNormal&&!session->directionReverse
+            &&session->directionReferences.empty();
+        request.invariantCapPolicy=session->allowEllipticalCapMove;
         if(Provisional::admitOperation(request)==Provisional::Admission::Unsupported)provisionalRequest.reset();
     }
     if(provisionalRequest) {
@@ -500,49 +507,49 @@ bool CadViewport::previewMoveFace(double value) {
         const auto provisional=Provisional::negotiatePlanarMove(*provisionalRequest,localDistance);
         if(provisional.outcome!=Provisional::Outcome::CertifiedOnly) {
             if(provisional.outcome==Provisional::Outcome::Failed)error=provisional.reason;
-            session.valid=false;session.candidate.Nullify();session.changes.front().faceChange.reset();
-            session.movePreviewCertificate.reset();
+            session->valid=false;session->candidate.Nullify();session->changes.front().faceChange.reset();
+            session->movePreviewCertificate.reset();
             try {
                 BRepTiming::Scope publication("MoveFace.BoxProvisional.Publication");
                 presentFacePreview(before,false,error);
                 if(provisional.outcome==Provisional::Outcome::Failed)throw Standard_Failure(error.toUtf8().constData());
-                if(!commandSession_||commandSession_->faceBefore!=evaluationBefore||moveNumericRevision_!=evaluationRevision
+                if(!session||session->faceBefore!=evaluationBefore||moveNumericRevision_!=evaluationRevision
                    ||!moveSourceUnchanged()||!moveProvisionalSelectionUnchanged())throw Standard_Failure("Move Face binding changed during provisional construction.");
-                session.preview=createFacePreview(before,provisional.shape,error);
-                if(session.preview.IsNull())throw Standard_Failure(error.toUtf8().constData());
+                session->preview=createFacePreview(before,provisional.shape,error);
+                if(session->preview.IsNull())throw Standard_Failure(error.toUtf8().constData());
                 context_->Erase(before.presentation,Standard_False);
-                session.provisional=CommandSession::ProvisionalBinding{evaluationFace,evaluationRevision,value,{},provisional.shape};
-                for(context_->InitSelected();context_->MoreSelected();context_->NextSelected())session.provisional->owners.push_back(context_->SelectedOwner());
-                session.movePreviewPhase=CommandSession::MovePreviewPhase::Provisional;
-                session.state=CommandSession::State::Parameters;
-                displayPullArrow(moveFaceArrow_,session.pivot.Translated(gp_Vec(session.direction)*value),gp_Vec(session.direction));
+                session->provisional=CommandSession::ProvisionalBinding{evaluationFace,evaluationRevision,value,{},provisional.shape};
+                for(context_->InitSelected();context_->MoreSelected();context_->NextSelected())session->provisional->owners.push_back(context_->SelectedOwner());
+                session->movePreviewPhase=CommandSession::MovePreviewPhase::Provisional;
+                session->state=CommandSession::State::Parameters;
+                displayPullArrow(moveFaceArrow_,session->pivot.Translated(gp_Vec(session->direction)*value),gp_Vec(session->direction));
                 commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(true);
                 emit statusMessage(tr("Provisional Move Face preview — OK performs full certification."));
                 redrawFacePreview();return true;
             } catch(const Standard_Failure& failure) {error=QString::fromUtf8(failure.GetMessageString());}
               catch(const std::exception& failure) {error=QString::fromUtf8(failure.what());}
-            presentFacePreview(before,false,error);session.movePreviewPhase=CommandSession::MovePreviewPhase::Failed;
-            session.geometryError=error;reportGeometryFailure(tr("Move Face"),error,false);redrawFacePreview();return false;
+            presentFacePreview(before,false,error);session->movePreviewPhase=CommandSession::MovePreviewPhase::Failed;
+            session->geometryError=error;reportGeometryFailure(tr("Move Face"),error,false);redrawFacePreview();return false;
         }
     }
     TopoDS_Shape candidate;
     EdgeBlendFeatures::State candidateBlends;
     if(!directionReady) {}
-    else if(session.blendSupport) {
+    else if(session->blendSupport) {
         if(std::abs(value)<1.e-7) {candidate=before.shape;candidateBlends=before.blends;}
         else EdgeBlendFeatures::move(before.shape,evaluationBlends,evaluationFace,localDistance,
             keepBlends_->isChecked(),candidateBlends,candidate,error);
     }
-    else if(session.moveFeature==MoveFaceFeature::Planar) candidate=MoveFaceGeometry::move(before.shape,evaluationFace,localDistance,error,
-        session.allowEllipticalCapMove?MoveFaceGeometry::ReconstructionPolicy::AxialInvariantCap:MoveFaceGeometry::ReconstructionPolicy::Existing);
-    else if(!session.lateralDirectionReady||!cylinderMoveAngle_->hasAcceptableInput())
+    else if(session->moveFeature==MoveFaceFeature::Planar) candidate=MoveFaceGeometry::move(before.shape,evaluationFace,localDistance,error,
+        session->allowEllipticalCapMove?MoveFaceGeometry::ReconstructionPolicy::AxialInvariantCap:MoveFaceGeometry::ReconstructionPolicy::Existing);
+    else if(!session->lateralDirectionReady||!cylinderMoveAngle_->hasAcceptableInput())
         error=tr("Choose a reference with a nonzero lateral projection and a valid direction angle.");
-    else if(session.moveFeature==MoveFaceFeature::Boss&&cylinderBossBoundary_->currentIndex()<0)
+    else if(session->moveFeature==MoveFaceFeature::Boss&&cylinderBossBoundary_->currentIndex()<0)
         error=tr("Choose Trim or Extend explicitly.");
     else {
-        auto localDelta=(gp_Vec(session.direction)*value).Transformed(before.orientation.Inverted());
-        const auto moved=session.moveFeature==MoveFaceFeature::Boss
-            ? CylindricalMoveGeometry::moveBoss(before.shape,evaluationFace,localDelta,session.bossTrim
+        auto localDelta=(gp_Vec(session->direction)*value).Transformed(before.orientation.Inverted());
+        const auto moved=session->moveFeature==MoveFaceFeature::Boss
+            ? CylindricalMoveGeometry::moveBoss(before.shape,evaluationFace,localDelta,session->bossTrim
                 ? CylindricalMoveGeometry::BossBoundaryMode::Trim:CylindricalMoveGeometry::BossBoundaryMode::Extend)
             : CylindricalMoveGeometry::moveThroughHole(before.shape,evaluationFace,localDelta);
         candidate=moved.shape;
@@ -550,21 +557,23 @@ bool CadViewport::previewMoveFace(double value) {
     }
     // No event-loop pumping or worker runs during reconstruction. Also guard
     // against any reentrant context/input change before publishing the result.
-    if(!commandSession_||commandSession_->kind!=CommandSession::Kind::MoveFace
-        ||commandSession_->faceBefore!=evaluationBefore||moveNumericRevision_!=evaluationRevision)return false;
+    session = activeSession("previewMoveFace");
+    if(!session) return false;
+    if(!session||session->kind!=CommandSession::Kind::MoveFace
+        ||session->faceBefore!=evaluationBefore||moveNumericRevision_!=evaluationRevision)return false;
 #ifdef OPENDESIGNER_ENABLE_BOX_SHADOW
-    if(session.moveFeature==MoveFaceFeature::Planar&&!session.blendSupport)
-        shadowTrace.observe(before.shape,evaluationFace,localDistance,candidate,!session.moveSourceSnapshot.isEmpty());
+    if(session->moveFeature==MoveFaceFeature::Planar&&!session->blendSupport)
+        shadowTrace.observe(before.shape,evaluationFace,localDistance,candidate,!session->moveSourceSnapshot.isEmpty());
 #endif
-    session.valid=!candidate.IsNull();
-    session.candidate=candidate;
-    commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(session.valid);
-    auto& change=session.changes.front();
+    session->valid=!candidate.IsNull();
+    session->candidate=candidate;
+    commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(session->valid);
+    auto& change=session->changes.front();
     change.faceChange.reset();
-    if (session.valid && std::abs(value)>=1.e-7) {
+    if (session->valid && std::abs(value)>=1.e-7) {
         CadPart after=before;
         after.shape=candidate;
-        after.blends=session.blendSupport?candidateBlends:EdgeBlendFeatures::State{};
+        after.blends=session->blendSupport?candidateBlends:EdgeBlendFeatures::State{};
         // Directly edited topology must not subsequently be rebuilt by Primitive Pull.
         after.geometryKind=CadPart::GeometryKind::GeneralBRep;
         after.cylinderPrimitive=after.spherePrimitive=after.conePrimitive=false;
@@ -574,25 +583,25 @@ bool CadViewport::previewMoveFace(double value) {
         after.baseMin=after.min; after.baseMax=after.max;
         change.afterMin=after.min; change.afterMax=after.max;
         change.faceChange=std::make_shared<FaceChange>(FaceChange{before,after});
-        displayPullArrow(moveFaceArrow_,session.pivot.Translated(gp_Vec(session.direction)*value),gp_Vec(session.direction));
-    } else if(session.moveFeature==MoveFaceFeature::Planar||session.lateralDirectionReady) {
-        displayPullArrow(moveFaceArrow_,session.pivot,gp_Vec(session.direction));
+        displayPullArrow(moveFaceArrow_,session->pivot.Translated(gp_Vec(session->direction)*value),gp_Vec(session->direction));
+    } else if(session->moveFeature==MoveFaceFeature::Planar||session->lateralDirectionReady) {
+        displayPullArrow(moveFaceArrow_,session->pivot,gp_Vec(session->direction));
     }
     if(!moveFaceArrow_.IsNull()) context_->SetZLayer(moveFaceArrow_,Graphic3d_ZLayerId_Topmost);
     presentFacePreview(before,std::abs(value)>=1.e-7,error);
-    session.state=session.valid ? CommandSession::State::Preview : CommandSession::State::Parameters;
+    session->state=session->valid ? CommandSession::State::Preview : CommandSession::State::Parameters;
     certifyMovePreview(value);
-    if(session.provisionalPreviewEnabled) {
-        session.movePreviewPhase=session.valid?CommandSession::MovePreviewPhase::Certified:CommandSession::MovePreviewPhase::Failed;
+    if(session->provisionalPreviewEnabled) {
+        session->movePreviewPhase=session->valid?CommandSession::MovePreviewPhase::Certified:CommandSession::MovePreviewPhase::Failed;
         // Only OK's full certification retires the binding. A preview-time
         // certified fallback (e.g. a drag back through 0 mm) leaves the source
         // owners removed by the earlier provisional Erase; retiring here would
         // compare that renderer-caused empty selection with the original owners.
-        if(session.valid&&forceCertifiedMovePreview_)session.provisional.reset();
+        if(session->valid&&forceCertifiedMovePreview_)session->provisional.reset();
     }
-    if (!session.valid) reportGeometryFailure(tr("Move Face"),error,false);
+    if (!session->valid) reportGeometryFailure(tr("Move Face"),error,false);
     redrawFacePreview();
-    return session.valid;
+    return session->valid;
 }
 bool CadViewport::beginMoveFaceDrag(const QPoint& point) {
     if(!commandSession_||!commandSession_->faceBefore) return false;

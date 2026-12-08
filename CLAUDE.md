@@ -24,8 +24,12 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
 - v0.5.7 (in progress, unreleased): shared geometry-first B-Rep reconstruction foundation plus
   F2.9G.5A cylindrical seam unification, and the Code Quality & Architecture Audit. D2 and B5 are
   resolved on the validated Fedora KDE/Wayland environment; D3 (mixed-DPI multi-monitor) stays open.
-  The audit's implementation programme (package B0 and following) is in progress; merged infrastructure
-  is not a v0.5.7 release. Its remaining acceptance and release gates stay open in `docs/ROADMAP.md`.
+  The audit's implementation programme is in progress: package B0 is merged (#93), packages B1
+  and B1.1 are merged (#94, #95), package B2 (command-session access contract in `CadViewport`)
+  is delivered and accepted for delivery as open PR #96 (maintainer physical acceptance
+  14/14 PASS on 2026-12-08), unmerged; merged infrastructure is not a v0.5.7 release. Its
+  remaining acceptance and
+  release gates stay open in `docs/ROADMAP.md`.
 - v0.5.8 (planned): advanced Hole Editing. Later: Sweep with 3D spline paths, Loft, broader Align and Assemblies, packaging. Task-specific instructions come from the prompt of each session.
 
 ## Architecture principles (non-negotiable)
@@ -38,6 +42,11 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
 - Preview is temporary and non-selectable. OK/Enter commits exactly one Undo step;
   Cancel/Escape commits none. Save writes only confirmed geometry.
 - Uncertain or unsupported cases are refused specifically and atomically, without model mutation.
+- Command sessions go through the `CadViewport` access contract, never `commandSession_`
+  directly: `engageCommandSession` is the only writer, `activeSession(site)` diagnoses an
+  absent session and returns null so the caller refuses, `findSession()` probes legal
+  absence, `closeCommandSession` is the only closer, and a session handle is re-acquired
+  after any call that can replace or cancel the session (package B2).
 - Keep the 1e-6 reconstruction/topology tolerance ceiling. Operation-specific tolerances (1e-7
   Sketch geometry, 1e-8 coverage, 1e-12 adaptive integration precision) are recorded in `docs/ROADMAP.md`
   and `docs/SHARED_BREP_RECONSTRUCTION.md`. Never relax any tolerance or weaken assertions to make
@@ -83,15 +92,16 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
   developer's `DISPLAY`: the command-panel legs assert native window placement and keyboard
   focus, which a live desktop compositor does not provide. Sanitizers use Clang because the
   Fedora GCC `-fsanitize=address` runtime does not link on this host. See `docs/LOCAL_CI.md`.
-- `CMakeLists.txt` has 189 `add_test(` calls but 190 test names (the Fillet/Chamfer loop registers
+- `CMakeLists.txt` has 190 `add_test(` calls but 191 test names (the Fillet/Chamfer loop registers
   two; the source-independence matrix adds 16 scenario legs, 8 standard + 8 HiDPI; the D2 pixel-scaling
   group adds 9 always-registered legs plus the opt-in `viewport-pixel-scaling-framebuffer`; the B5
   Rotate Face reference-axis group adds 12 legs, 6 standard + 6 HiDPI; the P3B correspondence-reuse
   group adds 2 legs, `move-face-spline-correspondence-reuse` and `move-face-correspondence-scope`;
   the P3B.2.4 source-independence corrective group adds 3 legs, `move-face-revolve-tube-source-independence`,
-  `move-face-planar-frame-handedness` and `move-face-stacked-cylindrical-carrier`).
-  Locally 188 names register because `move-face-box-shadow-observation` is gated off by default and
-  the framebuffer leg needs `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`. CI runs 186 because
+  `move-face-planar-frame-handedness` and `move-face-stacked-cylindrical-carrier`; the B2
+  command-session invariant group adds 1 leg, `command-session-invariants`).
+  Locally 189 names register because `move-face-box-shadow-observation` is gated off by default and
+  the framebuffer leg needs `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`. CI runs 187 because
   `command-panel-cross-screen` (Qt >= 6.11),
   `experimental-whole-section-lines` (Boost.Multiprecision headers) and
   `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW`, default `OFF`) are gated

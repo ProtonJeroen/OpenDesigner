@@ -45,8 +45,8 @@ void CadViewport::startEdgeBlend(bool chamfer) {
     const bool unsupportedSelection=(selection.kind==SelectionContext::Kind::Edges && selection.edges.size()!=1)
         || (selection.kind==SelectionContext::Kind::None && context_->NbSelected()>0);
     endSketchEditing();resetModelingTools();
-    beginCommandSession(chamfer?CommandSession::Kind::Chamfer:CommandSession::Kind::Fillet,{},gp_Dir(1,0,0));
-    commandSession_->valid=false;
+    auto* session = beginCommandSession(chamfer?CommandSession::Kind::Chamfer:CommandSession::Kind::Fillet,{},gp_Dir(1,0,0));
+    session->valid=false;
     commandPanel_->setWindowTitle(chamfer?tr("Chamfer Preview"):tr("Fillet Preview"));
     dragDimension_->setToolTip(chamfer?tr("Equal distance in mm"):tr("Radius in mm"));
     dragDimension_->setText(QLocale().toString(1.0));
@@ -113,35 +113,36 @@ bool CadViewport::adoptEdgeBlend(size_t i,const TopoDS_Edge& edge) {
     return updateCommandParameter(false);
 }
 bool CadViewport::previewEdgeBlend(double value) {
-    auto& session=*commandSession_;
-    if(!session.faceBefore) return false;
-    const auto& before=*session.faceBefore;
+    auto* session = activeSession("previewEdgeBlend");
+    if(!session) return false;
+    if(!session->faceBefore) return false;
+    const auto& before=*session->faceBefore;
     QString error;
     const double localValue=value/std::abs(before.orientation.ScaleFactor());
     TopoDS_Shape candidate;
     EdgeBlendFeatures::State candidateState;
-    const auto& recipe=session.blendSource;
+    const auto& recipe=session->blendSource;
     bool built=false;
-    if(!session.editBlendId.isEmpty())
-        built=EdgeBlendFeatures::edit(before.shape,recipe,session.editBlendId,localValue,candidateState,candidate,error);
+    if(!session->editBlendId.isEmpty())
+        built=EdgeBlendFeatures::edit(before.shape,recipe,session->editBlendId,localValue,candidateState,candidate,error);
     else {
-        built=EdgeBlendFeatures::create(before.shape,recipe,session.edge,
-            session.kind==CommandSession::Kind::Fillet?EdgeBlendFeatures::Kind::Fillet:EdgeBlendFeatures::Kind::Chamfer,
+        built=EdgeBlendFeatures::create(before.shape,recipe,session->edge,
+            session->kind==CommandSession::Kind::Fillet?EdgeBlendFeatures::Kind::Fillet:EdgeBlendFeatures::Kind::Chamfer,
             localValue,candidateState,candidate,error);
         if(!built&&recipe.features.empty()) {
             // Creation on more general topology retains the existing validated
             // kernel path, but never attaches an uncertified editing recipe.
-            candidate=session.kind==CommandSession::Kind::Fillet
-                ?FilletGeometry::apply(before.shape,session.edge,localValue,error)
-                :ChamferGeometry::apply(before.shape,session.edge,localValue,error);
+            candidate=session->kind==CommandSession::Kind::Fillet
+                ?FilletGeometry::apply(before.shape,session->edge,localValue,error)
+                :ChamferGeometry::apply(before.shape,session->edge,localValue,error);
         }
     }
-    session.value=value;session.candidate=candidate;
-    session.valid=!candidate.IsNull();session.changed=session.valid;
-    if(!session.editBlendId.isEmpty()) for(const auto& f:recipe.features) if(f.id==session.editBlendId)
-        session.changed=session.valid&&std::abs(localValue-f.size)>1.e-12*std::max(1.,f.size);
-    auto& change=session.changes.front();change.faceChange.reset();
-    if(session.valid) {
+    session->value=value;session->candidate=candidate;
+    session->valid=!candidate.IsNull();session->changed=session->valid;
+    if(!session->editBlendId.isEmpty()) for(const auto& f:recipe.features) if(f.id==session->editBlendId)
+        session->changed=session->valid&&std::abs(localValue-f.size)>1.e-12*std::max(1.,f.size);
+    auto& change=session->changes.front();change.faceChange.reset();
+    if(session->valid) {
         CadPart after=before;after.shape=candidate;after.blends=built?candidateState:EdgeBlendFeatures::State{};
         after.geometryKind=CadPart::GeometryKind::GeneralBRep;
         after.cylinderPrimitive=after.spherePrimitive=after.conePrimitive=false;
@@ -152,8 +153,8 @@ bool CadViewport::previewEdgeBlend(double value) {
         change.faceChange=std::make_shared<FaceChange>(FaceChange{before,after});
     }
     const bool valid=presentFacePreview(before,true,error);
-    session.geometryError=error;
-    session.state=valid?CommandSession::State::Preview:CommandSession::State::Parameters;
+    session->geometryError=error;
+    session->state=valid?CommandSession::State::Preview:CommandSession::State::Parameters;
     if(!valid) emit statusMessage(error);
     updateEdgeBlendArrow();
     redrawFacePreview();return valid;
@@ -168,9 +169,9 @@ bool CadViewport::startEditEdgeBlend(size_t index,const TopoDS_Face& face) {
     const auto feature=recipe.features[selected];
     cancelCommandSession();resetModelingTools();
     const auto& part=boxes_[index];
-    beginCommandSession(feature.kind==EdgeBlendFeatures::Kind::Fillet?CommandSession::Kind::Fillet:CommandSession::Kind::Chamfer,{index},gp_Dir(1,0,0));
-    auto& session=*commandSession_;session.faceBefore=std::make_shared<CadPart>(part);
-    session.blendSource=recipe;session.editBlendId=feature.id;session.face=face;
+    auto* session = beginCommandSession(feature.kind==EdgeBlendFeatures::Kind::Fillet?CommandSession::Kind::Fillet:CommandSession::Kind::Chamfer,{index},gp_Dir(1,0,0));
+    session->faceBefore=std::make_shared<CadPart>(part);
+    session->blendSource=recipe;session->editBlendId=feature.id;session->face=face;
     GProp_GProps props;BRepGProp::SurfaceProperties(face,props);auto center=props.CentreOfMass();
     BRepAdaptor_Surface surface(face);gp_Vec normal;
     if(feature.kind==EdgeBlendFeatures::Kind::Fillet) {
@@ -196,12 +197,12 @@ bool CadViewport::startEditEdgeBlend(size_t index,const TopoDS_Face& face) {
     }
     if(normal.Magnitude()<1.e-8) {cancelCommandSession();return false;}
     if(feature.kind!=EdgeBlendFeatures::Kind::Fillet && face.Orientation()==TopAbs_REVERSED) normal.Reverse();
-    session.direction=gp_Dir(normal.Transformed(part.orientation));
-    session.value=feature.size*std::abs(part.orientation.ScaleFactor());
-    session.pivot=center.Transformed(part.orientation).Translated(gp_Vec(session.direction)*(-session.value));
+    session->direction=gp_Dir(normal.Transformed(part.orientation));
+    session->value=feature.size*std::abs(part.orientation.ScaleFactor());
+    session->pivot=center.Transformed(part.orientation).Translated(gp_Vec(session->direction)*(-session->value));
     commandPanel_->setWindowTitle(feature.kind==EdgeBlendFeatures::Kind::Fillet?tr("Edit Fillet Preview"):tr("Edit Chamfer Preview"));
     dragDimension_->setToolTip(feature.kind==EdgeBlendFeatures::Kind::Fillet?tr("Absolute radius in mm"):tr("Absolute equal distance in mm"));
-    dragDimension_->setText(QLocale().toString(session.value,'g',17));
+    dragDimension_->setText(QLocale().toString(session->value,'g',17));
     updateCommandParameter(false);showCommandControls(previous_);
     commandPanel_->activateWindow();dragDimension_->setFocus();dragDimension_->selectAll();
     return true;

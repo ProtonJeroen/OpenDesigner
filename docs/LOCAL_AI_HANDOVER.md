@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-06 | **Baseline:** `origin/develop` `b9790da` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`, **PR #93 — package B0 — merged** as `b9790da94b6cfab0af6256fa7fc64005226bb43a` (committer date `2026-12-05T19:07:13+01:00`); local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `impl/v0.5.7-b1-quality-controls` @ `1c9142e` plus this session's B1-F020 self-test fix commit (PR #94 head after the scoped clang-tidy fixture correction) (implementation package **B0 — Reliable Validation Environment — delivered as PR #93 and merged by the maintainer**; **B1 — Permanent Incremental Code Quality Controls — implemented, validated and delivered as PR #94, open and unmerged**; **B2–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-08 | **Baseline:** `origin/develop` `dd0ef25` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`, **PR #93 — package B0 — merged** as `b9790da94b6cfab0af6256fa7fc64005226bb43a` (committer date `2026-12-05T19:07:13+01:00`), **PR #94 — package B1 — merged**, **PR #95 — package B1.1 — merged** as `dd0ef25`; local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `refactor/v0.5.7-b2-command-session-invariants` @ `9aa9e4e` plus the acceptance-records commit that follows it (all B2 commits are pushed; `Build` and `Quality` are green on `37feeff`, `292a00f` and `9aa9e4e`) (implementation package **B0 — Reliable Validation Environment — delivered as PR #93 and merged by the maintainer**; **B1 — Permanent Incremental Code Quality Controls — delivered as PR #94 and merged**; **B1.1 — quality baseline alignment — delivered as PR #95 and merged**; **B2 — command-session invariants — implemented, validated, delivered as PR #96 and accepted by the maintainer's physical round (14/14 PASS, B2.01-B2.14), open and unmerged**; **B3–B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -101,6 +101,11 @@ These are **build groupings**, not a claim of fully isolated architectural layer
 - New/Open reset sessions/history/selection; Save/Save As preserve current session and write confirmed state.
 - A topology-changing operation must not rely on primitive metadata or stale subshape IDs.
 - Never broaden certified geometry scope by removing safety checks simply to pass a test.
+- Command sessions go through the `CadViewport` accessors, never `commandSession_` directly:
+  `engageCommandSession` is the only writer, `activeSession(site)` refuses with a diagnosis
+  when no session is active, `findSession()` probes legal absence, `closeCommandSession` is
+  the only closer. A `CommandSession*` handle is valid only until the next session-mutating
+  call or `emit`; re-acquire it rather than caching across one.
 
 ## 6. Geometry and regression lessons
 **OCCT and material equivalence:** after Boolean/face edits, remove redundant seams only when material equivalence and connectivity are certified. Shared B-Rep reconstruction has bounded planar-cell logic; unrestricted blends/freeform/complex trims remain open. Geometry and occupancy must be tested independently of triangulation.
@@ -220,6 +225,44 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 10. At handoff, leave a clean or precisely described working tree, with no unsupported success claims.
 
 ## 12. Immediate next investigation
+
+**As of 2026-12-08 package B2 — command-session invariants — is implemented, validated,
+delivered for review and accepted for delivery** on
+`refactor/v0.5.7-b2-command-session-invariants` (baseline `dd0ef25`, the
+merge of PR #95, which the maintainer merged). It is the first production-C++ package after
+B1: 36 files, +1864/-1152 at head `9aa9e4e` including the four regenerated baselines, no
+geometry, tolerance,
+certification, persistence, selection or Undo/Redo change. Three facts a fresh session must
+not re-derive. **(1) The `commandSession_`
+contract is now explicit and is the pattern to follow in later `CadViewport` packages:**
+`engageCommandSession(kind)` is the only writer of the optional and writes it as
+`commandSession_.emplace(CommandSession{})`; readers are `activeSession(site)` (requires a
+session, diagnoses absence with the call site through `reportAbsentSession`, returns
+`nullptr`, caller refuses), `findSession()` (silent probe for legal absence) and
+`beginCommandSession(...)` (returns the `CommandSession*` handle); `closeCommandSession(bool)`
+is the single total closer. A cached handle is valid only until the next session-mutating
+call, so re-acquire after every mutation or `emit`. Per decision D6 an invalid access is
+diagnosed and the operation refused — no exceptions, no silent swallow. **(2) B1-F010 is
+closed as a side effect:** the committed baseline's 10 clang-18.1.3
+`is_constructible_v<CadViewport::CommandSession>` compile failures are gone — the reference
+container now reports `files_analysed=149, failed_files=13`, all 13 being `no compile-database
+entry` — so the changed-file gates can now analyse the `CadViewport` translation units for
+real, and the bare `emplace()` form must still be avoided in new code. **(3) B2-F006 is
+the gate trap to remember:** those 10 units had never contributed a baseline row, so the
+first GitHub Quality run of the B2 branch blocked with `8 mandatory, 12 new findings
+against tidy.json` over `changed source files: 22` on code B2 did not write. The fix was
+the documented B1.1 baseline regeneration in the reference container (tier M 1,093 -> 1,066,
+`failed_files` 23 -> 13) plus closing the two derefs that were B2's own; the scoped
+container gate then reports `0 mandatory, 0 new findings` over the changed files. A
+regenerated baseline is not a wider gate: it added 6 identities while removing 17, and
+the lines B2 changed are absent from it. B2 also measured the contract's cost: two new
+`ccn_gt_15_production` breach identities, informational by D10. Full detail is
+`docs/CODE_QUALITY_AUDIT.md` §17 and `docs/ROADMAP.md` — do not restate it here. The
+manual acceptance gate is now **closed**: the maintainer's physical round on the Fedora
+KDE/Wayland desktop passed **14/14** checks (B2.01-B2.14) with no observations and no
+deviations on 2026-12-08, recorded as maintainer-reported. B3 is not authorised until
+the maintainer merges PR #96, which stays open. The paragraphs below are the pre-B2
+state, kept for history.
 
 **As of 2026-12-06 package B1.1 — quality baseline alignment — is implemented and delivered
 for review** on `fix/v0.5.7-b1.1-quality-baseline-alignment` (baseline `7faf609`, the merge of

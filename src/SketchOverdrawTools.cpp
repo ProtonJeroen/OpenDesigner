@@ -11,10 +11,10 @@ void CadViewport::startSketchOverdraw() {
     const auto* owner=constructionObject(activeSketchWorkplaneId_);
     if(!owner || !constructionShown(*owner) || !owner->selectable) {emit statusMessage(tr("Activate a visible, unlocked Workplane before Overdraw."));return;}
     cancelCommandSession();clearHistorySelection();refreshSketchPicking();
-    commandSession_.emplace();auto& session=*commandSession_;session.kind=CommandSession::Kind::Sketch;
-    session.sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});
-    session.overdraw=std::make_shared<SketchOverdrawState>();session.valid=false;
-    auto& state=*session.overdraw;
+    auto* session = engageCommandSession(CommandSession::Kind::Sketch);
+    session->sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});
+    session->overdraw=std::make_shared<SketchOverdrawState>();session->valid=false;
+    auto& state=*session->overdraw;
     Sketch::overdrawCandidates(sketchEntities_,owner->id,state.graph,state.error);
     sketchOverdrawPanel_=new SketchOverdrawPanel(owner->name,this);
     sketchOverdrawPanel_->choose=[this]{chooseOverdrawPiece();};

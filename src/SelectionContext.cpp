@@ -502,14 +502,15 @@ void CadViewport::beginPullSession() {
     std::vector<size_t> indices;
     if(multiFaceDragging_) for(const auto& item:multiFaceParts_) indices.push_back(item.before.partIndex);
     else indices.push_back(dragIndex_);
-    beginCommandSession(CommandSession::Kind::Pull,indices,gp_Dir(1,0,0));
-    for(auto& change:commandSession_->changes)
+    auto* session = beginCommandSession(CommandSession::Kind::Pull,indices,gp_Dir(1,0,0));
+    for(auto& change:session->changes)
         change.faceChange=std::make_shared<FaceChange>(FaceChange{boxes_[change.partIndex],boxes_[change.partIndex]});
     commandPanel_->setWindowTitle(tr("Pull / Resize Preview"));
 }
 bool CadViewport::previewPrimitivePull(double value) {
-    auto& session=*commandSession_;
-    session.geometryError.clear();
+    auto* session = activeSession("previewPrimitivePull");
+    if(!session) return false;
+    session->geometryError.clear();
     bool valid=false;
     try {
     if(primitivePullDragging_) valid=applyPrimitivePull(value);
@@ -519,30 +520,30 @@ bool CadViewport::previewPrimitivePull(double value) {
         if(dragMax_) max[dragAxis_]+=value; else min[dragAxis_]-=value;
         if(max[dragAxis_]-min[dragAxis_]>0.001) { applyBoxBounds(dragIndex_,min,max); valid=true; }
     }
-    if(valid) for(const auto& change:session.changes) {
+    if(valid) for(const auto& change:session->changes) {
         double volume=0;
         if(!BRepReconstruction::validSolid(boxes_[change.partIndex].shape,volume)) {
-            valid=false;session.geometryError=tr("Pull could not produce a valid closed solid.");break;
+            valid=false;session->geometryError=tr("Pull could not produce a valid closed solid.");break;
         }
     }
     } catch(const Standard_Failure&) {
-        session.geometryError=tr("Open CASCADE could not reconstruct the Pull solid safely.");
+        session->geometryError=tr("Open CASCADE could not reconstruct the Pull solid safely.");
         valid=false;
-        for(const auto& change:session.changes) applyFaceState(change.partIndex,change.faceChange->after);
+        for(const auto& change:session->changes) applyFaceState(change.partIndex,change.faceChange->after);
     } catch(const std::exception&) {
-        session.geometryError=tr("Pull could not reconstruct the solid safely.");
+        session->geometryError=tr("Pull could not reconstruct the solid safely.");
         valid=false;
-        for(const auto& change:session.changes) applyFaceState(change.partIndex,change.faceChange->after);
+        for(const auto& change:session->changes) applyFaceState(change.partIndex,change.faceChange->after);
     }
-    session.valid=valid;
+    session->valid=valid;
     commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(valid);
     if(!valid) {
-        for(const auto& change:session.changes) applyFaceState(change.partIndex,change.faceChange->after);
-        if(session.geometryError.isEmpty()) session.geometryError=tr("The requested Pull dimension cannot produce a closed solid with positive dimensions.");
-        reportGeometryFailure(tr("Pull / Resize"),session.geometryError,false);
+        for(const auto& change:session->changes) applyFaceState(change.partIndex,change.faceChange->after);
+        if(session->geometryError.isEmpty()) session->geometryError=tr("The requested Pull dimension cannot produce a closed solid with positive dimensions.");
+        reportGeometryFailure(tr("Pull / Resize"),session->geometryError,false);
         return false;
     }
-    session.value=value; session.state=CommandSession::State::Preview;
-    for(auto& change:session.changes) change.faceChange->after=boxes_[change.partIndex];
+    session->value=value; session->state=CommandSession::State::Preview;
+    for(auto& change:session->changes) change.faceChange->after=boxes_[change.partIndex];
     return true;
 }

@@ -4213,3 +4213,312 @@ hand the review to the maintainer. B2 starts only after B1.1 is merged; its
 first production-code change will be the first real changed-file CI validation
 of the mandatory gates.
 
+## 37. Code Quality & Architecture Improvement — Package B2 (2026-12-07, command-session invariants)
+
+**Snapshot:** 2026-12-07 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b2-command-session-invariants` @ baseline `dd0ef25`
+(`origin/develop` after the maintainer merged PR #95) | **Audience:** Mistral Vibe |
+**Verified by execution in this session:** sections 37.3-37.5.
+
+### 37.1 Task objective and completion status
+
+Package B2: make the `CadViewport::commandSession_` lifecycle and its access preconditions
+explicit instead of relying on scattered implicit assumptions, with no change to user-visible
+modelling behaviour. This is production-C++ work, not quality-infrastructure work, and it is
+also the first package whose C++ changes exercise the changed-file quality gates in CI.
+
+Implemented, validated and delivered for review as **PR #96** on
+`refactor/v0.5.7-b2-command-session-invariants`: 12 commits, 36 files, +1731/-1151 including
+the four regenerated baseline JSONs. The pushed head is `37feeff`; the PR head was `b322057`
+when the first GitHub Quality run blocked (B2-F006) and was updated by a normal push, no
+force. B3-B9 not started; no PartStore, no new features, no quality-framework rewrite, no
+repository-wide formatting, no tolerance or test weakening. The baseline JSONs were
+regenerated through the documented reference-container route and never hand-edited; the
+reason is recorded as B2-F006 in `docs/CODE_QUALITY_AUDIT.md` §17. Both workflows are green
+on the pushed head: Quality run `47925516118` exit 0 in 16m11s and Build run
+`47925516126` exit 0 in 24m51s, with the changed-file gates analysing 22 files rather
+than skipping; they are green again on the final PR head `292a00f` (Quality `47935247294`
+exit 0 in 27m58s, Build `47935247408` exit 0 in 31m37s). The delivery-records commit (this
+section, the handover and the task-time CSV) follows on the same branch.
+
+### 37.2 Root cause and technical decisions
+
+**Root cause.** `commandSession_` was a `std::optional<CommandSession>` written in 10 places
+and read through `commandSession_->` in 359 places across 18 translation units, with the
+precondition carried by callback ordering rather than by code. Nothing in the source said
+which handlers require a session, which treat absence as legal, or which must re-acquire a
+handle after a call that can replace the session.
+
+**Decision: one writer, three named readers, one closer.** In `src/CadViewport.h`:
+
+- `engageCommandSession(CommandSession::Kind)` is the only writer of the optional
+  (`src/CadViewport.cpp:300`). It writes `commandSession_.emplace(CommandSession{})`, and
+  the comment there records why: clang 18.1.3 mis-evaluates
+  `is_constructible_v<CadViewport::CommandSession>` for a bare `emplace()`, which is finding
+  **B1-F010** and left 10 production translation units unanalysable in the reference
+  container.
+- `activeSession(const char* site)` (const and non-const overloads) is the diagnosed
+  accessor: on absence it calls the anonymous-namespace `reportAbsentSession`
+  (`src/CadViewport.cpp:313`, a `qWarning()` naming the site) and returns `nullptr`, and the
+  caller refuses the operation. This is decision D6: diagnose specifically, refuse safely,
+  no new exception-based control flow, no silent swallow, no weakened assertion.
+- `findSession()` (both overloads) is the silent probe for the paths where absence is a
+  legal state, so the two cases stay distinguishable instead of every read printing a warning.
+- `beginCommandSession(...)` now returns the engaged `CommandSession*` instead of `void`, so a
+  handler never re-reads the member to obtain the session it just started.
+- `closeCommandSession(bool confirm)` (pre-existing at `src/CadViewport.h:840`) is now total:
+  it obtains the handle through `activeSession("closeCommandSession")` at
+  `src/CadViewport.cpp:522` and returns when there is nothing to close.
+- `hasActiveSession()` for the ordering-sensitive checks, and three record-level helpers
+  (`movePreviewMayCommit`, `failMovePreview`, `beginMovePreviewCertification`) that name
+  decisions the existing `MovePreviewPhase` state machine already encodes. They add no state
+  and change no transition.
+
+**Handle lifetime rule, stated in the header:** never keep a `CommandSession*` across a call
+that can cancel or re-engage; re-acquire. The 18 changed translation units were audited
+against that rule. Qt signal callbacks that reach handlers outside that set are the known
+residual (see 37.5).
+
+**Deliberate non-goals.** No mechanical optional checks at the 33 sites where a guard already
+exists in the same function and clang-tidy merely cannot carry it across intervening calls;
+no new classes, wrappers or layers; `src/SketchEllipseDrawing.cpp:114` keeps a non-const
+handle because that function mutates through it.
+
+### 37.3 Files changed and why
+
+- `src/CadViewport.h` (+39/-2): the access contract, the record-level helpers, and
+  `friend struct CommandSessionInvariantTest`.
+- `src/CadViewport.cpp` (+224/-...): accessor implementations, `beginCommandSession`
+  returning the handle, `closeCommandSession` made total, call sites inside the class.
+- `src/MainWindow.h` (+1): friend declaration for the new test struct.
+- 17 command-tool translation units (`BooleanOperations`, `ConstructionTools`, `DeleteFace`,
+  `EdgeBlendOperations`, `FaceOperations`, `MoveFace`, `SelectionContext`,
+  `SketchConstructionTools`, `SketchDrawing`, `SketchEllipseDrawing`, `SketchExtendTools`,
+  `SketchOverdrawTools`, `SketchProfileExtrusionTools`, `SketchProfileRevolutionTools`,
+  `SketchProjectionTools`, `SketchTools`, `SketchTrimTools`): each session access now goes
+  through `activeSession(site)` or `findSession()` with an explicit refusal, read-only paths
+  bind `const auto*`, and handles are re-acquired after anything that can replace the session.
+  Kind guards keep their existing semantics: a wrong-kind session is left untouched rather
+  than cancelled or replaced.
+- `tests/CommandSessionInvariantTest.cpp` (new, 106 lines) and `tests/SelectionContextTest.cpp`
+  (+2 dispatch lines): four legs behind `--session-invariants`.
+- `CMakeLists.txt` (+4/-1): the new source in `OpenDesignerSelectionContextTests`, plus
+  `add_test(NAME command-session-invariants ...)` with `TIMEOUT 120 RUN_SERIAL TRUE`.
+  Registration counts move to **190 `add_test(` calls / 191 test names**, **189 names locally**
+  (`move-face-box-shadow-observation` gated off), **187 in CI** - verified with
+  `grep -c add_test( CMakeLists.txt` and `ctest --test-dir build -N`. `AGENTS.md` and
+  `CLAUDE.md` carry the same three numbers.
+- Docs: `docs/REFACTORING_PLAN.md` (8.4 delivered state, planned-vs-shipped API table, §14.1),
+  `docs/CODE_QUALITY_AUDIT.md` §17 (findings B2-F001..B2-F006, validation table, limitations),
+  `docs/ROADMAP.md` (Package B2 section), `docs/LOCAL_AI_HANDOVER.md` (§12 lead paragraph,
+  §5 session-contract bullet), `docs/quality-baseline/README.md` (tier M composition and
+  the baseline regeneration history).
+
+### 37.4 Commands executed with results
+
+All host commands ran on Fedora 45 (clang/clang-tidy/clang-format 23.1.6, g++ 16.2.1, cmake
+4.3.0, Python 3.15.2); the container route ran clang 18.1.3. The two sets are never mixed
+(B1-F016, B1.1-F003).
+
+| Command | Result |
+|---|---|
+| `cmake --build build -j4` | exit 0; 63 targets in the implementation pass; a re-measured rebuild of the same change set took 407.993 s |
+| `ci/validation.sh gui "command-session-invariants"` | 1/1 PASS |
+| `ci/validation.sh gui "command-\|session"` | 48/48 PASS |
+| `ci/validation.sh native` | **189/189 PASS, 0 failed**, `Total Test time (real) = 1343.32 s`, wall 22m23.538 s, exit 0, dedicated display :100 |
+| `python3 tools/quality/quality.py selftest` | `self-tests: 34 passed, 0 failed` |
+| `python3 tools/quality/quality.py check --changed-from origin/develop --workers 4 --worker-timeout 600` | exit 0 in 38.3 s, `0 mandatory, 1 informational findings`, `scoped against 23 changed files`, version guard firing |
+| `python3 tools/quality/quality.py warnings --only <22 changed files> --gate` | exit 0, `files_analysed=20, failed_files=0, correctness_class=0`, 12 warnings in 5 unique style-class signatures, `0 mandatory, 0 new findings` |
+| `python3 tools/quality/quality.py tidy --only <22 changed files> --gate` | exit 0, `files_analysed=20, failed_files=0, findings=7574, by_tier {'I': 7239, 'M': 335}`, `0 mandatory, 154 new findings` printed as informational only (host-vs-container version guard) |
+| `ci/local-ci.sh quality` | exit 0 in 25m49.6s, `self-tests: 34 passed, 0 failed`, `0 mandatory, 1 informational findings` (`corpus_file_count_change: class=test, new=107, old=106`), warnings `files_analysed=149 failed_files=13`, tidy `findings=24767 unique_signatures=863 by_tier: {'I': 23698, 'M': 1069}`, formatting `deviating_files=216` |
+| `ci/local-ci.sh cleanup` | `podman ps` empty afterwards |
+| `ci/validation.sh sanitizer 'command-session-invariants\|command-sessions\|command-panel\|construction-sessions'` | exit 0 in 11m17.2s wall (273-target ASan+UBSan rebuild in `build-san/`), `100% tests passed, 0 tests failed out of 8`, `Total Test time (real) = 33.13 sec`, zero `AddressSanitizer`/`runtime-error`/`ERROR:` markers in the log |
+| `cmake --build build -j4` (fixed head, after the two deref closes) | exit 0 in 27.29 s |
+| `ci/validation.sh gui "command-\|session\|drawing"` | 51 legs, 50/51 under `-j2`: `delete-part-sessions` failed with `test keyboard focus unavailable` at `tests/DeletePartSessionTest.cpp:32` (`QApplication::focusWidget()==&widget`); the leg passes in isolation |
+| `OPENDESIGNER_VALIDATION_CTEST_JOBS=1 ci/validation.sh gui "command-\|session\|drawing"` | **51/51 PASS**, 270.22 s |
+| `ci/local-ci.sh build` then the four measurement commands (reference container, fixed head) | build exit 0; measurement exit 0 in 14m51.79 s: tidy `findings=24762 unique_signatures=859 by_tier: {'I': 23696, 'M': 1066} failed_files=13 files_analysed=149`, warnings `open_designer_warnings=123 unique=41 correctness_class=0 failed_files=13`, format `corpus_lines=53681 deviating_files=216 deviating_lines=37225 files=217` |
+| `ci/local-ci.sh stage` then `quality.py warnings --gate` and `quality.py tidy --gate` over the changed files (reference container) | gate exit 0 in 2m11.2 s: warnings `files_analysed=20 failed_files=0 correctness_class=0` -> `0 mandatory, 0 new findings against warnings.json`; tidy `files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings against tidy.json` |
+| `python3 tools/quality/quality.py tidy --compile-db build-audit/compile_commands.json --only <22 changed files>` (host, fixed head) | exit 0 in 1m17.4 s, `files_analysed=22 failed_files=0 findings=7939 unique_signatures=322 by_tier: {'I': 7597, 'M': 342}`, 62 `bugprone-unchecked-optional-access` instances |
+| direct single-check clang-tidy pass over the 12 reporting files | 62 instances = 30 on `commandSession_` lines + 32 on unrelated optionals, agreeing file by file with the engine's per-file counts |
+| GitHub `Build` / `Quality` at head `b322057` | Build run `47897863027` exit 0; Quality run `47897863005` **exit 1**: `changed source files: 22`, tidy `files_analysed=20 failed_files=0 findings=6696 unique_signatures=178`, `8 mandatory, 12 new findings against tidy.json` |
+| `ci/validation.sh native` (delivered head, after the two deref closes) | Fedora host, own Xvfb display :101, `ctest -j2` | **189/189 PASS, 0 failed**, `Total Test time (real) = 756.29 s`, wall clock 12m36.5s, exit 0 (`/tmp/b2-native-delivery.log`) |
+| `gh run watch` of the re-triggered workflows at head `37feeff` (`/tmp/b2-ci-quality.log`, `/tmp/b2-ci-build.log`) | Quality run `47925516118` **exit 0** in 16m11s (`QUALITY_EXIT=0`): `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0 open_designer_warnings=12 unique=5 correctness_class=0` -> `0 mandatory, 0 new findings`, tidy `checks_enabled=243 files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings`, format `files=22 deviating_files=22 deviating_lines=5626`, corpus gate `0 mandatory, 0 informational`, `self-tests: 34 passed, 0 failed`; Build run `47925516126` **exit 0** in 24m51s (`BUILD_EXIT=0`) |
+| `gh run watch` of the workflows re-triggered by the delivery-records push at final PR head `292a00f` (`/tmp/b2-ci2-quality.log`, `/tmp/b2-ci2-build.log`) | Quality run `47935247294` **exit 0** in 27m58s (`QUALITY_EXIT=0`): `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0` -> `0 mandatory, 0 new findings`, tidy `checks_enabled=243 files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings`, `self-tests: 34 passed, 0 failed`, corpus gate `0 mandatory, 0 informational`; Build run `47935247408` **exit 0** in 31m37s (`BUILD_EXIT=0`) |
+
+Not run in this session: the reference-container sanitizer suite, the HiDPI framebuffer
+opt-in leg (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`), the two CI-gated legs
+(`command-panel-cross-screen`, `experimental-whole-section-lines`). The GitHub
+`Build`/`Quality` workflows ran on the pushed head; the first Quality run blocked and is
+recorded as B2-F006, and the re-run on head `37feeff` is tracked below.
+
+### 37.5 Remaining problems and known limitations
+
+- **B1-F010 closed as a side effect, not by design.** The committed baseline's 10 clang-18.1.3
+  `is_constructible_v<CadViewport::CommandSession>` compile failures are gone: the container
+  now reports `files_analysed=149, failed_files=13`, all 13 being `no compile-database entry`
+  (11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp` gated on
+  Qt >= 6.11, `tests/experimental/BoxShadowObservation.cpp` gated on
+  `-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON`). The upstream clang defect is unchanged: any new
+  bare `emplace()` of that nested record reintroduces the hole.
+- **B2-F003, header coverage.** `warnings.measure` and `tidy.measure` filter `--only` to
+  `.cpp`, so a changed header is analysed only through a changed includer. Both changed
+  headers were covered here (36 headers produced findings, `src/CadViewport.h` 9,
+  `src/MainWindow.h` 1), but a changed header with no changed includer would get none.
+- **B2-F004, cost of the contract.** Host like-for-like: `ccn_gt_15_production` 85 -> 87 with
+  two new breach identities (`src/MoveFace.cpp:startMoveFace` 16,
+  `src/SketchProfileExtrusionTools.cpp:finishProfileSweep` 16), `functions.production`
+  960 -> 970, `classes_size.max_methods_production` 375 -> 381,
+  `max_physical_lines_production` 888 -> 923. Both functions were already breaches in the
+  container baseline (17 and 20); new breach identities and aggregate sizes are informational
+  by D10, so nothing gated fired.
+- **B2-F005, residue of the optional sweep.** 65 `bugprone-unchecked-optional-access`
+  instances remain over the 21-file corpus (163 -> 65); 33 are `commandSession_` accesses
+  downstream of an in-function entry guard clang-tidy cannot carry across intervening calls,
+  32 belong to unrelated optionals. Left as information deliberately.
+- **B2-F006, the changed-file gate and a baseline that could not see its own files.** The
+  first GitHub Quality run of the branch (run `47897863005`, exit 1) reported `8 mandatory,
+  12 new findings against tidy.json` over `changed source files: 22`. `git blame` put the 8
+  mandatory findings on pre-B2 lines; only `tests/CommandSessionInvariantTest.cpp:55` was
+  B2 code, and it was fixed by reading the session through the contract handles (`219c9bb`).
+  The pre-existing findings looked new because the committed `tidy.json` carried 23
+  `failures`, 10 of them `clang-tidy exit 1` on the B1-F010 units: a file the analyzer
+  cannot compile contributes no rows, so nothing in it was recorded as history, and B2-F001
+  made those units analysable. Response: close the two derefs that were B2's own
+  (`src/CadViewport.cpp:529` through the handle `activeSession()` proved, and
+  `src/SketchDrawing.cpp:184` plus the post-move re-deref in `sketchDrawingClick`), then
+  regenerate the four baselines in the reference container (tier M 1,093 -> 1,066, tier
+  I 23,283 -> 23,696, `failed_files` 23 -> 13, warnings 133 -> 123 rows). The regeneration
+  added 6 identities while removing 17 and leaves the B2 lines out of the baseline, so the
+  gate was not widened; the scoped container gate then prints `0 mandatory, 0 new
+  findings` for both analyzers. Re-measured at the fixed head over the 22 changed
+  translation units: **62 = 30 `commandSession_` + 32 unrelated**, by two independent
+  routes. The two deref closes removed three findings on the Fedora host but only two in
+  the reference toolchain: the container corpus went 24764 -> 24762 findings and tier M
+  1068 -> 1066 between the pre-fix container measurement (`/tmp/b2-container-measure.log`,
+  20:12Z) and the regenerated baseline, so one of the three derefs is reported by clang
+  23.1.6 only.
+- A cached `CommandSession*` is valid only until the next session-mutating call or `emit`;
+  handlers reached through Qt signals from outside the 18 audited units are the residual risk.
+- 31 zero-record corpus files in the container against 9 on the host (B1.1-F004 unchanged).
+- The focused sanitizer run for the session-lifetime paths completed on the Fedora host
+  (Clang ASan+UBSan in `build-san/`): 8 legs, all passed, 33.13 s of test time, no
+  sanitizer diagnostics in the log. Legs: `command-session-invariants` 1.36 s,
+  `command-sessions` 6.80 s, `construction-sessions` 5.89 s,
+  `sketch-construction-sessions` 4.01 s, `command-panel-sessions` 5.90 s,
+  `command-panel-cross-screen` 28.53 s (this leg runs on the host because its Qt is
+  >= 6.11, and is gated out of the CI image), `command-panel-positioning-hidpi` 1.66 s,
+  `command-panel-positioning` 1.58 s. The reference-container sanitizer suite stays
+  unexecuted, as in B1.
+
+### 37.6 Exact next recommended development step
+
+The branch is pushed (`b322057..37feeff`) and PR #96 is open. GitHub `Build` (run
+`47925516126`, **exit 0** in 24m51s) and `Quality` (run `47925516118`, **exit 0** in 16m11s)
+are green on head `37feeff`: `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`,
+`changed source or test files: 22`, warnings `files_analysed=20 failed_files=0` ->
+`0 mandatory, 0 new findings against warnings.json`, clang-tidy `files_analysed=20
+failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings
+against tidy.json`, and no `not applicable` line in either gate. The remaining step is
+the delivery-records commit (this section, `docs/LOCAL_AI_HANDOVER.md`,
+`docs/LOCAL_AI_TASK_TIMES.csv`) and one normal push; then hand the review to the
+maintainer. B3 (the `finishLocal` interface refactoring) starts only after B2 is merged.
+Both workflows are also green on the final PR head `292a00f`: Quality run `47935247294`
+exit 0 in 27m58s with `changed source or test files: 22` and both changed-file gates at
+`0 mandatory, 0 new findings`, Build run `47935247408` exit 0 in 31m37s.
+Two traps for
+the next session: a GUI leg that fails under parallel `ctest` must be re-run serially before
+the suite is called clean (`delete-part-sessions` loses keyboard focus to a sibling Qt
+process), and a changed-file gate that reports pre-existing code as new means the baseline
+has gone stale with respect to its analyzer - regenerate it in the reference container,
+never widen the gate.
+
+## 38. Code Quality & Architecture Improvement — Package B2 final physical acceptance and delivery records (2026-12-08, documentation and acceptance records only)
+
+**Snapshot date:** 2026-12-08. **Worktree:** `/home/Jeroen/OpenDesigner-develop`.
+**Branch:** `refactor/v0.5.7-b2-command-session-invariants`. **Baseline commit at session
+start:** `9aa9e4eab781a06f1e68c0660e7820774100e648`, equal to
+`origin/refactor/v0.5.7-b2-command-session-invariants` (0 ahead / 0 behind, clean working
+tree). **Verified by execution in this session:** the git state, the PR state, the CI run
+list and the downloaded CI logs for head `9aa9e4e`. **The 14 manual checks were run by
+the maintainer, not by this agent**, and are recorded as maintainer-reported.
+
+**Task objective and completion status — complete.** The maintainer completed physical
+acceptance of PR #96 at commit `9aa9e4e` on Fedora KDE/Wayland: **14/14 PASS, no
+observations, no deviations** across checks **B2.01-B2.14**. This session recorded that
+acceptance in the audit record, the roadmap, the refactoring plan, the long-lived handover,
+this handover and the PR description, and closed the package's outstanding manual
+acceptance requirement **for the tested desktop configuration**. No production code,
+regression test, CMake, tolerance, certification or baseline file was touched; the PR was
+not merged and branch protection was not touched.
+
+**Root cause and technical decisions.**
+- The acceptance round was reported to this session as the 14 check IDs and their results,
+  with no per-check wording. Rather than invent labels, the record states the round as
+  **B2.01-B2.14, 14/14 PASS, no observations, no deviations** and points at the B2 manual
+  acceptance scope already on record (the PR #96 reviewer checklist, the behaviours
+  asserted by the `command-session-invariants` leg, and the B0 carry-forward panel, focus
+  and scaling checks). The distinction between the maintainer's results and the repository's
+  scope wording is stated explicitly in `docs/CODE_QUALITY_AUDIT.md` §17 and
+  `docs/ROADMAP.md`.
+- Acceptance closes the manual gate, not the merge. Package B2 is marked **accepted for
+  delivery**, PR #96 stays **OPEN** with `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`
+  and an empty `reviewDecision`, and B3 stays unauthorised until the maintainer merges.
+- Every B2 finding and limitation is preserved: B2-F001..B2-F006, the 13 unanalysable
+  container files, the 31 container zero-record files, the host-versus-container
+  incomparability, the cached-handle lifetime residual, `src/SketchEllipseDrawing.cpp:114`,
+  the 62 remaining `bugprone-unchecked-optional-access` instances (30 guarded
+  `commandSession_` accesses + 32 unrelated optionals), the regenerated baselines and the
+  `delete-part-sessions` parallel-`ctest` keyboard-focus failure.
+
+**Files changed (documentation only).** `docs/CODE_QUALITY_AUDIT.md` §17 (acceptance
+block, a CI row for head `9aa9e4e`, an acceptance sentence above the unchanged limitations
+list). `docs/ROADMAP.md` (A5 package-status line, acceptance paragraph, rewritten **Next
+step**). `docs/REFACTORING_PLAN.md` (§8.4 accepted paragraph, §14.1 package-status
+sentence). `docs/LOCAL_AI_HANDOVER.md` (snapshot date, branch line, B2 status phrase,
+§12 lead paragraph). `AGENTS.md` and `CLAUDE.md` (the v0.5.7 status line, changed in the
+same commit so they cannot drift). `docs/LOCAL_AI_PROGRESS.md` (this section).
+`docs/LOCAL_AI_TASK_TIMES.csv` (one appended row).
+
+**Commands executed in this session, with results.**
+- `git status --short --branch`, `git log --oneline -6`, `git remote -v` → branch at
+  `9aa9e4e`, clean, tracking `origin/refactor/v0.5.7-b2-command-session-invariants`.
+- `gh pr view 96 ...` → **OPEN**, base `develop`, head `9aa9e4eab781a06f1e68c0660e7820774100e648`,
+  `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, `reviewDecision` empty, 36 files,
+  **+1864/-1152**.
+- `gh run list --branch refactor/v0.5.7-b2-command-session-invariants` → newest runs for
+  head `9aa9e4e`: `Quality` `47941299643` **success** (23:08:08Z-23:27:18Z, 19m10s) and
+  `Build` `47941299511` **success** (23:08:07Z-23:40:14Z, 32m07s).
+- `gh run view 47941299643 --log` (`/tmp/b2-accept-quality-9aa9e4e.log`) → `merge base:
+  dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`,
+  `changed source files: 22` in each changed-file step, warnings `files_analysed=20
+  failed_files=0 correctness_class=0 open_designer_warnings=12 unique=5` → `0 mandatory,
+  0 new findings against warnings.json`, clang-tidy `checks_enabled=243 files_analysed=20
+  failed_files=0 findings=6691 unique_signatures=174` → `0 mandatory, 0 new findings
+  against tidy.json`, formatting `files=22 deviating_files=22 deviating_lines=5626`
+  (advisory), corpus gate `0 mandatory, 0 informational findings`, `self-tests: 34 passed,
+  0 failed`, no `not applicable` branch taken.
+- `gh run view 47941299511 --log` (`/tmp/b2-accept-build-9aa9e4e.log`) → `100% tests
+  passed, 0 tests failed out of 187`, `Total Test time (real) = 1383.78 sec`, zero
+  `***Failed` / `***Timeout`, `command-session-invariants` Passed 0.80 s,
+  `delete-part-sessions` Passed 5.39 s, kernel line `Open CASCADE Technology 7.9.3
+  (minimum 7.9.3, reference 7.9.3)`.
+- **No build and no CTest command was executed in this session**: the task is documentation
+  and acceptance records only, so `build_seconds` and `test_seconds` stay `not measured`
+  in the CSV row. Prior validation on record for this branch: native Fedora **189/189**,
+  reference-container scoped gate **exit 0**, focused sanitizer **8/8**, quality self-tests
+  **34/34**, GitHub **187/187** at head `9aa9e4e`, physical acceptance **14/14**.
+
+**Remaining problems and known limitations.** All B2 limitations in `docs/CODE_QUALITY_AUDIT.md`
+§17 stay open (listed above in the "Root cause" section). PR #96 has no maintainer
+review decision recorded (`reviewDecision` empty). The docs-only push of this section's
+commit re-triggers `Quality` and `Build`; those runs are awaited after the push and
+reported in the session report, not claimed here in advance. D3 mixed-DPI multi-monitor,
+Windows and macOS remain unvalidated, and the reference-container sanitizer suite remains
+unexecuted.
+
+**Exact next recommended development step.** Let the maintainer merge PR #96 into
+`develop`. Only after that merge may B3 (the `BRepReconstruction::finishLocal` interface
+refactoring) start, from `origin/develop` at the merge commit. No further B2 work is
+planned: the implementation, validation, quality-gate and manual acceptance gates are all
+closed, and the residual findings are recorded as deliberate.
+

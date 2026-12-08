@@ -1,15 +1,5 @@
 {
  "failures": [
-  "src/CadViewport.cpp: clang-tidy exit 1",
-  "src/ConstructionTools.cpp: clang-tidy exit 1",
-  "src/SketchConstructionTools.cpp: clang-tidy exit 1",
-  "src/SketchDrawing.cpp: clang-tidy exit 1",
-  "src/SketchExtendTools.cpp: clang-tidy exit 1",
-  "src/SketchOverdrawTools.cpp: clang-tidy exit 1",
-  "src/SketchProfileExtrusionTools.cpp: clang-tidy exit 1",
-  "src/SketchProjectionTools.cpp: clang-tidy exit 1",
-  "src/SketchTools.cpp: clang-tidy exit 1",
-  "src/SketchTrimTools.cpp: clang-tidy exit 1",
   "tests/CommandPanelCrossScreenTest.cpp: no compile-database entry",
   "tests/experimental/BoxShadowObservation.cpp: no compile-database entry",
   "tests/experimental/SectionCapCorrespondence.cpp: no compile-database entry",
@@ -1180,8 +1170,8 @@
    "file": "src/BooleanOperations.cpp",
    "identity": "src/BooleanOperations.cpp:bugprone-narrowing-conversions",
    "lines": [
-    253,
-    253
+    255,
+    255
    ],
    "message_digests": [
     "17032150b4ce"
@@ -1190,30 +1180,14 @@
    "tier": "M"
   },
   {
-   "check": "bugprone-unchecked-optional-access",
-   "count": 4,
-   "file": "src/BooleanOperations.cpp",
-   "identity": "src/BooleanOperations.cpp:bugprone-unchecked-optional-access",
-   "lines": [
-    105,
-    155,
-    173
-   ],
-   "message_digests": [
-    "746370c5dcf9"
-   ],
-   "sample_message": "unchecked access to optional value",
-   "tier": "M"
-  },
-  {
    "check": "cppcoreguidelines-init-variables",
    "count": 6,
    "file": "src/BooleanOperations.cpp",
    "identity": "src/BooleanOperations.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    305,
-    305,
-    305
+    307,
+    307,
+    307
    ],
    "message_digests": [
     "4aee7dbc902b",
@@ -1232,9 +1206,9 @@
    "file": "src/BooleanOperations.cpp",
    "identity": "src/BooleanOperations.cpp:readability-avoid-nested-conditional-operator",
    "lines": [
-    124,
-    149,
-    241
+    123,
+    148,
+    243
    ],
    "message_digests": [
     "2721915c6214"
@@ -1248,7 +1222,7 @@
    "file": "src/BooleanOperations.cpp",
    "identity": "src/BooleanOperations.cpp:readability-function-cognitive-complexity",
    "lines": [
-    234
+    236
    ],
    "message_digests": [
     "d225741a9e3a"
@@ -1262,8 +1236,8 @@
    "file": "src/BooleanOperations.cpp",
    "identity": "src/BooleanOperations.cpp:readability-isolate-declaration",
    "lines": [
-    305,
-    433
+    307,
+    435
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -1277,7 +1251,7 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:bugprone-branch-clone",
    "lines": [
-    626
+    668
    ],
    "message_digests": [
     "c2babd4718cf"
@@ -1291,7 +1265,7 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:bugprone-easily-swappable-parameters",
    "lines": [
-    768
+    810
    ],
    "message_digests": [
     "9f033b38c49a"
@@ -1305,9 +1279,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:bugprone-implicit-widening-of-multiplication-result",
    "lines": [
-    1226,
-    2120,
-    2150
+    1268,
+    2162,
+    2192
    ],
    "message_digests": [
     "0def0d419951"
@@ -1321,9 +1295,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:bugprone-narrowing-conversions",
    "lines": [
-    2264,
-    2264,
-    2264
+    2306,
+    2306,
+    2306
    ],
    "message_digests": [
     "29f4c9bfdf01"
@@ -1332,28 +1306,14 @@
    "tier": "M"
   },
   {
-   "check": "clang-diagnostic-error",
-   "count": 1,
-   "file": "src/CadViewport.cpp",
-   "identity": "src/CadViewport.cpp:clang-diagnostic-error",
-   "lines": [
-    305
-   ],
-   "message_digests": [
-    "0fb77ed00777"
-   ],
-   "sample_message": "",
-   "tier": "unclassified"
-  },
-  {
    "check": "cppcoreguidelines-init-variables",
    "count": 42,
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    1700,
-    1700,
-    1700
+    1742,
+    1742,
+    1742
    ],
    "message_digests": [
     "02a325c0f25f",
@@ -1398,7 +1358,7 @@
    "lines": [
     191,
     212,
-    267
+    268
    ],
    "message_digests": [
     "0adf02608d10",
@@ -1421,9 +1381,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-avoid-c-arrays",
    "lines": [
-    1186,
-    1343,
-    1904
+    1228,
+    1385,
+    1946
    ],
    "message_digests": [
     "a14f409fcd65"
@@ -1437,9 +1397,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-return-braced-init-list",
    "lines": [
-    736,
-    760,
-    763
+    778,
+    802,
+    805
    ],
    "message_digests": [
     "dfaecabc9f9e"
@@ -1453,9 +1413,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-use-auto",
    "lines": [
-    1929,
-    1930,
-    1975
+    1971,
+    1972,
+    2017
    ],
    "message_digests": [
     "7c8b5bee6331"
@@ -1469,7 +1429,7 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-use-nodiscard",
    "lines": [
-    647
+    689
    ],
    "message_digests": [
     "114e4cc0d362"
@@ -1483,9 +1443,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-use-std-numbers",
    "lines": [
-    1286,
-    2660,
-    2709
+    1328,
+    2702,
+    2751
    ],
    "message_digests": [
     "bc90798a1d24"
@@ -1499,9 +1459,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-avoid-nested-conditional-operator",
    "lines": [
-    326,
-    327,
-    328
+    357,
+    358,
+    359
    ],
    "message_digests": [
     "2721915c6214"
@@ -1515,8 +1475,8 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-convert-member-functions-to-static",
    "lines": [
-    1374,
-    1638
+    1416,
+    1680
    ],
    "message_digests": [
     "32b829c98f9a",
@@ -1543,17 +1503,16 @@
   },
   {
    "check": "readability-function-cognitive-complexity",
-   "count": 20,
+   "count": 19,
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-function-cognitive-complexity",
    "lines": [
     122,
-    299,
-    387
+    332,
+    455
    ],
    "message_digests": [
     "05d7ca6ea7d7",
-    "2b44f097b26f",
     "40616f975393",
     "57993372720e",
     "5f897c0fc743",
@@ -1568,8 +1527,8 @@
     "98e03b4f8e69",
     "a2e45a440d0b",
     "aa4fcee6f88a",
-    "ae8089d0af9e",
     "b73dacf53a71",
+    "c67e65ba9a11",
     "ed84d2cc9505",
     "f6bf51cd7db3"
    ],
@@ -1582,9 +1541,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-isolate-declaration",
    "lines": [
-    746,
-    770,
-    1645
+    788,
+    812,
+    1687
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -1598,9 +1557,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-named-parameter",
    "lines": [
-    351,
-    864,
-    897
+    383,
+    906,
+    939
    ],
    "message_digests": [
     "8ae84f8302e6"
@@ -1614,9 +1573,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-redundant-casting",
    "lines": [
-    1929,
-    1930,
-    1975
+    1971,
+    1972,
+    2017
    ],
    "message_digests": [
     "d123cf77836e"
@@ -1630,7 +1589,7 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-use-anyofallof",
    "lines": [
-    841
+    883
    ],
    "message_digests": [
     "0c373d930340"
@@ -1644,9 +1603,9 @@
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:misc-no-recursion",
    "lines": [
-    464,
-    464,
-    464
+    465,
+    465,
+    465
    ],
    "message_digests": [
     "a11e8ef2ecbd",
@@ -1657,13 +1616,13 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 3477,
+   "count": 3538,
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:misc-non-private-member-variables-in-classes",
    "lines": [
-    487,
     488,
-    489
+    489,
+    490
    ],
    "message_digests": [
     "19ab58a5f7ae",
@@ -1733,7 +1692,7 @@
   },
   {
    "check": "modernize-use-nodiscard",
-   "count": 4047,
+   "count": 4234,
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:modernize-use-nodiscard",
    "lines": [
@@ -1747,6 +1706,7 @@
     "0f9d5923283c",
     "119f3e1cc3bb",
     "1b8710249c87",
+    "1ba5339af30a",
     "1d2d1119b4d2",
     "1ec982df3453",
     "24d40a1b4f6b",
@@ -1759,6 +1719,7 @@
     "2d7e74cf9d5f",
     "391151b0f8e2",
     "3ac62c24c52e",
+    "3c5916c300df",
     "3d01c517e3d0",
     "3e0cb1119c1f",
     "3e9c260c5ddd",
@@ -1819,7 +1780,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 570,
+   "count": 580,
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:performance-enum-size",
    "lines": [
@@ -1847,9 +1808,9 @@
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:readability-inconsistent-declaration-parameter-name",
    "lines": [
-    268,
-    274,
-    280
+    269,
+    275,
+    281
    ],
    "message_digests": [
     "08f590d8555c",
@@ -1870,7 +1831,7 @@
   },
   {
    "check": "readability-named-parameter",
-   "count": 513,
+   "count": 522,
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:readability-named-parameter",
    "lines": [
@@ -2172,7 +2133,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 303,
+   "count": 306,
    "file": "src/ConstructionGeometry.h",
    "identity": "src/ConstructionGeometry.h:performance-enum-size",
    "lines": [
@@ -2303,18 +2264,19 @@
    "tier": "M"
   },
   {
-   "check": "clang-diagnostic-error",
-   "count": 1,
+   "check": "bugprone-unchecked-optional-access",
+   "count": 2,
    "file": "src/ConstructionTools.cpp",
-   "identity": "src/ConstructionTools.cpp:clang-diagnostic-error",
+   "identity": "src/ConstructionTools.cpp:bugprone-unchecked-optional-access",
    "lines": [
-    258
+    356,
+    356
    ],
    "message_digests": [
-    "0fb77ed00777"
+    "746370c5dcf9"
    ],
-   "sample_message": "",
-   "tier": "unclassified"
+   "sample_message": "unchecked access to optional value",
+   "tier": "M"
   },
   {
    "check": "misc-const-correctness",
@@ -2324,7 +2286,7 @@
    "lines": [
     47,
     58,
-    490
+    498
    ],
    "message_digests": [
     "88111ac27d54"
@@ -2338,7 +2300,7 @@
    "file": "src/ConstructionTools.cpp",
    "identity": "src/ConstructionTools.cpp:misc-no-recursion",
    "lines": [
-    509
+    519
    ],
    "message_digests": [
     "4e33a40e0758"
@@ -2352,7 +2314,7 @@
    "file": "src/ConstructionTools.cpp",
    "identity": "src/ConstructionTools.cpp:modernize-use-auto",
    "lines": [
-    339
+    343
    ],
    "message_digests": [
     "7c8b5bee6331"
@@ -2403,9 +2365,9 @@
    "message_digests": [
     "1c9d3ad136f1",
     "2ab4da06e3ba",
-    "42f66690ccbb",
+    "77440ffa297d",
+    "8099ff79833b",
     "a2305d788195",
-    "c533019715dd",
     "e907170d286b",
     "fa6bfe5833be"
    ],
@@ -2419,8 +2381,8 @@
    "identity": "src/ConstructionTools.cpp:readability-isolate-declaration",
    "lines": [
     118,
-    504,
-    505
+    514,
+    515
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -2793,20 +2755,6 @@
    "tier": "I"
   },
   {
-   "check": "bugprone-unchecked-optional-access",
-   "count": 1,
-   "file": "src/DeleteFace.cpp",
-   "identity": "src/DeleteFace.cpp:bugprone-unchecked-optional-access",
-   "lines": [
-    53
-   ],
-   "message_digests": [
-    "746370c5dcf9"
-   ],
-   "sample_message": "unchecked access to optional value",
-   "tier": "M"
-  },
-  {
    "check": "misc-const-correctness",
    "count": 2,
    "file": "src/DeleteFace.cpp",
@@ -3116,7 +3064,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 61,
+   "count": 62,
    "file": "src/EdgeBlendFeatures.h",
    "identity": "src/EdgeBlendFeatures.h:performance-enum-size",
    "lines": [
@@ -3131,30 +3079,14 @@
    "tier": "I"
   },
   {
-   "check": "bugprone-unchecked-optional-access",
-   "count": 3,
-   "file": "src/EdgeBlendOperations.cpp",
-   "identity": "src/EdgeBlendOperations.cpp:bugprone-unchecked-optional-access",
-   "lines": [
-    49,
-    116,
-    172
-   ],
-   "message_digests": [
-    "746370c5dcf9"
-   ],
-   "sample_message": "unchecked access to optional value",
-   "tier": "M"
-  },
-  {
    "check": "cppcoreguidelines-init-variables",
    "count": 8,
    "file": "src/EdgeBlendOperations.cpp",
    "identity": "src/EdgeBlendOperations.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    177,
-    177,
-    177
+    178,
+    178,
+    178
    ],
    "message_digests": [
     "9a4c822c726e",
@@ -3173,7 +3105,7 @@
    "lines": [
     85,
     89,
-    175
+    176
    ],
    "message_digests": [
     "2a152e7b58fe",
@@ -3189,29 +3121,14 @@
    "identity": "src/EdgeBlendOperations.cpp:readability-isolate-declaration",
    "lines": [
     31,
-    177,
-    185
+    178,
+    186
    ],
    "message_digests": [
     "dc8faba9417f"
    ],
    "sample_message": "",
    "tier": "I"
-  },
-  {
-   "check": "bugprone-unchecked-optional-access",
-   "count": 2,
-   "file": "src/FaceOperations.cpp",
-   "identity": "src/FaceOperations.cpp:bugprone-unchecked-optional-access",
-   "lines": [
-    47,
-    83
-   ],
-   "message_digests": [
-    "746370c5dcf9"
-   ],
-   "sample_message": "unchecked access to optional value",
-   "tier": "M"
   },
   {
    "check": "misc-const-correctness",
@@ -3233,9 +3150,9 @@
    "file": "src/FaceOperations.cpp",
    "identity": "src/FaceOperations.cpp:modernize-loop-convert",
    "lines": [
-    147,
-    309,
-    486
+    145,
+    307,
+    485
    ],
    "message_digests": [
     "a23b3b50030a"
@@ -3249,9 +3166,9 @@
    "file": "src/FaceOperations.cpp",
    "identity": "src/FaceOperations.cpp:modernize-use-emplace",
    "lines": [
-    250,
-    251,
-    252
+    248,
+    249,
+    250
    ],
    "message_digests": [
     "6ba449433529"
@@ -3279,8 +3196,8 @@
    "file": "src/FaceOperations.cpp",
    "identity": "src/FaceOperations.cpp:readability-function-cognitive-complexity",
    "lines": [
-    205,
-    404,
+    203,
+    402,
     526
    ],
    "message_digests": [
@@ -3297,8 +3214,8 @@
    "file": "src/FaceOperations.cpp",
    "identity": "src/FaceOperations.cpp:readability-isolate-declaration",
    "lines": [
-    249,
-    260,
+    247,
+    258,
     612
    ],
    "message_digests": [
@@ -3462,7 +3379,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 57,
+   "count": 58,
    "file": "src/ModelingOperation.h",
    "identity": "src/ModelingOperation.h:performance-enum-size",
    "lines": [
@@ -3477,22 +3394,6 @@
    "tier": "I"
   },
   {
-   "check": "bugprone-unchecked-optional-access",
-   "count": 16,
-   "file": "src/MoveFace.cpp",
-   "identity": "src/MoveFace.cpp:bugprone-unchecked-optional-access",
-   "lines": [
-    81,
-    92,
-    118
-   ],
-   "message_digests": [
-    "746370c5dcf9"
-   ],
-   "sample_message": "unchecked access to optional value",
-   "tier": "M"
-  },
-  {
    "check": "misc-const-correctness",
    "count": 15,
    "file": "src/MoveFace.cpp",
@@ -3500,7 +3401,7 @@
    "lines": [
     45,
     68,
-    117
+    119
    ],
    "message_digests": [
     "369e92bb4c97",
@@ -3519,8 +3420,8 @@
    "file": "src/MoveFace.cpp",
    "identity": "src/MoveFace.cpp:readability-avoid-nested-conditional-operator",
    "lines": [
-    605,
-    617
+    614,
+    626
    ],
    "message_digests": [
     "2721915c6214"
@@ -3535,7 +3436,7 @@
    "identity": "src/MoveFace.cpp:readability-convert-member-functions-to-static",
    "lines": [
     44,
-    179
+    184
    ],
    "message_digests": [
     "66dfc1a10dbf",
@@ -3550,11 +3451,11 @@
    "file": "src/MoveFace.cpp",
    "identity": "src/MoveFace.cpp:readability-function-cognitive-complexity",
    "lines": [
-    253,
-    426
+    258,
+    432
    ],
    "message_digests": [
-    "de29142e052c",
+    "a76053caf90c",
     "df202f9aec50"
    ],
    "sample_message": "",
@@ -3566,9 +3467,9 @@
    "file": "src/MoveFace.cpp",
    "identity": "src/MoveFace.cpp:readability-isolate-declaration",
    "lines": [
-    299,
-    609,
-    612
+    304,
+    618,
+    621
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -4114,7 +4015,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 59,
+   "count": 60,
    "file": "src/ReferenceGeometry.h",
    "identity": "src/ReferenceGeometry.h:performance-enum-size",
    "lines": [
@@ -4207,21 +4108,6 @@
    "tier": "I"
   },
   {
-   "check": "bugprone-unchecked-optional-access",
-   "count": 2,
-   "file": "src/SelectionContext.cpp",
-   "identity": "src/SelectionContext.cpp:bugprone-unchecked-optional-access",
-   "lines": [
-    506,
-    511
-   ],
-   "message_digests": [
-    "746370c5dcf9"
-   ],
-   "sample_message": "unchecked access to optional value",
-   "tier": "M"
-  },
-  {
    "check": "cppcoreguidelines-init-variables",
    "count": 1,
    "file": "src/SelectionContext.cpp",
@@ -4309,7 +4195,7 @@
    "lines": [
     35,
     92,
-    518
+    519
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -4410,7 +4296,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 126,
+   "count": 128,
    "file": "src/SketchConstruction.h",
    "identity": "src/SketchConstruction.h:performance-enum-size",
    "lines": [
@@ -4455,7 +4341,7 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 986,
+   "count": 1003,
    "file": "src/SketchConstructionPanel.h",
    "identity": "src/SketchConstructionPanel.h:misc-non-private-member-variables-in-classes",
    "lines": [
@@ -4487,7 +4373,7 @@
   },
   {
    "check": "modernize-avoid-c-arrays",
-   "count": 116,
+   "count": 118,
    "file": "src/SketchConstructionPanel.h",
    "identity": "src/SketchConstructionPanel.h:modernize-avoid-c-arrays",
    "lines": [
@@ -4502,18 +4388,18 @@
    "tier": "I"
   },
   {
-   "check": "clang-diagnostic-error",
+   "check": "bugprone-unchecked-optional-access",
    "count": 1,
    "file": "src/SketchConstructionTools.cpp",
-   "identity": "src/SketchConstructionTools.cpp:clang-diagnostic-error",
+   "identity": "src/SketchConstructionTools.cpp:bugprone-unchecked-optional-access",
    "lines": [
-    24
+    158
    ],
    "message_digests": [
-    "0fb77ed00777"
+    "746370c5dcf9"
    ],
-   "sample_message": "",
-   "tier": "unclassified"
+   "sample_message": "unchecked access to optional value",
+   "tier": "M"
   },
   {
    "check": "readability-function-cognitive-complexity",
@@ -4780,7 +4666,7 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 244,
+   "count": 248,
    "file": "src/SketchDisplayBounds.h",
    "identity": "src/SketchDisplayBounds.h:misc-non-private-member-variables-in-classes",
    "lines": [
@@ -4796,20 +4682,6 @@
    ],
    "sample_message": "",
    "tier": "I"
-  },
-  {
-   "check": "clang-diagnostic-error",
-   "count": 1,
-   "file": "src/SketchDrawing.cpp",
-   "identity": "src/SketchDrawing.cpp:clang-diagnostic-error",
-   "lines": [
-    125
-   ],
-   "message_digests": [
-    "0fb77ed00777"
-   ],
-   "sample_message": "",
-   "tier": "unclassified"
   },
   {
    "check": "cppcoreguidelines-init-variables",
@@ -4852,7 +4724,7 @@
    "file": "src/SketchDrawing.cpp",
    "identity": "src/SketchDrawing.cpp:readability-avoid-nested-conditional-operator",
    "lines": [
-    210
+    215
    ],
    "message_digests": [
     "2721915c6214"
@@ -4867,8 +4739,8 @@
    "identity": "src/SketchDrawing.cpp:readability-function-cognitive-complexity",
    "lines": [
     56,
-    187,
-    248
+    192,
+    253
    ],
    "message_digests": [
     "2719a4c161a0",
@@ -5005,7 +4877,7 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 1334,
+   "count": 1357,
    "file": "src/SketchDrawingPanel.h",
    "identity": "src/SketchDrawingPanel.h:misc-non-private-member-variables-in-classes",
    "lines": [
@@ -5043,7 +4915,7 @@
   },
   {
    "check": "modernize-use-nodiscard",
-   "count": 58,
+   "count": 59,
    "file": "src/SketchDrawingPanel.h",
    "identity": "src/SketchDrawingPanel.h:modernize-use-nodiscard",
    "lines": [
@@ -5059,7 +4931,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 58,
+   "count": 59,
    "file": "src/SketchDrawingPanel.h",
    "identity": "src/SketchDrawingPanel.h:performance-enum-size",
    "lines": [
@@ -5090,7 +4962,7 @@
   },
   {
    "check": "bugprone-unchecked-optional-access",
-   "count": 17,
+   "count": 12,
    "file": "src/SketchEllipseDrawing.cpp",
    "identity": "src/SketchEllipseDrawing.cpp:bugprone-unchecked-optional-access",
    "lines": [
@@ -5126,10 +4998,10 @@
    "identity": "src/SketchEllipseDrawing.cpp:readability-function-cognitive-complexity",
    "lines": [
     36,
-    125
+    131
    ],
    "message_digests": [
-    "5169e077f97d",
+    "e649af6a526a",
     "fb0ee9b60c62"
    ],
    "sample_message": "",
@@ -5142,8 +5014,8 @@
    "identity": "src/SketchEllipseDrawing.cpp:readability-isolate-declaration",
    "lines": [
     21,
-    69,
-    83
+    71,
+    87
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -5152,18 +5024,18 @@
    "tier": "I"
   },
   {
-   "check": "clang-diagnostic-error",
+   "check": "bugprone-unchecked-optional-access",
    "count": 1,
    "file": "src/SketchExtendTools.cpp",
-   "identity": "src/SketchExtendTools.cpp:clang-diagnostic-error",
+   "identity": "src/SketchExtendTools.cpp:bugprone-unchecked-optional-access",
    "lines": [
-    17
+    70
    ],
    "message_digests": [
-    "0fb77ed00777"
+    "746370c5dcf9"
    ],
-   "sample_message": "",
-   "tier": "unclassified"
+   "sample_message": "unchecked access to optional value",
+   "tier": "M"
   },
   {
    "check": "readability-function-cognitive-complexity",
@@ -5263,7 +5135,7 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 3920,
+   "count": 3960,
    "file": "src/SketchGeometry.h",
    "identity": "src/SketchGeometry.h:misc-non-private-member-variables-in-classes",
    "lines": [
@@ -5315,7 +5187,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 98,
+   "count": 99,
    "file": "src/SketchGeometry.h",
    "identity": "src/SketchGeometry.h:performance-enum-size",
    "lines": [
@@ -5407,7 +5279,7 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 638,
+   "count": 649,
    "file": "src/SketchOverdrawPanel.h",
    "identity": "src/SketchOverdrawPanel.h:misc-non-private-member-variables-in-classes",
    "lines": [
@@ -5432,18 +5304,18 @@
    "tier": "I"
   },
   {
-   "check": "clang-diagnostic-error",
+   "check": "bugprone-unchecked-optional-access",
    "count": 1,
    "file": "src/SketchOverdrawTools.cpp",
-   "identity": "src/SketchOverdrawTools.cpp:clang-diagnostic-error",
+   "identity": "src/SketchOverdrawTools.cpp:bugprone-unchecked-optional-access",
    "lines": [
-    14
+    120
    ],
    "message_digests": [
-    "0fb77ed00777"
+    "746370c5dcf9"
    ],
-   "sample_message": "",
-   "tier": "unclassified"
+   "sample_message": "unchecked access to optional value",
+   "tier": "M"
   },
   {
    "check": "modernize-use-std-numbers",
@@ -5455,6 +5327,20 @@
    ],
    "message_digests": [
     "bc90798a1d24"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-inefficient-vector-operation",
+   "count": 1,
+   "file": "src/SketchOverdrawTools.cpp",
+   "identity": "src/SketchOverdrawTools.cpp:performance-inefficient-vector-operation",
+   "lines": [
+    50
+   ],
+   "message_digests": [
+    "950ad15560cc"
    ],
    "sample_message": "",
    "tier": "I"
@@ -5555,7 +5441,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 67,
+   "count": 68,
    "file": "src/SketchProfileBuilder.h",
    "identity": "src/SketchProfileBuilder.h:performance-enum-size",
    "lines": [
@@ -5653,18 +5539,20 @@
    "tier": "I"
   },
   {
-   "check": "clang-diagnostic-error",
-   "count": 1,
+   "check": "bugprone-unchecked-optional-access",
+   "count": 8,
    "file": "src/SketchProfileExtrusionTools.cpp",
-   "identity": "src/SketchProfileExtrusionTools.cpp:clang-diagnostic-error",
+   "identity": "src/SketchProfileExtrusionTools.cpp:bugprone-unchecked-optional-access",
    "lines": [
-    38
+    227,
+    227,
+    233
    ],
    "message_digests": [
-    "0fb77ed00777"
+    "746370c5dcf9"
    ],
-   "sample_message": "",
-   "tier": "unclassified"
+   "sample_message": "unchecked access to optional value",
+   "tier": "M"
   },
   {
    "check": "performance-no-automatic-move",
@@ -5687,13 +5575,13 @@
    "identity": "src/SketchProfileExtrusionTools.cpp:readability-function-cognitive-complexity",
    "lines": [
     27,
-    148,
-    214
+    154,
+    220
    ],
    "message_digests": [
     "26678d558eed",
-    "4781598074ae",
-    "64570e94ad21"
+    "64570e94ad21",
+    "9351c2442680"
    ],
    "sample_message": "",
    "tier": "I"
@@ -5704,7 +5592,7 @@
    "file": "src/SketchProfileExtrusionTools.cpp",
    "identity": "src/SketchProfileExtrusionTools.cpp:readability-simplify-boolean-expr",
    "lines": [
-    176
+    182
    ],
    "message_digests": [
     "d7dad794462f"
@@ -5791,40 +5679,24 @@
    "tier": "I"
   },
   {
-   "check": "bugprone-unchecked-optional-access",
-   "count": 7,
-   "file": "src/SketchProfileRevolutionTools.cpp",
-   "identity": "src/SketchProfileRevolutionTools.cpp:bugprone-unchecked-optional-access",
-   "lines": [
-    35,
-    42,
-    48
-   ],
-   "message_digests": [
-    "746370c5dcf9"
-   ],
-   "sample_message": "unchecked access to optional value",
-   "tier": "M"
-  },
-  {
    "check": "readability-function-cognitive-complexity",
    "count": 2,
    "file": "src/SketchProfileRevolutionTools.cpp",
    "identity": "src/SketchProfileRevolutionTools.cpp:readability-function-cognitive-complexity",
    "lines": [
     33,
-    79
+    85
    ],
    "message_digests": [
     "20bc5529630a",
-    "32d3200a7278"
+    "6b32583c0616"
    ],
    "sample_message": "",
    "tier": "I"
   },
   {
    "check": "performance-enum-size",
-   "count": 62,
+   "count": 63,
    "file": "src/SketchProfileSweep.h",
    "identity": "src/SketchProfileSweep.h:performance-enum-size",
    "lines": [
@@ -5919,7 +5791,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 276,
+   "count": 280,
    "file": "src/SketchProfileValidation.h",
    "identity": "src/SketchProfileValidation.h:performance-enum-size",
    "lines": [
@@ -6093,7 +5965,7 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 594,
+   "count": 603,
    "file": "src/SketchProjection.h",
    "identity": "src/SketchProjection.h:misc-non-private-member-variables-in-classes",
    "lines": [
@@ -6117,7 +5989,7 @@
   },
   {
    "check": "modernize-use-nodiscard",
-   "count": 132,
+   "count": 134,
    "file": "src/SketchProjection.h",
    "identity": "src/SketchProjection.h:modernize-use-nodiscard",
    "lines": [
@@ -6134,7 +6006,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 66,
+   "count": 67,
    "file": "src/SketchProjection.h",
    "identity": "src/SketchProjection.h:performance-enum-size",
    "lines": [
@@ -6150,7 +6022,7 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 580,
+   "count": 590,
    "file": "src/SketchProjectionPanel.h",
    "identity": "src/SketchProjectionPanel.h:misc-non-private-member-variables-in-classes",
    "lines": [
@@ -6175,7 +6047,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 58,
+   "count": 59,
    "file": "src/SketchProjectionPanel.h",
    "identity": "src/SketchProjectionPanel.h:performance-enum-size",
    "lines": [
@@ -6190,28 +6062,14 @@
    "tier": "I"
   },
   {
-   "check": "clang-diagnostic-error",
-   "count": 1,
-   "file": "src/SketchProjectionTools.cpp",
-   "identity": "src/SketchProjectionTools.cpp:clang-diagnostic-error",
-   "lines": [
-    31
-   ],
-   "message_digests": [
-    "0fb77ed00777"
-   ],
-   "sample_message": "",
-   "tier": "unclassified"
-  },
-  {
    "check": "readability-avoid-nested-conditional-operator",
    "count": 3,
    "file": "src/SketchProjectionTools.cpp",
    "identity": "src/SketchProjectionTools.cpp:readability-avoid-nested-conditional-operator",
    "lines": [
     21,
-    168,
-    169
+    174,
+    175
    ],
    "message_digests": [
     "2721915c6214"
@@ -6225,10 +6083,10 @@
    "file": "src/SketchProjectionTools.cpp",
    "identity": "src/SketchProjectionTools.cpp:readability-function-cognitive-complexity",
    "lines": [
-    138
+    142
    ],
    "message_digests": [
-    "210fbca135f6"
+    "bec4b4c034db"
    ],
    "sample_message": "",
    "tier": "I"
@@ -6348,7 +6206,7 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 300,
+   "count": 304,
    "file": "src/SketchSnapping.h",
    "identity": "src/SketchSnapping.h:misc-non-private-member-variables-in-classes",
    "lines": [
@@ -6367,7 +6225,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 225,
+   "count": 228,
    "file": "src/SketchSnapping.h",
    "identity": "src/SketchSnapping.h:performance-enum-size",
    "lines": [
@@ -6385,7 +6243,7 @@
   },
   {
    "check": "readability-redundant-member-init",
-   "count": 75,
+   "count": 76,
    "file": "src/SketchSnapping.h",
    "identity": "src/SketchSnapping.h:readability-redundant-member-init",
    "lines": [
@@ -6414,20 +6272,6 @@
    "tier": "I"
   },
   {
-   "check": "clang-diagnostic-error",
-   "count": 1,
-   "file": "src/SketchTools.cpp",
-   "identity": "src/SketchTools.cpp:clang-diagnostic-error",
-   "lines": [
-    171
-   ],
-   "message_digests": [
-    "0fb77ed00777"
-   ],
-   "sample_message": "",
-   "tier": "unclassified"
-  },
-  {
    "check": "readability-avoid-nested-conditional-operator",
    "count": 1,
    "file": "src/SketchTools.cpp",
@@ -6449,12 +6293,12 @@
    "lines": [
     50,
     185,
-    287
+    291
    ],
    "message_digests": [
-    "0af6dc8baccf",
     "25c8128d2b32",
-    "70e4d8ba5a4c"
+    "70e4d8ba5a4c",
+    "b2f1298e113d"
    ],
    "sample_message": "",
    "tier": "I"
@@ -6473,20 +6317,6 @@
    ],
    "sample_message": "narrowing conversion from 'size_t' (aka 'unsigned long') to signed type 'difference_type' (aka 'long') is implementation",
    "tier": "M"
-  },
-  {
-   "check": "clang-diagnostic-error",
-   "count": 1,
-   "file": "src/SketchTrimTools.cpp",
-   "identity": "src/SketchTrimTools.cpp:clang-diagnostic-error",
-   "lines": [
-    16
-   ],
-   "message_digests": [
-    "0fb77ed00777"
-   ],
-   "sample_message": "",
-   "tier": "unclassified"
   },
   {
    "check": "misc-const-correctness",
@@ -9925,12 +9755,12 @@
    "lines": [
     186,
     298,
-    529
+    530
    ],
    "message_digests": [
     "2c6a28310ebd",
     "85764365fcd3",
-    "8e2b7888cf74"
+    "bc1b8c0ee3dc"
    ],
    "sample_message": "",
    "tier": "I"
@@ -9953,13 +9783,13 @@
   },
   {
    "check": "readability-static-accessed-through-instance",
-   "count": 55,
+   "count": 56,
    "file": "tests/SelectionContextTest.cpp",
    "identity": "tests/SelectionContextTest.cpp:readability-static-accessed-through-instance",
    "lines": [
-    536,
     537,
-    538
+    538,
+    539
    ],
    "message_digests": [
     "daac3dc8168c"
@@ -14465,17 +14295,16 @@
  "summary": {
   "binary": "/usr/bin/clang-tidy",
   "by_tier": {
-   "I": 23283,
-   "M": 1093,
-   "unclassified": 10
+   "I": 23696,
+   "M": 1066
   },
   "checks_configured": 30,
   "checks_enabled": 243,
   "config": ".clang-tidy",
-  "failed_files": 23,
-  "files_analysed": 148,
-  "findings": 24386,
-  "unique_signatures": 870
+  "failed_files": 13,
+  "files_analysed": 149,
+  "findings": 24762,
+  "unique_signatures": 859
  },
  "tiers": {
   "bugprone-*": "M",

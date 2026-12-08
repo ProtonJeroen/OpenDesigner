@@ -251,6 +251,7 @@ private:
     friend struct SourceIndependenceTest;
     friend struct ViewportPixelScalingTest;
     friend struct RotateFaceReferenceAxisTest;
+    friend struct CommandSessionInvariantTest;
     // --- HiDPI pixel adapters (D2, docs/CROSS_SCREEN_HIDPI.md) -----------------
     // The OCCT neutral window is declared in device pixels: Qt creates the X11
     // drawable at logical size x devicePixelRatio, so every OCCT pixel value
@@ -558,6 +559,21 @@ private:
         };
         std::optional<ProvisionalBinding> provisional;
         TopoDS_Shape provisionalCandidate() const {return provisional?provisional->candidate:TopoDS_Shape();}
+        // MovePreviewPhase is a second, smaller state machine over the same record.
+        // These names state the decisions the phase already encodes; they add no
+        // state and change no transition.
+        // A provisional Move Face session may commit only once it is valid, has
+        // no provisional overlay still standing in for the candidate, and is not
+        // still certifying. Non-provisional sessions are always committable.
+        bool movePreviewMayCommit() const {
+            if(!provisionalPreviewEnabled) return true;
+            return valid && provisionalCandidate().IsNull()
+                && movePreviewPhase!=MovePreviewPhase::Certifying;
+        }
+        // Only a provisional session tracks a failed preview: a full-path failure
+        // leaves the phase alone because nothing provisional is standing in.
+        void failMovePreview() { if(provisionalPreviewEnabled) movePreviewPhase=MovePreviewPhase::Failed; }
+        void beginMovePreviewCertification() { if(provisionalPreviewEnabled) movePreviewPhase=MovePreviewPhase::Certifying; }
         QByteArray moveSourceSnapshot;
         bool moveSourceInvalidated=false;
         bool moveNumericContextInvalidated=false;
@@ -681,6 +697,23 @@ private:
     void restoreConstructionPicker();
     QJsonObject debugCommand(const CommandSession& session) const;
     std::optional<CommandSession> commandSession_;
+    // --- Command-session access contract (package B2) -------------------------
+    // A session exists only between engageCommandSession()/beginCommandSession()
+    // and closeCommandSession(). Handlers that require one obtain it through
+    // activeSession(): the accessor is the single place that states the
+    // precondition, diagnoses a violation and lets the caller refuse without
+    // touching the model. Handlers for which an absent session is a legal state
+    // keep probing the optional directly, so the two cases stay distinguishable.
+    // Never keep a session handle across a call that can cancel or re-engage:
+    // re-acquire instead. See docs/REFACTORING_PLAN.md section 8.2.
+    bool hasActiveSession() const { return commandSession_.has_value(); }
+    [[nodiscard]] CommandSession* activeSession(const char* site);
+    [[nodiscard]] const CommandSession* activeSession(const char* site) const;
+    // Handlers for which an absent session is a legal state probe through
+    // findSession(): no diagnostic, and the caller keeps its own no-op path.
+    [[nodiscard]] CommandSession* findSession();
+    [[nodiscard]] const CommandSession* findSession() const;
+    [[nodiscard]] CommandSession* engageCommandSession(CommandSession::Kind kind);
     // Input scheduling only. This is never a geometry/certification cache.
     struct PendingMoveNumeric {
         quint64 revision;
@@ -704,8 +737,10 @@ private:
     CommandPanelPositioner* commandPanelPositioner_ = nullptr;
     QDialogButtonBox* commandButtons_ = nullptr;
     QShortcut* cancelDimension_ = nullptr;
-    void beginCommandSession(CommandSession::Kind kind, const std::vector<size_t>& indices,
-                             const gp_Dir& direction, const gp_Pnt& pivot = gp_Pnt());
+    // Creates the session and returns it, so a command handler never re-reads
+    // the member to obtain the session it has just started.
+    CommandSession* beginCommandSession(CommandSession::Kind kind, const std::vector<size_t>& indices,
+                                        const gp_Dir& direction, const gp_Pnt& pivot = gp_Pnt());
     bool previewCommand(double value);
     QCheckBox* keepBlends_ = nullptr;
     bool startEditEdgeBlend(size_t index,const TopoDS_Face& face);

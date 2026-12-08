@@ -1,15 +1,5 @@
 {
  "failures": [
-  "src/CadViewport.cpp: compiler exit 1",
-  "src/ConstructionTools.cpp: compiler exit 1",
-  "src/SketchConstructionTools.cpp: compiler exit 1",
-  "src/SketchDrawing.cpp: compiler exit 1",
-  "src/SketchExtendTools.cpp: compiler exit 1",
-  "src/SketchOverdrawTools.cpp: compiler exit 1",
-  "src/SketchProfileExtrusionTools.cpp: compiler exit 1",
-  "src/SketchProjectionTools.cpp: compiler exit 1",
-  "src/SketchTools.cpp: compiler exit 1",
-  "src/SketchTrimTools.cpp: compiler exit 1",
   "tests/CommandPanelCrossScreenTest.cpp: no compile-database entry",
   "tests/experimental/BoxShadowObservation.cpp: no compile-database entry",
   "tests/experimental/SectionCapCorrespondence.cpp: no compile-database entry",
@@ -27,13 +17,13 @@
  "summary": {
   "compiler": "/usr/bin/clang++",
   "correctness_class": 0,
-  "failed_files": 23,
-  "files_analysed": 148,
-  "open_designer_warnings": 133,
-  "style_class": 51,
+  "failed_files": 13,
+  "files_analysed": 149,
+  "open_designer_warnings": 123,
+  "style_class": 41,
   "third_party_diagnostics": 0,
   "third_party_files": 0,
-  "unique_open_designer_warnings": 51,
+  "unique_open_designer_warnings": 41,
   "warning_flags": [
    "-Wall",
    "-Wextra",
@@ -49,7 +39,7 @@
    "flag": "-Wmisleading-indentation",
    "identity": "src/CadViewport.cpp:-Wmisleading-indentation:misleading indentation; statement is not part of the previous 'else'",
    "lines": [
-    3192
+    3234
    ],
    "message": "misleading indentation; statement is not part of the previous 'else'"
   },
@@ -60,35 +50,13 @@
    "flag": "-Wmissing-field-initializers",
    "identity": "src/CadViewport.cpp:-Wmissing-field-initializers:missing field 'beforeShape' initializer",
    "lines": [
-    320,
-    1234,
-    1291,
-    1367,
-    1988
+    351,
+    1276,
+    1333,
+    1409,
+    2030
    ],
    "message": "missing field 'beforeShape' initializer"
-  },
-  {
-   "class": "style",
-   "count": 1,
-   "file": "src/CadViewport.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/CadViewport.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    305
-   ],
-   "message": "no matching member function for call to 'emplace'"
-  },
-  {
-   "class": "style",
-   "count": 1,
-   "file": "src/ConstructionTools.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/ConstructionTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    258
-   ],
-   "message": "no matching member function for call to 'emplace'"
   },
   {
    "class": "style",
@@ -119,7 +87,7 @@
    "flag": "-Wmisleading-indentation",
    "identity": "src/MoveFace.cpp:-Wmisleading-indentation:misleading indentation; statement is not part of the previous 'else'",
    "lines": [
-    321
+    326
    ],
    "message": "misleading indentation; statement is not part of the previous 'else'"
   },
@@ -152,17 +120,6 @@
   {
    "class": "style",
    "count": 1,
-   "file": "src/SketchConstructionTools.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/SketchConstructionTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    24
-   ],
-   "message": "no matching member function for call to 'emplace'"
-  },
-  {
-   "class": "style",
-   "count": 1,
    "file": "src/SketchCurveEditor.cpp",
    "flag": "-Wmissing-field-initializers",
    "identity": "src/SketchCurveEditor.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
@@ -178,55 +135,11 @@
    "flag": "-Wmissing-field-initializers",
    "identity": "src/SketchDrawing.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
    "lines": [
-    194,
-    312,
-    323
+    199,
+    319,
+    330
    ],
    "message": "missing field 'startTangent' initializer"
-  },
-  {
-   "class": "style",
-   "count": 1,
-   "file": "src/SketchDrawing.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/SketchDrawing.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    125
-   ],
-   "message": "no matching member function for call to 'emplace'"
-  },
-  {
-   "class": "style",
-   "count": 1,
-   "file": "src/SketchExtendTools.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/SketchExtendTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    17
-   ],
-   "message": "no matching member function for call to 'emplace'"
-  },
-  {
-   "class": "style",
-   "count": 1,
-   "file": "src/SketchOverdrawTools.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/SketchOverdrawTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    14
-   ],
-   "message": "no matching member function for call to 'emplace'"
-  },
-  {
-   "class": "style",
-   "count": 1,
-   "file": "src/SketchProfileExtrusionTools.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/SketchProfileExtrusionTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    38
-   ],
-   "message": "no matching member function for call to 'emplace'"
   },
   {
    "class": "style",
@@ -238,39 +151,6 @@
     26
    ],
    "message": "missing field 'regions' initializer"
-  },
-  {
-   "class": "style",
-   "count": 1,
-   "file": "src/SketchProjectionTools.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/SketchProjectionTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    31
-   ],
-   "message": "no matching member function for call to 'emplace'"
-  },
-  {
-   "class": "style",
-   "count": 1,
-   "file": "src/SketchTools.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/SketchTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    171
-   ],
-   "message": "no matching member function for call to 'emplace'"
-  },
-  {
-   "class": "style",
-   "count": 1,
-   "file": "src/SketchTrimTools.cpp",
-   "flag": "<no-flag>",
-   "identity": "src/SketchTrimTools.cpp:<no-flag>:no matching member function for call to 'emplace'",
-   "lines": [
-    16
-   ],
-   "message": "no matching member function for call to 'emplace'"
   },
   {
    "class": "style",

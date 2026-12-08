@@ -13,8 +13,8 @@ void CadViewport::startSketchTrim() {
         emit statusMessage(tr("Activate a visible, unlocked Workplane before Trim."));return;
     }
     cancelCommandSession();resetModelingTools();clearHistorySelection();refreshSketchPicking();
-    commandSession_.emplace();auto& session=*commandSession_;session.kind=CommandSession::Kind::Sketch;
-    session.sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});session.trim=true;session.valid=false;
+    auto* session = engageCommandSession(CommandSession::Kind::Sketch);
+    session->sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});session->trim=true;session->valid=false;
     if(!sketchTrimPrompt_) {
         sketchTrimPrompt_=new QLabel(commandPanel_);sketchTrimPrompt_->setObjectName("sketchTrimPrompt");
         sketchTrimPrompt_->setWordWrap(true);sketchTrimPrompt_->setMinimumWidth(300);commandLayout_->insertWidget(0,sketchTrimPrompt_);

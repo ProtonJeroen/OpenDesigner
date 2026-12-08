@@ -42,21 +42,20 @@ bool CadViewport::startRotateFace(size_t index,const TopoDS_Face& face) {
     }
     cancelCommandSession(); resetModelingTools();
     setSelectionMode(SelectionMode::Face);
-    beginCommandSession(CommandSession::Kind::RotateFace,{index},normal.Transformed(boxes_[index].orientation),
+    auto* session = beginCommandSession(CommandSession::Kind::RotateFace,{index},normal.Transformed(boxes_[index].orientation),
                         center.Transformed(boxes_[index].orientation));
-    auto& session=*commandSession_;
-    session.face=face;
-    session.faceBefore=std::make_shared<CadPart>(boxes_[index]);
-    session.blendSource=boxes_[index].blends;
+    session->face=face;
+    session->faceBefore=std::make_shared<CadPart>(boxes_[index]);
+    session->blendSource=boxes_[index].blends;
     QString blendError;
-    session.blendSupport=EdgeBlendFeatures::resolve(boxes_[index].shape,session.blendSource,blendError)
-        &&EdgeBlendFeatures::selected(session.blendSource,face)<0;
-    if(!session.blendSupport&&EdgeBlendFeatures::selected(session.blendSource,face)>=0) {
+    session->blendSupport=EdgeBlendFeatures::resolve(boxes_[index].shape,session->blendSource,blendError)
+        &&EdgeBlendFeatures::selected(session->blendSource,face)<0;
+    if(!session->blendSupport&&EdgeBlendFeatures::selected(session->blendSource,face)>=0) {
         keepBlends_->setEnabled(false);
         keepBlends_->setToolTip(tr("Direct Chamfer-face rotation edits its planar geometry and may cease to be equal-distance. Select a supporting face for Keep ON/OFF, or Edit Chamfer to change its distance."));
     }
-    session.state=CommandSession::State::Selection;
-    session.valid=false;
+    session->state=CommandSession::State::Selection;
+    session->valid=false;
     commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
     dragDimension_->setText(QLocale().toString(0.0,'f',2));
     faceAxisPicking_=true;
@@ -78,14 +77,13 @@ bool CadViewport::startAlignFace(size_t index,const TopoDS_Face& face) {
     }
     cancelCommandSession(); resetModelingTools();
     setSelectionMode(SelectionMode::Face);
-    beginCommandSession(CommandSession::Kind::AlignFace,{index},normal.Transformed(boxes_[index].orientation),
+    auto* session = beginCommandSession(CommandSession::Kind::AlignFace,{index},normal.Transformed(boxes_[index].orientation),
                         center.Transformed(boxes_[index].orientation));
-    auto& session=*commandSession_;
-    session.face=face;
-    session.faceBefore=std::make_shared<CadPart>(boxes_[index]);
-    session.state=CommandSession::State::Selection;
-    session.valid=false;
-    session.coplanar=true;
+    session->face=face;
+    session->faceBefore=std::make_shared<CadPart>(boxes_[index]);
+    session->state=CommandSession::State::Selection;
+    session->valid=false;
+    session->coplanar=true;
     faceAlignSelector_->setCurrentIndex(0);
     commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
     alignFacePickingReference_=true;
@@ -482,7 +480,8 @@ bool CadViewport::pickFaceRotationAxis(const QPointF& point) {
 }
 
 bool CadViewport::pickAlignReference(const QPoint& point) {
-    if(!alignFacePickingReference_ || !commandSession_ || context_.IsNull()) return false;
+    auto* session = activeSession("pickAlignReference");
+    if(!session || !alignFacePickingReference_ || context_.IsNull()) return false;
     for(size_t i=0;i<boxes_.size();++i) if(boxes_[i].active && boxes_[i].visible) {
         context_->Deactivate(boxes_[i].presentation);
         context_->Activate(boxes_[i].presentation,AIS_Shape::SelectionMode(TopAbs_FACE),Standard_False);
@@ -501,24 +500,25 @@ bool CadViewport::pickAlignReference(const QPoint& point) {
     if(BRepAdaptor_Surface(referenceFace).GetType()!=GeomAbs_Plane) {
         emit statusMessage(tr("Align Face supports planar reference faces only.")); return true;
     }
-    auto& session=*commandSession_;
-    const auto& targetPart=*session.faceBefore;
+    const auto& targetPart=*session->faceBefore;
     gp_Pln worldPlane=BRepAdaptor_Surface(referenceFace).Plane();
     worldPlane.Transform(boxes_[referenceIndex].orientation);
     worldPlane.Transform(targetPart.orientation.Inverted());
-    session.referencePlane=worldPlane;
-    session.referencePart=referenceIndex;
-    session.referenceFace=referenceFace;
-    session.hasReference=true;
+    session->referencePlane=worldPlane;
+    session->referencePart=referenceIndex;
+    session->referenceFace=referenceFace;
+    session->hasReference=true;
     faceAlignReferenceLabel_->setText(tr("Reference: %1 — planar Face").arg(boxes_[referenceIndex].name));
-    session.coplanar=faceAlignSelector_->currentIndex()==0;
+    session->coplanar=faceAlignSelector_->currentIndex()==0;
     alignFacePickingReference_=false;
     commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(true);
     const bool valid=previewFaceTransform(0.0);
     alignFacePickingReference_=!valid;
-    if(!valid) commandSession_->state=CommandSession::State::Selection;
+    session = activeSession("pickAlignReference");
+    if(!session) return false;
+    if(!valid) session->state=CommandSession::State::Selection;
     emit statusMessage(valid
-        ? tr("Align Face preview ready. Target: %1; Reference: %2.").arg(boxes_[session.changes.front().partIndex].name,boxes_[referenceIndex].name)
+        ? tr("Align Face preview ready. Target: %1; Reference: %2.").arg(boxes_[session->changes.front().partIndex].name,boxes_[referenceIndex].name)
         : tr("Align Face could not make a valid preview; choose another reference or Cancel."));
     return true;
 }

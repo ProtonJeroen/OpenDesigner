@@ -492,6 +492,68 @@ Design goal: **one explicit invariant, not 166 defensive checks.**
 | Rollback | One revertable commit series; no geometry touched, so a revert cannot change a shape |
 | Risk | Low for geometry, medium for UI behaviour: the failure policy must be reviewed by the maintainer before merge |
 
+### 8.4 Delivered state (B2, measured 2026-12-07)
+
+Branch `refactor/v0.5.7-b2-command-session-invariants` from `origin/develop` @ `dd0ef25`;
+commits `f7c3ea9` (contract), `7bc3519` (call sites), `8bc571a` (regression leg), `f2561c6`
+/`66dc929`/`b322057` (records), `219c9bb` (test legs through the handles), `a4478ff`/`c2a83d3`
+(the two derefs B2-F006 closed), `1f4b89b` (baseline regeneration), `38eee7b` (audit record);
+36 files, +1731/-1151 including the four regenerated baselines. No geometry, tolerance,
+certification, persistence or Undo code touched.
+
+The shipped access contract differs from §8.2 in one respect, and the difference is deliberate:
+
+| Planned | Shipped | Why |
+|---|---|---|
+| `CommandSession& requireActiveSession(const char* site)` | `CommandSession* activeSession(const char* site)` (const and non-const overloads) | Decision D6 requires "diagnose, then refuse safely" with no new exception-based control flow. A reference-returning accessor cannot express refusal at a call site without either throwing or wrapping the result in `std::optional` at all 166 sites. A nullable pointer makes the refusal the caller's visible next line (`if(!session) return;`), which is the project's existing atomic-refusal shape. |
+| `bool hasActiveSession() const` | `CommandSession* findSession() const` | The two legal-absence probes (`moveInputSnapshot`, `moveSourceUnchanged`, the pending-numeric comparison) need the record itself when present, not just a boolean, and must not emit a diagnostic: absence there is a normal state, not a violated precondition. |
+| `beginCommandSession` unchanged signature | returns the `CommandSession*` it engaged | Removes the "engage, then re-dereference" idiom at 22 sites; the handle returned is valid only until the next session-mutating call, which is stated at the definition. |
+| `engageCommandSession(kind)` | as planned, and it is the **only** writer of `commandSession_` | One writer, one disengagement path. It keeps the `commandSession_.emplace(CommandSession{})` form required by the B1-F010 clang 18.1.3 workaround. |
+
+`closeCommandSession(bool confirm)` is now total: the engagement decision is taken once at the
+top, so the three implicit preconditions recorded in §8.1 are gone.
+
+Measured at the final head over the 22 changed `src/` files with the host toolchain
+(clang-tidy 23.1.6, project `.clang-tidy`, `--only` over that file list):
+`bugprone-unchecked-optional-access` **62** instances, `files_analysed=22 failed_files=0`,
+`findings=7939 unique_signatures=322`, tier M 342. The matching before side (B2-F005, same
+toolchain, 21-file command-session corpus) was **163** instances and 436 tier M findings;
+the two extra changed files contribute no optional-access findings. The residue was split
+by measurement rather than inspection: 30 instances sit on `commandSession_` lines
+downstream of an in-function entry guard clang-tidy cannot carry across the intervening
+calls, 32 belong to unrelated optionals. The informational cost is recorded rather than
+hidden: `ccn_gt_15_production` 85 -> 87
+(`src/MoveFace.cpp:startMoveFace` and `src/SketchProfileExtrusionTools.cpp:finishProfileSweep`
+each reach CCN 16 through the added refusal branches), `functions.production` 960 -> 970,
+`max_physical_lines_production` 888 -> 923. Nesting depth did not increase in any file.
+
+Residual, deliberately not chased: `src/SketchEllipseDrawing.cpp:114` keeps a non-const handle
+because the function mutates through it, and the 62 remaining optional-access findings are
+either guarded at function entry or belong to other objects; both are out of B2 scope.
+
+**Gate consequence (B2-F006).** Making the 10 B1-F010 units analysable meant their historical
+findings entered the changed-file comparison for the first time, and the first GitHub Quality
+run blocked on them (`8 mandatory, 12 new findings against tidy.json`). The response was the
+documented baseline regeneration in the reference container (tier M 1,093 -> 1,066,
+`failed_files` 23 -> 13) plus closing the two derefs that were B2's own: `closeCommandSession`
+moves the optional through the handle `activeSession()` proved, and `sketchDrawingClick`
+re-acquires its handle after `sketchDrawingMove` instead of re-dereferencing the member.
+Those two closes remove three findings on the Fedora host but two in the reference toolchain
+(container corpus 24764 -> 24762 findings, tier M 1068 -> 1066), so one deref is reported by
+clang 23.1.6 only; the before-and-after numbers in this section are host-side and the
+committed baseline is container-side, and they are never mixed. The re-run on the delivered
+head is green: Quality run `47925516118` exit 0 in 16m11s with `changed source or test
+files: 22` and both changed-file gates at `0 mandatory, 0 new findings`, Build run
+`47925516126` exit 0 in 24m51s, and the same pair green on the final PR head `292a00f`
+(Quality `47935247294`, Build `47935247408`).
+
+**Accepted (2026-12-08, PR #96 @ `9aa9e4e`).** The maintainer's physical round on the
+Fedora KDE/Wayland desktop passed **14/14** manual checks (B2.01-B2.14) with no
+observations and no deviations, closing the package's manual acceptance requirement
+for the tested desktop configuration. The round is maintainer-reported; this session
+executed no GUI check. PR #96 stays open and unmerged, and B3 stays unauthorised
+until the maintainer merges it.
+
 ---
 
 ## 9. P2 — Geometry implementation readability
@@ -898,8 +960,12 @@ are **deferred to a follow-up documentation task**: the six
 `docs/architecture/<module>.md` files. The certification index and the per-header context
 footprint from the same §13 row are delivered. The **reference-container sanitizer suite
 has not been executed** - the build was killed by host memory pressure at `[332/516]` -
-so the Fedora host Clang run remains the authoritative sanitizer evidence. **B2-B10
-remain unstarted.**
+so the Fedora host Clang run remains the authoritative sanitizer evidence. **B2 is delivered and accepted for delivery** on branch
+`refactor/v0.5.7-b2-command-session-invariants` (§8.4): the maintainer's physical round
+on the Fedora KDE/Wayland desktop passed **14/14** manual checks (B2.01-B2.14) with no
+observations and no deviations on 2026-12-08, and `Quality` and `Build` are green on
+the acceptance head `9aa9e4e` (runs `47941299643`, `47941299511`). **PR #96 stays open
+and unmerged until the maintainer merges it; B3-B10 remain unstarted.**
 
 ### 14.2 Dependency graph
 

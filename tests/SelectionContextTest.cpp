@@ -496,6 +496,7 @@ void runProfileRevolutionSessions();
 void runActivePartSessions();
 void runDeletePartSessions();
 void runEdgeBlendSessions();
+void runCommandSessionInvariants();
 void runRegressionDocumentProbe();
 void runDirectModelingRecovery();
 void runEdgeBlendFeatureSessions();
@@ -574,6 +575,7 @@ int main(int argc,char** argv) {
         else if(app.arguments().contains("--ellipses")) runSketchEllipseSessions();
         else if(app.arguments().contains("--projection")) runSketchProjectionSessions();
         else if(app.arguments().contains("--command-panels")) runCommandPanelSessions();
+        else if(app.arguments().contains("--session-invariants")) runCommandSessionInvariants();
         else if(app.arguments().contains("--sketch-points")) runSketchPointSessions();
         else if(app.arguments().contains("--sketch-release")) runSketchReleaseSessions();
         else if(app.arguments().contains("--partless")) runPartlessDocuments();

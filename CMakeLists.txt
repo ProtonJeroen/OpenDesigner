@@ -423,7 +423,7 @@ if(OPENDESIGNER_BUILD_TESTS)
     set_tests_properties(cylindrical-move-face-sessions cylindrical-move-face-sessions-hidpi PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
     set_tests_properties(cylindrical-move-face-sessions-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2")
     add_executable(OpenDesignerSelectionContextTests
-        tests/SelectionContextTest.cpp tests/DeletePartSessionTest.cpp tests/ActivePartSessionTest.cpp tests/ProfileExtrusionSessionTest.cpp tests/ProfileRevolutionSessionTest.cpp tests/SketchDisplayBoundsSessionTest.cpp tests/WorkplaneRenderingTest.cpp tests/NativeDocumentSessionTest.cpp tests/ConstructionSessionTest.cpp tests/SketchSessionTest.cpp tests/SketchTrimSessionTest.cpp tests/SketchExtendSessionTest.cpp tests/SketchDrawingTest.cpp tests/SketchOrthogonalLineTest.cpp tests/SketchOverdrawSessionTest.cpp tests/SketchConstructionSessionTest.cpp tests/SketchReleaseSessionTest.cpp tests/SketchPointSessionTest.cpp tests/SketchEllipseSessionTest.cpp tests/SketchAdvancedCurveSessionTest.cpp tests/SketchEllipseDrawingTest.cpp tests/CommandPanelSessionTest.cpp tests/SketchProjectionSessionTest.cpp tests/WorkplaneReferenceSessionTest.cpp src/MainWindow.h src/MainWindow.cpp
+        tests/SelectionContextTest.cpp tests/DeletePartSessionTest.cpp tests/ActivePartSessionTest.cpp tests/ProfileExtrusionSessionTest.cpp tests/ProfileRevolutionSessionTest.cpp tests/SketchDisplayBoundsSessionTest.cpp tests/WorkplaneRenderingTest.cpp tests/NativeDocumentSessionTest.cpp tests/ConstructionSessionTest.cpp tests/SketchSessionTest.cpp tests/SketchTrimSessionTest.cpp tests/SketchExtendSessionTest.cpp tests/SketchDrawingTest.cpp tests/SketchOrthogonalLineTest.cpp tests/SketchOverdrawSessionTest.cpp tests/SketchConstructionSessionTest.cpp tests/SketchReleaseSessionTest.cpp tests/SketchPointSessionTest.cpp tests/SketchEllipseSessionTest.cpp tests/SketchAdvancedCurveSessionTest.cpp tests/SketchEllipseDrawingTest.cpp tests/CommandPanelSessionTest.cpp tests/SketchProjectionSessionTest.cpp tests/WorkplaneReferenceSessionTest.cpp tests/CommandSessionInvariantTest.cpp src/MainWindow.h src/MainWindow.cpp
         src/CadViewport.h src/CadViewport.cpp src/BooleanOperations.cpp
         src/MoveFace.cpp src/FaceOperations.cpp src/FaceTransformGeometry.cpp
         src/FaceTransformGeometry.h src/SelectionContext.cpp src/MoveFaceGeometry.h src/BRepReconstruction.cpp src/MoveFaceGeometry.cpp)
@@ -446,6 +446,8 @@ if(OPENDESIGNER_BUILD_TESTS)
     set_tests_properties(automatic-selection automatic-selection-hidpi PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
     set_tests_properties(automatic-selection-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2")
     add_test(NAME selection-context COMMAND OpenDesignerSelectionContextTests)
+    add_test(NAME command-session-invariants COMMAND OpenDesignerSelectionContextTests --session-invariants)
+    set_tests_properties(command-session-invariants PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
     add_test(NAME native-document-sessions COMMAND OpenDesignerSelectionContextTests --documents)
     add_test(NAME native-partless-documents COMMAND OpenDesignerSelectionContextTests --partless)
     set_tests_properties(native-partless-documents PROPERTIES TIMEOUT 120)

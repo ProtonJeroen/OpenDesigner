@@ -14,8 +14,8 @@ void CadViewport::startSketchExtend() {
         emit statusMessage(tr("Activate a visible, unlocked Workplane before Extend."));return;
     }
     cancelCommandSession();resetModelingTools();clearHistorySelection();refreshSketchPicking();
-    commandSession_.emplace();auto& session=*commandSession_;session.kind=CommandSession::Kind::Sketch;
-    session.sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});session.extend=std::make_shared<SketchExtendState>();session.valid=false;
+    auto* session = engageCommandSession(CommandSession::Kind::Sketch);
+    session->sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,sketchEntities_});session->extend=std::make_shared<SketchExtendState>();session->valid=false;
     if(!sketchExtendPrompt_) {
         sketchExtendPrompt_=new QLabel(commandPanel_);sketchExtendPrompt_->setObjectName("sketchExtendPrompt");
         sketchExtendPrompt_->setWordWrap(true);sketchExtendPrompt_->setMinimumWidth(300);commandLayout_->insertWidget(0,sketchExtendPrompt_);

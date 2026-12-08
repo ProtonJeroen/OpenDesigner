@@ -32,24 +32,28 @@ void CadViewport::createRevolutionControls(QFormLayout* form) {
 }
 void CadViewport::configureRevolutionPicking() {
     const bool targeting=targetPicking();
-    const bool picking=commandSession_->sweep->axisPicking && !targeting;
+    const auto* session = activeSession("configureRevolutionPicking");
+    if(!session) return;
+    const bool picking=session->sweep->axisPicking && !targeting;
     for(const auto& part:boxes_)if(part.active && part.visible) {
         context_->Deactivate(part.presentation);
         if(picking || targeting)context_->Activate(part.presentation,AIS_Shape::SelectionMode(targeting?TopAbs_FACE:TopAbs_EDGE),Standard_False);
     }
     for(const auto& [id,p]:sketchPresentations_) {
         context_->Deactivate(p);
-        if(picking || commandSession_->sweep->sketchSelection.contains(id))for(const auto& entity:sketchEntities_)if(entity.id==id && sketchPickable(entity))context_->Activate(p,0,Standard_False);
+        if(picking || session->sweep->sketchSelection.contains(id))for(const auto& entity:sketchEntities_)if(entity.id==id && sketchPickable(entity))context_->Activate(p,0,Standard_False);
     }
     for(const auto& object:constructions_)if(constructionPresentations_.contains(object.id)) {
         const auto p=constructionPresentations_.at(object.id);context_->Deactivate(p);
         if(picking && object.kind==Construction::Kind::Axis && object.visible && object.selectable)context_->Activate(p,0,Standard_False);
     }
-    ProfileSweepSelection::restore(context_,commandSession_->owners,commandSession_->sweep->sketchSelection,sketchPresentations_);
+    ProfileSweepSelection::restore(context_,session->owners,session->sweep->sketchSelection,sketchPresentations_);
 }
 void CadViewport::beginRevolutionAxisPick() {
     cancelTargetPicking();
-    auto& state=*commandSession_->sweep;
+    const auto* session = activeSession("beginRevolutionAxisPick");
+    if(!session) return;
+    auto& state=*session->sweep;
     state.axis.reset();state.axisPartId.clear();state.axisConstruction.reset();state.axisPicking=true;
     auto* combo=sweepControls_->findChild<QComboBox*>("revolutionAxis");
     {const QSignalBlocker blocker(combo);combo->setCurrentIndex(0);}
@@ -58,7 +62,9 @@ void CadViewport::beginRevolutionAxisPick() {
 }
 void CadViewport::chooseRevolutionAxisId(const QString& id) {
     cancelTargetPicking();
-    auto& state=*commandSession_->sweep;
+    const auto* session = activeSession("chooseRevolutionAxisId");
+    if(!session) return;
+    auto& state=*session->sweep;
     state.axis.reset();state.axisPartId.clear();state.axisConstruction.reset();
     QString error;Construction::Reference reference;
     try {
@@ -111,7 +117,9 @@ bool CadViewport::chooseRevolutionAxis(const Handle(SelectMgr_EntityOwner)& owne
     sweepControls_->findChild<QLabel*>("extrusionStatus")->setText(message);emit statusMessage(message);return false;
 }
 bool CadViewport::validateRevolutionAxis() const {
-    const auto& state=*commandSession_->sweep;
+    const auto* session = activeSession("validateRevolutionAxis");
+    if(!session) return false;
+    const auto& state=*session->sweep;
     if(state.axisConstruction) {
         const auto* current=constructionObject(state.axisConstruction->id);
         if(!current || !current->visible || !current->selectable || !Construction::equivalent(*current,*state.axisConstruction))return false;

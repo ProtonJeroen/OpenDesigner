@@ -168,14 +168,14 @@ bool CadViewport::previewSketchEntities(const std::vector<Sketch::Entity>& entit
         for(const auto& e:entities) previews[e.id]=sketchPresentation(e,*constructionObject(e.workplaneId),true,&entities);
     } catch(const Standard_Failure& failure) {error=QString::fromUtf8(failure.GetMessageString());return false;}
     cancelCommandSession();
-    commandSession_.emplace();commandSession_->kind=CommandSession::Kind::Sketch;
-    commandSession_->sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,entities});
-    commandSession_->selection=selectedPartIndices_;
-    for(context_->InitSelected();context_->MoreSelected();context_->NextSelected()) commandSession_->owners.push_back(context_->SelectedOwner());
+    auto* session = engageCommandSession(CommandSession::Kind::Sketch);
+    session->sketch=std::make_shared<SketchChange>(SketchChange{sketchEntities_,entities});
+    session->selection=selectedPartIndices_;
+    for(context_->InitSelected();context_->MoreSelected();context_->NextSelected()) session->owners.push_back(context_->SelectedOwner());
     sketchPreviews_=std::move(previews);
     for(const auto& [id,p]:sketchPresentations_) context_->Erase(p,Standard_False);
     for(const auto& e:entities) displaySketchPresentation(e,*constructionObject(e.workplaneId),sketchPreviews_.at(e.id),true);
-    commandSession_->state=CommandSession::State::Preview;
+    session->state=CommandSession::State::Preview;
     if(showControls) {
         commandPanel_->setWindowTitle(tr("2D Geometry Preview"));commandButtons_->show();
         showCommandPanel(commandPanel_);
@@ -183,35 +183,39 @@ bool CadViewport::previewSketchEntities(const std::vector<Sketch::Entity>& entit
     updateConstructionLabels();view_->Redraw();error.clear();return true;
 }
 void CadViewport::finishSketchEdit(bool confirm) {
-    if(!commandSession_ || commandSession_->kind!=CommandSession::Kind::Sketch) return;
-    if(confirm && commandSession_->overdraw && commandSession_->sketch->before!=sketchEntities_) {
+    auto* session = activeSession("finishSketchEdit");
+    if(!session || session->kind!=CommandSession::Kind::Sketch) return;
+    if(confirm && session->overdraw && session->sketch->before!=sketchEntities_) {
         emit statusMessage(tr("Overdraw sources changed. Cancel and start Overdraw again before OK."));return;
     }
-    if(confirm && commandSession_->extend && (!commandSession_->valid || commandSession_->sketch->before!=sketchEntities_)) {
+    if(confirm && session->extend && (!session->valid || session->sketch->before!=sketchEntities_)) {
         emit statusMessage(tr("Extend needs a valid endpoint/boundary preview on the unchanged Sketch before OK."));return;
     }
-    if(confirm && commandSession_->trim && (!commandSession_->valid || commandSession_->sketch->before!=sketchEntities_)) {
+    if(confirm && session->trim && (!session->valid || session->sketch->before!=sketchEntities_)) {
         emit statusMessage(tr("Trim needs a valid segment preview on the unchanged Sketch before OK."));return;
     }
-    if(confirm && commandSession_->drawing && commandSession_->drawing->tool==Sketch::DrawTool::Spline) {
-        commandSession_->drawing->cursor.reset();commandSession_->drawing->snap.reset();refreshSketchDrawing();
+    if(confirm && session->drawing && session->drawing->tool==Sketch::DrawTool::Spline) {
+        session->drawing->cursor.reset();session->drawing->snap.reset();refreshSketchDrawing();
     }
-    if(confirm && commandSession_->drawing && (Sketch::ellipseTool(commandSession_->drawing->tool) || Sketch::orthogonalLineTool(commandSession_->drawing->tool)) && sketchDrawingPanel_)
+    if(confirm && session->drawing && (Sketch::ellipseTool(session->drawing->tool) || Sketch::orthogonalLineTool(session->drawing->tool)) && sketchDrawingPanel_)
         sketchDrawingPanel_->finishEditing();
-    if(confirm && commandSession_->projection && !confirmSketchProjection()) return;
+    if(confirm && session->projection && !confirmSketchProjection()) return;
     if(confirm && sketchConstructionPanel_) sketchConstructionPanel_->finishEditing();
-    if(confirm && commandSession_->lineConstruction && !commandSession_->valid) {
+    // finishEditing() runs the panels' own callbacks, which can close the session.
+    session = activeSession("finishSketchEdit");
+    if(!session) return;
+    if(confirm && session->lineConstruction && !session->valid) {
         emit statusMessage(tr("Choose valid construction references, parameters and an explicit tangent solution before OK."));return;
     }
-    if(confirm && commandSession_->drawing && (!commandSession_->valid || !commandSession_->drawing->complete)) {
+    if(confirm && session->drawing && (!session->valid || !session->drawing->complete)) {
         emit statusMessage(tr("Finish a valid 2D element before confirming."));return;
     }
-    if(confirm && commandSession_->overdraw && !commandSession_->valid) {
+    if(confirm && session->overdraw && !session->valid) {
         emit statusMessage(tr("Choose at least one valid Overdraw piece before OK."));return;
     }
-    const auto change=commandSession_->sketch;
-    const auto projection=commandSession_->projection;
-    const bool curveCommand=commandSession_->trim || commandSession_->extend || commandSession_->overdraw;
+    const auto change=session->sketch;
+    const auto projection=session->projection;
+    const bool curveCommand=session->trim || session->extend || session->overdraw;
     closeSketchProjectionPanel();
     closeSketchDrawingPanel();closeOverdrawPanel();closeSketchConstructionPanel();clearSketchFeedback();
     if(sketchTrimPrompt_) sketchTrimPrompt_->hide();

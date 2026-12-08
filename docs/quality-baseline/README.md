@@ -265,7 +265,7 @@ local run can be compared without switching environments.
 
 | Check | Container 18.1.3 (committed) | Fedora host 23.1.6 |
 | --- | --- | --- |
-| `bugprone-unchecked-optional-access` | 446 | 728 |
+| `bugprone-unchecked-optional-access` | 419 | 728 |
 | `cppcoreguidelines-init-variables` | 352 | 319 |
 | `bugprone-easily-swappable-parameters` | 97 | 42 |
 | `bugprone-narrowing-conversions` | 68 | 44 |
@@ -283,17 +283,34 @@ local run can be compared without switching environments.
 | `cert-err58-cpp` | 1 | 0 |
 | `misc-override-with-different-visibility` | 0 | 1 |
 
-Total tier M: **1,093 of 24,386** findings in the committed container baseline
-(tier I 23,283, plus 10 `clang-diagnostic-error` rows that are unclassified
-because they are the B1-F010 clang 18.1.3 `emplace` compile failure, not a
-style or correctness judgement). The host baseline records 1,206 of 9,498 with
-tier I 8,292. The per-check differences are toolchain differences, not code
+Total tier M: **1,066 of 24,762** findings in the committed container baseline
+(tier I 23,696, no unclassified rows). The host comparison set records 1,206 of
+9,498 with tier I 8,292; it is a B1-era measurement and has not been
+regenerated, so the host column above is a B1 snapshot kept for local
+comparison. The per-check differences are toolchain differences, not code
 changes: 18.1.3 sees more of the template instantiation tree, which is why
 `cert-flp30-c` and `cert-err58-cpp` fire there and `bugprone-signed-bitwise`
-does not. The 446 `bugprone-unchecked-optional-access` findings are the
-command-session optional-access work assigned to package B2; they are recorded
-here so B1 measures the delta B2 is expected to produce, and none of them is
-fixed in B1.
+does not. The 419 `bugprone-unchecked-optional-access` findings are the residue
+of the command-session optional-access work in package B2: B1 recorded 446 so
+the delta B2 was expected to produce could be measured, and B2 moved the
+session accesses onto the checked-handle contract.
+
+### Regeneration history
+
+| When | Environment | Why | Effect |
+| --- | --- | --- | --- |
+| B1 (#93/#94) | pinned reference container | first committed baseline | tier M 1,093 of 24,386, `failed_files` 23, of which 10 were `clang-tidy exit 1` on the B1-F010 `emplace` compile failure |
+| B2 (B2-F006) | pinned reference container, `ci/local-ci.sh build` then the four measurement commands | B2-F001 made those 10 units analysable, so their real findings had to enter the baseline | tier M 1,093 -> 1,066, tier I 23,283 -> 23,696, `failed_files` 23 -> 13, the 10 `clang-diagnostic-error` rows removed |
+
+The 10 crash rows had kept those translation units out of the baseline
+entirely: a file clang 18.1.3 cannot compile contributes no findings, so
+nothing in it could be recognised as pre-existing. Once B2 made the units
+analysable, their historical findings appeared as new. Regenerating the
+committed set is the documented B1.1 baseline-authority route; the JSONs are
+never hand-edited, and a regenerated baseline still reports any finding that
+B2 introduced - the B2 test unit contributes zero clang-tidy rows, and the
+two session derefs B2 closed (`src/CadViewport.cpp:529`,
+`src/SketchDrawing.cpp:184`) are absent from the regenerated set.
 
 ## B1 measurement versus the A3 audit baseline
 

@@ -1278,3 +1278,279 @@ this document.
   production code.
 - `sanitizer.json` remains a Fedora-host artifact: the reference-container
   sanitizer suite was not executed in B1 and is not re-run in B1.1.
+
+## 17. Package B2 record (2026-12-07, command-session invariants)
+
+Snapshot: branch `refactor/v0.5.7-b2-command-session-invariants`, baseline
+`dd0ef25` = `origin/develop` after the maintainer merged PR #95. Worktree
+`/home/Jeroen/OpenDesigner-develop`. B2 is the first package after B1 and B1.1 that
+changes production C++, so it is also the first genuine exercise of the changed-file
+quality gates. Every figure below comes from a command run in this session; host
+(clang 23.1.6) and reference-container (clang 18.1.3) numbers are kept apart per
+B1-F016 and B1.1-F003.
+
+**B2-F001 - the B1-F010 reference-toolchain coverage hole closed as a side effect of
+the session contract (resolved).** The committed `warnings.json` and `tidy.json`
+record `failed_files: 23`, of which 10 production translation units (`src/CadViewport.cpp`,
+`src/ConstructionTools.cpp`, `src/SketchConstructionTools.cpp`, `src/SketchDrawing.cpp`,
+`src/SketchExtendTools.cpp`, `src/SketchOverdrawTools.cpp`,
+`src/SketchProfileExtrusionTools.cpp`, `src/SketchProjectionTools.cpp`,
+`src/SketchTools.cpp`, `src/SketchTrimTools.cpp`) failed with
+`candidate template ignored: requirement 'is_constructible_v<CadViewport::CommandSession>'
+was not satisfied [with _Args = <>]`. After B2 the same container route reports
+`files_analysed=149` (was 148: the new test translation unit) and
+`failed_files=13`, and all 13 remaining failures are `no compile-database entry`:
+none of the 10 production units fails any more. The cause is the shape of engagement:
+`engageCommandSession` writes the session with `commandSession_.emplace(CommandSession{})`,
+which clang 18.1.3 accepts, while the bare `emplace()` form recorded in B1-F010 is the
+form it mis-evaluates. Corpus effect in the reference toolchain: tidy went from
+`I 23283 / M 1093 / unclassified 10` (B1.1) to `I 23698 / M 1069` over 149 files, i.e.
+the newly analysable units contribute 415 informational findings and remove 24
+correctness-class ones. The upstream clang defect itself is unchanged, and the
+B1-F010 reproducer stays valid for any future bare `emplace()` of a nested record.
+
+**B2-F002 - the changed-file gates genuinely exercise C++ changes (first time, verified).**
+Rehearsed on the host with the exact CI commands over the 22 changed `src/` and `tests/`
+files: `warnings --only <files> --gate` reports `files_analysed=20, failed_files=0`,
+`correctness_class=0`, 12 warnings in 5 unique style-class signatures, exit 0,
+`0 mandatory, 0 new findings against warnings.json`; `tidy --only <files> --gate` reports
+`files_analysed=20, failed_files=0`, `findings=7574`, `by_tier: {'I': 7239, 'M': 335}`,
+exit 0, `0 mandatory, 154 new findings` - and those 154 print as informational only
+because the host analyzer set differs from the container baseline, which is the B1-F016
+guard working as designed. Neither gate printed `not applicable`, the merge base
+resolved to `dd0ef25`, and no selected file failed to analyse.
+
+**B2-F003 - changed headers are analysed only through changed translation units that
+include them (documented, not changed).** `warnings.measure` and `tidy.measure` filter
+`--only` to `.cpp`, so a header is analysed as part of every selected unit that includes
+it. Measured on the B2 change: the scoped tidy run produced findings in **36** header
+files, including both changed headers - `src/CadViewport.h` (9 findings) and
+`src/MainWindow.h` (1) - so the B2 header changes do receive coverage. A changed header
+with no changed includer would receive none; that case is absent here, and the narrow
+fix (expand a changed header to its includers) is a follow-up measurement-engine step,
+not part of B2.
+
+**B2-F004 - the corpus-size cost of the contract is real, measured, and not gated
+(informational by policy D10).** Host like-for-like (same toolchain both sides,
+corpus-wide): `ccn_gt_15_production` **85 -> 87** with two new breach identities
+`src/MoveFace.cpp:startMoveFace` (16) and
+`src/SketchProfileExtrusionTools.cpp:finishProfileSweep` (16), both pushed over the
+threshold by the added refusal branches; `functions.production` 960 -> 970;
+`classes_size.max_methods_production` 375 -> 381 and
+`max_physical_lines_production` 888 -> 923, which is the `CadViewport` class carrying
+the accessor layer. In the reference container the same two functions were already
+breaches before B2 (17 and 20), so the container gate printed `0 mandatory, 1
+informational findings` with the only informational being
+`corpus_file_count_change: class=test, new=107, old=106` from the new test unit.
+Aggregate size metrics are printed rather than gated, and a new breach identity is
+informational by D10; the mandatory metrics classes - include cycles, upward include
+edges, kernel-boundary Qt includes, protected-path changes - all stayed at zero.
+
+**B2-F005 - the optional-access reduction, measured like for like, with the residue
+characterised rather than swept.** Host clang-tidy 23.1.6 over the same 21-file
+command-session corpus (the changed translation units plus `src/EdgeBlendFeatures.cpp` and
+`src/ReferencePicking.cpp`, which also touch the session) with the same `.clang-tidy`
+config on both sides: `bugprone-unchecked-optional-access` instances **163 -> 65**, tier-M
+findings **436 -> 338**, total findings 7679 -> 7646, `unique_signatures` 330 -> 330. At
+identity level **7 identities disappeared and all were tier M** - the check no longer fires
+at all in `src/BooleanOperations.cpp` (4), `src/DeleteFace.cpp` (1),
+`src/EdgeBlendOperations.cpp` (3), `src/FaceOperations.cpp` (4), `src/SelectionContext.cpp`
+(2), `src/SketchProjectionTools.cpp` (6) and `src/SketchTools.cpp` (17) - while **7 new
+identities appeared and all are tier I** (`readability-qualified-auto`,
+`misc-const-correctness`, `misc-use-anonymous-namespace`): **no new correctness-class
+finding**. The residue was inspected rather than assumed. Of the 65 remaining instances,
+**33** sit on `commandSession_` lines inside functions that already guard the session at
+entry and where clang-tidy cannot carry that guard across the intervening presentation
+calls: `sketchExtendClick` returns on `!commandSession_` at `src/SketchExtendTools.cpp:34`
+before the access at line 41; `previewConstruction` guards at
+`src/ConstructionTools.cpp:385` before lines 405-434; `applyFaceState` guards at
+`src/MoveFace.cpp:635` before 639-641; the drag handlers guard inline at
+`src/CadViewport.cpp:3284` before 3288-3292; `closeCommandSession` obtains the handle
+through `activeSession` at `src/CadViewport.cpp:522` and then moves the optional at line
+529. The other 32 belong to unrelated optionals (`resolved.point`, `resolved.line`,
+sketch-edit temporaries). Adding a redundant check at those 33 sites would satisfy the
+checker without adding a guarantee, so they are left as information per the B2 brief.
+Two of those sites were closed in the same package rather than left as residue;
+B2-F006 re-measures the corpus at 62 = 30 + 32.
+
+**B2-F006 - the changed-file gate reported pre-existing code as new, because the
+committed baseline could not see those files at all.** The first GitHub Quality
+run of the B2 branch (run `47897863005`, exit 1) blocked at the changed-file
+clang-tidy gate: `changed source files: 22`, `files_analysed=20 failed_files=0
+findings=6696 unique_signatures=178 by_tier: {'I': 6536, 'M': 160}`, then
+`quality gate: 8 mandatory, 12 new findings against tidy.json`. The Build
+workflow of the same head (run `47897863027`) exited 0. `git blame` put the 8
+mandatory findings on pre-B2 lines - `eb1af43` (#74), `8b463aa` (#39),
+`98ed414` (#78), `611e538` (#67), `ea5252e` (#63), `3a543d2` (#32) - and only
+one of the 12 new findings was B2 code: `tests/CommandSessionInvariantTest.cpp:55`,
+fixed in `219c9bb` by reading the session through the contract handles.
+
+Root cause, verified rather than assumed: the committed `tidy.json` at that
+head carried **23 `failures`, 10 of them `clang-tidy exit 1`** on exactly the
+B1-F010 units - the clang 18.1.3 `emplace(CommandSession{})` compile failure.
+A file the analyzer cannot compile contributes no rows, so no finding in those
+10 translation units was recorded as pre-existing. B2-F001 replaced that
+construction shape, which made the units analysable, and their historical
+findings then surfaced as new. The gate was right to fail: the baseline had
+gone stale with respect to its own analyzer, and the documented B1.1
+baseline-authority regeneration is the fix, not a weaker gate.
+
+Response, in three parts:
+
+1. The two genuine B2-side derefs were closed instead of baselined:
+   `closeCommandSession` now moves the optional through the handle that
+   `activeSession()` already proved (`src/CadViewport.cpp:529`), and
+   `sketchDrawingClick` enters through `findSession()`, re-acquires the handle
+   after `sketchDrawingMove` and copies the cursor pointer once, so no deref
+   outlives a call that can replace the session (`src/SketchDrawing.cpp:184`
+   and the latent post-move re-deref).
+2. The four committed baselines were regenerated in the pinned reference
+   container (`ci/local-ci.sh build` for the compile database, then the four
+   measurement commands, 14m51.79 s) and copied from the container output
+   directory. No JSON was hand-edited, no check was disabled, no finding was
+   suppressed.
+3. The regeneration was audited for the opposite failure mode - a baseline
+   that swallows new findings. It added findings as well as removing them:
+   **6 new identities** appeared (`src/ConstructionTools.cpp` 2 @356,
+   `src/SketchConstructionTools.cpp` 1 @158, `src/SketchExtendTools.cpp` 1 @70,
+   `src/SketchOverdrawTools.cpp` 1 @120, `src/SketchProfileExtrusionTools.cpp`
+   8 @227/233 - 13 tier-M instances - plus one tier-I
+   `performance-inefficient-vector-operation` in `src/SketchOverdrawTools.cpp`
+   @50), and `src/CadViewport.cpp:529`, `src/SketchDrawing.cpp:184` and
+   `tests/CommandSessionInvariantTest.cpp` are absent from the regenerated
+   set. Those 6 identities are pre-existing code in files B2 touched; they
+   enter the baseline as history, and the changed-file gate then reports
+   `0 mandatory, 0 new findings` against them.
+
+Baseline delta at the fixed head (reference container, clang 18.1.3):
+
+| Measurement | Before | After |
+| --- | --- | --- |
+| `tidy.json` identities | 870 | 859 |
+| tier M instances | 1,093 | 1,066 |
+| tier I instances | 23,283 | 23,696 |
+| unclassified `clang-diagnostic-error` rows | 10 | 0 |
+| `failed_files` | 23 | 13 |
+| `warnings.json` rows | 133 | 123 |
+| `warnings.json` unique warnings | 51 | 41 |
+
+17 identities left the baseline: the 10 `clang-diagnostic-error` crash artefacts
+and 7 `bugprone-unchecked-optional-access` rows in B2-converted files (35
+instances: `BooleanOperations` 4, `DeleteFace` 1, `EdgeBlendOperations` 3,
+`FaceOperations` 2, `MoveFace` 16, `SelectionContext` 2,
+`SketchProfileRevolutionTools` 7). 32 rows changed count only - header counts
+rise because the 10 newly analysable translation units contribute their
+header findings, `src/SketchEllipseDrawing.cpp` fell 17 -> 12,
+`src/CadViewport.cpp:readability-function-cognitive-complexity` 20 -> 19 and
+`tests/SelectionContextTest.cpp:readability-static-accessed-through-instance`
+rose 55 -> 56. Every removed `warnings.json` identity was
+`<no-flag>:no matching member function for call to 'emplace'`, the same
+compile artefact, and no warning identity was added.
+
+Host re-measurement of the same check over the 22 changed translation units
+(clang-tidy 23.1.6, project `.clang-tidy`, `files_analysed=22 failed_files=0
+findings=7939 unique_signatures=322 by_tier: {'I': 7597, 'M': 342}`):
+`bugprone-unchecked-optional-access` **62 instances = 30 on `commandSession_`
+lines + 32 on unrelated optionals**, against 65 = 33 + 32 at the B2-F005
+head. The split was measured twice by independent routes - the engine's
+per-file counts, and a direct single-check clang-tidy pass that pairs each
+warning with the source line printed under it - and both give 62/30/32.
+
+**Gate re-run at the delivered head.** Both workflows were re-triggered on head
+`37feeff` at `2026-12-07T21:40:19Z`: Quality run `47925516118` **exit 0** in 16m11s,
+Build run `47925516126` **exit 0** in 24m51s. The Quality log shows the gate working
+on real files rather than on a skip path: `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`,
+`changed source or test files: 22`, `changed source files: 22` in each of the three
+changed-file steps, warnings `files_analysed=20 failed_files=0 correctness_class=0
+open_designer_warnings=12 unique_open_designer_warnings=5` -> `quality gate: 0
+mandatory, 0 new findings against warnings.json`, clang-tidy `checks_enabled=243
+files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `quality
+gate: 0 mandatory, 0 new findings against tidy.json`, formatting `files=22
+deviating_files=22 deviating_lines=5626` (advisory, non-gating), and the whole-corpus
+gate `quality gate: 0 mandatory, 0 informational findings` after `self-tests: 34
+passed, 0 failed`. No gate printed `not applicable`, no changed file failed to
+analyse, and the CI tidy totals match the local reference-container scoped gate at
+the same head (6691 findings, 174 signatures) exactly. The delivery-records push
+(`37feeff..292a00f`, docs only) re-triggered both workflows and both are green on the
+final PR head as well: Quality run `47935247294` exit 0 in 27m58s with the same
+`merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`,
+warnings `files_analysed=20 failed_files=0` and clang-tidy `findings=6691 unique_signatures=174`
+both at `0 mandatory, 0 new findings`, and Build run `47935247408` exit 0 in 31m37s.
+
+**B2 physical acceptance (2026-12-08, PR #96 @ `9aa9e4e`).** The maintainer completed the
+manual round on the Fedora KDE/Wayland desktop: **14/14 PASS, no observations, no
+deviations** across checks **B2.01-B2.14**. The round was run by the maintainer, not by
+this session, and is recorded as maintainer-reported. The maintainer supplied the round
+as the 14 check IDs and their results; no per-check wording came with it, so the scope
+below is the B2 manual acceptance scope already on record in this repository rather than
+the maintainer's own labels: the reviewer checklist in PR #96 (numeric move-face preview
+typed then Tab then Escape, Enter committing exactly one Undo step and Cancel committing
+none, a wrong-kind handler refused with the live session intact, a second command
+replacing the live session without a crash or stale preview, command-panel positioning
+under HiDPI scaling), the behaviours asserted by the `command-session-invariants` leg
+(refusal with no session active, the numeric-preview schedule/consume/invalidate path
+leaving `pendingMoveNumeric_` clear and history untouched, idempotent closing, a
+repeated cancel leaving no session), and the B0 carry-forward panel, focus and scaling
+checks. With this round the package's outstanding manual acceptance requirement is
+**closed for the tested desktop configuration**; the merge decision stays with the
+maintainer, PR #96 remains open and unmerged, and B3 stays unauthorised until it is
+merged.
+
+### Validation executed in B2
+
+| Command | Environment | Result |
+|---|---|---|
+| `cmake --build build -j4` | Fedora host, clang 23.1.6 / g++ 16.2.1 | exit 0; the B2 change set compiled 63 targets in the implementation pass, and a re-measured rebuild of the same change set (changed sources and headers touched, 217 dependent targets) took **407.993 s** wall clock |
+| `ci/validation.sh gui "command-session-invariants"` | Fedora host, own Xvfb | 1/1 PASS |
+| `ci/validation.sh gui "command-\|session"` | Fedora host, own Xvfb | 48/48 PASS |
+| `ci/validation.sh native` | Fedora host, own Xvfb display :100, `ctest -j2` | **189/189 PASS, 0 failed**, `Total Test time (real) = 1343.32 s`, wall clock 22m23.538 s, exit 0 |
+| `python3 tools/quality/quality.py selftest` | Fedora host | `self-tests: 34 passed, 0 failed` |
+| `python3 tools/quality/quality.py check --changed-from origin/develop --workers 4 --worker-timeout 600` | Fedora host against the container baseline, final head | exit 0 in 38.3 s, `0 mandatory, 1 informational findings` (`corpus_file_count_change: class=test, new=107, old=106`), `scoped against 23 changed files`, `unmeasured corpus files: 9 (carried from the baseline: 9)`, version guard firing |
+| `python3 tools/quality/quality.py warnings --only <22 changed files> --gate` | Fedora host | exit 0, see B2-F002 |
+| `python3 tools/quality/quality.py tidy --only <22 changed files> --gate` | Fedora host | exit 0, see B2-F002 |
+| `ci/local-ci.sh quality` | reference container, clang 18.1.3 | exit 0, 25m49.6s wall clock, `self-tests: 34 passed, 0 failed`, `0 mandatory, 1 informational findings`, warnings `files_analysed=149 failed_files=13`, tidy `findings=24767 unique_signatures=863 by_tier: {'I': 23698, 'M': 1069}`, no version-mismatch lines printed |
+| `ci/local-ci.sh cleanup` | host | `podman ps` empty after the run (B0-F002 re-validated) |
+| `ci/validation.sh sanitizer 'command-session-invariants\|command-sessions\|command-panel\|construction-sessions'` | Fedora host, Clang ASan+UBSan in `build-san/` | exit 0, wall clock 11m17.2s (273-target rebuild), `100% tests passed, 0 tests failed out of 8`, `Total Test time (real) = 33.13 s`, no `AddressSanitizer`, `runtime-error` or `ERROR:` markers in the log |
+| GitHub Build workflow, pushed head `b322057` | GitHub Actions, Ubuntu 24.04, clang 18.1.3 | run `47897863027` exit 0 |
+| GitHub Quality workflow, pushed head `b322057` | GitHub Actions | run `47897863005` **exit 1**: `changed source files: 22`, tidy `files_analysed=20 failed_files=0 findings=6696 unique_signatures=178`, `8 mandatory, 12 new findings against tidy.json` - the B2-F006 blocker |
+| GitHub `Quality` and `Build` workflows, delivered head `37feeff` | GitHub Actions, Ubuntu 24.04, clang 18.1.3 | Quality run `47925516118` **exit 0** in 16m11s and Build run `47925516126` **exit 0** in 24m51s; `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, both changed-file gates `0 mandatory, 0 new findings`, no `not applicable` branch taken |
+| GitHub `Quality` and `Build` workflows, final PR head `292a00f` | GitHub Actions, Ubuntu 24.04, clang 18.1.3 | Quality run `47935247294` **exit 0** in 27m58s with `changed source or test files: 22`, tidy `findings=6691 unique_signatures=174` and both changed-file gates `0 mandatory, 0 new findings`; Build run `47935247408` **exit 0** in 31m37s |
+| GitHub `Quality` and `Build` workflows, acceptance-record head `9aa9e4e` | GitHub Actions, Ubuntu 24.04, clang 18.1.3 | Quality run `47941299643` **exit 0** in 19m10s with `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`, `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0 correctness_class=0 open_designer_warnings=12 unique=5` -> `0 mandatory, 0 new findings against warnings.json`, clang-tidy `checks_enabled=243 files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings against tidy.json`, formatting `files=22 deviating_files=22 deviating_lines=5626` (advisory), corpus gate `0 mandatory, 0 informational findings`, `self-tests: 34 passed, 0 failed`; Build run `47941299511` **exit 0** in 32m07s with `100% tests passed, 0 tests failed out of 187`, `Total Test time (real) = 1383.78 sec`, `command-session-invariants` 0.80 s and `delete-part-sessions` 5.39 s both Passed, kernel line `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3)` |
+| `ci/local-ci.sh build` then the four measurement commands | reference container, clang 18.1.3, fixed head | build exit 0; measurement exit 0 in 14m51.79 s: tidy `findings=24762 unique_signatures=859 by_tier: {'I': 23696, 'M': 1066} failed_files=13 files_analysed=149`, warnings `open_designer_warnings=123 unique=41 correctness_class=0 failed_files=13`, format `corpus_lines=53681 deviating_files=216 deviating_lines=37225 files=217` |
+| `ci/local-ci.sh stage` then `quality.py warnings --gate` and `quality.py tidy --gate` over the changed files | reference container, clang 18.1.3, fixed head | gate exit 0 in 2m11.2 s: warnings `files_analysed=20 failed_files=0 correctness_class=0` -> `0 mandatory, 0 new findings against warnings.json`; tidy `files_analysed=20 failed_files=0 findings=6691 unique_signatures=174` -> `0 mandatory, 0 new findings against tidy.json` |
+| `python3 tools/quality/quality.py tidy --compile-db build-audit/compile_commands.json --only <22 changed files>` | Fedora host, clang-tidy 23.1.6, fixed head | exit 0 in 1m17.4 s, `files_analysed=22 failed_files=0 findings=7939 unique_signatures=322 by_tier: {'I': 7597, 'M': 342}`, 62 `bugprone-unchecked-optional-access` instances (B2-F006) |
+| `ci/validation.sh gui "command-\|session\|drawing"` | Fedora host, own Xvfb, `ctest -j2` | 50/51 legs: `delete-part-sessions` failed with `test keyboard focus unavailable` at `tests/DeletePartSessionTest.cpp:32` (`QApplication::focusWidget()==&widget`); the same leg passes in isolation and **51/51 PASS** with `OPENDESIGNER_VALIDATION_CTEST_JOBS=1` (270.22 s); the original 48-leg group is 48/48 PASS under `-j2` |
+
+### Remaining limitations after B2
+
+The maintainer's physical round closed the package's manual acceptance requirement for the
+tested Fedora KDE/Wayland desktop configuration (14/14 PASS, B2.01-B2.14, 2026-12-08).
+Everything below stays open, and PR #96 stays open and unmerged until the maintainer
+merges it.
+
+- 13 corpus files are still unanalysable in the reference container (no compile-database
+  entry): 11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp`
+  (Qt >= 6.11) and `tests/experimental/BoxShadowObservation.cpp`
+  (`-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON`). The 10 B1-F010 compile failures are gone.
+- 31 zero-record corpus files in the container against 9 on the host (B1.1-F004 unchanged).
+- Host and container measurements are not comparable at row level; the container run is
+  authoritative for the mandatory gates and the host runs are rehearsals.
+- A cached `CommandSession*` handle is valid only until the next session-mutating call.
+  The 22 translation units that touch the session were audited for that; Qt signal callbacks
+  that reach handlers outside that set are the known limitation, mitigated by re-acquiring
+  the handle after every mutation or `emit`.
+- `src/SketchEllipseDrawing.cpp:114` keeps a non-const handle because the function mutates
+  through it; clang-tidy's top-level-const suggestion there is left as information.
+- 62 `bugprone-unchecked-optional-access` instances remain over the 22 changed
+  translation units at the fixed head: 30 are `commandSession_` accesses downstream
+  of an in-function entry guard that clang-tidy cannot carry across the intervening
+  calls (B2-F005), and 32 belong to unrelated optionals. None was converted, by
+  design (B2-F006).
+- The committed baselines were regenerated at B2 (B2-F006), so the tier M total
+  moved 1,093 -> 1,066 and `failed_files` 23 -> 13. The 13 remaining failures are
+  all `no compile-database entry`, never a compile or analyzer error.
+- `delete-part-sessions` fails under parallel GUI legs with `test keyboard focus
+  unavailable`: two Qt test processes share one Xvfb display and fight for
+  keyboard focus. It is not a semantic regression - the leg passes in isolation
+  and in a serial run - but a parallel GUI run cannot be reported as clean without
+  the serial re-run.

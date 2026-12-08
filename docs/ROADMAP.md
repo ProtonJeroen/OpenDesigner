@@ -1695,8 +1695,9 @@ evidence **and** the maintainer approves it.
 - [x] **A4 — Findings, Priorities and Refactoring Roadmap** (this record).
 - [ ] **A5 — Controlled Behaviour-Preserving Refactoring.** Work packages B0–B10 are
   specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered, accepted and merged**
-  (PR #93); **B1 is delivered and under review** (see the B1 record below); B2–B10 are
-  not started.
+  (PR #93); **B1 and its corrective package B1.1 are delivered, accepted and merged**
+  (PR #94, #95); **B2 is delivered and accepted for delivery, open as PR #96 awaiting
+  the maintainer's merge**; B3-B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
 
@@ -2237,6 +2238,134 @@ coverage gap against the host; the first genuine changed-file CI validation of t
 gates still needs a real production-code change and is an explicit **B2 acceptance
 requirement**. **Next step:** push, open the PR, confirm `Build` and `Quality` green on the
 final head, and hand the review to the maintainer; B2 starts only after B1.1 is merged.
+
+### Package B2 — command-session invariants (2026-12-07)
+
+**Branch `refactor/v0.5.7-b2-command-session-invariants`, baseline `dd0ef25` (the merge of
+PR #95).** The first production-C++ package after B1: 23 files, +684/-435. No geometry,
+tolerance, certification, persistence, selection or Undo/Redo behaviour changed.
+
+- **The implicit `commandSession_` contract is now explicit.** `CadViewport` owns one
+  engagement writer, `engageCommandSession(kind)`, which is the only place the optional is
+  constructed; it writes with `commandSession_.emplace(CommandSession{})`. Every other
+  access goes through one of three named readers: `activeSession(site)` for paths that
+  require a session (it diagnoses a missing session through `reportAbsentSession` with the
+  call site and returns `nullptr`, and the caller refuses the operation), `findSession()`
+  as a silent probe for the legal-absence cases, and `beginCommandSession(...)` which
+  returns the `CommandSession*` handle for the callers that engage and then use it.
+  `closeCommandSession(bool)` is the single total closer. No new exception-based control
+  flow, no weakened assertion, no silent swallow: an invalid access is diagnosed and the
+  operation is refused, per approved decision D6.
+- **B1-F010 is closed as a side effect (B2-F001).** The committed baseline recorded
+  `failed_files: 23`, ten of them production translation units that clang 18.1.3 failed to
+  compile with `is_constructible_v<CadViewport::CommandSession>` not satisfied. In the
+  reference container after B2, `files_analysed` is **149** and `failed_files` is **13**, and
+  all 13 are `no compile-database entry`: none of the ten production units fails any more,
+  because the `emplace(CommandSession{})` shape is the form clang 18.1.3 accepts. The
+  upstream defect is unchanged and the B1-F010 reproducer stays valid for a bare `emplace()`.
+- **First genuine changed-file CI validation (B2-F002).** Rehearsed on the host with the
+  exact CI command shapes over the 22 changed `src/` and `tests/` files: warnings
+  `files_analysed=20, failed_files=0, correctness_class=0` exit **0**; tidy
+  `files_analysed=20, failed_files=0, findings=7574, by_tier {'I': 7239, 'M': 335}` exit
+  **0** with 154 new findings reported as informational only, which is the B1-F016 host-versus-
+  container version guard working as designed. Neither gate printed `not applicable`, and
+  no selected file failed to analyse. Changed-header coverage was measured: 36 header files
+  produced findings, including both changed headers `src/CadViewport.h` (9) and
+  `src/MainWindow.h` (1). **B2-F003** records the residual gap: `--only` filters to `.cpp`,
+  so a changed header with no changed includer would receive no coverage; not exercised by
+  this change, and the narrow fix is a follow-up measurement-engine step.
+- **Cost of the contract, measured and not gated (B2-F004).** Host like-for-like corpus-wide:
+  `ccn_gt_15_production` **85 -> 87**, with two new breach identities
+  `src/MoveFace.cpp:startMoveFace` (16) and `src/SketchProfileExtrusionTools.cpp:finishProfileSweep`
+  (16), both pushed over the threshold by the added refusal branches; `functions.production`
+  960 -> 970; `classes_size.max_methods_production` 375 -> 381 and
+  `max_physical_lines_production` 888 -> 923, the `CadViewport` class carrying the accessor
+  layer. Both functions were already breaches in the container baseline (17 and 20), and
+  new breach identities plus aggregate size metrics are informational by policy D10, so the
+  container corpus gate printed `0 mandatory, 1 informational findings` - the informational
+  being `corpus_file_count_change: class=test, new=107, old=106` from the new test unit.
+  Mandatory metric classes (include cycles, upward include edges, kernel-boundary Qt includes,
+  protected-path changes) stayed at zero.
+- **Optional-access evidence.** Host clang-tidy 23.1.6, same 21-file command-session
+  corpus and same `.clang-tidy` config on both sides: `bugprone-unchecked-optional-access`
+  instances **163 -> 65** and tier-M findings **436 -> 338**, total findings 7679 -> 7646.
+  At identity level, **7 identities disappeared, all tier M** - the check no longer fires
+  at all in `src/BooleanOperations.cpp` (4), `src/DeleteFace.cpp` (1),
+  `src/EdgeBlendOperations.cpp` (3), `src/FaceOperations.cpp` (4),
+  `src/SelectionContext.cpp` (2), `src/SketchProjectionTools.cpp` (6) and
+  `src/SketchTools.cpp` (17) - and **7 new identities appeared, all tier I**
+  (`readability-qualified-auto`, `misc-const-correctness`, `misc-use-anonymous-namespace`),
+  i.e. **no new correctness-class finding**. Of the 65 remaining instances, **33** sit on
+  `commandSession_` lines inside functions that already guard the session at entry -
+  `sketchExtendClick` returns on `!commandSession_` at `src/SketchExtendTools.cpp:34` before
+  the access at line 41, `previewConstruction` guards at `src/ConstructionTools.cpp:385`
+  before lines 405-434, `applyFaceState` guards at `src/MoveFace.cpp:635` before 639-641,
+  and the drag handlers guard inline at `src/CadViewport.cpp:3284` - where clang-tidy cannot
+  carry the guard across the intervening presentation calls. Those were deliberately left
+  as they are: the package is a contract, not a mechanical check sweep.
+- **Regression coverage.** `tests/CommandSessionInvariantTest.cpp` (wired into
+  `OpenDesignerSelectionContextTests` behind `--session-invariants`, registered as the
+  `command-session-invariants` leg) asserts that every session-requiring handler refuses
+  when no session is active - including the numeric-preview schedule, consume and
+  invalidate path, which must leave `pendingMoveNumeric_` clear and history untouched -
+  that a new command replaces rather than reuses the live session, that Escape and a
+  repeated cancel leave no session, that a wrong-kind handler leaves the live session
+  untouched, and that closing a session is idempotent. Existing assertions preserved;
+  no delays added, no GUI assertion weakened.
+- **Validation.** Fedora host: `cmake --build build -j4` exit 0; `command-session-invariants`
+  1/1 PASS; `command-|session` 48/48 PASS; `ci/validation.sh native` **189/189 PASS, 0 failed**
+  (1343.32 s of test time); focused `ci/validation.sh sanitizer` over the session-lifetime
+  legs **8/8 PASS** with no sanitizer diagnostics (33.13 s of test time); `quality.py selftest`
+  34/34; `check --changed-from origin/develop` exit 0; scoped
+  warnings and tidy gates exit 0. Reference container: `ci/local-ci.sh quality` exit 0 in
+  25m49.6s with `0 mandatory, 1 informational findings`, and `ci/local-ci.sh cleanup` leaving
+  `podman ps` empty. GitHub: the first Quality run of the pushed head (run `47897863005`)
+  exited 1 with `8 mandatory, 12 new findings against tidy.json` over `changed source files:
+  22`, while `Build` (run `47897863027`) exited 0. 8 of the 9 source findings sit on pre-B2
+  lines, in the 10 translation units that had never contributed a baseline row because clang
+  18.1.3 could not compile them (B2-F006); the findings in B2 code were closed in the source.
+  The four baselines were regenerated in the reference container, and the scoped container
+  gate over the changed files then reports `0 mandatory, 0 new findings` for warnings and
+  tidy alike. `ci/validation.sh gui "command-|session|drawing"` is 51/51 PASS serially; under
+  `-j2` one leg (`delete-part-sessions`) fails on X-server keyboard-focus contention and
+  passes in isolation. The re-run on the delivered head `37feeff` is green: Quality run
+  `47925516118` exit 0 in 16m11s with `merge base: dd0ef254125e7fc6a63796d25dbecf969c600db2`,
+  `changed source or test files: 22`, warnings `files_analysed=20 failed_files=0` and
+  clang-tidy `files_analysed=20 failed_files=0 findings=6691 unique_signatures=174`, both
+  gates `0 mandatory, 0 new findings`, and Build run `47925516126` exit 0 in 24m51s. The
+  delivery-records push re-triggered both workflows on the final PR head `292a00f` with the
+  same outcome: Quality run `47935247294` exit 0 in 27m58s, Build run `47935247408` exit 0
+  in 31m37s.
+
+**Remaining B2 limitations.** 13 corpus files stay unanalysable in the reference container
+(11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp` gated on
+Qt >= 6.11, `tests/experimental/BoxShadowObservation.cpp` gated on
+`-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON`); 31 zero-record container files against 9 on the
+host (B1.1-F004 unchanged); a cached `CommandSession*` handle is valid only until the next
+session-mutating call, and Qt signal callbacks reaching handlers outside the 22 audited
+translation units are the known residual, mitigated by re-acquiring the handle after every
+mutation or `emit`. The committed baselines were regenerated in the reference container at
+B2-F006: tier M 1,093 -> 1,066, tier I 23,283 -> 23,696, `failed_files` 23 -> 13, and the
+10 `clang-diagnostic-error` rows that had hidden those files from the baseline are gone.
+**Maintainer physical acceptance (2026-12-08, PR #96 @ `9aa9e4e`).** The maintainer
+completed the manual round on the Fedora KDE/Wayland desktop: **14/14 PASS, no
+observations, no deviations** across checks **B2.01-B2.14**. The round was run by the
+maintainer and is recorded as maintainer-reported; the scope it covered is the B2 manual
+acceptance scope on record in this document and in PR #96 - the reviewer checklist
+(numeric move-face preview with Tab and Escape, Enter committing exactly one Undo step
+and Cancel committing none, a wrong-kind handler refused with the live session intact,
+a second command replacing the live session without a crash or stale preview, command
+-panel positioning under HiDPI scaling), the behaviours asserted by the
+`command-session-invariants` leg, and the B0 carry-forward panel, focus and scaling
+checks. This closes the package's outstanding manual acceptance requirement **for the
+tested desktop configuration**; it does not close any of the limitations below.
+
+**Next step:** the acceptance records are committed and pushed (documentation only),
+`Quality` and `Build` are green on the acceptance head `9aa9e4e` (runs `47941299643`
+and `47941299511`, `100% tests passed, 0 tests failed out of 187`, `Total Test time
+(real) = 1383.78 sec`, both changed-file gates `0 mandatory, 0 new findings`), and
+package B2 is **accepted for delivery**. The remaining step is the maintainer's merge
+of PR #96; B3 (the `finishLocal` interface refactoring) starts only after that merge.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
