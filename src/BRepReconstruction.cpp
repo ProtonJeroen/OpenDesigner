@@ -203,38 +203,51 @@ bool BRepReconstruction::preflightPlanarSpline(const TopoDS_Shape& source,const 
     } catch(const Standard_Failure& failure) {error=QString::fromUtf8(failure.GetMessageString());return false;}
 }
 
-bool BRepReconstruction::finishLocal(const Neighborhood& source,const TopoDS_Shape& candidate,
-        const TopoDS_Shape& editRegion,const std::vector<TopoDS_Face>& affected,
-        const std::vector<TopoDS_Face>& moved,const gp_Trsf& displacement,Result& result,QString& error,bool allowSpline,
-        const gp_Pln* stackedCylinderSeamPlane) {
+bool BRepReconstruction::finishLocal(const Neighborhood& source, const LocalEdit& edit, Result& result,
+                                     QString& error) {
     BRepTiming::Scope timingScope("BRepReconstruction.BRepReconstruction::finishLocal");
     result={};error.clear();
     const auto fail=[&](const QString& reason){result={};error=reason;return false;};
     try {
         double volume=0;size_t solids=0;
-        if(!BooleanGeometry::certifiedSolid(editRegion,volume,solids)) return fail(QStringLiteral("Local edit region must contain certified closed material volumes."));
+        if (!BooleanGeometry::certifiedSolid(edit.editRegion, volume, solids))
+            return fail(QStringLiteral("Local edit region must contain certified closed material volumes."));
         for(const auto type:{TopAbs_SHELL,TopAbs_FACE,TopAbs_EDGE,TopAbs_VERTEX}) {
-            TopTools_IndexedMapOfShape all,owned;TopExp::MapShapes(editRegion,type,all);
-            for(TopExp_Explorer it(editRegion,TopAbs_SOLID);it.More();it.Next()) TopExp::MapShapes(it.Current(),type,owned);
+            TopTools_IndexedMapOfShape all, owned;
+            TopExp::MapShapes(edit.editRegion, type, all);
+            for (TopExp_Explorer it(edit.editRegion, TopAbs_SOLID); it.More(); it.Next())
+                TopExp::MapShapes(it.Current(), type, owned);
             if(all.Extent()!=owned.Extent()) return fail(QStringLiteral("Local edit region contains loose topology outside its solids."));
         }
         TopTools_IndexedMapOfShape members,affectedMap,movedMap;
         TopExp::MapShapes(source.solid,TopAbs_FACE,members);
-        for(const auto& f:affected) {if(!members.Contains(f)) return fail(QStringLiteral("Affected face is not in the isolated source."));affectedMap.Add(f);}
-        for(const auto& f:moved) {if(!affectedMap.Contains(f)) return fail(QStringLiteral("Moved faces must be declared affected."));movedMap.Add(f);}
-        TopoDS_Shape normalized;if(!normalize(candidate,normalized,error,true,stackedCylinderSeamPlane)) return false;
-        if(!BRepCertification::preservedOutside(source.solid,normalized,editRegion))
+        for (const auto& f : edit.affected) {
+            if (!members.Contains(f)) return fail(QStringLiteral("Affected face is not in the isolated source."));
+            affectedMap.Add(f);
+        }
+        for (const auto& f : edit.moved) {
+            if (!affectedMap.Contains(f)) return fail(QStringLiteral("Moved faces must be declared affected."));
+            movedMap.Add(f);
+        }
+        TopoDS_Shape normalized;
+        if (!normalize(edit.candidate, normalized, error, true, edit.stackedCylinderSeamPlane)) return false;
+        if (!BRepCertification::preservedOutside(source.solid, normalized, edit.editRegion))
             return fail(QStringLiteral("Local reconstruction changed material outside its certified edit region."));
         TopologyIndex resultTopology;
         if(!TopologyIndex::build(normalized,resultTopology,error)) return false;
         for(const auto& mapping:source.history) {
             if(mapping.modified.size()!=1||!members.Contains(mapping.modified.front())) return fail(QStringLiteral("Invalid neighborhood copy correspondence."));
             const auto copied=mapping.modified.front();
-            const auto expected=movedMap.Contains(copied)?TopoDS::Face(BRepBuilderAPI_Transform(copied,displacement,true).Shape()):copied;
-            const auto coverage=allowSpline&&BRepAdaptor_Surface(expected).GetType()==GeomAbs_SurfaceOfExtrusion
-                ?splineCoverage(expected,resultTopology):BRepCertification::coverage(expected,resultTopology);
+            const auto expected = movedMap.Contains(copied)
+                                      ? TopoDS::Face(BRepBuilderAPI_Transform(copied, edit.displacement, true).Shape())
+                                      : copied;
+            const auto coverage =
+                edit.allowSpline && BRepAdaptor_Surface(expected).GetType() == GeomAbs_SurfaceOfExtrusion
+                    ? splineCoverage(expected, resultTopology)
+                    : BRepCertification::coverage(expected, resultTopology);
             FaceMapping final{mapping.original,coverage.overlaps};
-            if(allowSpline&&BRepAdaptor_Surface(expected).GetType()==GeomAbs_SurfaceOfExtrusion&&coverage.overlaps.empty())
+            if (edit.allowSpline && BRepAdaptor_Surface(expected).GetType() == GeomAbs_SurfaceOfExtrusion
+                && coverage.overlaps.empty())
                 return fail(QStringLiteral("An invariant spline wall has no certified trimmed-region correspondence."));
             if(!affectedMap.Contains(copied)&&!BRepCertification::areaMatches(BRepCertification::area(copied),coverage.positiveArea,1.e-8))
                 return fail(QStringLiteral("An unaffected trimmed face region changed during local reconstruction."));
@@ -637,7 +650,14 @@ bool BRepReconstruction::movePlanarLocal(const TopoDS_Shape& source,const TopoDS
         const gp_Pln originalPlane=BRepAdaptor_Surface(local.target).Plane();
         const auto certify=[&](const gp_Pln* seamPlane)->bool {
             Result finished;
-            if(!finishLocal(local,candidate,region,affected,local.patch,shift,finished,error,splineEdit,seamPlane)) return false;
+            const LocalEdit localEdit{.candidate = candidate,
+                                      .editRegion = region,
+                                      .affected = affected,
+                                      .moved = local.patch,
+                                      .displacement = shift,
+                                      .allowSpline = splineEdit,
+                                      .stackedCylinderSeamPlane = seamPlane};
+            if (!finishLocal(local, localEdit, finished, error)) return false;
             std::vector<TopoDS_Face> expectedPatch;
             for(const auto& patch:local.patch) expectedPatch.push_back(TopoDS::Face(BRepBuilderAPI_Transform(patch,shift,true).Shape()));
             const auto expected=expectedPatch.front();

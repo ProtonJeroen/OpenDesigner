@@ -530,13 +530,22 @@ void localNeighborhoodTests() {
     BRepReconstruction::Neighborhood n;QString error;BRepReconstruction::Result finished;
     require(BRepReconstruction::neighborhood(opened.shape,find(opened.shape,18),n,error),"Cannot inspect local mapping");
     auto affected=n.patch;affected.insert(affected.end(),n.neighbors.begin(),n.neighbors.end());gp_Trsf identity;
-    require(BRepReconstruction::finishLocal(n,n.solid,boss,affected,{},identity,finished,error),"Identity local certification failed: "+error.toStdString());
+    const BRepReconstruction::LocalEdit identityEdit{
+        .candidate = n.solid, .editRegion = boss, .affected = affected, .moved = {}, .displacement = identity};
+    require(BRepReconstruction::finishLocal(n, identityEdit, finished, error),
+            "Identity local certification failed: " + error.toStdString());
     TopTools_IndexedMapOfShape resultFaces;TopExp::MapShapes(finished.solid,TopAbs_FACE,resultFaces);
     for(const auto& mapping:finished.history) for(const auto& face:mapping.modified) require(resultFaces.Contains(face),"Local mapping names obsolete topology");
     const auto wrong=BooleanGeometry::combine<BRepAlgoAPI_Cut>(n.solid,BRepPrimAPI_MakeBox(gp_Pnt(150,65,0),20,20,20).Shape());
-    require(!BRepReconstruction::finishLocal(n,wrong,boss,affected,{},identity,finished,error)&&finished.solid.IsNull(),"Outside material change passed local acceptance");
+    const BRepReconstruction::LocalEdit outsideEdit{
+        .candidate = wrong, .editRegion = boss, .affected = affected, .moved = {}, .displacement = identity};
+    require(!BRepReconstruction::finishLocal(n, outsideEdit, finished, error) && finished.solid.IsNull(),
+            "Outside material change passed local acceptance");
     BRep_Builder builder;TopoDS_Compound loose;builder.MakeCompound(loose);builder.Add(loose,boss);builder.Add(loose,n.neighbors.back());
-    require(!BRepReconstruction::finishLocal(n,n.solid,loose,affected,{},identity,finished,error)&&finished.solid.IsNull(),"Local edit region with loose topology was accepted");
+    const BRepReconstruction::LocalEdit looseEdit{
+        .candidate = n.solid, .editRegion = loose, .affected = affected, .moved = {}, .displacement = identity};
+    require(!BRepReconstruction::finishLocal(n, looseEdit, finished, error) && finished.solid.IsNull(),
+            "Local edit region with loose topology was accepted");
     // Global cylinder counts are not a local capability rule.
     auto many=BRepPrimAPI_MakeBox(320,160,40).Shape();
     for(int i=0;i<9;++i) many=BooleanGeometry::combine<BRepAlgoAPI_Cut>(many,

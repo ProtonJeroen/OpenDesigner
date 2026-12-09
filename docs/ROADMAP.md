@@ -1696,8 +1696,10 @@ evidence **and** the maintainer approves it.
 - [ ] **A5 — Controlled Behaviour-Preserving Refactoring.** Work packages B0–B10 are
   specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered, accepted and merged**
   (PR #93); **B1 and its corrective package B1.1 are delivered, accepted and merged**
-  (PR #94, #95); **B2 is delivered and accepted for delivery, open as PR #96 awaiting
-  the maintainer's merge**; B3-B10 are not started.
+  (PR #94, #95); **B2 is delivered, accepted and merged** (PR #96, `develop` at
+  `95980d2`); **B3.1 and B3.2 are implemented locally on
+  `refactor/v0.5.7-b3-finishlocal-interface`, unpushed and with no pull request yet**;
+  B4-B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
 
@@ -1946,7 +1948,8 @@ everything else. Consequence: A3-F007 is **P0** and the `CadViewport` split is *
   CI job off the critical path of normal builds.
 
 **Refactoring designs delivered** (planning only, none implemented): command-session
-invariants (B2), `BRepReconstruction::finishLocal` 10-parameter request struct (B3),
+invariants (B2), `BRepReconstruction::finishLocal` request struct - delivered in B3.2 as
+`LocalEdit` with a 4-parameter signature (B3),
 `canonicalizeCylindricalCarriers` responsibility boundaries (B5), `reconstructPlanarRimHole`
 refusal-predicate extraction (B4), `moveFeature` shared validation (B6), `MainWindow`
 initialisation split (B7), `CadViewport` extraction ladder E1→E2→E4→E5→E3 (B8), test
@@ -2366,6 +2369,80 @@ and `47941299511`, `100% tests passed, 0 tests failed out of 187`, `Total Test t
 (real) = 1383.78 sec`, both changed-file gates `0 mandatory, 0 new findings`), and
 package B2 is **accepted for delivery**. The remaining step is the maintainer's merge
 of PR #96; B3 (the `finishLocal` interface refactoring) starts only after that merge.
+
+### Package B3 — `finishLocal` request interface (2026-12-09, B3.1 design + B3.2 implementation)
+
+Snapshot: branch `refactor/v0.5.7-b3-finishlocal-interface`, baseline `95980d2f16b6`
+= `origin/develop` after the maintainer merged PR #96. Worktree
+`/home/Jeroen/OpenDesigner-develop`. B3.1 is the approved interface decision; B3.2
+implements it. The change is interface-only: no algorithm, tolerance, certification
+gate or refusal message in `BRepReconstruction::finishLocal` changed.
+
+- **Design (B3.1).** `BRepReconstruction::LocalEdit` (`src/BRepReconstruction.h:46-58`)
+  carries the proposed candidate, the certified edit scope (`editRegion`, `affected`,
+  `moved`), the `displacement` transform and the two defaulted policy switches
+  (`allowSpline`, `stackedCylinderSeamPlane`). Every field is a reference to a
+  caller-owned object, so a `LocalEdit` is call-scoped by construction: it cannot be
+  stored in a plan, session, cache or member. The signature becomes
+  `finishLocal(const Neighborhood& source, const LocalEdit& edit, Result& result,
+  QString& error)` - **4** parameters instead of 10, with `source` kept separate because
+  it is the certified input being compared against rather than part of the request.
+  Call sites name each field with a C++20 designated initializer, which is what makes
+  the empty-`moved`/identity-transform sites readable without a positional argument
+  audit.
+- **Conversion (B3.2).** All **13** call sites converted: 8 in
+  `src/CylindricalMoveGeometry.cpp`, 1 in `src/BRepInvariantExtrusion.cpp`
+  (`moveEllipticalCap`), 1 internal in `movePlanarLocal`'s `certify` lambda (the only
+  site that sets both policy switches), 3 in `tests/CylindricalMoveGeometryTest.cpp`
+  (`identityEdit`, `outsideEdit`, `looseEdit`). Production locals are named `localEdit`
+  because `moveBoundaryBoss` already owns a `const BossRadiusEdit* edit` parameter.
+  The changed regions were normalised with the project clang-format configuration over
+  the changed line ranges only; no repository-wide formatting.
+- **Lifetime, verified not assumed.** A standalone C++20 probe compiled with
+  `clang++ -std=c++20 -fsanitize=address,undefined` showed reference members bound to
+  braced-init-list and `gp_Trsf` temporaries inside a designated initializer are
+  lifetime-extended to the `LocalEdit` object, so `.moved = {}` and `.moved = {local.target}`
+  are safe.
+- **B3-F001 (open, registered in `docs/CODE_QUALITY_AUDIT.md` §18).** The mandatory
+  protected-path tolerance check cannot see the C++ literal form of the project's
+  tolerances: `PROTECTED["geometric_tolerance"]` matches 18 lines in `src/`, 17 of them
+  comments or refusal text, while `1.e-N` occurs on 324 lines in 49 files,
+  `BRep_Tool::Tolerance` on 11 lines in 4 files and `Precision::Confusion` on 50 lines
+  - none matched, and the `Tolerance(Angular|Linear|::Set)` alternation matches **0**
+  lines. A relaxation of the `1.e-8` coverage check at `src/BRepReconstruction.cpp:252`
+  would pass the gate silently. Registered as a measurement-engine gap; no gate code
+  changed in B3.
+- **B3-F002 (expected gate behaviour, recorded).** `quality.py check --changed-from
+  origin/develop` on the B3 tree exits 1 with one mandatory
+  `protected_path_change` finding (`certification_gate`, `added=2`) because renaming
+  the parameters to `edit.*` rewrites the two certification lines inside `finishLocal`
+  and the gate keys protected occurrences on `(file, line, hash)`. Semantics are
+  unchanged; the documented route to a green gate is the B1.1/B2 precedent of
+  regenerating the four committed baselines inside the pinned reference container, which
+  B3.2 deliberately did not do.
+
+**Validation executed.** `cmake --build build -j4 --target
+OpenDesignerCylindricalMoveTests OpenDesignerMoveFaceTests OpenDesignerEllipticalMoveTests
+OpenDesignerInvariantSplineTests OpenDesignerSplineMoveTests` - exit 0, 39/39 steps,
+0 errors, 0 warnings. `ctest -j2 -R` over the 17 direct `finishLocal` legs
+(`cylindrical-move-geometry`, `local-neighborhood-move-geometry`,
+`cylindrical-repeated-boss-imported`, `cylindrical-repeated-boss-geometry`,
+`cylindrical-open-notch-geometry`, `cylindrical-pull-gap-geometry`,
+`cylindrical-radius-geometry`, `cylindrical-independent-features`,
+`cylindrical-boundary-follow-up-geometry`, `move-face-geometry`,
+`move-face-spline-correspondence-reuse`, `elliptical-move-face-session`,
+`cylindrical-open-notch-sessions`, `obround-move-face-geometry`,
+`elliptical-move-face-geometry`, `invariant-spline-support-correspondence`,
+`spline-move-face-geometry`) - **17/17 PASS, 0 failed**, `Total Test time (real) =
+94.10 sec`. Not run in this session: the remaining 172 local legs, the reference-container
+suite, the sanitizer suite, `quality.py selftest`, and every manual GUI (Fedora
+KDE/Wayland, HiDPI) check.
+
+**Next step:** commit locally (done in B3.2, no push, no PR per the brief), then
+regenerate the four committed baselines in the pinned reference container so the
+changed-file gate accepts the two rewritten certification lines, and only then open the
+B3 pull request. B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts
+after B3 is merged.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 

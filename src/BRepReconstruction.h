@@ -36,14 +36,25 @@ bool neighborhood(const TopoDS_Shape& source, const TopoDS_Face& target,
 // A successful result MUST still enter the normal source and result certificates.
 bool preflightPlanarSpline(const TopoDS_Shape& source, const TopoDS_Face& target,
                           bool& spline, QString& error);
+// The local-edit request: the proposed result shape plus the caller's certified
+// edit scope and the two policy switches. Every member borrows a caller-owned
+// object, so a LocalEdit is call-scoped: it lives only in the calling expression
+// or statement, never in a plan, session, cache or member.
+// affected/moved contain faces of Neighborhood::solid; moved is a subset of
+// affected. Call sites name each field with a designated initializer; the two
+// policy switches may be omitted and default to off.
+struct LocalEdit {
+    const TopoDS_Shape& candidate;
+    const TopoDS_Shape& editRegion;
+    const std::vector<TopoDS_Face>& affected;
+    const std::vector<TopoDS_Face>& moved;
+    const gp_Trsf& displacement;
+    bool allowSpline = false;
+    const gp_Pln* stackedCylinderSeamPlane = nullptr;
+};
 // Caller certifies material semantics INSIDE editRegion. This common finish
 // checks the outside independently and preserves unaffected trimmed face regions.
-// affected/moved contain faces of Neighborhood::solid; moved is a subset of affected.
-bool finishLocal(const Neighborhood& source, const TopoDS_Shape& candidate,
-                 const TopoDS_Shape& editRegion, const std::vector<TopoDS_Face>& affected,
-                 const std::vector<TopoDS_Face>& moved, const gp_Trsf& displacement,
-                 Result& result, QString& error, bool allowSpline = false,
-                 const gp_Pln* stackedCylinderSeamPlane = nullptr);
+bool finishLocal(const Neighborhood& source, const LocalEdit& edit, Result& result, QString& error);
 // F2.9E.3 shared planar sweep stages, used by movePlanarLocal in this order:
 // planPlanarSweep, value refusals, sweepPlanarRegion, region-validity and
 // contact refusals, constructPlanarSweep, then full certification. Plan and

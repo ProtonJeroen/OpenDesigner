@@ -1554,3 +1554,104 @@ merges it.
   keyboard focus. It is not a semantic regression - the leg passes in isolation
   and in a serial run - but a parallel GUI run cannot be reported as clean without
   the serial re-run.
+
+
+## 18. Package B3 record (2026-12-09, `finishLocal` LocalEdit interface)
+
+Snapshot: branch `refactor/v0.5.7-b3-finishlocal-interface`, baseline `95980d2f16b6`
+= `origin/develop` after the maintainer merged PR #96 (package B2). Worktree
+`/home/Jeroen/OpenDesigner-develop`. B3.1 is the approved design decision: a
+call-scoped `BRepReconstruction::LocalEdit` request struct read through C++20
+designated initializers, with the four-parameter signature
+`finishLocal(const Neighborhood& source, const LocalEdit& edit, Result& result,
+QString& error)` - `source` stays a separate parameter because it is the certified
+input being compared against, not part of the request. B3.2 implements it and
+converts all 13 call sites (8 in `src/CylindricalMoveGeometry.cpp`, 1 in
+`src/BRepInvariantExtrusion.cpp`, 1 internal in `movePlanarLocal`, 3 in
+`tests/CylindricalMoveGeometryTest.cpp`). The change is interface-only: the
+algorithm, the tolerances, the certification calls and every refusal message in
+`finishLocal` are preserved, and `LocalEdit` holds references so it cannot outlive
+the call that constructs it.
+
+**B3-F001 - the protected-path tolerance checker does not see the C++ literal form
+of the project's tolerances (open, measurement-engine gap; registered, not fixed).**
+`tools/quality/boundaries.py:75-76` defines
+`PROTECTED["geometric_tolerance"]` as
+`\b1e-6\b|\b1e-7\b|\b1e-8\b|\b1e-12\b|\bTolerance(Angular|Linear|::Set)`. Measured
+against the checked-out `src/` tree in this session:
+
+| Form | Occurrences in `src/` | Matched by the pattern |
+|---|---|---|
+| `1e-6`/`1e-7`/`1e-8`/`1e-12` prose spelling | 18 lines | all 18, and 17 of them are comments or refusal-message text; the only executable literal is `src/PartPresentation.h:87` |
+| C++ literal `1.e-N` | 324 lines in 49 files (`1.e-8` 102, `1.e-7` 88, `1.e-6` 46, `1.e-9` 36, `1.e-12` 36, `1.e-10` 13, `1.e-5` 11, `1.e-4` 8) | none: `\b1e-6\b` cannot match `1.e-6` |
+| `BRep_Tool::Tolerance(...)` | 11 lines in 4 files | none: the alternation requires the literal text `ToleranceAngular`, `ToleranceLinear` or `Tolerance::Set`, and all three occur **0** times in `src/` |
+| `Precision::Confusion` | 50 lines (`Precision::IsInfinite` 11, `Precision::Angular` 11) | none |
+
+The consequence is concrete rather than theoretical: `protected_path_change` is a
+MANDATORY gate category (`tools/quality/gate.py:235`), and the committed
+`docs/quality-baseline/metrics.json` records exactly those 18 rows - which do **not**
+include `src/BRepReconstruction.cpp:252`, the `1.e-8` unaffected-area check inside
+`finishLocal`. Relaxing that literal to `1.e-4` would therefore pass the changed-file
+gate silently, while editing a comment that merely *mentions* `1e-6` would block. The
+gate currently protects the documentation of tolerances, not their values. The narrow
+fix is to extend the pattern to `1\.e-[0-9]+`, `BRep_Tool::Tolerance` and the
+`Precision::` constants, then regenerate the protected-path rows in the pinned
+reference container; that is a measurement-engine change and is explicitly out of the
+B3.2 brief, so B3 registers it and changes no gate code.
+
+**B3-F002 - an interface-only refactor trips the certification-gate hash check
+(expected behaviour, recorded; the baseline regeneration is the follow-up).** The
+changed-file gate at the B3 working tree reports exactly one mandatory finding:
+
+```
+quality gate: 1 mandatory, 0 informational findings
+  MANDATORY protected_path_change: added=2, category=certification_gate,
+  examples=[{'file': 'src/BRepReconstruction.cpp', 'line': 234, 'hash': '88926979b855'},
+            {'file': 'src/BRepReconstruction.cpp', 'line': 247, 'hash': 'b70dac58e6b9'}],
+  in_changed_set=None, line_shift_only=1, removed=19
+```
+
+Root cause, read from `gate.py:214-238`: protected occurrences are keyed on
+`(file, line, hash)`, and a row counts as substantive unless its hash also appears
+among the removed rows. Renaming the parameters to `edit.*` necessarily rewrites the
+two certification lines `BRepCertification::preservedOutside(source.solid,
+normalized, edit.editRegion)` and `: BRepCertification::coverage(expected,
+resultTopology)`, so their hashes change even though the called functions, arguments
+and order do not. The gate is doing its job: a certification line changed text, and
+the reviewer must confirm the semantics did not. The same run prints
+`scoped against 0 changed files` because the changed set comes from committed history
+(`origin/develop...HEAD`) and B3 was still uncommitted when measured. No gate,
+baseline or suppression was touched in B3.2. The documented route to a green
+changed-file gate for the B3 PR is the B1.1/B2 precedent: regenerate the four
+committed baselines inside the pinned reference container (`ci/local-ci.sh quality`),
+never by mixing host measurements into a container baseline (B1-F016).
+
+### Validation executed in B3
+
+| Command | Environment | Result |
+|---|---|---|
+| `cmake --build build -j4 --target OpenDesignerCylindricalMoveTests OpenDesignerMoveFaceTests OpenDesignerEllipticalMoveTests OpenDesignerInvariantSplineTests OpenDesignerSplineMoveTests` | Fedora host, clang 23.1.6, existing `build/` (Release, `CMAKE_EXPORT_COMPILE_COMMANDS=ON`) | exit 0, 39/39 steps, 0 errors, 0 warnings; duration not captured |
+| `ctest -j2 -R "^(cylindrical-move-geometry\|local-neighborhood-move-geometry\|cylindrical-repeated-boss-imported\|cylindrical-repeated-boss-geometry\|cylindrical-open-notch-geometry\|cylindrical-pull-gap-geometry\|cylindrical-radius-geometry\|cylindrical-independent-features\|cylindrical-boundary-follow-up-geometry\|move-face-geometry\|move-face-spline-correspondence-reuse\|elliptical-move-face-session\|cylindrical-open-notch-sessions\|obround-move-face-geometry\|elliptical-move-face-geometry\|invariant-spline-support-correspondence\|spline-move-face-geometry)$"` | Fedora host, `build/` | **17/17 PASS, 0 failed**, `Total Test time (real) = 94.10 sec` |
+| `python3 tools/quality/quality.py check --changed-from origin/develop` | Fedora host against the container baseline, uncommitted B3 tree | exit 1, `1 mandatory, 0 informational findings` - the B3-F002 protected-path hash finding; `unmeasured corpus files: 9 (carried from the baseline: 9)`; version guard firing |
+| `clang++ -std=c++20 -fsanitize=address,undefined /tmp/localedit-lifetime.cpp` | Fedora host lifetime probe | exit 0, clean under ASan+UBSan: reference members bound to braced-init-list and `gp_Trsf` temporaries inside a designated initializer are lifetime-extended to the `LocalEdit` object, so `.moved = {}` and `.moved = {local.target}` are safe |
+
+Formatting of the changed regions was normalised with
+`clang-format --style=file:tools/quality/config/clang-format.yaml --lines=<changed ranges> -i`
+over the 5 changed files only; no whole-file or repository-wide formatting was run.
+
+### Remaining limitations after B3
+
+- The B3-F002 mandatory finding stays open until the four committed baselines are
+  regenerated in the pinned reference container; until then the changed-file gate
+  reports exit 1 for this branch.
+- B3-F001 stays open as a measurement-engine gap: the mandatory tolerance gate cannot
+  see `1.e-N`, `BRep_Tool::Tolerance` or `Precision::` constants.
+- Only 17 targeted legs were run, not the 189-leg local suite, the reference-container
+  suite, the sanitizer suite or the quality self-tests; none of those was re-run in
+  this session, and no GUI/manual (Fedora KDE/Wayland, HiDPI) check was performed.
+- `LocalEdit` borrows caller-owned objects, so a caller must not keep it across a
+  call that can replace or destroy those objects; the header comment states this, and
+  no compile-time enforcement exists.
+- `src/EdgeBlendFeatures.cpp` (`certifyFillet`/`certifyChamfer`, the rest of the
+  planned B3 row in `docs/REFACTORING_PLAN.md` §8.4) is out of scope for B3.2 and
+  untouched.

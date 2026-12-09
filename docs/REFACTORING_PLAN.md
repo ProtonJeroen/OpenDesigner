@@ -622,6 +622,26 @@ return value would be a semantic change and belongs to a different decision.
 hide which inputs a path actually needs and couple unrelated modules — the A4 brief's explicit
 warning.
 
+**Delivered (B3.1 design, B3.2 implementation, 2026-12-09).** The approved design
+supersedes the sketch above in three ways, and the delivered shape is the one to read
+from `src/BRepReconstruction.h:46-58`:
+
+| Point | Delivered form |
+|---|---|
+| Type name | `LocalEdit`, not `ReconstructionRequest`: it names the local-edit request the function already documents, and stays in `BRepReconstruction` scope |
+| Signature | `finishLocal(const Neighborhood& source, const LocalEdit& edit, Result& result, QString& error)` - **4** parameters, not 3: `source` is the certified input being compared against, not part of the request, so it stays separate |
+| Call sites | **13**, not 5: the file grew after A4 - 8 in `src/CylindricalMoveGeometry.cpp`, 1 in `src/BRepInvariantExtrusion.cpp`, 1 internal in `movePlanarLocal`, 3 in `tests/CylindricalMoveGeometryTest.cpp` |
+
+Every field is a reference to a caller-owned object plus two defaulted policy switches
+(`allowSpline`, `stackedCylinderSeamPlane`), so a `LocalEdit` is call-scoped by
+construction and cannot be stored in a plan, session or cache. Call sites name each
+field with a C++20 designated initializer; the production locals are named
+`localEdit` rather than `edit` because `moveBoundaryBoss` already has a
+`const BossRadiusEdit* edit` parameter that would be shadowed. Measured gain:
+parameters 10 → 4, and the `1.e-8`/certification bodies of `finishLocal` are
+byte-equivalent in behaviour - 17 targeted legs PASS unchanged. `src/EdgeBlendFeatures.cpp`
+(`certifyFillet`/`certifyChamfer`, §A3-F011) was **not** part of B3.2 and stays planned.
+
 ### 9.2 Design B — `canonicalizeCylindricalCarriers` (169 lines, CCN 30, depth 7)
 
 **Current algorithm** (`src/BRepReconstruction.cpp:353-521`), with the in-file stage comments as
@@ -903,7 +923,7 @@ package-level roadmap and the audit plan reserves A1–A6 for the audit phases t
 | **B0** | Reliable validation environment | A3-F007 root cause; libasan resolution (§5.4); stable PASS/FAIL reporting | No production geometry change; no test weakening | `tests/CommandPanelPositionerTest.cpp`, CI display config, `ci/` | — | Low for code, high for confidence | One of §5.2's outcomes documented; suite reports a stable count; D3 question narrowed | Revert config/test change |
 | **B1** | Incremental quality gates + reproducible metrics | §6 tiers, §7 baseline assets, module docs, include-graph and tolerance-path checks | No `-Werror`, no bulk reformat, no gate on the normal build's critical path | `tools/quality/`, `docs/quality-baseline/`, `docs/architecture/`, CI job | B0 (needs a trustworthy baseline) | Low | Baseline committed; gate runs in CI; acyclic + Qt-free checks pass | Revert the job |
 | **B2** | Explicit command-session invariants | §8 package | No new session type, no `SessionManager`, no geometry change | `src/CadViewport.{h,cpp}` + mechanical call sites | B1 (measures the 166 → 0 delta) | Low geometry / medium UI | `bugprone-unchecked-optional-access` ≈ 0 in changed lines; session and MoveFace legs unchanged | Revert series |
-| **B3** | Reconstruction interface readability | Design A (§9.1) + `certifyFillet`/`certifyChamfer` (§A3-F011) | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/EdgeBlendFeatures.cpp` | B1 | Low-medium | 5 call sites compile; MoveFace + invariant + source-independence legs unchanged; parameters 10 → 3 | Per-commit revert |
+| **B3** | Reconstruction interface readability | **B3.1 approved, B3.2 delivered** (§9.1 delivered note): `LocalEdit` + designated initializers; `certifyFillet`/`certifyChamfer` (§A3-F011) deferred | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/CylindricalMoveGeometry.cpp`, `tests/CylindricalMoveGeometryTest.cpp`; `src/EdgeBlendFeatures.cpp` deferred | B2 | Low-medium | 13 call sites compile; 17 targeted MoveFace/cylindrical/invariant/elliptical legs unchanged, 17/17 PASS; parameters 10 → 4 | Per-commit revert |
 | **B4** | Planar rim/hole readability | Design C (§9.3) | No refusal-message or status change | `src/CylindricalMoveGeometry.cpp` | B3 | Medium | Depth 9 → ≤5; every refusal predicate covered by a named test | Per-predicate revert |
 | **B5** | Canonical cylindrical carrier readability | Design B (§9.2) | No change to pinned-edge policy, fallback, or constants | `src/BRepReconstruction.cpp` | B3, B4 | **Medium-high** | Cylindrical + stacked-carrier + source-independence legs unchanged; **physical acceptance** of F2.9G.5A seam cases | Per-extraction revert |
 | **B6** | Feature-movement readability | Design D (§9.4) | No creation-history-specific paths, no sibling merging | `src/CylindricalMoveGeometry.cpp` | B3-B5 | Medium-high | Full MoveFace group + 16 legs unchanged; peak CCN falls, total does not rise | Per-extraction revert |

@@ -4522,3 +4522,88 @@ refactoring) start, from `origin/develop` at the merge commit. No further B2 wor
 planned: the implementation, validation, quality-gate and manual acceptance gates are all
 closed, and the residual findings are recorded as deliberate.
 
+
+## 39. Code Quality & Architecture Improvement — Package B3.1/B3.2 (2026-12-09, `finishLocal` LocalEdit interface)
+
+**Snapshot:** 2026-12-09 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b3-finishlocal-interface` @ baseline `95980d2f16b6c02d1c067d78ec94859a319abb7e`
+(`origin/develop`, the maintainer's merge of PR #96, package B2) | **Audience:** Mistral
+Vibe | **Verified by execution in this session:** the build, the 17 targeted CTest legs,
+the changed-file quality gate and the C++20 lifetime probe. The upstream was deliberately
+unset with `git branch --unset-upstream` so an accidental `git push` cannot reach `develop`.
+
+**Task objective and completion status.** B3.2: implement the approved B3.1
+`LocalEdit` interface for `BRepReconstruction::finishLocal` and convert all 13 call
+sites, preserving the algorithm, tolerances, certification checks and refusal messages
+exactly; keep `LocalEdit` call-scoped; format the new call sites; run an incremental
+build plus direct `finishLocal` regression tests; record B3.1/B3.2 progress and timing;
+commit locally; register the tolerance-checker blind spot as a separate finding.
+**Complete.** Not done by design: no `EdgeBlendFeatures` refactor, no quality-gate or
+baseline change, no full regression suite, no push, no PR.
+
+**Root cause and technical decisions.**
+
+| Decision | Reason |
+|---|---|
+| `LocalEdit` with reference members, not a value struct | the request borrows caller-owned shapes and face vectors; copying `TopoDS_Shape`/vectors per call would add work and hide the call-scoped contract. The header comment states it must never be stored in a plan, session, cache or member |
+| 4 parameters, `source` kept separate | `source` is the certified `Neighborhood` being compared against, not part of the request; folding it in would imply the caller can pair any request with any source |
+| C++20 designated initializers at every call site | the two policy switches default off, and the empty-`moved` + identity-transform sites were previously unreadable positional arguments; `CMAKE_CXX_STANDARD 20` is already set at `CMakeLists.txt:3` |
+| Local name `localEdit`, not `edit` | `moveBoundaryBoss` (`src/CylindricalMoveGeometry.cpp:1184-1297`) owns a `const BossRadiusEdit* edit` parameter that would be shadowed |
+| Body reads `edit.<field>` explicitly | keeps the contract visible at each use; the cost is that two certification lines change text, which is finding B3-F002 |
+| Lifetime probe before shipping | `.moved = {}` and `.moved = {local.target}` bind temporaries inside a designated initializer; a standalone `clang++ -std=c++20 -fsanitize=address,undefined` probe ran clean, so the references are lifetime-extended to the `LocalEdit` object. `g++ -fsanitize=address` does not link on this Fedora host |
+
+**Files changed (5, +111/-36).** `src/BRepReconstruction.h` (the `LocalEdit` struct,
+its call-scoped contract comment, the 4-parameter declaration), `src/BRepReconstruction.cpp`
+(definition at line 206 plus the internal `movePlanarLocal` site), `src/CylindricalMoveGeometry.cpp`
+(8 sites), `src/BRepInvariantExtrusion.cpp` (1 site), `tests/CylindricalMoveGeometryTest.cpp`
+(3 sites). Documentation: `docs/CODE_QUALITY_AUDIT.md` §18, `docs/ROADMAP.md` (A5 status
+line, delivered-designs line, new B3 package section), `docs/REFACTORING_PLAN.md` (§9.1
+delivered note, §8.4 B3 row), `docs/LOCAL_AI_PROGRESS.md` (this section),
+`docs/LOCAL_AI_TASK_TIMES.csv` (one appended row).
+
+**Commands executed, with results.**
+
+- `cmake --build build -j4 --target OpenDesignerCylindricalMoveTests OpenDesignerMoveFaceTests
+  OpenDesignerEllipticalMoveTests OpenDesignerInvariantSplineTests OpenDesignerSplineMoveTests`
+  → exit 0, 39/39 steps, 0 errors, 0 warnings (existing `build/`, Release,
+  `CMAKE_EXPORT_COMPILE_COMMANDS=ON`; no clean rebuild). Wall-clock duration was not
+  captured, so `build_seconds` stays `not measured`.
+- `ctest -j2 -R "^(cylindrical-move-geometry|local-neighborhood-move-geometry|cylindrical-repeated-boss-imported|cylindrical-repeated-boss-geometry|cylindrical-open-notch-geometry|cylindrical-pull-gap-geometry|cylindrical-radius-geometry|cylindrical-independent-features|cylindrical-boundary-follow-up-geometry|move-face-geometry|move-face-spline-correspondence-reuse|elliptical-move-face-session|cylindrical-open-notch-sessions|obround-move-face-geometry|elliptical-move-face-geometry|invariant-spline-support-correspondence|spline-move-face-geometry)$"` in `build/`
+  → **17/17 PASS, 0 failed**, `Total Test time (real) = 94.10 sec` (wall clock 94.124 s).
+- `python3 tools/quality/quality.py check --changed-from origin/develop` → **exit 1**,
+  `1 mandatory, 0 informational findings`: `protected_path_change` category
+  `certification_gate`, `added=2` at `src/BRepReconstruction.cpp:234` and `:247`,
+  `line_shift_only=1, removed=19`; `scoped against 0 changed files` because the changed
+  set comes from committed history and B3 was uncommitted at measurement time. Recorded
+  as B3-F002; no gate or baseline was modified.
+- `grep` evidence for B3-F001 over `src/`: the `geometric_tolerance` pattern matches 18
+  lines (17 comments/refusal text, 1 executable literal at `src/PartPresentation.h:87`),
+  `1\.e-[0-9]+` occurs on 324 lines in 49 files, `BRep_Tool::Tolerance` on 11 lines in 4
+  files, `Precision::Confusion` on 50 lines, and `Tolerance(Angular|Linear|::Set)` on 0
+  lines; the committed baseline's 18 rows exclude `src/BRepReconstruction.cpp:252`, the
+  `1.e-8` coverage check inside `finishLocal`.
+- `clang-format --style=file:tools/quality/config/clang-format.yaml --lines=<changed ranges> -i`
+  over the 5 changed files, changed ranges only.
+
+**Remaining problems and known limitations.**
+
+- The changed-file gate exits 1 on this branch until the four committed baselines are
+  regenerated in the pinned reference container (B3-F002). Host measurements must not be
+  mixed into a container baseline (B1-F016).
+- B3-F001 stays open: the mandatory tolerance gate cannot see `1.e-N`,
+  `BRep_Tool::Tolerance` or `Precision::` constants, so a tolerance relaxation in
+  production code passes silently.
+- 172 local legs, the reference-container suite, the sanitizer suite, `quality.py
+  selftest` and all manual GUI (Fedora KDE/Wayland, HiDPI) checks were **not** run in
+  this session; nothing about them may be claimed as green from this task.
+- `LocalEdit` borrow semantics are documented, not enforced by the compiler.
+- `AGENTS.md`/`CLAUDE.md` still describe B2 as "open PR #96 unmerged"; PR #96 is merged
+  at `95980d2`. That status line is stale and was left untouched because it is outside
+  the B3.2 brief.
+
+**Exact next recommended development step.** Regenerate the four committed baselines
+inside the pinned reference container (`ci/local-ci.sh build` then the four
+`quality.py` measurement commands from `docs/quality-baseline/README.md`), re-run
+`quality.py check --changed-from origin/develop` to confirm `0 mandatory`, then push
+`refactor/v0.5.7-b3-finishlocal-interface` and open the B3 PR against `develop`. After
+that merge, B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts.
