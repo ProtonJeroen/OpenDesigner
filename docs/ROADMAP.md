@@ -2511,12 +2511,23 @@ every manual GUI check on the Fedora KDE/Wayland desktop and on HiDPI displays.
 §A3-F011) is **not** part of B3: no B3 commit touches it, and `parameters.max_production`
 stays at 10 because of its `changeSupport` signature. B3-F001 and B3-F003 stay open.
 
-**Next step (B3.4, documentation and PR delivery).** The B3 commits and this record
-are pushed on `refactor/v0.5.7-b3-finishlocal-interface` and a pull request against
-`develop` is open for maintainer review; the changed-file gate is green, so no
-baseline regeneration is required and the four committed baselines stay untouched.
-B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts only after the
-maintainer merges that PR.
+**Delivered for review (B3.4, 2026-12-09).** The B3 commits are pushed on
+`refactor/v0.5.7-b3-finishlocal-interface` and pull request
+[ProtonJeroen/OpenDesigner#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97)
+is open against `develop` at head `d4a4c1c` (13 files, `+850/-48`: 4 production
+sources, 1 test, 8 documentation and handover files). Both required GitHub workflows
+pass on that head: `Build` run `48422810553` **pass** in `26m33s` with
+`100% tests passed, 0 tests failed out of 187` and
+`Total Test time (real) = 1153.49 sec`; `quality.yml` run `48422810589` **pass** in
+`15m27s` with self-tests `34 passed, 0 failed`, the no-new-regressions gate at
+`0 mandatory, 0 informational findings`, changed-file warnings at `0 mandatory, 0
+new findings`, and changed-file clang-tidy at `0 mandatory, 0 new findings against
+tidy.json` over `files_analysed=4, findings=460, unique_signatures=49`. The changed-file
+gate is green, so no baseline regeneration is required and the four committed baselines
+stay untouched.
+
+**Next step.** The maintainer reviews and merges PR #97; B4 (`reconstructPlanarRimHole`
+refusal-predicate extraction) starts only after that merge.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 

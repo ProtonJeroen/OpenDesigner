@@ -675,12 +675,19 @@ three lines B3.2 had disturbed (`233 985c7cff75bc`, `242 2fb095d3064c`, `246
 778862a04573`), shifted 0, +7 and +14 lines, which the gate does not report.
 
 **B3.4 (2026-12-09) is documentation and PR delivery only**: no production file changed,
-the branch is pushed and a PR against `develop` is opened for maintainer review. Two
-findings stay open by design: **B3-F001** (the `geometric_tolerance` protected-path pattern
+the branch is pushed and PR
+[#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) against `develop` is open
+for maintainer review at head `d4a4c1c` (13 files, `+850/-48`). Both required GitHub
+workflows pass on that head: `Build` run `48422810553` in `26m33s` with `187/187`
+tests and `Total Test time (real) = 1153.49 sec`, and `quality.yml` run `48422810589`
+in `15m27s` with self-tests `34/34`, the no-new-regressions gate and the changed-file
+warnings and clang-tidy gates all at `0 mandatory, 0 new findings`. Two findings stay
+open by design: **B3-F001** (the `geometric_tolerance` protected-path pattern
 matches prose lines, so a tolerance relaxation in code passes the gate silently) and
 **B3-F003** (the container `quality` route runs `tidy` and `format` without `--gate`, so a
-new tier-M clang-tidy finding in production code cannot fail that route). Neither is
-addressed by B3; changing a gate is a separate decision.
+new tier-M clang-tidy finding in production code cannot fail that route; the GitHub
+`Quality` workflow does gate tidy over the changed files, as run `48422810589`
+demonstrates). Neither is addressed by B3; changing a gate is a separate decision.
 
 ### 9.2 Design B — `canonicalizeCylindricalCarriers` (169 lines, CCN 30, depth 7)
 
@@ -1040,8 +1047,11 @@ cyclomatic 21 unchanged, nesting 3 unchanged, clang-tidy tier M in `src/BRepReco
 19 → 17). `src/EdgeBlendFeatures.cpp` (`certifyFillet`/`certifyChamfer`, §A3-F011) is
 **explicitly deferred** and not part of B3. B3-F001 stays open, and the container
 clang-tidy enforcement gap is registered as **B3-F003** (§18 of
-`docs/CODE_QUALITY_AUDIT.md`). B3.4 is documentation and PR delivery only; the PR is
-open against `develop` and is not merged by this programme.
+`docs/CODE_QUALITY_AUDIT.md`). B3.4 is documentation and PR delivery only: PR
+[#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) is open against `develop`
+at head `d4a4c1c` with both required GitHub workflows green (`Build` `48422810553`
+`187/187` in `26m33s`, `quality.yml` `48422810589` all gates at `0 mandatory, 0 new`
+in `15m27s`), and is not merged by this programme.
 
 ### 14.2 Dependency graph
 

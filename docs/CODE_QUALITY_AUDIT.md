@@ -1660,9 +1660,12 @@ unique_signatures=859 by_tier: {'I': 23696, 'M': 1064}` with no mandatory/inform
 line for tidy, which is what makes the gap visible. Scope of the impact: the GitHub
 `Quality` workflow *does* run `tidy --gate` and `warnings --gate` over the changed
 files (B2 evidence: Quality run `47935247294` reported `0 mandatory, 0 new findings
-against tidy.json`), so the gap is route-specific - a developer who validates only
-with `ci/local-ci.sh quality` gets a green result from a tidy regression that CI
-would reject. The narrow fix is to add `--gate` to the `tidy` leg (and decide
+against tidy.json`; PR #97 evidence: Quality run `48422810589` step
+`Changed-file clang-tidy findings` reported `files_analysed=4, findings=460,
+unique_signatures=49, by_tier: {'I': 421, 'M': 39}` and then `quality gate: 0
+mandatory, 0 new findings against tidy.json`), so the gap is route-specific - a
+developer who validates only with `ci/local-ci.sh quality` gets a green result from
+a tidy regression that CI would reject. The narrow fix is to add `--gate` to the `tidy` leg (and decide
 whether `format` should stay advisory, which the B1 policy says it should); that
 changes a gate and is therefore outside the B3 brief. B3-F003 is registered here and
 no gate code was changed.
@@ -1689,6 +1692,8 @@ no gate code was changed.
 | `python3 tools/quality/quality.py --only src/BRepReconstruction.cpp tidy` | Fedora host, clang-tidy 23.1.6 | 1 TU, 160 findings / 38 signatures, tier M 20, tier I 140 (host toolchain, not comparable to the baseline) |
 | Container measurement of `src/BRepReconstruction.cpp` at `95980d2` and at HEAD | reference container, clang 18.1.3, toolchain-matched against the committed baseline | `parameters.gt_5_production` 28 → 27, `parameters.max_production` 10 → 10 (held by the untouched `EdgeBlendFeatures::changeSupport`), `classes.production` 154 → 155, `complexity.ccn_gt_15_production` 127 → 127, `nesting.gt_6_production` 25 → 25, `length.gt_80_production` 47 → 47, tidy tier M in `src/BRepReconstruction.*` 19 → 17 (`bugprone-easily-swappable-parameters` 4 → 2), tier I 430 → 430 |
 | Protected-row comparison of the committed `docs/quality-baseline/metrics.json` against the container measurement at HEAD | reference container, clang 18.1.3 | all 30 baseline `certification_gate` rows present at HEAD with identical hash sets, the three B3.2-disturbed lines keeping `233 985c7cff75bc`, `242 2fb095d3064c`, `246 778862a04573` at line shifts 0, +7, +14 |
+| `gh pr checks 97` / `gh run view 48422810553 --log` | GitHub Actions, `Build` workflow, `pull_request` on PR #97 head `d4a4c1c` | **pass**, job `26m33s` (run wall `26m36s`, started `2026-12-09T22:41:03Z`): `100% tests passed, 0 tests failed out of 187`, `Total Test time (real) = 1153.49 sec` |
+| `gh run view 48422810589 --log` | GitHub Actions, `quality.yml` workflow, `pull_request` on PR #97 head `d4a4c1c`, Ubuntu clang 18.1.3, OCCT 7.9.3 | **pass** in `15m27s`: `self-tests: 34 passed, 0 failed`, `No-new-regressions gate against the committed baseline` → `quality gate: 0 mandatory, 0 informational findings`, `Changed-file compiler warnings` → `0 mandatory, 0 new findings against warnings.json`, `Changed-file clang-tidy findings` → `files_analysed=4, findings=460, unique_signatures=49, by_tier: {'I': 421, 'M': 39}` then `quality gate: 0 mandatory, 0 new findings against tidy.json`, `Formatting deviation on changed files` advisory `deviating_files=5, deviating_lines=3165, errors=0`; corpus `classes.production=155`, `parameters.gt_5_production=27`, `parameters.max_production=10`, `ccn_gt_15_production=127`, `nesting.gt_6_production=25`, `length.gt_80_production=47` - identical to the pinned-container B3.3 measurement, which corroborates the toolchain-matched deltas |
 
 Formatting of the changed regions was normalised with
 `clang-format --style=file:tools/quality/config/clang-format.yaml --lines=<changed ranges> -i`

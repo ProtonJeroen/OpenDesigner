@@ -4824,3 +4824,90 @@ changed-file gate, the container gate, the full native suite and the certificati
 are all green, so no baseline regeneration is required. Then B4
 (`reconstructPlanarRimHole` refusal-predicate extraction) starts, followed by the B3-F001
 gate-correctness package.
+
+## 42. Code Quality & Architecture Improvement — Package B3.4 (2026-12-09, `finishLocal` PR delivery)
+
+**Branch, commit and working-tree status.** Worktree `/home/Jeroen/OpenDesigner-develop`,
+branch `refactor/v0.5.7-b3-finishlocal-interface`, baseline `origin/develop` = `95980d2`
+(the merged package B2). B3.4 started from head `e838660` (B3.3 validation record) and
+added documentation commit `d4a4c1c` — `docs(v0.5.7-b3): package B3.4 review preparation`,
+6 files, `+227/-40` — followed by the B3.4 CI-evidence and handover commit. The working
+tree was clean at each commit; no production source, test, `CMakeLists.txt`, tolerance,
+certification or baseline file was touched by B3.4. All claims in this section were
+verified by execution in this session.
+
+**Task objective and completion status.** Prepare the B3 `finishLocal` refactoring for
+maintainer review: correct stale B2 merge-status references, record the B3.3 validation
+results and remaining limitations, register the container clang-tidy enforcement gap as
+a separate finding, commit the documentation, push the branch, open the PR against
+`develop` and verify the GitHub `Build` and `Quality` workflows. **Complete: PR
+[#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) is open and both required
+workflows pass on it.** The PR is not merged and no branch protection was changed.
+
+**Root cause and technical decisions.**
+- The stale statements were all of one shape: written while PR #96 was still open
+  ("B2 … stays open and unmerged", "B3 is not authorised until the maintainer merges
+  the B2 pull request"). PR #96 was merged as `95980d2`, so each occurrence was replaced
+  with a dated status correction rather than deleted, keeping the history legible.
+- `AGENTS.md` and `CLAUDE.md` were updated in the same commit, as the standing no-drift
+  rule in `AGENTS.md` requires.
+- The container clang-tidy gap is registered as **B3-F003** instead of fixed: adding
+  `--gate` to the `tidy` leg of `ci/local-ci.sh run_quality` changes a gate, which is
+  outside the B3 brief. The scope is route-specific, and the B3.4 CI evidence now
+  demonstrates the CI side of that scope directly (see below).
+- `src/EdgeBlendFeatures.cpp` (`certifyFillet`, `certifyChamfer`, §A3-F011) is labelled
+  **deferred** everywhere B3 is described, so a reviewer cannot read B3 as having
+  covered it; `parameters.max_production` staying at 10 is attributed to the untouched
+  `EdgeBlendFeatures::changeSupport`.
+- B3-F001 stays open and untouched.
+
+**Files changed and why.** `AGENTS.md`, `CLAUDE.md` (B2 merged, B3 in review),
+`docs/ROADMAP.md` (dated B2 status correction, A5 checklist line, B3 section heading,
+B3-F003 bullet, the B3.3 validation / measurement / not-run / deferred blocks, and the
+B3.4 delivery record with PR and CI numbers), `docs/CODE_QUALITY_AUDIT.md` (§18 heading,
+two dated B2 corrections, the B3-F003 finding paragraph, nine B3 validation rows plus
+two GitHub CI rows in the §18 table, updated limitations), `docs/REFACTORING_PLAN.md`
+(§8 B2 acceptance paragraph, §9.1 delivered note incl. B3.4, §14.1 phase-table B3 row,
+package-status B2 correction and the new "B3 is delivered and validated" paragraph),
+then `docs/LOCAL_AI_PROGRESS.md` (this section) and `docs/LOCAL_AI_TASK_TIMES.csv`
+(one appended row).
+
+**Build and test commands actually executed, with results.** B3.4 is documentation-only,
+so no build or test was run for it and its CSV row keeps `build_seconds` and
+`test_seconds` as `not measured`. The validation evidence is the CI pair on PR head
+`d4a4c1c`, read back with `gh`:
+
+| Command | Result |
+|---|---|
+| `git push -u origin refactor/v0.5.7-b3-finishlocal-interface` | new remote branch created; no force, `develop` untouched |
+| `gh pr create --base develop …` / `gh pr edit 97 --body-file …` | PR #97 opened; body corrected to the real diff (`13 files`, `+850/-48`) after the documentation commit |
+| `gh pr checks 97` | `linux` **pass** `26m33s`, `quality` **pass** `15m23s`; `gh pr view` → `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, `reviewDecision` empty |
+| `gh run view 48422810553 --log` (`Build`, run wall `26m36s`, started `2026-12-09T22:41:03Z`) | `100% tests passed, 0 tests failed out of 187`, `Total Test time (real) = 1153.49 sec` |
+| `gh run view 48422810589 --log` (`quality.yml`, run wall `15m27s`) | `self-tests: 34 passed, 0 failed`; `No-new-regressions gate against the committed baseline` → `quality gate: 0 mandatory, 0 informational findings`; `Changed-file compiler warnings` → `0 mandatory, 0 new findings against warnings.json`; `Changed-file clang-tidy findings` → `files_analysed=4, findings=460, unique_signatures=49, by_tier: {'I': 421, 'M': 39}` then `quality gate: 0 mandatory, 0 new findings against tidy.json`; `Formatting deviation on changed files` advisory `deviating_files=5, deviating_lines=3165, errors=0` |
+
+The GitHub measurement step (Ubuntu clang 18.1.3, `libclang-python=cursor-kinds=209`,
+Python 3.12.3) reports `classes.production=155`, `parameters.gt_5_production=27`,
+`parameters.max_production=10`, `ccn_gt_15_production=127`, `nesting.gt_6_production=25`
+and `length.gt_80_production=47`, identical to the pinned-container B3.3 measurement —
+independent corroboration of the toolchain-matched deltas, and a third reminder that the
+Fedora host numbers are not comparable (B1-F016).
+
+**Important findings required by a fresh session.**
+- The GitHub `Quality` workflow **does** gate clang-tidy over the changed files, so B3-F003
+  is confined to the local `ci/local-ci.sh quality` route; run `48422810589` is the
+  direct evidence on this branch.
+- A push after CI has run re-triggers both workflows on the new head; the CI numbers above
+  belong to head `d4a4c1c`, and the handover commit's own run must be re-read before
+  claiming the final head is green.
+- `mergeStateStatus` moved from `BLOCKED` to `CLEAN` only once both checks completed.
+
+**Remaining problems and known limitations.** PR #97 is unmerged and no review has been
+submitted (`reviewDecision` empty). B3-F001 and B3-F003 stay open by design. `EdgeBlendFeatures`
+is deferred. Not run in B3.4: any local build, the local test suite, the sanitizer suite,
+the opt-in `viewport-pixel-scaling-framebuffer` and `move-face-box-shadow-observation`
+legs, and every manual GUI Fedora KDE/Wayland and HiDPI observation. CI runs 187 legs;
+189 register locally. The row-23 CSV column defect on `origin/develop` remains untouched.
+
+**Exact next recommended development step.** The maintainer reviews and merges PR #97;
+B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts only after that merge,
+followed by the B3-F001 gate-correctness package and the B3-F003 one-line gate fix.
