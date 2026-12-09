@@ -4706,3 +4706,121 @@ prose `1e-7` in its message text, so "the only executable literal" was wrong. Th
 no baseline regeneration is required for B3. Optionally re-run `ci/local-ci.sh quality`
 in the pinned container first to confirm the gate under the baseline analyzer versions.
 After the merge, B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts.
+
+## 41. Code Quality & Architecture Improvement — Package B3.3 (2026-12-09, validation of the `finishLocal` refactoring)
+
+**Snapshot:** 2026-12-09 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b3-finishlocal-interface` @ `ef64929` (B3.2a/B3.2b reporting
+corrections) on `6a39d15` (B3.2b) on `5016fb1` (B3.2) on baseline `95980d2f16b6` =
+`origin/develop` (PR #96, package B2) | **Working tree:** clean, `git status --porcelain`
+empty before this section was written | **Upstream:** unset, never pushed |
+**Diff versus `origin/develop`:** 10 files, +525/−29 (4 docs, 4 production, 1 test).
+**Verified by execution in this session:** every command below.
+
+**Task objective and completion status.** Validate the delivered B3.2/B3.2b interface
+refactoring end to end: full native build and regression suite, the reference-container
+quality checks and the engine selftests, a parameter/complexity/clang-tidy comparison
+against the committed baseline, and confirmation that the three protected certification
+lines are unchanged. **Complete.** No production code, test, CMake, tolerance,
+certification or baseline file was modified; no gate was changed; B3-F001 was not
+addressed; `EdgeBlendFeatures` was not refactored; nothing was pushed and no PR was opened.
+
+**Measurements — the refactoring does what B3.1 approved.** The comparison below is
+toolchain-matched: the committed baseline and the new measurement were both produced inside
+the pinned reference container (Ubuntu clang 18.1.3, `libclang-python=cursor-kinds=209`,
+Python 3.12.3), so the numbers are directly comparable.
+
+| Metric | Baseline (`95980d2`) | HEAD (`ef64929`) | Attributable to B3 |
+|---|---|---|---|
+| `finishLocal` parameters | 10 | 4 | −6, the approved `LocalEdit` request struct |
+| `finishLocal` cyclomatic | 21 | 21 | 0 — the algorithm body is byte-identical to `95980d2` |
+| `finishLocal` nesting | 3 | 3 | 0 |
+| `finishLocal` physical lines | 42 | 49 | +7, the alias block only |
+| corpus `parameters.gt_5_production` | 28 | 27 | −1: `finishLocal` leaves the >5-parameter set |
+| corpus `parameters.max_production` | 10 | 10 | 0 — the remaining 10-parameter function is `EdgeBlendFeatures::changeSupport` at line 396, untouched |
+| corpus `classes.production` | 154 | 155 | +1, the `LocalEdit` struct |
+| corpus `complexity.ccn_gt_15_production` | 127 | 127 | 0 — `finishLocal` (21) is replaced by `finishImpl` (19) in the same set |
+| corpus `nesting.gt_6_production` | 25 | 25 | 0 — `finishLocal` was never above nesting 6 |
+| corpus `length.gt_80_production` | 47 | 47 | 0 |
+| clang-tidy tier M in `src/BRepReconstruction.*` | 19 | 17 | −2, both from `bugprone-easily-swappable-parameters` (4 → 2) |
+| clang-tidy tier I in `src/BRepReconstruction.*` | 430 | 430 | 0; `readability-function-cognitive-complexity` stays 11 |
+
+**Protected certification lines: unchanged.** All 30 baseline `certification_gate` rows for
+`src/BRepReconstruction.cpp` are present at HEAD with identical hashes (hash-set equality
+`True`), as are the 3 `geometric_tolerance` and 4 `kernel_safety` rows. The three target
+lines carry their baseline hashes: `233 985c7cff75bc` (`BRepCertification::preservedOutside`),
+`242 2fb095d3064c` (the `splineCoverage`/`coverage` ternary), `246 778862a04573`
+(the unaffected-area `areaMatches` on `coverage.positiveArea`). The only difference is
+position: baseline rows shift by 0, +7 or +14, and `tools/quality/gate.py:214-238` does
+not report line shifts at all — asserted by the engine's own selftest
+(`PASS source line shift is not a finding: gate=0`).
+
+**Commands executed.**
+
+| Command | Result |
+|---|---|
+| `cmake --build build -j4` | exit 0, 129/129 steps, 0 error lines, 0 warning lines, 139.897 s |
+| `ci/validation.sh native` (run 1) | exit 8, **188/189 passed**, `Total Test time (real) = 1425.26 sec`; failure: `151 - source-independence-revolutions-hidpi (Timeout)` at 120.13 s against `CMakeLists.txt:651` `TIMEOUT 120` |
+| `ci/validation.sh native '^source-independence-revolutions-hidpi$'` ×3 | 3/3 Passed, 31.57 s / 32.33 s / 31.44 s |
+| `ci/validation.sh native` (run 2, no concurrent load) | exit 0, **189/189 passed, 0 failed**, `Total Test time (real) = 908.51 sec`, slowest leg 67.48 s, the HiDPI revolutions leg 36.31 s |
+| `ci/local-ci.sh quality` | exit 0, 21:15:51 → 21:47:18 = 1887 s; container self-tests 34 passed 0 failed; `check` gate **0 mandatory, 0 informational findings**, 31 unmeasured corpus files carried from the baseline; `warnings --gate` **0 mandatory, 0 new findings**, `correctness_class=0`, 123 OpenDesigner warnings / 41 unique, 13 pre-existing analysis failures carried; `tidy` report 24760 findings / 859 unique signatures (tier M 1064, tier I 23696); `format` advisory 216/217 files deviating, 37184 lines |
+| `python3 tools/quality/quality.py selftest` | 34 passed, 0 failed |
+| `python3 tools/quality/quality.py --changed-from origin/develop check` | exit 0, **0 mandatory, 0 informational findings**, scoped against 10 changed files, 9 unmeasured corpus files carried; the B1-F016 version guard fired (informational) |
+| `python3 tools/quality/quality.py --path src/BRepReconstruction module` | 2 files, 42 functions, 7 classes, 7 over threshold — `finishLocal` is no longer among them |
+| `python3 tools/quality/quality.py --only src/BRepReconstruction.cpp tidy` | 1 TU, 160 findings / 38 signatures, tier M 20, tier I 140 (host toolchain, not comparable to the baseline) |
+
+**Important finding — host and container measurements are not interchangeable.** The
+Fedora host analyzer set (clang 23.1.6, `libclang-python=cursor-kinds=290`, Python 3.15.2)
+reports systematically lower cyclomatic values than the container baseline for functions
+this branch never touched: `canonicalizeCylindricalCarriers` 55 → 29, `rebuildPlanar`
+65 → 40, `movePlanarLocal` 35 → 30, and `functions.test` 1094 → 1206. Reading a host
+measurement against the container baseline would therefore show a spurious −40 in
+`ccn_gt_15_production`. The gate already handles this: it prints
+`quality gate: analyzer versions differ from the baseline; complexity and nesting deltas
+are version-sensitive and reported as information` and the selftest asserts the
+downgrade (`PASS toolchain mismatch downgrades cross-version findings`). Conclusion:
+complexity and nesting claims must come from `ci/local-ci.sh quality`, not from the host.
+
+**Important finding — the run-1 timeout was CPU contention, not a regression.** Run 1
+started while `ci/local-ci.sh quality` was compiling 517 targets and analysing the corpus
+in the container; host load average reached 13-17 on 16 cores. The leg printed 22 `MATRIX;
+...;accept;` lines with correct deltas and no refusal before exhausting its 120 s budget,
+passed in 31-32 s in three isolated re-runs, and passed in 36.31 s in the clean full-suite
+re-run. **Operational rule for future validation sessions: do not run the container
+quality stage concurrently with `ci/validation.sh native`.**
+
+**Files changed by this task.** `docs/LOCAL_AI_PROGRESS.md` (this section) and
+`docs/LOCAL_AI_TASK_TIMES.csv` (one appended row). Nothing else.
+
+**Remaining problems and known limitations.**
+
+- The green result is the second run. A single full-suite run under concurrent load is
+  not reliable for the HiDPI source-independence legs, whose registered budget is 120 s
+  while their isolated cost is 31-36 s — a 3.3x headroom that contention consumes.
+- Not run: the sanitizer suite, the `viewport-pixel-scaling-framebuffer` leg
+  (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF` by default), `move-face-box-shadow-observation`
+  (`OPENDESIGNER_ENABLE_BOX_SHADOW=OFF`), `command-panel-cross-screen` and
+  `experimental-whole-section-lines` (gated out of the CI image), and every manual GUI
+  Fedora KDE/Wayland and HiDPI observation. 189 legs register locally; CI runs 187.
+- `ci/local-ci.sh run_quality` gates only `check` and `warnings --gate`; the `tidy` and
+  `format` stages are reports, so a new tier-M clang-tidy finding in production code does
+  not fail the container route. Recorded, not changed: altering the gate is outside this
+  brief.
+- B3-F001 stays open and untouched: the `geometric_tolerance` protected-path pattern
+  matches prose lines only, so a tolerance relaxation in production code still passes the
+  mandatory gate silently.
+- The container's 13 `no compile-database entry` analysis failures and 31 unmeasured corpus
+  files are carried from the baseline, not introduced here.
+- The committed baseline is current for the container corpus: container-HEAD and baseline
+  agree exactly on `functions.test=1094` and `files.production=110`.
+- Pre-existing data defect, not introduced here: row 23 of `docs/LOCAL_AI_TASK_TIMES.csv`
+  (`v0.5.7-b5-rotate-face-ci-green-and-delivery`) parses as 34 columns against the 10-column
+  header, so a strict CSV reader rejects that row. It is present on `origin/develop`; the
+  append-only rule and this brief leave it untouched. The B3.3 row parses cleanly.
+
+**Exact next recommended development step.** Push `refactor/v0.5.7-b3-finishlocal-interface`
+and open the B3 pull request against `develop` once the maintainer authorises it — the
+changed-file gate, the container gate, the full native suite and the certification hashes
+are all green, so no baseline regeneration is required. Then B4
+(`reconstructPlanarRimHole` refusal-predicate extraction) starts, followed by the B3-F001
+gate-correctness package.
