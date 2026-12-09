@@ -2375,10 +2375,11 @@ of PR #96; B3 (the `finishLocal` interface refactoring) starts only after that m
 Snapshot: branch `refactor/v0.5.7-b3-finishlocal-interface`, baseline `95980d2f16b6`
 = `origin/develop` after the maintainer merged PR #96. Worktree
 `/home/Jeroen/OpenDesigner-develop`. B3.1 is the approved interface decision; B3.2
-implements it. The change is interface-only: no algorithm, tolerance, certification
-gate or refusal message in `BRepReconstruction::finishLocal` changed.
+implements it and B3.2b restores the `finishLocal` algorithm body byte-for-byte from
+`95980d2` behind local aliases. The change is interface-only: no algorithm, tolerance,
+certification gate or refusal message in `BRepReconstruction::finishLocal` changed.
 
-- **Design (B3.1).** `BRepReconstruction::LocalEdit` (`src/BRepReconstruction.h:46-58`)
+- **Design (B3.1).** `BRepReconstruction::LocalEdit` (`src/BRepReconstruction.h:46-54`)
   carries the proposed candidate, the certified edit scope (`editRegion`, `affected`,
   `moved`), the `displacement` transform and the two defaulted policy switches
   (`allowSpline`, `stackedCylinderSeamPlane`). Every field is a reference to a
@@ -2397,7 +2398,9 @@ gate or refusal message in `BRepReconstruction::finishLocal` changed.
   (`identityEdit`, `outsideEdit`, `looseEdit`). Production locals are named `localEdit`
   because `moveBoundaryBoss` already owns a `const BossRadiusEdit* edit` parameter.
   The changed regions were normalised with the project clang-format configuration over
-  the changed line ranges only; no repository-wide formatting.
+  the changed line ranges only; no repository-wide formatting. B3.2b then reverted
+  that normalisation inside `finishLocal`: the signature and a seven-line alias block
+  are the only new text there, and the body is the parent's, character for character.
 - **Lifetime, verified not assumed.** A standalone C++20 probe compiled with
   `clang++ -std=c++20 -fsanitize=address,undefined` showed reference members bound to
   braced-init-list and `gp_Trsf` temporaries inside a designated initializer are
@@ -2407,19 +2410,23 @@ gate or refusal message in `BRepReconstruction::finishLocal` changed.
   protected-path tolerance check cannot see the C++ literal form of the project's
   tolerances: `PROTECTED["geometric_tolerance"]` matches 18 lines in `src/`, 17 of them
   comments or refusal text, while `1.e-N` occurs on 324 lines in 49 files,
-  `BRep_Tool::Tolerance` on 11 lines in 4 files and `Precision::Confusion` on 50 lines
-  - none matched, and the `Tolerance(Angular|Linear|::Set)` alternation matches **0**
-  lines. A relaxation of the `1.e-8` coverage check at `src/BRepReconstruction.cpp:252`
-  would pass the gate silently. Registered as a measurement-engine gap; no gate code
-  changed in B3.
-- **B3-F002 (expected gate behaviour, recorded).** `quality.py check --changed-from
-  origin/develop` on the B3 tree exits 1 with one mandatory
-  `protected_path_change` finding (`certification_gate`, `added=2`) because renaming
-  the parameters to `edit.*` rewrites the two certification lines inside `finishLocal`
-  and the gate keys protected occurrences on `(file, line, hash)`. Semantics are
-  unchanged; the documented route to a green gate is the B1.1/B2 precedent of
-  regenerating the four committed baselines inside the pinned reference container, which
-  B3.2 deliberately did not do.
+  `BRep_Tool::Tolerance` on 11 lines in 4 files and `Precision::Confusion` on 49 lines
+  (50 occurrences) - none matched, and the `Tolerance(Angular|Linear|::Set)` alternation
+  matches **0** lines. A relaxation of the `1.e-8` unaffected-area check (`areaMatches`
+  on `coverage.positiveArea`) at `src/BRepReconstruction.cpp:246` would pass the gate
+  silently. Registered as a measurement-engine gap; no gate code changed in B3.
+- **B3-F002 (closed by B3.2b, not by baseline regeneration).** `quality.py check
+  --changed-from origin/develop` on the B3.2 tree (`5016fb1`) exited 1 with one
+  mandatory `protected_path_change` finding (`certification_gate`, `added=2`). Two
+  certification lines changed text: `preservedOutside` because the rename reached it,
+  and the `splineCoverage`/`coverage` ternary by clang-format reflow alone - its
+  arguments are locals, so no `edit.` reference was involved. The gate keys protected
+  occurrences on `(file, line, hash)` (`gate.py:214-238`), so either text change is
+  substantive. B3.2b restores the parent body byte-for-byte behind seven local aliases,
+  so every certification row carries its baseline hash again and the gate exits 0 with
+  `0 mandatory, 0 informational findings`; the +7 line shift against the baseline rows
+  is `line_shift_only`, which the gate does not report at all. No baseline was
+  regenerated and no gate code changed.
 
 **Validation executed.** `cmake --build build -j4 --target
 OpenDesignerCylindricalMoveTests OpenDesignerMoveFaceTests OpenDesignerEllipticalMoveTests
@@ -2434,15 +2441,21 @@ OpenDesignerInvariantSplineTests OpenDesignerSplineMoveTests` - exit 0, 39/39 st
 `cylindrical-open-notch-sessions`, `obround-move-face-geometry`,
 `elliptical-move-face-geometry`, `invariant-spline-support-correspondence`,
 `spline-move-face-geometry`) - **17/17 PASS, 0 failed**, `Total Test time (real) =
-94.10 sec`. Not run in this session: the remaining 172 local legs, the reference-container
-suite, the sanitizer suite, `quality.py selftest`, and every manual GUI (Fedora
-KDE/Wayland, HiDPI) check.
+94.10 sec`. B3.2b re-ran the same three commands on the restored tree: the build
+exited 0 with 12/12 steps, 0 errors and 0 warnings in 10.3 s; the same 17 legs
+**17/17 PASS, 0 failed**, `Total Test time (real) = 91.88 sec`; and
+`python3 tools/quality/quality.py check --changed-from origin/develop` exited **0**
+with `0 mandatory, 0 informational findings`, `scoped against 10 changed files`,
+`unmeasured corpus files: 9 (carried from the baseline: 9)` and the B1-F016 version
+guard firing as a banner, in 38.4 s. Not run in this session: the remaining 172
+local legs, the reference-container suite, the sanitizer suite, `quality.py selftest`,
+and every manual GUI (Fedora KDE/Wayland, HiDPI) check.
 
-**Next step:** commit locally (done in B3.2, no push, no PR per the brief), then
-regenerate the four committed baselines in the pinned reference container so the
-changed-file gate accepts the two rewritten certification lines, and only then open the
-B3 pull request. B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts
-after B3 is merged.
+**Next step:** commit B3.2b locally (done, no push and no PR per the brief), then
+push the branch and open the B3 pull request against `develop` once the maintainer
+authorises it - the changed-file gate is already green, so no baseline regeneration
+is required for B3, and the four committed baselines stay untouched. B4
+(`reconstructPlanarRimHole` refusal-predicate extraction) starts after B3 is merged.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 

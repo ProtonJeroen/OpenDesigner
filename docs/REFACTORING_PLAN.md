@@ -622,9 +622,9 @@ return value would be a semantic change and belongs to a different decision.
 hide which inputs a path actually needs and couple unrelated modules — the A4 brief's explicit
 warning.
 
-**Delivered (B3.1 design, B3.2 implementation, 2026-12-09).** The approved design
-supersedes the sketch above in three ways, and the delivered shape is the one to read
-from `src/BRepReconstruction.h:46-58`:
+**Delivered (B3.1 design, B3.2 + B3.2b implementation, 2026-12-09).** The approved
+design supersedes the sketch above in three ways, and the delivered shape is the one
+to read from `src/BRepReconstruction.h:46-54`:
 
 | Point | Delivered form |
 |---|---|
@@ -638,9 +638,14 @@ construction and cannot be stored in a plan, session or cache. Call sites name e
 field with a C++20 designated initializer; the production locals are named
 `localEdit` rather than `edit` because `moveBoundaryBoss` already has a
 `const BossRadiusEdit* edit` parameter that would be shadowed. Measured gain:
-parameters 10 → 4, and the `1.e-8`/certification bodies of `finishLocal` are
-byte-equivalent in behaviour - 17 targeted legs PASS unchanged. `src/EdgeBlendFeatures.cpp`
-(`certifyFillet`/`certifyChamfer`, §A3-F011) was **not** part of B3.2 and stays planned.
+parameters 10 → 4. B3.2 (`5016fb1`) rewrote the `finishLocal` body against the
+`edit.*` fields and normalised the changed ranges with clang-format, which changed
+the text - and therefore the gate hashes - of two certification lines. B3.2b
+restored the parent body byte-for-byte behind seven local aliases, so every
+certification line carries its baseline hash again and the changed-file gate is
+clean. 17 targeted legs PASS unchanged. `src/EdgeBlendFeatures.cpp`
+(`certifyFillet`/`certifyChamfer`, §A3-F011) was **not** part of B3 and stays
+planned.
 
 ### 9.2 Design B — `canonicalizeCylindricalCarriers` (169 lines, CCN 30, depth 7)
 

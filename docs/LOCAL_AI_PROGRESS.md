@@ -4607,3 +4607,102 @@ inside the pinned reference container (`ci/local-ci.sh build` then the four
 `quality.py check --changed-from origin/develop` to confirm `0 mandatory`, then push
 `refactor/v0.5.7-b3-finishlocal-interface` and open the B3 PR against `develop`. After
 that merge, B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts.
+
+## 40. Code Quality & Architecture Improvement — Package B3.2b (2026-12-09, `finishLocal` body restore behind the LocalEdit interface)
+
+**Snapshot:** 2026-12-09 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b3-finishlocal-interface` @ `6a39d15` (B3.2b) on top of
+`5016fb1` (B3.2) on baseline `95980d2f16b6` = `origin/develop` (PR #96, package B2) |
+**Upstream:** unset, so an accidental `git push` cannot reach `develop` |
+**Verified by execution in this session:** the incremental build, the 17 targeted CTest
+legs, the changed-file quality gate and the certification-hash comparison below.
+
+**Task objective and completion status.** B3.2a reviewed `5016fb1` against the approved
+B3.1 design read-only and found the delivered shape differs from the design record in
+several respects, plus reporting inaccuracies in the B3 documentation. B3.2b keeps the
+delivered `LocalEdit` declaration (including `allowSpline`) and all 13 designated-initializer
+call sites, and restores the `BRepReconstruction::finishLocal` algorithm body
+**byte-for-byte** from `95980d2` behind local aliases, preserving all three protected
+certification line hashes and applying no reformatting to the restored body. It then
+corrects the B3.2a reporting inaccuracies, re-runs build, the same 17 legs and the
+changed-file gate, and commits locally. **Complete.** Not done by design: no baseline
+regeneration, no quality-gate change, no B3-F001 fix, no `EdgeBlendFeatures` refactor,
+no push, no PR.
+
+**Root cause and technical decisions.**
+
+| Decision | Reason |
+|---|---|
+| Seven local aliases instead of `edit.<field>` at each use | the gate keys protected occurrences on `(file, line, hash)` (`tools/quality/gate.py:214-238`), so any text change inside a certification line is a mandatory finding. Aliasing keeps the interface at the boundary and leaves the algorithm's text untouched, which is the strongest form of "interface-only" |
+| Aliases are references, not copies | `const TopoDS_Shape&`, `const std::vector<TopoDS_Face>&`, `const gp_Trsf&`, `const bool` and `const gp_Pln*` bind the caller-owned objects `LocalEdit` already borrows; no shape or vector copy is introduced |
+| Body text restored verbatim, not reflowed | re-running clang-format over the body was what changed the `splineCoverage`/`coverage` ternary hash in B3.2. The restored region is the parent's characters, so the only new formatting is the signature and the alias block |
+| `LocalEdit` and the 13 call sites kept as delivered | the interface is the approved B3.1 decision; B3.2b corrects only the body, so the review burden stays on the call sites already accepted in B3.2 |
+| B3-F002 closed by the restore, not by regenerating baselines | the B1.1/B2 route (regenerate the four baselines in the pinned container) would have accepted the rewritten certification lines as new baseline truth. The restore makes that unnecessary: the lines match the committed baseline again, so the baselines stay untouched |
+
+**Files changed (B3.2b, 2 commits).** `6a39d15` — `src/BRepReconstruction.cpp` only
+(+19/-5 versus `95980d2`): the 4-parameter signature, a two-line behavioural comment,
+the seven aliases at lines 211-217 and the `movePlanarLocal` `certify` call site. Nothing
+else in the file differs from the parent. Documentation commit — `docs/CODE_QUALITY_AUDIT.md`
+§18 (B3-F002 root cause and closure, B3-F001 counts, B3.2b validation rows, limitations),
+`docs/ROADMAP.md` (B3 section: `46-54`, B3.2b conversion note, B3-F001/B3-F002 bullets,
+validation and next step), `docs/REFACTORING_PLAN.md` (§9.1 delivered note),
+`docs/LOCAL_AI_PROGRESS.md` (this section), `docs/LOCAL_AI_TASK_TIMES.csv` (one appended row).
+
+**Commands executed, with results.**
+
+- `cmake --build build -j4 --target OpenDesignerCylindricalMoveTests OpenDesignerMoveFaceTests
+  OpenDesignerEllipticalMoveTests OpenDesignerInvariantSplineTests OpenDesignerSplineMoveTests`
+  → exit 0, 12/12 steps, 0 errors, 0 warnings, **10.288 s** (incremental on the existing
+  `build/`; `BRepReconstruction.cpp` recompiled in both static-library and test-target form).
+- `ctest -j2 -R "^(cylindrical-move-geometry|local-neighborhood-move-geometry|cylindrical-repeated-boss-imported|cylindrical-repeated-boss-geometry|cylindrical-open-notch-geometry|cylindrical-pull-gap-geometry|cylindrical-radius-geometry|cylindrical-independent-features|cylindrical-boundary-follow-up-geometry|move-face-geometry|move-face-spline-correspondence-reuse|elliptical-move-face-session|cylindrical-open-notch-sessions|obround-move-face-geometry|elliptical-move-face-geometry|invariant-spline-support-correspondence|spline-move-face-geometry)$"` in `build/`
+  → **17/17 PASS, 0 failed**, `Total Test time (real) = 91.88 sec`, wall clock **91.907 s**.
+- `python3 tools/quality/quality.py check --changed-from origin/develop` → **exit 0**,
+  `0 mandatory, 0 informational findings`, `scoped against 10 changed files`,
+  `unmeasured corpus files: 9 (carried from the baseline: 9)`, B1-F016 version-guard
+  banner firing, **38.388 s**. B3-F002's `protected_path_change` finding is gone.
+- Byte-equivalence check: new lines 218-254 of `src/BRepReconstruction.cpp` are identical
+  to `95980d2` lines 211-247, 37/37 lines.
+- Certification hashes against `docs/quality-baseline/metrics.json`: `985c7cff75bc`
+  (`preservedOutside`, baseline line 226, now 233), `2fb095d3064c` (the
+  `splineCoverage`/`coverage` ternary, baseline 235, now 242), `778862a04573`
+  (`areaMatches`, baseline 239, now 246). All three match the baseline exactly.
+- Gate mechanics read from `gate.py:214-238`: a protected row is substantive only when
+  no removed row shares its file **and** hash, so the +7 line shift of the protected
+  rows - and of the `geometric_tolerance` rows 451→458 and 765→779 - is
+  `line_shift_only`, which the gate does not report at all.
+
+**B3.2a findings corrected in the documentation.** `LocalEdit` is at
+`src/BRepReconstruction.h:46-54`, not `46-58`. Only `preservedOutside` changed by
+rename plus reformat; the `splineCoverage`/`coverage` ternary changed by clang-format
+reflow alone and its B3.2 text contains no `edit.` reference; the `areaMatches` line
+kept its baseline hash throughout B3.2. `Precision::Confusion` is 50 occurrences on
+49 lines (`Precision::IsInfinite` 11 on 8, `Precision::Angular` 11 on 9), not "50 lines".
+`src/PartPresentation.h:87` is the only *prose-form* literal inside executable code, but
+`src/SketchSpline.cpp:42` also holds an executable `<=1.e-7` C++ literal alongside the
+prose `1e-7` in its message text, so "the only executable literal" was wrong. The
+`1.e-8` check at `src/BRepReconstruction.cpp:246` is the unaffected-area check
+(`areaMatches` on `coverage.positiveArea`), not the coverage check.
+
+**Remaining problems and known limitations.**
+
+- B3-F001 stays open and untouched: the mandatory tolerance pattern still cannot see
+  `1.e-N`, `BRep_Tool::Tolerance` or `Precision::` constants.
+- The B1-F016 version-guard banner still fires on the Fedora host because its analyzer
+  versions differ from the container baseline. It is informational and does not affect
+  the exit code, but the container run has not been repeated in this session.
+- 172 local legs, the reference-container suite, the sanitizer suite, `quality.py
+  selftest` and every manual GUI (Fedora KDE/Wayland, HiDPI) check were **not** run.
+- The alias block adds a level of indirection: a future edit that renames a `LocalEdit`
+  field will break at the alias block rather than at each use site. That is the intended
+  trade for keeping certification text stable.
+- B3.2a was a read-only review whose own start timestamp was not captured, so its timing
+  stays `not measured` and no CSV row was appended for it.
+- `AGENTS.md`/`CLAUDE.md` still describe B2 as "open PR #96 unmerged"; PR #96 is merged
+  at `95980d2`. Outside the B3 brief, left untouched.
+
+**Exact next recommended development step.** Push
+`refactor/v0.5.7-b3-finishlocal-interface` and open the B3 pull request against
+`develop` once the maintainer authorises it: the changed-file gate is already green, so
+no baseline regeneration is required for B3. Optionally re-run `ci/local-ci.sh quality`
+in the pinned container first to confirm the gate under the baseline analyzer versions.
+After the merge, B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts.
