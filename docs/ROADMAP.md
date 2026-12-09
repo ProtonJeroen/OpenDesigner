@@ -1697,8 +1697,9 @@ evidence **and** the maintainer approves it.
   specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered, accepted and merged**
   (PR #93); **B1 and its corrective package B1.1 are delivered, accepted and merged**
   (PR #94, #95); **B2 is delivered, accepted and merged** (PR #96, `develop` at
-  `95980d2`); **B3.1 and B3.2 are implemented locally on
-  `refactor/v0.5.7-b3-finishlocal-interface`, unpushed and with no pull request yet**;
+  `95980d2`); **B3.1, B3.2, B3.2b and B3.3 are delivered and validated locally on
+  `refactor/v0.5.7-b3-finishlocal-interface`, pushed, with a pull request open against
+  `develop` for maintainer review** (B3.4, documentation and delivery only);
   B4-B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
@@ -2367,10 +2368,12 @@ tested desktop configuration**; it does not close any of the limitations below.
 `Quality` and `Build` are green on the acceptance head `9aa9e4e` (runs `47941299643`
 and `47941299511`, `100% tests passed, 0 tests failed out of 187`, `Total Test time
 (real) = 1383.78 sec`, both changed-file gates `0 mandatory, 0 new findings`), and
-package B2 is **accepted for delivery**. The remaining step is the maintainer's merge
+package B2 is **accepted for delivery**. The remaining step was the maintainer's merge
 of PR #96; B3 (the `finishLocal` interface refactoring) starts only after that merge.
+**Status correction (2026-12-09):** the maintainer has merged PR #96 into `develop` at
+`95980d2`, so B2 is merged and B3 is authorised - see the B3 section below.
 
-### Package B3 — `finishLocal` request interface (2026-12-09, B3.1 design + B3.2 implementation)
+### Package B3 — `finishLocal` request interface (2026-12-09, B3.1 design + B3.2/B3.2b implementation + B3.3 validation + B3.4 delivery)
 
 Snapshot: branch `refactor/v0.5.7-b3-finishlocal-interface`, baseline `95980d2f16b6`
 = `origin/develop` after the maintainer merged PR #96. Worktree
@@ -2427,8 +2430,17 @@ certification gate or refusal message in `BRepReconstruction::finishLocal` chang
   `0 mandatory, 0 informational findings`; the +7 line shift against the baseline rows
   is `line_shift_only`, which the gate does not report at all. No baseline was
   regenerated and no gate code changed.
+- **B3-F003 (open, registered in `docs/CODE_QUALITY_AUDIT.md` §18 - found by B3.3, not
+  caused by B3).** The reference-container quality route is not a clang-tidy gate.
+  `ci/local-ci.sh run_quality` (script lines 219-235) runs `selftest`, then `check …
+  --gate`, then `warnings … --gate`, then `tidy` and `format` with **no** `--gate`, so
+  `tidy` and `format` are reports: a new tier-M clang-tidy finding in production code
+  cannot fail the container route, and the run prints no gate verdict for tidy (the
+  container report measured 24760 findings / 859 unique signatures, tier M 1064, tier
+  I 23696). The GitHub `Quality` workflow does gate tidy on changed files, so the gap
+  is route-specific rather than total. Registered as a finding; no gate changed.
 
-**Validation executed.** `cmake --build build -j4 --target
+**Validation executed (B3.2/B3.2b, targeted).** `cmake --build build -j4 --target
 OpenDesignerCylindricalMoveTests OpenDesignerMoveFaceTests OpenDesignerEllipticalMoveTests
 OpenDesignerInvariantSplineTests OpenDesignerSplineMoveTests` - exit 0, 39/39 steps,
 0 errors, 0 warnings. `ctest -j2 -R` over the 17 direct `finishLocal` legs
@@ -2447,15 +2459,64 @@ exited 0 with 12/12 steps, 0 errors and 0 warnings in 10.3 s; the same 17 legs
 `python3 tools/quality/quality.py check --changed-from origin/develop` exited **0**
 with `0 mandatory, 0 informational findings`, `scoped against 10 changed files`,
 `unmeasured corpus files: 9 (carried from the baseline: 9)` and the B1-F016 version
-guard firing as a banner, in 38.4 s. Not run in this session: the remaining 172
+guard firing as a banner, in 38.4 s. Not run in that session: the remaining 172
 local legs, the reference-container suite, the sanitizer suite, `quality.py selftest`,
 and every manual GUI (Fedora KDE/Wayland, HiDPI) check.
 
-**Next step:** commit B3.2b locally (done, no push and no PR per the brief), then
-push the branch and open the B3 pull request against `develop` once the maintainer
-authorises it - the changed-file gate is already green, so no baseline regeneration
-is required for B3, and the four committed baselines stay untouched. B4
-(`reconstructPlanarRimHole` refusal-predicate extraction) starts after B3 is merged.
+**Validation executed (B3.3, full).** Incremental build `cmake --build build -j4`
+exit 0, 129/129 steps, 0 errors, 0 warnings, 139.897 s. Full native suite
+`ci/validation.sh native`: run 1 exit 8 at **188/189** with the single failure
+`151 - source-independence-revolutions-hidpi (Timeout)` at 120.13 s against the
+`TIMEOUT 120` registered at `CMakeLists.txt:651`, `Total Test time (real) = 1425.26
+sec`; three isolated re-runs of that leg passed at 31.57 s, 32.33 s and 31.44 s, and
+the clean re-run was **189/189 PASS** with `Total Test time (real) = 908.51 sec` and
+a slowest leg of 67.48 s. Root cause of the timeout is CPU contention with the
+concurrent container run (host load 13-17 on 16 cores), not a regression: the
+operational rule is never to run `ci/local-ci.sh quality` concurrently with
+`ci/validation.sh native`. Reference-container quality route `ci/local-ci.sh quality`
+exit 0 in 1887 s: self-tests **34/34**, `check` gate **0 mandatory / 0 new** with
+31 unmeasured corpus files carried, `warnings --gate` **0 mandatory / 0 new** with
+`correctness_class=0` (123 warnings / 41 unique, 13 pre-existing
+`no compile-database entry` failures carried), `format` advisory over 216/217 files
+and 37184 lines. `python3 tools/quality/quality.py selftest` on the host: **34
+passed, 0 failed**. `quality.py --changed-from origin/develop check` exit 0, **0
+mandatory / 0 informational** across 10 changed files.
+
+**Measurements against the committed baseline (toolchain-matched).** Baseline and
+head were both measured in the pinned container (Ubuntu clang 18.1.3, Python 3.12.3)
+because host clang 23.1.6 reports lower cyclomatic for untouched functions and yields
+a spurious corpus delta. `finishLocal`: parameters **10 → 4**, cyclomatic **21 →
+21**, nesting **3 → 3**, physical lines 42 → 49 (the alias block only). Corpus:
+`parameters.gt_5_production` **28 → 27** while `parameters.max_production` stays
+**10**, held by the untouched `EdgeBlendFeatures::changeSupport` - the deferred
+item; `classes.production` **154 → 155** (`LocalEdit`); `complexity.ccn_gt_15_production`
+**127 → 127** (`finishLocal` 21 replaced by `finishImpl` 19); `nesting.gt_6_production`
+**25 → 25**; `length.gt_80_production` **47 → 47**. clang-tidy in
+`src/BRepReconstruction.*`: tier M **19 → 17**, both removed findings from
+`bugprone-easily-swappable-parameters` (4 → 2), tier I **430 → 430**,
+`readability-function-cognitive-complexity` **11 → 11**. Protected certification:
+all 30 baseline `certification_gate` rows for `src/BRepReconstruction.cpp` are
+present at HEAD with identical hash sets, the three B3.2-disturbed lines keeping
+`233 985c7cff75bc`, `242 2fb095d3064c` and `246 778862a04573` at line shifts 0,
++7 and +14.
+
+**Not run in B3.3, and still outstanding:** the sanitizer suite, the opt-in legs
+`viewport-pixel-scaling-framebuffer` (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`)
+and `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW=OFF`), the
+CI-gated `command-panel-cross-screen` and `experimental-whole-section-lines`, and
+every manual GUI check on the Fedora KDE/Wayland desktop and on HiDPI displays.
+189 test names register locally, CI runs 187.
+
+**Deferred by design.** `src/EdgeBlendFeatures.cpp` (`certifyFillet`, `certifyChamfer`,
+§A3-F011) is **not** part of B3: no B3 commit touches it, and `parameters.max_production`
+stays at 10 because of its `changeSupport` signature. B3-F001 and B3-F003 stay open.
+
+**Next step (B3.4, documentation and PR delivery).** The B3 commits and this record
+are pushed on `refactor/v0.5.7-b3-finishlocal-interface` and a pull request against
+`develop` is open for maintainer review; the changed-file gate is green, so no
+baseline regeneration is required and the four committed baselines stay untouched.
+B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts only after the
+maintainer merges that PR.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
