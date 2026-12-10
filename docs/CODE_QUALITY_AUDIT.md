@@ -1492,9 +1492,9 @@ under HiDPI scaling), the behaviours asserted by the `command-session-invariants
 leaving `pendingMoveNumeric_` clear and history untouched, idempotent closing, a
 repeated cancel leaving no session), and the B0 carry-forward panel, focus and scaling
 checks. With this round the package's outstanding manual acceptance requirement is
-**closed for the tested desktop configuration**; the merge decision stays with the
-maintainer, PR #96 remains open and unmerged, and B3 stays unauthorised until it is
-merged.
+**closed for the tested desktop configuration**; the merge decision stayed with the
+maintainer. **Status correction (2026-12-09):** PR #96 has been merged into `develop`
+at `95980d2`, so B2 is merged and B3 is authorised.
 
 ### Validation executed in B2
 
@@ -1525,8 +1525,8 @@ merged.
 
 The maintainer's physical round closed the package's manual acceptance requirement for the
 tested Fedora KDE/Wayland desktop configuration (14/14 PASS, B2.01-B2.14, 2026-12-08).
-Everything below stays open, and PR #96 stays open and unmerged until the maintainer
-merges it.
+Everything below stays open. **Status correction (2026-12-09):** PR #96 has been
+merged into `develop` at `95980d2`, so B2 is merged and B3 is authorised.
 
 - 13 corpus files are still unanalysable in the reference container (no compile-database
   entry): 11 `tests/experimental/Section*` units, `tests/CommandPanelCrossScreenTest.cpp`
@@ -1554,3 +1554,227 @@ merges it.
   keyboard focus. It is not a semantic regression - the leg passes in isolation
   and in a serial run - but a parallel GUI run cannot be reported as clean without
   the serial re-run.
+
+
+## 18. Package B3 record (2026-12-09 delivery, 2026-12-10 acceptance: `finishLocal` LocalEdit interface: B3.1 design, B3.2/B3.2b implementation, B3.3 validation, B3.4 delivery, B3.5 maintainer physical acceptance)
+
+Snapshot: branch `refactor/v0.5.7-b3-finishlocal-interface`, baseline `95980d2f16b6`
+= `origin/develop` after the maintainer merged PR #96 (package B2). Worktree
+`/home/Jeroen/OpenDesigner-develop`. B3.1 is the approved design decision: a
+call-scoped `BRepReconstruction::LocalEdit` request struct read through C++20
+designated initializers, with the four-parameter signature
+`finishLocal(const Neighborhood& source, const LocalEdit& edit, Result& result,
+QString& error)` - `source` stays a separate parameter because it is the certified
+input being compared against, not part of the request. B3.2 implements it and
+converts all 13 call sites (8 in `src/CylindricalMoveGeometry.cpp`, 1 in
+`src/BRepInvariantExtrusion.cpp`, 1 internal in `movePlanarLocal`, 3 in
+`tests/CylindricalMoveGeometryTest.cpp`); B3.2b restores the `finishLocal` algorithm
+body byte-for-byte from `95980d2` behind seven local aliases. The change is
+interface-only: the algorithm, the tolerances, the certification calls and every
+refusal message in `finishLocal` are preserved, and `LocalEdit` holds references so
+it cannot outlive the call that constructs it.
+
+**B3-F001 - the protected-path tolerance checker does not see the C++ literal form
+of the project's tolerances (open, measurement-engine gap; registered, not fixed).**
+`tools/quality/boundaries.py:75-76` defines
+`PROTECTED["geometric_tolerance"]` as
+`\b1e-6\b|\b1e-7\b|\b1e-8\b|\b1e-12\b|\bTolerance(Angular|Linear|::Set)`. Measured
+against the checked-out `src/` tree in this session:
+
+| Form | Occurrences in `src/` | Matched by the pattern |
+|---|---|---|
+| `1e-6`/`1e-7`/`1e-8`/`1e-12` prose spelling | 18 lines | all 18; 17 are comments or refusal-message text and the only prose-form literal inside executable code is `src/PartPresentation.h:87`. `src/SketchSpline.cpp:42` matched through its message text, yet its executable comparison is the C++ literal `<=1.e-7`, which the pattern cannot see |
+| C++ literal `1.e-N` | 324 lines in 49 files (`1.e-8` 102, `1.e-7` 88, `1.e-6` 46, `1.e-9` 36, `1.e-12` 36, `1.e-10` 13, `1.e-5` 11, `1.e-4` 8) | none: `\b1e-6\b` cannot match `1.e-6` |
+| `BRep_Tool::Tolerance(...)` | 11 lines in 4 files | none: the alternation requires the literal text `ToleranceAngular`, `ToleranceLinear` or `Tolerance::Set`, and all three occur **0** times in `src/` |
+| `Precision::Confusion` | 50 occurrences on 49 lines (`Precision::IsInfinite` 11 occurrences on 8 lines, `Precision::Angular` 11 occurrences on 9 lines) | none |
+
+The consequence is concrete rather than theoretical: `protected_path_change` is a
+MANDATORY gate category (`tools/quality/gate.py:235`), and the committed
+`docs/quality-baseline/metrics.json` records exactly those 18 rows - which do **not**
+include `src/BRepReconstruction.cpp:246`, the `1.e-8` unaffected-area check
+(`areaMatches` on `coverage.positiveArea`) inside `finishLocal`. That file's three
+baseline tolerance rows sit at 153, 451 and 765 and measure at 153, 458 and 779 on
+the B3.2b tree. Relaxing that literal to `1.e-4` would therefore pass the changed-file
+gate silently, while editing a comment that merely *mentions* `1e-6` would block. The
+gate currently protects the documentation of tolerances, not their values. The narrow
+fix is to extend the pattern to `1\.e-[0-9]+`, `BRep_Tool::Tolerance` and the
+`Precision::` constants, then regenerate the protected-path rows in the pinned
+reference container; that is a measurement-engine change and is explicitly out of the
+B3 brief, so B3 registers it and changes no gate code.
+
+**B3-F002 - an interface-only refactor trips the certification-gate hash check
+(recorded at B3.2, closed by B3.2b).** The changed-file gate at the B3.2 working
+tree reported exactly one mandatory finding:
+
+```
+quality gate: 1 mandatory, 0 informational findings
+  MANDATORY protected_path_change: added=2, category=certification_gate,
+  examples=[{'file': 'src/BRepReconstruction.cpp', 'line': 234, 'hash': '88926979b855'},
+            {'file': 'src/BRepReconstruction.cpp', 'line': 247, 'hash': 'b70dac58e6b9'}],
+  in_changed_set=None, line_shift_only=1, removed=19
+```
+
+Root cause, read from `gate.py:214-238`: protected occurrences are keyed on
+`(file, line, hash)`, and a row counts as substantive unless its hash also appears
+among the removed rows. Two certification lines changed text in B3.2, for different
+reasons: `BRepCertification::preservedOutside(source.solid, normalized,
+edit.editRegion)` by the parameter rename plus a reformat, and the
+`splineCoverage`/`BRepCertification::coverage` ternary by clang-format reflow alone -
+its arguments `expected` and `resultTopology` are locals, and its B3.2 text contains
+no `edit.` reference at all. A third certification line, the `areaMatches` unaffected-
+area check, kept its baseline hash `778862a04573` throughout because its text was
+untouched. The gate is doing its job: a certification line changed text, and the
+reviewer must confirm the semantics did not. That run printed
+`scoped against 0 changed files` because the changed set comes from committed history
+(`origin/develop...HEAD`) and B3 was still uncommitted when measured. No gate,
+baseline or suppression was touched in B3.2.
+
+**Closed by B3.2b, not by baseline regeneration.** B3.2b keeps the delivered
+`LocalEdit` declaration and all 13 designated-initializer call sites, and restores
+the `95980d2` body byte-for-byte behind seven local aliases (`candidate`, `editRegion`,
+`affected`, `moved`, `displacement`, `allowSpline`, `stackedCylinderSeamPlane`). Every
+certification row then carries its baseline hash again - `985c7cff75bc`,
+`2fb095d3064c`, `778862a04573` - and `quality.py check --changed-from origin/develop`
+exits **0** with `0 mandatory, 0 informational findings`. The +7 line shift of the
+protected rows against the baseline is `line_shift_only`, which `gate.py:214-238`
+does not report at all: a row is substantive only when no removed row shares its
+file **and** hash. No baseline was regenerated, no gate code changed and no
+suppression was added, so the B1.1/B2 route of regenerating the four committed
+baselines inside the pinned reference container (`ci/local-ci.sh quality`, never by
+mixing host measurements into a container baseline, B1-F016) is no longer needed to
+green this branch.
+
+**B3-F003 - the reference-container quality route does not gate clang-tidy (open,
+found by B3.3 validation; registered, not fixed).** `ci/local-ci.sh run_quality`
+(script lines 219-235) runs the quality legs in this order:
+
+```
+selftest  &&  check --gate  &&  warnings --gate  &&  tidy  &&  format
+```
+
+Only `check` and `warnings` carry `--gate`. `tidy` and `format` are reports: their
+exit status is the analyzer's, not the gate's, so a **new tier-M clang-tidy finding
+in production code cannot fail the container route**, and the run prints no gate
+verdict for tidy at all. The B3.3 container run measured `findings=24760
+unique_signatures=859 by_tier: {'I': 23696, 'M': 1064}` with no mandatory/informational
+line for tidy, which is what makes the gap visible. Scope of the impact: the GitHub
+`Quality` workflow *does* run `tidy --gate` and `warnings --gate` over the changed
+files (B2 evidence: Quality run `47935247294` reported `0 mandatory, 0 new findings
+against tidy.json`; PR #97 evidence: Quality run `48422810589` step
+`Changed-file clang-tidy findings` reported `files_analysed=4, findings=460,
+unique_signatures=49, by_tier: {'I': 421, 'M': 39}` and then `quality gate: 0
+mandatory, 0 new findings against tidy.json`), so the gap is route-specific - a
+developer who validates only with `ci/local-ci.sh quality` gets a green result from
+a tidy regression that CI would reject. The narrow fix is to add `--gate` to the `tidy` leg (and decide
+whether `format` should stay advisory, which the B1 policy says it should); that
+changes a gate and is therefore outside the B3 brief. B3-F003 is registered here and
+no gate code was changed.
+
+### Validation executed in B3
+
+| Command | Environment | Result |
+|---|---|---|
+| `cmake --build build -j4 --target OpenDesignerCylindricalMoveTests OpenDesignerMoveFaceTests OpenDesignerEllipticalMoveTests OpenDesignerInvariantSplineTests OpenDesignerSplineMoveTests` | Fedora host, clang 23.1.6, existing `build/` (Release, `CMAKE_EXPORT_COMPILE_COMMANDS=ON`) | exit 0, 39/39 steps, 0 errors, 0 warnings; duration not captured |
+| `ctest -j2 -R "^(cylindrical-move-geometry\|local-neighborhood-move-geometry\|cylindrical-repeated-boss-imported\|cylindrical-repeated-boss-geometry\|cylindrical-open-notch-geometry\|cylindrical-pull-gap-geometry\|cylindrical-radius-geometry\|cylindrical-independent-features\|cylindrical-boundary-follow-up-geometry\|move-face-geometry\|move-face-spline-correspondence-reuse\|elliptical-move-face-session\|cylindrical-open-notch-sessions\|obround-move-face-geometry\|elliptical-move-face-geometry\|invariant-spline-support-correspondence\|spline-move-face-geometry)$"` | Fedora host, `build/` | **17/17 PASS, 0 failed**, `Total Test time (real) = 94.10 sec` |
+| `python3 tools/quality/quality.py check --changed-from origin/develop` | Fedora host against the container baseline, uncommitted B3 tree | exit 1, `1 mandatory, 0 informational findings` - the B3-F002 protected-path hash finding; `unmeasured corpus files: 9 (carried from the baseline: 9)`; version guard firing |
+| `clang++ -std=c++20 -fsanitize=address,undefined /tmp/localedit-lifetime.cpp` | Fedora host lifetime probe | exit 0, clean under ASan+UBSan: reference members bound to braced-init-list and `gp_Trsf` temporaries inside a designated initializer are lifetime-extended to the `LocalEdit` object, so `.moved = {}` and `.moved = {local.target}` are safe |
+| `cmake --build build -j4 --target OpenDesignerCylindricalMoveTests OpenDesignerMoveFaceTests OpenDesignerEllipticalMoveTests OpenDesignerInvariantSplineTests OpenDesignerSplineMoveTests` | Fedora host, incremental after the B3.2b body restore | exit 0, 12/12 steps, 0 errors, 0 warnings, 10.3 s |
+| `ctest -j2 -R "^(...)$"` over the same 17 `finishLocal` legs | Fedora host, `build/`, B3.2b tree | **17/17 PASS, 0 failed**, `Total Test time (real) = 91.88 sec` |
+| `python3 tools/quality/quality.py check --changed-from origin/develop` | Fedora host against the container baseline, B3.2b tree | exit **0**, `0 mandatory, 0 informational findings`, `scoped against 10 changed files`, `unmeasured corpus files: 9 (carried from the baseline: 9)`, version guard firing, 38.4 s |
+| `cmake --build build -j4` | Fedora host, incremental at the B3.3 head `ef64929` | exit 0, 129/129 steps, 0 errors, 0 warnings, 139.897 s |
+| `ci/validation.sh native` | Fedora host, own Xvfb, `ctest -j2`, full suite | run 1 exit 8, **188/189**, sole failure `151 - source-independence-revolutions-hidpi (Timeout)` at 120.13 s against `TIMEOUT 120` (`CMakeLists.txt:651`), `Total Test time (real) = 1425.26 sec` |
+| `ci/validation.sh native '^source-independence-revolutions-hidpi$'` x3 | Fedora host, isolated re-runs of the timing-out leg | 3/3 Passed at 31.57 s, 32.33 s and 31.44 s |
+| `ci/validation.sh native` | Fedora host, clean re-run with no concurrent container load | exit 0, **189/189 PASS**, `Total Test time (real) = 908.51 sec`, slowest leg 67.48 s |
+| `ci/local-ci.sh quality` | reference container, Ubuntu clang 18.1.3, OCCT 7.9.3 | exit 0 in 1887 s: `self-tests: 34 passed, 0 failed`, `check` gate `0 mandatory, 0 informational findings` with 31 unmeasured corpus files carried, `warnings --gate` `0 mandatory, 0 new findings` with `correctness_class=0` (123 warnings / 41 unique, 13 pre-existing `no compile-database entry` failures carried), `format` advisory 216/217 files / 37184 lines, tidy report `findings=24760 unique_signatures=859 by_tier: {'I': 23696, 'M': 1064}` with **no gate verdict** (B3-F003) |
+| `python3 tools/quality/quality.py selftest` | Fedora host, Python 3.15.2 | `self-tests: 34 passed, 0 failed` |
+| `python3 tools/quality/quality.py --changed-from origin/develop check` | Fedora host against the container baseline, B3.3 head | exit 0, `0 mandatory, 0 informational findings`, `scoped against 10 changed files` |
+| `python3 tools/quality/quality.py --path src/BRepReconstruction module` | Fedora host, clang 23.1.6 | 2 files, 42 functions, 7 classes, 7 over threshold - `finishLocal` is no longer among them; host totals are **not** comparable to the container baseline (B1-F016) |
+| `python3 tools/quality/quality.py --only src/BRepReconstruction.cpp tidy` | Fedora host, clang-tidy 23.1.6 | 1 TU, 160 findings / 38 signatures, tier M 20, tier I 140 (host toolchain, not comparable to the baseline) |
+| Container measurement of `src/BRepReconstruction.cpp` at `95980d2` and at HEAD | reference container, clang 18.1.3, toolchain-matched against the committed baseline | `parameters.gt_5_production` 28 → 27, `parameters.max_production` 10 → 10 (held by the untouched `EdgeBlendFeatures::changeSupport`), `classes.production` 154 → 155, `complexity.ccn_gt_15_production` 127 → 127, `nesting.gt_6_production` 25 → 25, `length.gt_80_production` 47 → 47, tidy tier M in `src/BRepReconstruction.*` 19 → 17 (`bugprone-easily-swappable-parameters` 4 → 2), tier I 430 → 430 |
+| Protected-row comparison of the committed `docs/quality-baseline/metrics.json` against the container measurement at HEAD | reference container, clang 18.1.3 | all 30 baseline `certification_gate` rows present at HEAD with identical hash sets, the three B3.2-disturbed lines keeping `233 985c7cff75bc`, `242 2fb095d3064c`, `246 778862a04573` at line shifts 0, +7, +14 |
+| `gh pr checks 97` / `gh run view 48422810553 --log` | GitHub Actions, `Build` workflow, `pull_request` on PR #97 head `d4a4c1c` | **pass**, job `26m33s` (run wall `26m36s`, started `2026-12-09T22:41:03Z`): `100% tests passed, 0 tests failed out of 187`, `Total Test time (real) = 1153.49 sec` |
+| `gh run view 48422810589 --log` | GitHub Actions, `quality.yml` workflow, `pull_request` on PR #97 head `d4a4c1c`, Ubuntu clang 18.1.3, OCCT 7.9.3 | **pass** in `15m27s`: `self-tests: 34 passed, 0 failed`, `No-new-regressions gate against the committed baseline` → `quality gate: 0 mandatory, 0 informational findings`, `Changed-file compiler warnings` → `0 mandatory, 0 new findings against warnings.json`, `Changed-file clang-tidy findings` → `files_analysed=4, findings=460, unique_signatures=49, by_tier: {'I': 421, 'M': 39}` then `quality gate: 0 mandatory, 0 new findings against tidy.json`, `Formatting deviation on changed files` advisory `deviating_files=5, deviating_lines=3165, errors=0`; corpus `classes.production=155`, `parameters.gt_5_production=27`, `parameters.max_production=10`, `ccn_gt_15_production=127`, `nesting.gt_6_production=25`, `length.gt_80_production=47` - identical to the pinned-container B3.3 measurement, which corroborates the toolchain-matched deltas |
+| `gh pr checks 97` / `gh run view 48429349758 --log` | GitHub Actions, `Build` workflow, `pull_request` on the accepted head `244c74b` (run started `2026-12-09T23:19:33Z`, finished `2026-12-09T23:47:00Z`) | **pass**, job `27m23s`: `100% tests passed, 0 tests failed out of 187`, `Total Test time (real) = 1195.03 sec`, kernel line `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3/lib/cmake/opencascade` |
+| `gh run view 48429349781 --log` | GitHub Actions, `quality.yml` workflow, `pull_request` on the accepted head `244c74b`, Ubuntu clang 18.1.3, OCCT 7.9.3 | **pass** in `15m9s`: `merge base: 95980d2f16b6c02d1c067d78ec94859a319abb7e`, `changed source or test files: 5`, `self-tests: 34 passed, 0 failed`, `quality gate: 0 mandatory, 0 informational findings`, changed-file warnings `files_analysed=4, failed_files=0, correctness_class=0, open_designer_warnings=0` then `0 mandatory, 0 new findings against warnings.json`, changed-file clang-tidy `files_analysed=4, findings=460, unique_signatures=49, by_tier: {'I': 421, 'M': 39}` then `0 mandatory, 0 new findings against tidy.json`, `Formatting deviation on changed files` advisory `deviating_files=5, deviating_lines=3165, errors=0` |
+
+Formatting of the changed regions was normalised with
+`clang-format --style=file:tools/quality/config/clang-format.yaml --lines=<changed ranges> -i`
+over the 5 changed files only; no whole-file or repository-wide formatting was run.
+B3.2b applied no formatting inside `finishLocal`: the signature and the seven-line
+alias block are the only new text there, and the body is the parent's verbatim.
+
+### Maintainer physical acceptance (B3.5, 2026-12-10, PR #97 @ `244c74b`)
+
+The maintainer completed the manual round against PR #97 at the accepted commit
+`244c74b`: **6/6 PASS, no notes, no deviations** across checks **B3.01-B3.06**.
+
+| Check | Result |
+|---|---|
+| B3.01 Planar Move Face | **PASS** |
+| B3.02 Cylindrical Move | **PASS** |
+| B3.03 Radial Pull | **PASS** |
+| B3.04 Delete Face | **PASS** |
+| B3.05 Obround | **PASS** |
+| B3.06 Undo/Redo and Cancel | **PASS** |
+
+The report to this session carried the check IDs, their labels and the results only:
+no per-check procedure, no display-scaling note and no environment line. The round is
+therefore recorded as **maintainer-reported**, and the scope wording below is this
+repository's own mapping of the six labels onto the `finishLocal` call paths converted
+in B3.2 - not maintainer-supplied text.
+
+| Check | `finishLocal` path on record |
+|---|---|
+| B3.01 Planar Move Face | `movePlanarLocal`'s `certify` lambda at `src/BRepReconstruction.cpp:654`; `move-face-geometry` |
+| B3.02 Cylindrical Move | `CylindricalMoveGeometry::moveLocalHole` at `src/CylindricalMoveGeometry.cpp:795`; `local-neighborhood-move-geometry`, `cylindrical-move-geometry` |
+| B3.03 Radial Pull | `resizeRadiusCertified` at `src/CylindricalMoveGeometry.cpp:1662`; `cylindrical-radius-geometry`, `cylindrical-pull-gap-geometry` |
+| B3.04 Delete Face | `CylindricalMoveGeometry::removeBoundaryFeature` (`src/CylindricalMoveGeometry.cpp:1549`, reached from `src/DeleteFaceGeometry.cpp:241`) → `moveLocalNotch` (1159), `moveBoundaryBoss` (1301), `reconstructPlanarRimHole` (968) → `finishCylindricalRemoval` (1025) |
+| B3.05 Obround | Move Face on the obround fixture: `tests/ObroundMoveFaceTest.cpp`, `obround-move-face-geometry` |
+| B3.06 Undo/Redo and Cancel | the session lifecycle over the same paths: OK/Enter commits exactly one Undo step, Cancel/Escape commits none, Part identity, colour, placement and browser position preserved |
+
+**Coverage gap to keep in view:** the elliptical-cap call site
+(`src/BRepInvariantExtrusion.cpp:185`, `moveEllipticalCap`) is the only converted
+production site with **no** check ID in this round; it remains covered by the automated
+`elliptical-move-face-session` and `elliptical-move-face-geometry` legs only.
+
+**What the round closes, and what it does not.** It closes the package's outstanding
+manual acceptance requirement for the six paths above on the maintainer's desktop, so
+package B3 is **accepted for delivery**. It does not close: HiDPI/200% observation of
+those paths (the report carries no scaling note), the reference-container sanitizer
+suite, the opt-in `viewport-pixel-scaling-framebuffer` and `move-face-box-shadow-observation`
+legs, the CI-gated `command-panel-cross-screen` and `experimental-whole-section-lines`
+legs, findings **B3-F001** and **B3-F003**, or the `src/EdgeBlendFeatures.cpp`
+deferral. Acceptance is not a merge: PR #97 stays open with `reviewDecision` empty.
+
+### Remaining limitations after B3
+
+- B3-F002 is closed on this branch by the B3.2b alias restore, not by baseline
+  regeneration: the changed-file gate exits 0 and the four committed baselines stay
+  untouched. The version-guard banner still fires on the Fedora host because its
+  analyzer versions differ from the container baseline (B1-F016); it is informational
+  and does not affect the exit code.
+- B3-F001 stays open as a measurement-engine gap: the mandatory tolerance gate cannot
+  see `1.e-N`, `BRep_Tool::Tolerance` or `Precision::` constants.
+- B3-F003 stays open as a route gap: `ci/local-ci.sh quality` runs `tidy` and `format`
+  without `--gate`, so a new tier-M clang-tidy finding in production code cannot fail
+  that route. The GitHub `Quality` workflow does gate tidy over the changed files, so
+  the exposure is local-validation-only. Fixing it changes a gate and is out of the
+  B3 brief.
+- **Corrected by B3.3 (2026-12-09):** the 17 targeted legs were not the whole
+  evidence base. B3.3 ran the full native suite (**189/189 PASS**, `908.51 s`), the
+  reference-container quality route (exit 0, self-tests 34/34, both gated legs at
+  0 mandatory / 0 new) and `quality.py selftest` (34/34). Still not run: the
+  sanitizer suite, the opt-in and CI-gated legs listed in `docs/ROADMAP.md`, and
+  every manual GUI (Fedora KDE/Wayland, HiDPI) check.
+- **Closed for the six `finishLocal` paths by B3.5 (2026-12-10):** the manual-GUI
+  sentence above held until the maintainer's physical round recorded in this section's
+  acceptance block - **6/6 PASS across B3.01-B3.06** at head `244c74b`, no notes. The
+  sanitizer suite, the opt-in and CI-gated legs, HiDPI/200% observation of those paths
+  and any manual observation of the elliptical-cap site stay unexecuted.
+- `LocalEdit` borrows caller-owned objects, so a caller must not keep it across a
+  call that can replace or destroy those objects; the header comment states this, and
+  no compile-time enforcement exists.
+- `src/EdgeBlendFeatures.cpp` (`certifyFillet`/`certifyChamfer`, the rest of the
+  planned B3 row in `docs/REFACTORING_PLAN.md` §8.4) is **deferred**, not part of B3:
+  no B3 commit touches it, and its `changeSupport` signature is what keeps
+  `parameters.max_production` at 10 in the container corpus.

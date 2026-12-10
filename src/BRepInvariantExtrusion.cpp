@@ -177,7 +177,12 @@ bool BRepReconstruction::moveEllipticalCap(const TopoDS_Shape& source,const Topo
         gp_Trsf shift;shift.SetTranslation(axial);
         auto affected=local.neighbors;affected.push_back(local.target);
         Result finished;
-        if(!finishLocal(local,candidate,region,affected,{local.target},shift,finished,error)) return false;
+        const LocalEdit localEdit{.candidate = candidate,
+                                  .editRegion = region,
+                                  .affected = affected,
+                                  .moved = {local.target},
+                                  .displacement = shift};
+        if (!finishLocal(local, localEdit, finished, error)) return false;
         if(finished.target.IsNull()) return fail(QStringLiteral("the translated cap is ambiguous."));
         Extrusion final;TopologyIndex resultTopology;
         recognize(finished.solid,finished.target,final,resultTopology);

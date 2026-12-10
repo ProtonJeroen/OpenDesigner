@@ -1696,8 +1696,11 @@ evidence **and** the maintainer approves it.
 - [ ] **A5 — Controlled Behaviour-Preserving Refactoring.** Work packages B0–B10 are
   specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered, accepted and merged**
   (PR #93); **B1 and its corrective package B1.1 are delivered, accepted and merged**
-  (PR #94, #95); **B2 is delivered and accepted for delivery, open as PR #96 awaiting
-  the maintainer's merge**; B3-B10 are not started.
+  (PR #94, #95); **B2 is delivered, accepted and merged** (PR #96, `develop` at
+  `95980d2`); **B3 is delivered, validated and accepted by the maintainer's physical
+  round (6/6 PASS, B3.01-B3.06) on PR #97 head `244c74b`, which is open against
+  `develop` and not yet merged** (B3.4 documentation and delivery, B3.5 acceptance);
+  B4-B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
 
@@ -1946,7 +1949,8 @@ everything else. Consequence: A3-F007 is **P0** and the `CadViewport` split is *
   CI job off the critical path of normal builds.
 
 **Refactoring designs delivered** (planning only, none implemented): command-session
-invariants (B2), `BRepReconstruction::finishLocal` 10-parameter request struct (B3),
+invariants (B2), `BRepReconstruction::finishLocal` request struct - delivered in B3.2 as
+`LocalEdit` with a 4-parameter signature (B3),
 `canonicalizeCylindricalCarriers` responsibility boundaries (B5), `reconstructPlanarRimHole`
 refusal-predicate extraction (B4), `moveFeature` shared validation (B6), `MainWindow`
 initialisation split (B7), `CadViewport` extraction ladder E1→E2→E4→E5→E3 (B8), test
@@ -2364,8 +2368,204 @@ tested desktop configuration**; it does not close any of the limitations below.
 `Quality` and `Build` are green on the acceptance head `9aa9e4e` (runs `47941299643`
 and `47941299511`, `100% tests passed, 0 tests failed out of 187`, `Total Test time
 (real) = 1383.78 sec`, both changed-file gates `0 mandatory, 0 new findings`), and
-package B2 is **accepted for delivery**. The remaining step is the maintainer's merge
+package B2 is **accepted for delivery**. The remaining step was the maintainer's merge
 of PR #96; B3 (the `finishLocal` interface refactoring) starts only after that merge.
+**Status correction (2026-12-09):** the maintainer has merged PR #96 into `develop` at
+`95980d2`, so B2 is merged and B3 is authorised - see the B3 section below.
+
+### Package B3 — `finishLocal` request interface (2026-12-09 delivery, 2026-12-10 acceptance: B3.1 design + B3.2/B3.2b implementation + B3.3 validation + B3.4 delivery + B3.5 maintainer physical acceptance)
+
+Snapshot: branch `refactor/v0.5.7-b3-finishlocal-interface`, baseline `95980d2f16b6`
+= `origin/develop` after the maintainer merged PR #96. Worktree
+`/home/Jeroen/OpenDesigner-develop`. B3.1 is the approved interface decision; B3.2
+implements it and B3.2b restores the `finishLocal` algorithm body byte-for-byte from
+`95980d2` behind local aliases. The change is interface-only: no algorithm, tolerance,
+certification gate or refusal message in `BRepReconstruction::finishLocal` changed.
+
+- **Design (B3.1).** `BRepReconstruction::LocalEdit` (`src/BRepReconstruction.h:46-54`)
+  carries the proposed candidate, the certified edit scope (`editRegion`, `affected`,
+  `moved`), the `displacement` transform and the two defaulted policy switches
+  (`allowSpline`, `stackedCylinderSeamPlane`). Every field is a reference to a
+  caller-owned object, so a `LocalEdit` is call-scoped by construction: it cannot be
+  stored in a plan, session, cache or member. The signature becomes
+  `finishLocal(const Neighborhood& source, const LocalEdit& edit, Result& result,
+  QString& error)` - **4** parameters instead of 10, with `source` kept separate because
+  it is the certified input being compared against rather than part of the request.
+  Call sites name each field with a C++20 designated initializer, which is what makes
+  the empty-`moved`/identity-transform sites readable without a positional argument
+  audit.
+- **Conversion (B3.2).** All **13** call sites converted: 8 in
+  `src/CylindricalMoveGeometry.cpp`, 1 in `src/BRepInvariantExtrusion.cpp`
+  (`moveEllipticalCap`), 1 internal in `movePlanarLocal`'s `certify` lambda (the only
+  site that sets both policy switches), 3 in `tests/CylindricalMoveGeometryTest.cpp`
+  (`identityEdit`, `outsideEdit`, `looseEdit`). Production locals are named `localEdit`
+  because `moveBoundaryBoss` already owns a `const BossRadiusEdit* edit` parameter.
+  The changed regions were normalised with the project clang-format configuration over
+  the changed line ranges only; no repository-wide formatting. B3.2b then reverted
+  that normalisation inside `finishLocal`: the signature and a seven-line alias block
+  are the only new text there, and the body is the parent's, character for character.
+- **Lifetime, verified not assumed.** A standalone C++20 probe compiled with
+  `clang++ -std=c++20 -fsanitize=address,undefined` showed reference members bound to
+  braced-init-list and `gp_Trsf` temporaries inside a designated initializer are
+  lifetime-extended to the `LocalEdit` object, so `.moved = {}` and `.moved = {local.target}`
+  are safe.
+- **B3-F001 (open, registered in `docs/CODE_QUALITY_AUDIT.md` §18).** The mandatory
+  protected-path tolerance check cannot see the C++ literal form of the project's
+  tolerances: `PROTECTED["geometric_tolerance"]` matches 18 lines in `src/`, 17 of them
+  comments or refusal text, while `1.e-N` occurs on 324 lines in 49 files,
+  `BRep_Tool::Tolerance` on 11 lines in 4 files and `Precision::Confusion` on 49 lines
+  (50 occurrences) - none matched, and the `Tolerance(Angular|Linear|::Set)` alternation
+  matches **0** lines. A relaxation of the `1.e-8` unaffected-area check (`areaMatches`
+  on `coverage.positiveArea`) at `src/BRepReconstruction.cpp:246` would pass the gate
+  silently. Registered as a measurement-engine gap; no gate code changed in B3.
+- **B3-F002 (closed by B3.2b, not by baseline regeneration).** `quality.py check
+  --changed-from origin/develop` on the B3.2 tree (`5016fb1`) exited 1 with one
+  mandatory `protected_path_change` finding (`certification_gate`, `added=2`). Two
+  certification lines changed text: `preservedOutside` because the rename reached it,
+  and the `splineCoverage`/`coverage` ternary by clang-format reflow alone - its
+  arguments are locals, so no `edit.` reference was involved. The gate keys protected
+  occurrences on `(file, line, hash)` (`gate.py:214-238`), so either text change is
+  substantive. B3.2b restores the parent body byte-for-byte behind seven local aliases,
+  so every certification row carries its baseline hash again and the gate exits 0 with
+  `0 mandatory, 0 informational findings`; the +7 line shift against the baseline rows
+  is `line_shift_only`, which the gate does not report at all. No baseline was
+  regenerated and no gate code changed.
+- **B3-F003 (open, registered in `docs/CODE_QUALITY_AUDIT.md` §18 - found by B3.3, not
+  caused by B3).** The reference-container quality route is not a clang-tidy gate.
+  `ci/local-ci.sh run_quality` (script lines 219-235) runs `selftest`, then `check …
+  --gate`, then `warnings … --gate`, then `tidy` and `format` with **no** `--gate`, so
+  `tidy` and `format` are reports: a new tier-M clang-tidy finding in production code
+  cannot fail the container route, and the run prints no gate verdict for tidy (the
+  container report measured 24760 findings / 859 unique signatures, tier M 1064, tier
+  I 23696). The GitHub `Quality` workflow does gate tidy on changed files, so the gap
+  is route-specific rather than total. Registered as a finding; no gate changed.
+
+**Validation executed (B3.2/B3.2b, targeted).** `cmake --build build -j4 --target
+OpenDesignerCylindricalMoveTests OpenDesignerMoveFaceTests OpenDesignerEllipticalMoveTests
+OpenDesignerInvariantSplineTests OpenDesignerSplineMoveTests` - exit 0, 39/39 steps,
+0 errors, 0 warnings. `ctest -j2 -R` over the 17 direct `finishLocal` legs
+(`cylindrical-move-geometry`, `local-neighborhood-move-geometry`,
+`cylindrical-repeated-boss-imported`, `cylindrical-repeated-boss-geometry`,
+`cylindrical-open-notch-geometry`, `cylindrical-pull-gap-geometry`,
+`cylindrical-radius-geometry`, `cylindrical-independent-features`,
+`cylindrical-boundary-follow-up-geometry`, `move-face-geometry`,
+`move-face-spline-correspondence-reuse`, `elliptical-move-face-session`,
+`cylindrical-open-notch-sessions`, `obround-move-face-geometry`,
+`elliptical-move-face-geometry`, `invariant-spline-support-correspondence`,
+`spline-move-face-geometry`) - **17/17 PASS, 0 failed**, `Total Test time (real) =
+94.10 sec`. B3.2b re-ran the same three commands on the restored tree: the build
+exited 0 with 12/12 steps, 0 errors and 0 warnings in 10.3 s; the same 17 legs
+**17/17 PASS, 0 failed**, `Total Test time (real) = 91.88 sec`; and
+`python3 tools/quality/quality.py check --changed-from origin/develop` exited **0**
+with `0 mandatory, 0 informational findings`, `scoped against 10 changed files`,
+`unmeasured corpus files: 9 (carried from the baseline: 9)` and the B1-F016 version
+guard firing as a banner, in 38.4 s. Not run in that session: the remaining 172
+local legs, the reference-container suite, the sanitizer suite, `quality.py selftest`,
+and every manual GUI (Fedora KDE/Wayland, HiDPI) check.
+
+**Validation executed (B3.3, full).** Incremental build `cmake --build build -j4`
+exit 0, 129/129 steps, 0 errors, 0 warnings, 139.897 s. Full native suite
+`ci/validation.sh native`: run 1 exit 8 at **188/189** with the single failure
+`151 - source-independence-revolutions-hidpi (Timeout)` at 120.13 s against the
+`TIMEOUT 120` registered at `CMakeLists.txt:651`, `Total Test time (real) = 1425.26
+sec`; three isolated re-runs of that leg passed at 31.57 s, 32.33 s and 31.44 s, and
+the clean re-run was **189/189 PASS** with `Total Test time (real) = 908.51 sec` and
+a slowest leg of 67.48 s. Root cause of the timeout is CPU contention with the
+concurrent container run (host load 13-17 on 16 cores), not a regression: the
+operational rule is never to run `ci/local-ci.sh quality` concurrently with
+`ci/validation.sh native`. Reference-container quality route `ci/local-ci.sh quality`
+exit 0 in 1887 s: self-tests **34/34**, `check` gate **0 mandatory / 0 new** with
+31 unmeasured corpus files carried, `warnings --gate` **0 mandatory / 0 new** with
+`correctness_class=0` (123 warnings / 41 unique, 13 pre-existing
+`no compile-database entry` failures carried), `format` advisory over 216/217 files
+and 37184 lines. `python3 tools/quality/quality.py selftest` on the host: **34
+passed, 0 failed**. `quality.py --changed-from origin/develop check` exit 0, **0
+mandatory / 0 informational** across 10 changed files.
+
+**Measurements against the committed baseline (toolchain-matched).** Baseline and
+head were both measured in the pinned container (Ubuntu clang 18.1.3, Python 3.12.3)
+because host clang 23.1.6 reports lower cyclomatic for untouched functions and yields
+a spurious corpus delta. `finishLocal`: parameters **10 → 4**, cyclomatic **21 →
+21**, nesting **3 → 3**, physical lines 42 → 49 (the alias block only). Corpus:
+`parameters.gt_5_production` **28 → 27** while `parameters.max_production` stays
+**10**, held by the untouched `EdgeBlendFeatures::changeSupport` - the deferred
+item; `classes.production` **154 → 155** (`LocalEdit`); `complexity.ccn_gt_15_production`
+**127 → 127** (`finishLocal` 21 replaced by `finishImpl` 19); `nesting.gt_6_production`
+**25 → 25**; `length.gt_80_production` **47 → 47**. clang-tidy in
+`src/BRepReconstruction.*`: tier M **19 → 17**, both removed findings from
+`bugprone-easily-swappable-parameters` (4 → 2), tier I **430 → 430**,
+`readability-function-cognitive-complexity` **11 → 11**. Protected certification:
+all 30 baseline `certification_gate` rows for `src/BRepReconstruction.cpp` are
+present at HEAD with identical hash sets, the three B3.2-disturbed lines keeping
+`233 985c7cff75bc`, `242 2fb095d3064c` and `246 778862a04573` at line shifts 0,
++7 and +14.
+
+**Not run in B3.3, and still outstanding:** the sanitizer suite, the opt-in legs
+`viewport-pixel-scaling-framebuffer` (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`)
+and `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW=OFF`), the
+CI-gated `command-panel-cross-screen` and `experimental-whole-section-lines`, and
+every manual GUI check on the Fedora KDE/Wayland desktop and on HiDPI displays.
+189 test names register locally, CI runs 187. **Status correction (B3.5, 2026-12-10):**
+the manual-GUI clause held until the maintainer's physical round recorded below; the
+sanitizer suite, the opt-in and CI-gated legs and HiDPI/200% observation of the
+`finishLocal` paths stay outstanding.
+
+**Deferred by design.** `src/EdgeBlendFeatures.cpp` (`certifyFillet`, `certifyChamfer`,
+§A3-F011) is **not** part of B3: no B3 commit touches it, and `parameters.max_production`
+stays at 10 because of its `changeSupport` signature. B3-F001 and B3-F003 stay open.
+
+**Delivered for review (B3.4, 2026-12-09).** The B3 commits are pushed on
+`refactor/v0.5.7-b3-finishlocal-interface` and pull request
+[ProtonJeroen/OpenDesigner#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97)
+is open against `develop` at head `d4a4c1c` (13 files, `+850/-48`: 4 production
+sources, 1 test, 8 documentation and handover files). Both required GitHub workflows
+pass on that head: `Build` run `48422810553` **pass** in `26m33s` with
+`100% tests passed, 0 tests failed out of 187` and
+`Total Test time (real) = 1153.49 sec`; `quality.yml` run `48422810589` **pass** in
+`15m27s` with self-tests `34 passed, 0 failed`, the no-new-regressions gate at
+`0 mandatory, 0 informational findings`, changed-file warnings at `0 mandatory, 0
+new findings`, and changed-file clang-tidy at `0 mandatory, 0 new findings against
+tidy.json` over `files_analysed=4, findings=460, unique_signatures=49`. The changed-file
+gate is green, so no baseline regeneration is required and the four committed baselines
+stay untouched.
+
+**Maintainer physical acceptance (B3.5, 2026-12-10, PR #97 @ `244c74b`).** The maintainer
+completed the manual round against the accepted commit: **6/6 PASS, no notes, no
+deviations** across checks **B3.01-B3.06** - B3.01 Planar Move Face, B3.02 Cylindrical
+Move, B3.03 Radial Pull, B3.04 Delete Face, B3.05 Obround, B3.06 Undo/Redo and Cancel.
+The round was run by the maintainer and is recorded as maintainer-reported: the report
+carried check IDs, labels and results only, with no per-check procedure, no display-scaling
+note and no environment line, so the scope wording in `docs/CODE_QUALITY_AUDIT.md` §18
+is this repository's mapping of those labels onto the `finishLocal` call paths converted
+in B3.2 - planar Move Face (`src/BRepReconstruction.cpp:654`), cylindrical Move
+(`src/CylindricalMoveGeometry.cpp:795`), Radial Pull (`src/CylindricalMoveGeometry.cpp:1662`),
+Delete Face (`CylindricalMoveGeometry::removeBoundaryFeature` at `:1549` →
+`moveLocalNotch` / `moveBoundaryBoss` / `reconstructPlanarRimHole`), Obround
+(`tests/ObroundMoveFaceTest.cpp`) and the OK/Enter-commits-one-Undo-step,
+Cancel-commits-none session lifecycle. With this round the package's outstanding
+manual acceptance requirement is **closed for the six paths above on the maintainer's
+desktop**, and package B3 is **accepted for delivery**. Not closed: HiDPI/200%
+observation of those paths, the reference-container sanitizer suite, the opt-in and
+CI-gated legs, **B3-F001**, **B3-F003** and the `src/EdgeBlendFeatures.cpp` deferral;
+the elliptical-cap site (`src/BRepInvariantExtrusion.cpp:185`, `moveEllipticalCap`) is
+the one converted production call site with **no** check ID in this round.
+
+**CI on the accepted head `244c74b`.** Both required workflows pass: `Build` run
+`48429349758` **pass** in `27m23s` with `100% tests passed, 0 tests failed out of 187`
+and `Total Test time (real) = 1195.03 sec` on `Open CASCADE Technology 7.9.3 (minimum
+7.9.3, reference 7.9.3)`; `quality.yml` run `48429349781` **pass** in `15m9s` with
+`merge base: 95980d2f16b6`, `changed source or test files: 5`, self-tests `34 passed,
+0 failed`, the no-new-regressions gate at `0 mandatory, 0 informational findings`,
+changed-file warnings at `0 mandatory, 0 new findings against warnings.json` with
+`correctness_class=0`, changed-file clang-tidy at `files_analysed=4, findings=460,
+unique_signatures=49, by_tier: {'I': 421, 'M': 39}` then `0 mandatory, 0 new findings
+against tidy.json`, and formatting advisory `deviating_files=5, deviating_lines=3165,
+errors=0`.
+
+**Next step.** The maintainer merges PR #97 - accepted, `mergeable=MERGEABLE`,
+`mergeStateStatus=CLEAN`, `reviewDecision` empty until a review is submitted. B4
+(`reconstructPlanarRimHole` refusal-predicate extraction) starts only after that merge,
+followed by the B3-F001 gate-correctness package and the B3-F003 one-line gate fix.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 

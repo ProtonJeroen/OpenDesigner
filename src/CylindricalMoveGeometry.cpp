@@ -787,7 +787,12 @@ Result moveLocalHole(const TopoDS_Shape& source,const TopoDS_Face& selected,
         auto affected=local.patch;affected.insert(affected.end(),local.neighbors.begin(),local.neighbors.end());
         gp_Trsf shift;shift.SetTranslation(delta);BRepReconstruction::Result finished;
         const auto region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(oldTool,tool);
-        if(!BRepReconstruction::finishLocal(local,candidate,region,affected,local.patch,shift,finished,error)||!manifold(finished.solid)) {
+        const BRepReconstruction::LocalEdit localEdit{.candidate = candidate,
+                                                      .editRegion = region,
+                                                      .affected = affected,
+                                                      .moved = local.patch,
+                                                      .displacement = shift};
+        if (!BRepReconstruction::finishLocal(local, localEdit, finished, error) || !manifold(finished.solid)) {
             auto failure=refuse(Status::Unsupported,Code::InteractingFeatures,"Local hole reconstruction cannot preserve unrelated material and trimmed surfaces: ");
             failure.message+=error.toStdString();return failure;
         }
@@ -958,7 +963,9 @@ Result reconstructPlanarRimHole(const TopoDS_Shape& source,const TopoDS_Face& se
         gp_Trsf identity;BRepReconstruction::Result finished;
         auto region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(missing,destination);
         if(planeEdit) region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(region,planeChange);
-        if(!BRepReconstruction::finishLocal(local,candidate,region,affected,{},identity,finished,error)||!manifold(finished.solid)) {
+        const BRepReconstruction::LocalEdit localEdit{
+            .candidate = candidate, .editRegion = region, .affected = affected, .moved = {}, .displacement = identity};
+        if (!BRepReconstruction::finishLocal(local, localEdit, finished, error) || !manifold(finished.solid)) {
             auto failure=unsupported("Cylindrical reconstruction cannot preserve unrelated material or trimmed faces: ");failure.message+=error.toStdString();return failure;
         }
         if(!BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,finished.solid),removed)) return unsupported("Reconstructed hole failed independent removed-material verification.");
@@ -1013,7 +1020,9 @@ Result finishCylindricalRemoval(const BRepReconstruction::Neighborhood& local,
                                BRepReconstruction::Result& removal) {
     auto affected=local.patch;affected.insert(affected.end(),local.neighbors.begin(),local.neighbors.end());
     QString error;gp_Trsf identity;BRepReconstruction::Result finished;
-    if(!BRepReconstruction::finishLocal(local,healed,region,affected,{},identity,finished,error)||!manifold(finished.solid)) {
+    const BRepReconstruction::LocalEdit localEdit{
+        .candidate = healed, .editRegion = region, .affected = affected, .moved = {}, .displacement = identity};
+    if (!BRepReconstruction::finishLocal(local, localEdit, finished, error) || !manifold(finished.solid)) {
         auto failure=refuse(Status::Unsupported,Code::InvalidResult,"Delete Face cannot preserve the surrounding material and manifold topology: ");failure.message+=error.toStdString();return failure;
     }
     for(const auto& patch:local.patch) for(TopExp_Explorer it(finished.solid,TopAbs_FACE);it.More();it.Next()) {
@@ -1142,7 +1151,12 @@ Result moveLocalNotch(const TopoDS_Shape& source,const TopoDS_Face& selected,
         }
         gp_Trsf shift;shift.SetTranslation(delta);BRepReconstruction::Result finished;
         const auto region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(oldTool,tool);
-        if(!BRepReconstruction::finishLocal(local,candidate,region,affected,local.patch,shift,finished,error)||!manifold(finished.solid)) {
+        const BRepReconstruction::LocalEdit localEdit{.candidate = candidate,
+                                                      .editRegion = region,
+                                                      .affected = affected,
+                                                      .moved = local.patch,
+                                                      .displacement = shift};
+        if (!BRepReconstruction::finishLocal(local, localEdit, finished, error) || !manifold(finished.solid)) {
             auto failure=refuse(Status::Unsupported,Code::InteractingFeatures,"Notch translation cannot preserve an unrelated feature or exterior surface: ");failure.message+=error.toStdString();return failure;
         }
         GProp_GProps removedMass;BRepGProp::VolumeProperties(removed,removedMass);
@@ -1282,7 +1296,9 @@ Result moveBoundaryBoss(const TopoDS_Shape& source,const TopoDS_Face& selected,
                std::none_of(affected.begin(),affected.end(),[&](const auto& f){return f.IsSame(face);})) affected.push_back(face);
         }
         const auto region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(oldTool,newTool);gp_Trsf identity;BRepReconstruction::Result finished;
-        if(!BRepReconstruction::finishLocal(local,candidate,region,affected,{},identity,finished,error)||!manifold(finished.solid)) {
+        const BRepReconstruction::LocalEdit localEdit{
+            .candidate = candidate, .editRegion = region, .affected = affected, .moved = {}, .displacement = identity};
+        if (!BRepReconstruction::finishLocal(local, localEdit, finished, error) || !manifold(finished.solid)) {
             auto failure=unsupported("Boss reconstruction cannot preserve unrelated material or manifold topology: ");failure.message+=error.toStdString();return failure;
         }
         if(!BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Cut>(finished.solid,healed),feature)||
@@ -1388,7 +1404,12 @@ Result moveLocalBoss(const TopoDS_Shape& source,const TopoDS_Face& selected,
         const auto region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(oldBoss,newBoss);
         auto affected=removed;affected.push_back(support);gp_Trsf shift;shift.SetTranslation(delta);
         BRepReconstruction::Result finished;
-        if(!BRepReconstruction::finishLocal(local,candidate,region,affected,removed,shift,finished,error)||!manifold(finished.solid))
+        const BRepReconstruction::LocalEdit localEdit{.candidate = candidate,
+                                                      .editRegion = region,
+                                                      .affected = affected,
+                                                      .moved = removed,
+                                                      .displacement = shift};
+        if (!BRepReconstruction::finishLocal(local, localEdit, finished, error) || !manifold(finished.solid))
             return refuse(Status::Failure,Code::InvalidResult,"Local boss reconstruction changed protected material or face geometry.");
         // This local class preserves a COMPLETE boss. Generic local acceptance
         // allows affected supports to vanish, but this operation must retain
@@ -1483,9 +1504,16 @@ Result moveClippedBossPlane(const TopoDS_Shape& source,const TopoDS_Face& select
         const auto region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(stockChange,full);
         auto affected=local.neighbors;affected.push_back(local.target);gp_Trsf shift;shift.SetTranslation(delta);
         BRepReconstruction::Result finished;
-        if(!BRepReconstruction::finishLocal(local,candidate,region,affected,{local.target},shift,finished,error)||!manifold(finished.solid)||
-           !BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Common>(finished.solid,full),newBoss)||
-           !BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Cut>(finished.solid,full),movedStock.solid))
+        const BRepReconstruction::LocalEdit localEdit{.candidate = candidate,
+                                                      .editRegion = region,
+                                                      .affected = affected,
+                                                      .moved = {local.target},
+                                                      .displacement = shift};
+        if (!BRepReconstruction::finishLocal(local, localEdit, finished, error) || !manifold(finished.solid)
+            || !BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Common>(finished.solid, full),
+                                               newBoss)
+            || !BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Cut>(finished.solid, full),
+                                               movedStock.solid))
             return refuse(Status::Failure,Code::InvalidResult,"Moving the clipped boss plane failed local material or manifold certification.");
         bool targetPresent=false;
         for(TopExp_Explorer it(finished.solid,TopAbs_FACE);it.More();it.Next()) {
@@ -1629,7 +1657,9 @@ static CylindricalMoveGeometry::Result resizeRadiusCertified(
         const auto candidate=boss?BooleanGeometry::combine<BRepAlgoAPI_Fuse>(healed,newFeature):BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,newTool);
         auto affected=local.patch;affected.insert(affected.end(),local.neighbors.begin(),local.neighbors.end());
         const auto region=radius>oldRadius?newTool:oldTool;gp_Trsf identity;BRepReconstruction::Result finished;
-        if(!BRepReconstruction::finishLocal(local,candidate,region,affected,{},identity,finished,error)||!manifold(finished.solid)) {
+        const BRepReconstruction::LocalEdit localEdit{
+            .candidate = candidate, .editRegion = region, .affected = affected, .moved = {}, .displacement = identity};
+        if (!BRepReconstruction::finishLocal(local, localEdit, finished, error) || !manifold(finished.solid)) {
             auto failure=unsupported("Radial Pull cannot preserve unrelated material or manifold topology: ");failure.message+=error.toStdString();return failure;
         }
         auto resized=cylinder;resized.SetRadius(radius);

@@ -203,11 +203,18 @@ bool BRepReconstruction::preflightPlanarSpline(const TopoDS_Shape& source,const 
     } catch(const Standard_Failure& failure) {error=QString::fromUtf8(failure.GetMessageString());return false;}
 }
 
-bool BRepReconstruction::finishLocal(const Neighborhood& source,const TopoDS_Shape& candidate,
-        const TopoDS_Shape& editRegion,const std::vector<TopoDS_Face>& affected,
-        const std::vector<TopoDS_Face>& moved,const gp_Trsf& displacement,Result& result,QString& error,bool allowSpline,
-        const gp_Pln* stackedCylinderSeamPlane) {
+bool BRepReconstruction::finishLocal(const Neighborhood& source, const LocalEdit& edit, Result& result,
+                                     QString& error) {
     BRepTiming::Scope timingScope("BRepReconstruction.BRepReconstruction::finishLocal");
+    // Request fields aliased to the names the algorithm reads; the aliases borrow
+    // the caller-owned objects held by edit and never copy them.
+    const TopoDS_Shape& candidate = edit.candidate;
+    const TopoDS_Shape& editRegion = edit.editRegion;
+    const std::vector<TopoDS_Face>& affected = edit.affected;
+    const std::vector<TopoDS_Face>& moved = edit.moved;
+    const gp_Trsf& displacement = edit.displacement;
+    const bool allowSpline = edit.allowSpline;
+    const gp_Pln* stackedCylinderSeamPlane = edit.stackedCylinderSeamPlane;
     result={};error.clear();
     const auto fail=[&](const QString& reason){result={};error=reason;return false;};
     try {
@@ -637,7 +644,14 @@ bool BRepReconstruction::movePlanarLocal(const TopoDS_Shape& source,const TopoDS
         const gp_Pln originalPlane=BRepAdaptor_Surface(local.target).Plane();
         const auto certify=[&](const gp_Pln* seamPlane)->bool {
             Result finished;
-            if(!finishLocal(local,candidate,region,affected,local.patch,shift,finished,error,splineEdit,seamPlane)) return false;
+            const LocalEdit localEdit{.candidate = candidate,
+                                      .editRegion = region,
+                                      .affected = affected,
+                                      .moved = local.patch,
+                                      .displacement = shift,
+                                      .allowSpline = splineEdit,
+                                      .stackedCylinderSeamPlane = seamPlane};
+            if (!finishLocal(local, localEdit, finished, error)) return false;
             std::vector<TopoDS_Face> expectedPatch;
             for(const auto& patch:local.patch) expectedPatch.push_back(TopoDS::Face(BRepBuilderAPI_Transform(patch,shift,true).Shape()));
             const auto expected=expectedPatch.front();
