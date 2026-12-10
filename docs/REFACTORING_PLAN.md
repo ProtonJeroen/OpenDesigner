@@ -689,6 +689,21 @@ new tier-M clang-tidy finding in production code cannot fail that route; the Git
 `Quality` workflow does gate tidy over the changed files, as run `48422810589`
 demonstrates). Neither is addressed by B3; changing a gate is a separate decision.
 
+**B3.5 (2026-12-10) is the maintainer's physical acceptance of PR #97 at head
+`244c74b`: documentation only, no production file changed.** The manual round passed
+**6/6, no notes, no deviations** across checks **B3.01-B3.06** - Planar Move Face,
+Cylindrical Move, Radial Pull, Delete Face, Obround, Undo/Redo and Cancel - which are
+the interactive paths that reach `BRepReconstruction::finishLocal` through the 13
+converted call sites. The report carried check IDs and results only, so the per-check
+scope wording lives in `docs/CODE_QUALITY_AUDIT.md` §18 and is the repository's mapping
+of those labels, not maintainer-supplied text. Package B3 is therefore **accepted for
+delivery**; the merge is still the maintainer's step. Not covered by the round: HiDPI/200%
+observation, the elliptical-cap call site (`src/BRepInvariantExtrusion.cpp:185`), the
+sanitizer suite, the opt-in and CI-gated legs, **B3-F001**, **B3-F003** and the
+`src/EdgeBlendFeatures.cpp` deferral. CI on the accepted head: `Build` run `48429349758`
+`187/187` in `27m23s`, `quality.yml` run `48429349781` all gates `0 mandatory, 0 new`
+in `15m9s`.
+
 ### 9.2 Design B — `canonicalizeCylindricalCarriers` (169 lines, CCN 30, depth 7)
 
 **Current algorithm** (`src/BRepReconstruction.cpp:353-521`), with the in-file stage comments as
@@ -970,7 +985,7 @@ package-level roadmap and the audit plan reserves A1–A6 for the audit phases t
 | **B0** | Reliable validation environment | A3-F007 root cause; libasan resolution (§5.4); stable PASS/FAIL reporting | No production geometry change; no test weakening | `tests/CommandPanelPositionerTest.cpp`, CI display config, `ci/` | — | Low for code, high for confidence | One of §5.2's outcomes documented; suite reports a stable count; D3 question narrowed | Revert config/test change |
 | **B1** | Incremental quality gates + reproducible metrics | §6 tiers, §7 baseline assets, module docs, include-graph and tolerance-path checks | No `-Werror`, no bulk reformat, no gate on the normal build's critical path | `tools/quality/`, `docs/quality-baseline/`, `docs/architecture/`, CI job | B0 (needs a trustworthy baseline) | Low | Baseline committed; gate runs in CI; acyclic + Qt-free checks pass | Revert the job |
 | **B2** | Explicit command-session invariants | §8 package | No new session type, no `SessionManager`, no geometry change | `src/CadViewport.{h,cpp}` + mechanical call sites | B1 (measures the 166 → 0 delta) | Low geometry / medium UI | `bugprone-unchecked-optional-access` ≈ 0 in changed lines; session and MoveFace legs unchanged | Revert series |
-| **B3** | Reconstruction interface readability | **B3.1 approved, B3.2 + B3.2b delivered, B3.3 validated, B3.4 in PR delivery** (§9.1 delivered note): `LocalEdit` + designated initializers; `certifyFillet`/`certifyChamfer` (§A3-F011) deferred | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/CylindricalMoveGeometry.cpp`, `tests/CylindricalMoveGeometryTest.cpp`; `src/EdgeBlendFeatures.cpp` deferred | B2 | Low-medium | 13 call sites compile; 17 targeted MoveFace/cylindrical/invariant/elliptical legs unchanged, 17/17 PASS; parameters 10 → 4; B3.3: full native suite 189/189 PASS, container quality route exit 0 with both gates at 0 mandatory / 0 new, all three protected certification hashes unchanged | Per-commit revert |
+| **B3** | Reconstruction interface readability | **B3.1 approved, B3.2 + B3.2b delivered, B3.3 validated, B3.4 in PR delivery, B3.5 accepted by the maintainer's physical round (6/6, B3.01-B3.06) at `244c74b`** (§9.1 delivered note): `LocalEdit` + designated initializers; `certifyFillet`/`certifyChamfer` (§A3-F011) deferred | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/CylindricalMoveGeometry.cpp`, `tests/CylindricalMoveGeometryTest.cpp`; `src/EdgeBlendFeatures.cpp` deferred | B2 | Low-medium | 13 call sites compile; 17 targeted MoveFace/cylindrical/invariant/elliptical legs unchanged, 17/17 PASS; parameters 10 → 4; B3.3: full native suite 189/189 PASS, container quality route exit 0 with both gates at 0 mandatory / 0 new, all three protected certification hashes unchanged; B3.5: maintainer physical acceptance 6/6 PASS (B3.01-B3.06) at head `244c74b`, CI `187/187` and all gates `0 mandatory, 0 new` | Per-commit revert |
 | **B4** | Planar rim/hole readability | Design C (§9.3) | No refusal-message or status change | `src/CylindricalMoveGeometry.cpp` | B3 | Medium | Depth 9 → ≤5; every refusal predicate covered by a named test | Per-predicate revert |
 | **B5** | Canonical cylindrical carrier readability | Design B (§9.2) | No change to pinned-edge policy, fallback, or constants | `src/BRepReconstruction.cpp` | B3, B4 | **Medium-high** | Cylindrical + stacked-carrier + source-independence legs unchanged; **physical acceptance** of F2.9G.5A seam cases | Per-extraction revert |
 | **B6** | Feature-movement readability | Design D (§9.4) | No creation-history-specific paths, no sibling merging | `src/CylindricalMoveGeometry.cpp` | B3-B5 | Medium-high | Full MoveFace group + 16 legs unchanged; peak CCN falls, total does not rise | Per-extraction revert |
@@ -1034,7 +1049,7 @@ observations and no deviations on 2026-12-08, and `Quality` and `Build` are gree
 the acceptance head `9aa9e4e` (runs `47941299643`, `47941299511`). **PR #96 has been merged by the maintainer into `develop` at `95980d2`, so B2 is
 merged and B3 is authorised. B3-B10 remain otherwise unstarted.**
 
-**B3 is delivered and validated** on branch `refactor/v0.5.7-b3-finishlocal-interface`
+**B3 is delivered, validated and accepted for delivery** on branch `refactor/v0.5.7-b3-finishlocal-interface`
 (§9.1 delivered note): the approved B3.1 design is implemented as `BRepReconstruction::LocalEdit`
 plus C++20 designated initializers at all 13 call sites, `finishLocal` takes **4** parameters
 instead of 10, and B3.2b restored the parent algorithm body byte-for-byte behind local aliases
@@ -1048,10 +1063,13 @@ cyclomatic 21 unchanged, nesting 3 unchanged, clang-tidy tier M in `src/BRepReco
 **explicitly deferred** and not part of B3. B3-F001 stays open, and the container
 clang-tidy enforcement gap is registered as **B3-F003** (§18 of
 `docs/CODE_QUALITY_AUDIT.md`). B3.4 is documentation and PR delivery only: PR
-[#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) is open against `develop`
+[#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) was opened against `develop`
 at head `d4a4c1c` with both required GitHub workflows green (`Build` `48422810553`
 `187/187` in `26m33s`, `quality.yml` `48422810589` all gates at `0 mandatory, 0 new`
-in `15m27s`), and is not merged by this programme.
+in `15m27s`). **B3.5 (2026-12-10) is the maintainer's physical acceptance of that PR at
+head `244c74b`: 6/6 PASS across B3.01-B3.06 with no notes**, CI `Build` `48429349758`
+`187/187` in `27m23s` and `quality.yml` `48429349781` all gates at `0 mandatory, 0 new`
+in `15m9s`. The PR is accepted but **not merged by this programme**.
 
 ### 14.2 Dependency graph
 

@@ -1697,9 +1697,9 @@ evidence **and** the maintainer approves it.
   specified in `docs/REFACTORING_PLAN.md` §14. **B0 is delivered, accepted and merged**
   (PR #93); **B1 and its corrective package B1.1 are delivered, accepted and merged**
   (PR #94, #95); **B2 is delivered, accepted and merged** (PR #96, `develop` at
-  `95980d2`); **B3.1, B3.2, B3.2b and B3.3 are delivered and validated locally on
-  `refactor/v0.5.7-b3-finishlocal-interface`, pushed, with a pull request open against
-  `develop` for maintainer review** (B3.4, documentation and delivery only);
+  `95980d2`); **B3 is delivered, validated and accepted by the maintainer's physical
+  round (6/6 PASS, B3.01-B3.06) on PR #97 head `244c74b`, which is open against
+  `develop` and not yet merged** (B3.4 documentation and delivery, B3.5 acceptance);
   B4-B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
@@ -2373,7 +2373,7 @@ of PR #96; B3 (the `finishLocal` interface refactoring) starts only after that m
 **Status correction (2026-12-09):** the maintainer has merged PR #96 into `develop` at
 `95980d2`, so B2 is merged and B3 is authorised - see the B3 section below.
 
-### Package B3 — `finishLocal` request interface (2026-12-09, B3.1 design + B3.2/B3.2b implementation + B3.3 validation + B3.4 delivery)
+### Package B3 — `finishLocal` request interface (2026-12-09 delivery, 2026-12-10 acceptance: B3.1 design + B3.2/B3.2b implementation + B3.3 validation + B3.4 delivery + B3.5 maintainer physical acceptance)
 
 Snapshot: branch `refactor/v0.5.7-b3-finishlocal-interface`, baseline `95980d2f16b6`
 = `origin/develop` after the maintainer merged PR #96. Worktree
@@ -2505,7 +2505,10 @@ present at HEAD with identical hash sets, the three B3.2-disturbed lines keeping
 and `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW=OFF`), the
 CI-gated `command-panel-cross-screen` and `experimental-whole-section-lines`, and
 every manual GUI check on the Fedora KDE/Wayland desktop and on HiDPI displays.
-189 test names register locally, CI runs 187.
+189 test names register locally, CI runs 187. **Status correction (B3.5, 2026-12-10):**
+the manual-GUI clause held until the maintainer's physical round recorded below; the
+sanitizer suite, the opt-in and CI-gated legs and HiDPI/200% observation of the
+`finishLocal` paths stay outstanding.
 
 **Deferred by design.** `src/EdgeBlendFeatures.cpp` (`certifyFillet`, `certifyChamfer`,
 §A3-F011) is **not** part of B3: no B3 commit touches it, and `parameters.max_production`
@@ -2526,8 +2529,43 @@ tidy.json` over `files_analysed=4, findings=460, unique_signatures=49`. The chan
 gate is green, so no baseline regeneration is required and the four committed baselines
 stay untouched.
 
-**Next step.** The maintainer reviews and merges PR #97; B4 (`reconstructPlanarRimHole`
-refusal-predicate extraction) starts only after that merge.
+**Maintainer physical acceptance (B3.5, 2026-12-10, PR #97 @ `244c74b`).** The maintainer
+completed the manual round against the accepted commit: **6/6 PASS, no notes, no
+deviations** across checks **B3.01-B3.06** - B3.01 Planar Move Face, B3.02 Cylindrical
+Move, B3.03 Radial Pull, B3.04 Delete Face, B3.05 Obround, B3.06 Undo/Redo and Cancel.
+The round was run by the maintainer and is recorded as maintainer-reported: the report
+carried check IDs, labels and results only, with no per-check procedure, no display-scaling
+note and no environment line, so the scope wording in `docs/CODE_QUALITY_AUDIT.md` §18
+is this repository's mapping of those labels onto the `finishLocal` call paths converted
+in B3.2 - planar Move Face (`src/BRepReconstruction.cpp:654`), cylindrical Move
+(`src/CylindricalMoveGeometry.cpp:795`), Radial Pull (`src/CylindricalMoveGeometry.cpp:1662`),
+Delete Face (`CylindricalMoveGeometry::removeBoundaryFeature` at `:1549` →
+`moveLocalNotch` / `moveBoundaryBoss` / `reconstructPlanarRimHole`), Obround
+(`tests/ObroundMoveFaceTest.cpp`) and the OK/Enter-commits-one-Undo-step,
+Cancel-commits-none session lifecycle. With this round the package's outstanding
+manual acceptance requirement is **closed for the six paths above on the maintainer's
+desktop**, and package B3 is **accepted for delivery**. Not closed: HiDPI/200%
+observation of those paths, the reference-container sanitizer suite, the opt-in and
+CI-gated legs, **B3-F001**, **B3-F003** and the `src/EdgeBlendFeatures.cpp` deferral;
+the elliptical-cap site (`src/BRepInvariantExtrusion.cpp:185`, `moveEllipticalCap`) is
+the one converted production call site with **no** check ID in this round.
+
+**CI on the accepted head `244c74b`.** Both required workflows pass: `Build` run
+`48429349758` **pass** in `27m23s` with `100% tests passed, 0 tests failed out of 187`
+and `Total Test time (real) = 1195.03 sec` on `Open CASCADE Technology 7.9.3 (minimum
+7.9.3, reference 7.9.3)`; `quality.yml` run `48429349781` **pass** in `15m9s` with
+`merge base: 95980d2f16b6`, `changed source or test files: 5`, self-tests `34 passed,
+0 failed`, the no-new-regressions gate at `0 mandatory, 0 informational findings`,
+changed-file warnings at `0 mandatory, 0 new findings against warnings.json` with
+`correctness_class=0`, changed-file clang-tidy at `files_analysed=4, findings=460,
+unique_signatures=49, by_tier: {'I': 421, 'M': 39}` then `0 mandatory, 0 new findings
+against tidy.json`, and formatting advisory `deviating_files=5, deviating_lines=3165,
+errors=0`.
+
+**Next step.** The maintainer merges PR #97 - accepted, `mergeable=MERGEABLE`,
+`mergeStateStatus=CLEAN`, `reviewDecision` empty until a review is submitted. B4
+(`reconstructPlanarRimHole` refusal-predicate extraction) starts only after that merge,
+followed by the B3-F001 gate-correctness package and the B3-F003 one-line gate fix.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 

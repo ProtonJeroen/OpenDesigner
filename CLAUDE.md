@@ -28,9 +28,10 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
   and B1.1 are merged (#94, #95), package B2 (command-session access contract in `CadViewport`)
   is delivered, accepted and merged (PR #96, maintainer physical acceptance 14/14 PASS
   on 2026-12-08, merged at `95980d2`), and package B3 (`finishLocal` `LocalEdit` request
-  interface) is delivered and in PR review; merged infrastructure is not a v0.5.7 release. Its
-  remaining acceptance and
-  release gates stay open in `docs/ROADMAP.md`.
+  interface) is delivered, accepted by the maintainer's physical round (PR #97 head
+  `244c74b`, 6/6 PASS on 2026-12-10 across checks B3.01-B3.06) and in PR review (PR
+  #97 open against `develop`, not merged); merged infrastructure is not a v0.5.7
+  release. Its remaining merge and release gates stay open in `docs/ROADMAP.md`.
 - v0.5.8 (planned): advanced Hole Editing. Later: Sweep with 3D spline paths, Loft, broader Align and Assemblies, packaging. Task-specific instructions come from the prompt of each session.
 
 ## Architecture principles (non-negotiable)

@@ -1556,7 +1556,7 @@ merged into `develop` at `95980d2`, so B2 is merged and B3 is authorised.
   the serial re-run.
 
 
-## 18. Package B3 record (2026-12-09, `finishLocal` LocalEdit interface: B3.1 design, B3.2/B3.2b implementation, B3.3 validation, B3.4 delivery)
+## 18. Package B3 record (2026-12-09 delivery, 2026-12-10 acceptance: `finishLocal` LocalEdit interface: B3.1 design, B3.2/B3.2b implementation, B3.3 validation, B3.4 delivery, B3.5 maintainer physical acceptance)
 
 Snapshot: branch `refactor/v0.5.7-b3-finishlocal-interface`, baseline `95980d2f16b6`
 = `origin/develop` after the maintainer merged PR #96 (package B2). Worktree
@@ -1694,12 +1694,57 @@ no gate code was changed.
 | Protected-row comparison of the committed `docs/quality-baseline/metrics.json` against the container measurement at HEAD | reference container, clang 18.1.3 | all 30 baseline `certification_gate` rows present at HEAD with identical hash sets, the three B3.2-disturbed lines keeping `233 985c7cff75bc`, `242 2fb095d3064c`, `246 778862a04573` at line shifts 0, +7, +14 |
 | `gh pr checks 97` / `gh run view 48422810553 --log` | GitHub Actions, `Build` workflow, `pull_request` on PR #97 head `d4a4c1c` | **pass**, job `26m33s` (run wall `26m36s`, started `2026-12-09T22:41:03Z`): `100% tests passed, 0 tests failed out of 187`, `Total Test time (real) = 1153.49 sec` |
 | `gh run view 48422810589 --log` | GitHub Actions, `quality.yml` workflow, `pull_request` on PR #97 head `d4a4c1c`, Ubuntu clang 18.1.3, OCCT 7.9.3 | **pass** in `15m27s`: `self-tests: 34 passed, 0 failed`, `No-new-regressions gate against the committed baseline` → `quality gate: 0 mandatory, 0 informational findings`, `Changed-file compiler warnings` → `0 mandatory, 0 new findings against warnings.json`, `Changed-file clang-tidy findings` → `files_analysed=4, findings=460, unique_signatures=49, by_tier: {'I': 421, 'M': 39}` then `quality gate: 0 mandatory, 0 new findings against tidy.json`, `Formatting deviation on changed files` advisory `deviating_files=5, deviating_lines=3165, errors=0`; corpus `classes.production=155`, `parameters.gt_5_production=27`, `parameters.max_production=10`, `ccn_gt_15_production=127`, `nesting.gt_6_production=25`, `length.gt_80_production=47` - identical to the pinned-container B3.3 measurement, which corroborates the toolchain-matched deltas |
+| `gh pr checks 97` / `gh run view 48429349758 --log` | GitHub Actions, `Build` workflow, `pull_request` on the accepted head `244c74b` (run started `2026-12-09T23:19:33Z`, finished `2026-12-09T23:47:00Z`) | **pass**, job `27m23s`: `100% tests passed, 0 tests failed out of 187`, `Total Test time (real) = 1195.03 sec`, kernel line `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3) from /opt/occt-7.9.3/lib/cmake/opencascade` |
+| `gh run view 48429349781 --log` | GitHub Actions, `quality.yml` workflow, `pull_request` on the accepted head `244c74b`, Ubuntu clang 18.1.3, OCCT 7.9.3 | **pass** in `15m9s`: `merge base: 95980d2f16b6c02d1c067d78ec94859a319abb7e`, `changed source or test files: 5`, `self-tests: 34 passed, 0 failed`, `quality gate: 0 mandatory, 0 informational findings`, changed-file warnings `files_analysed=4, failed_files=0, correctness_class=0, open_designer_warnings=0` then `0 mandatory, 0 new findings against warnings.json`, changed-file clang-tidy `files_analysed=4, findings=460, unique_signatures=49, by_tier: {'I': 421, 'M': 39}` then `0 mandatory, 0 new findings against tidy.json`, `Formatting deviation on changed files` advisory `deviating_files=5, deviating_lines=3165, errors=0` |
 
 Formatting of the changed regions was normalised with
 `clang-format --style=file:tools/quality/config/clang-format.yaml --lines=<changed ranges> -i`
 over the 5 changed files only; no whole-file or repository-wide formatting was run.
 B3.2b applied no formatting inside `finishLocal`: the signature and the seven-line
 alias block are the only new text there, and the body is the parent's verbatim.
+
+### Maintainer physical acceptance (B3.5, 2026-12-10, PR #97 @ `244c74b`)
+
+The maintainer completed the manual round against PR #97 at the accepted commit
+`244c74b`: **6/6 PASS, no notes, no deviations** across checks **B3.01-B3.06**.
+
+| Check | Result |
+|---|---|
+| B3.01 Planar Move Face | **PASS** |
+| B3.02 Cylindrical Move | **PASS** |
+| B3.03 Radial Pull | **PASS** |
+| B3.04 Delete Face | **PASS** |
+| B3.05 Obround | **PASS** |
+| B3.06 Undo/Redo and Cancel | **PASS** |
+
+The report to this session carried the check IDs, their labels and the results only:
+no per-check procedure, no display-scaling note and no environment line. The round is
+therefore recorded as **maintainer-reported**, and the scope wording below is this
+repository's own mapping of the six labels onto the `finishLocal` call paths converted
+in B3.2 - not maintainer-supplied text.
+
+| Check | `finishLocal` path on record |
+|---|---|
+| B3.01 Planar Move Face | `movePlanarLocal`'s `certify` lambda at `src/BRepReconstruction.cpp:654`; `move-face-geometry` |
+| B3.02 Cylindrical Move | `CylindricalMoveGeometry::moveLocalHole` at `src/CylindricalMoveGeometry.cpp:795`; `local-neighborhood-move-geometry`, `cylindrical-move-geometry` |
+| B3.03 Radial Pull | `resizeRadiusCertified` at `src/CylindricalMoveGeometry.cpp:1662`; `cylindrical-radius-geometry`, `cylindrical-pull-gap-geometry` |
+| B3.04 Delete Face | `CylindricalMoveGeometry::removeBoundaryFeature` (`src/CylindricalMoveGeometry.cpp:1549`, reached from `src/DeleteFaceGeometry.cpp:241`) → `moveLocalNotch` (1159), `moveBoundaryBoss` (1301), `reconstructPlanarRimHole` (968) → `finishCylindricalRemoval` (1025) |
+| B3.05 Obround | Move Face on the obround fixture: `tests/ObroundMoveFaceTest.cpp`, `obround-move-face-geometry` |
+| B3.06 Undo/Redo and Cancel | the session lifecycle over the same paths: OK/Enter commits exactly one Undo step, Cancel/Escape commits none, Part identity, colour, placement and browser position preserved |
+
+**Coverage gap to keep in view:** the elliptical-cap call site
+(`src/BRepInvariantExtrusion.cpp:185`, `moveEllipticalCap`) is the only converted
+production site with **no** check ID in this round; it remains covered by the automated
+`elliptical-move-face-session` and `elliptical-move-face-geometry` legs only.
+
+**What the round closes, and what it does not.** It closes the package's outstanding
+manual acceptance requirement for the six paths above on the maintainer's desktop, so
+package B3 is **accepted for delivery**. It does not close: HiDPI/200% observation of
+those paths (the report carries no scaling note), the reference-container sanitizer
+suite, the opt-in `viewport-pixel-scaling-framebuffer` and `move-face-box-shadow-observation`
+legs, the CI-gated `command-panel-cross-screen` and `experimental-whole-section-lines`
+legs, findings **B3-F001** and **B3-F003**, or the `src/EdgeBlendFeatures.cpp`
+deferral. Acceptance is not a merge: PR #97 stays open with `reviewDecision` empty.
 
 ### Remaining limitations after B3
 
@@ -1721,6 +1766,11 @@ alias block are the only new text there, and the body is the parent's verbatim.
   0 mandatory / 0 new) and `quality.py selftest` (34/34). Still not run: the
   sanitizer suite, the opt-in and CI-gated legs listed in `docs/ROADMAP.md`, and
   every manual GUI (Fedora KDE/Wayland, HiDPI) check.
+- **Closed for the six `finishLocal` paths by B3.5 (2026-12-10):** the manual-GUI
+  sentence above held until the maintainer's physical round recorded in this section's
+  acceptance block - **6/6 PASS across B3.01-B3.06** at head `244c74b`, no notes. The
+  sanitizer suite, the opt-in and CI-gated legs, HiDPI/200% observation of those paths
+  and any manual observation of the elliptical-cap site stay unexecuted.
 - `LocalEdit` borrows caller-owned objects, so a caller must not keep it across a
   call that can replace or destroy those objects; the header comment states this, and
   no compile-time enforcement exists.
