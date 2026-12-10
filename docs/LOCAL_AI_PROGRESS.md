@@ -4911,3 +4911,99 @@ legs, and every manual GUI Fedora KDE/Wayland and HiDPI observation. CI runs 187
 **Exact next recommended development step.** The maintainer reviews and merges PR #97;
 B4 (`reconstructPlanarRimHole` refusal-predicate extraction) starts only after that merge,
 followed by the B3-F001 gate-correctness package and the B3-F003 one-line gate fix.
+
+## 43. Code Quality & Architecture Improvement — Package B3.5 (2026-12-10, maintainer physical acceptance recorded)
+
+**Snapshot:** 2026-12-10 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b3-finishlocal-interface` @ `72484fe56296` (this B3.5
+documentation commit) on `244c74b70066` (the accepted commit, PR #97 head at the time
+of the acceptance round) on `d4a4c1c` (B3.4) on baseline `95980d2f16b6` =
+`origin/develop` (PR #96, package B2) | **Working tree:** clean at session start,
+`git status --porcelain` empty | **Diff versus `origin/develop` at `72484fe`:**
+13 files, +1085/−50 (4 production, 1 test, 8 documentation).
+**Verified by execution in this session:** the `git`, `gh pr` and `gh run` commands
+below. **Not executed in this session:** any build, any test, any quality-engine run —
+B3.5 is documentation only, so build and test time stay `not measured` in the task-time
+row and every build/test figure quoted here is CI evidence read from GitHub logs.
+
+**Task objective and completion status.** Record the maintainer's physical acceptance
+of package B3 (PR #97, accepted commit `244c74b`) in the applicable documentation and
+in the PR description, preserving all remaining findings and limitations; commit and
+push documentation only; verify CI. **Complete.** Acceptance as reported: checks
+B3.01 Planar Move Face, B3.02 Cylindrical Move, B3.03 Radial Pull, B3.04 Delete Face,
+B3.05 Obround, B3.06 Undo/Redo and Cancel — **6/6 PASS, Notes: None**. No production
+code, test, CMake, tolerance, certification or baseline file was modified; the PR was
+not merged; no review was submitted; no follow-up package was started.
+
+**What the round closes and what it does not.** It closes the B3 acceptance gate that
+B3.3 and B3.4 left open (`docs/ROADMAP.md` A5 checklist, `docs/REFACTORING_PLAN.md`
+§14 phase table, `docs/CODE_QUALITY_AUDIT.md` §18). It does **not** merge PR #97
+(`reviewDecision` still empty, `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`), does
+not close B3-F001 (gate correctness) or B3-F003 (container clang-tidy enforcement),
+does not cover `src/EdgeBlendFeatures.cpp` (`certifyFillet`/`certifyChamfer`, A3-F011,
+explicitly deferred), and does not exercise the opt-in `viewport-pixel-scaling-framebuffer`
+or `move-face-box-shadow-observation` legs, the sanitizer suite, or the elliptical-cap
+`finishLocal` site.
+
+**Important finding required by a fresh session — the report's granularity.** The
+acceptance report carried check IDs, labels and results only: no procedure, no
+environment, no display-scaling note. Every record therefore states the round as
+maintainer-reported and labels the check-to-call-path table as the repository's own
+mapping of those labels onto `finishLocal` call sites. No document claims Fedora
+KDE/Wayland execution or HiDPI/200% scaling for this round. The mapping used:
+B3.01 → `movePlanarLocal` certify lambda `src/BRepReconstruction.cpp:654`; B3.02 →
+`moveLocalHole` `src/CylindricalMoveGeometry.cpp:795`; B3.03 → `resizeRadiusCertified`
+`src/BRepReconstruction.cpp:1662`; B3.04 → `removeBoundaryFeature` `:1549` (reached
+from `src/DeleteFaceGeometry.cpp:241`) → `moveLocalNotch` 1159 / `moveBoundaryBoss`
+1301 / `reconstructPlanarRimHole` 968 → `finishCylindricalRemoval` 1025; B3.05 →
+`tests/ObroundMoveFaceTest.cpp` / `obround-move-face-geometry`; B3.06 → OK/Enter
+commits exactly one Undo step, Cancel/Escape commits none. **Coverage gap kept open:**
+the elliptical-cap site `src/BRepInvariantExtrusion.cpp:185` (`moveEllipticalCap`)
+has no check ID in the reported round.
+
+**Files changed and why.**
+
+| File | Change |
+|---|---|
+| `docs/CODE_QUALITY_AUDIT.md` | §18 heading dated for acceptance; two CI rows for head `244c74b`; new `### Maintainer physical acceptance (B3.5, 2026-12-10, PR #97 @ 244c74b)` section with the 6-row PASS table, the check→path table, the coverage-gap note and the closes/does-not-close paragraph; dated limitations bullet |
+| `docs/ROADMAP.md` | A5 checklist B3 clause now accepted-but-unmerged; B3 section heading; dated "Status correction (B3.5, 2026-12-10)" in the outstanding-items paragraph; acceptance paragraph plus "CI on the accepted head `244c74b`" paragraph; rewritten **Next step** |
+| `docs/REFACTORING_PLAN.md` | New B3.5 acceptance paragraph in §9.1; §14 phase-table B3 status and evidence cells; §14.1 "delivered, validated and accepted for delivery" |
+| `docs/LOCAL_AI_HANDOVER.md` | Snapshot date/branch/PR phrases; B3 status phrase; "Four facts" → "Five facts" with fact (5) carrying the acceptance round; Next step with `+967/-48` and runs `48429349758`/`48429349781` |
+| `AGENTS.md` + `CLAUDE.md` | v0.5.7 status line: package B3 delivered, accepted by the maintainer's physical round (PR #97 head `244c74b`, 6/6 PASS on 2026-12-10, checks B3.01-B3.06) and in PR review, PR open and not merged; "remaining acceptance gates" → "remaining merge and release gates". Same commit, per the no-drift rule |
+
+**Commands executed.**
+
+| Command | Result |
+|---|---|
+| `git status --porcelain` / `git rev-parse HEAD` | clean tree at `244c74b70066de37c22a1c54db3af71ec63dc40a`; `origin/develop` = `95980d2` |
+| `git diff --stat` after the documentation edits | 6 files, +141/−25 (AGENTS.md, CLAUDE.md, 4 docs) — no production file touched |
+| `git add … && git commit -m "docs(v0.5.7-b3): record B3.5 maintainer physical acceptance …"` | `[refactor/v0.5.7-b3-finishlocal-interface 72484fe]`, 6 files changed, 141 insertions(+), 25 deletions(-) |
+| `git push origin refactor/v0.5.7-b3-finishlocal-interface` | `244c74b..72484fe` (fast-forward, no force, feature branch only) |
+| `gh pr checks 97` | `linux` **pass** `31m13s`, `quality` **pass** `15m34s` on head `72484fe` |
+| `gh run view 48613081869 --log` (Build, started `2026-12-10T18:10:44Z`, log span 18:10:48 → 18:41:58) | `Open CASCADE Technology 7.9.3 (minimum 7.9.3, reference 7.9.3)`; `100% tests passed, 0 tests failed out of 187`; `Total Test time (real) = 1346.42 sec` |
+| `gh run view 48613081802 --log` (Quality, started `2026-12-10T18:10:44Z`, log span 18:10:49 → 18:26:19) | `self-tests: 34 passed, 0 failed`; `merge base: 95980d2f16b6c02d1c067d78ec94859a319abb7e`; `changed source or test files: 5`; `quality gate: 0 mandatory, 0 informational findings`; warnings `files_analysed=4, open_designer_warnings=0, correctness_class=0` → `0 mandatory, 0 new findings against warnings.json`; clang-tidy `files_analysed=4, findings=460, unique_signatures=49, by_tier: {'I': 421, 'M': 39}` → `0 mandatory, 0 new findings against tidy.json`; formatting advisory `deviating_files=5, deviating_lines=3165, errors=0` |
+| `gh pr view 97 --json headRefOid,mergeable,mergeStateStatus,reviewDecision,additions,deletions,changedFiles` | head `72484fe56296…`, `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, `reviewDecision` empty, 13 files `+1085/-50` |
+| `git diff --shortstat origin/develop...HEAD` | 13 files changed, 1085 insertions(+), 50 deletions(-) — matches the GitHub figure |
+| `gh pr edit 97 --body-file …` | PR #97 body updated with the B3.5 acceptance section and the refreshed head/CI figures (see below) |
+
+**CI wall-time note.** Head `72484fe` took `31m13s` (Build) and `1346.42 s` of CTest
+wall time versus `27m23s` / `1195.03 s` at head `244c74b`. Both runs report 187/187
+tests passing and identical gate counts, so the difference is GitHub runner scheduling
+variance, not a regression; no source changed between the two heads except documentation.
+
+**Remaining problems and known limitations.** PR #97 is open and unmerged with an
+empty `reviewDecision`; the maintainer's physical acceptance is recorded but no GitHub
+review has been submitted. B3-F001 (quality-gate correctness) and B3-F003
+(`ci/local-ci.sh quality` does not gate `tidy` or `format`) stay open by design.
+`EdgeBlendFeatures` remains deferred. Not run in B3.5: any local build, the local
+test suite, `ci/validation.sh`, `ci/local-ci.sh`, the sanitizer suite, the opt-in
+framebuffer and box-shadow legs, and every manual GUI observation — the acceptance
+round is the maintainer's, reported rather than reproduced here. CI runs 187 legs;
+189 register locally. The elliptical-cap `finishLocal` site stays uncovered by the
+reported check IDs. The row-23 column defect in `docs/LOCAL_AI_TASK_TIMES.csv` on
+`origin/develop` remains untouched.
+
+**Exact next recommended development step.** The maintainer merges PR #97 (head
+`72484fe`) into `develop`; nothing else in B3 remains open for delivery. B4
+(`reconstructPlanarRimHole` refusal-predicate extraction) starts only after that merge,
+followed by the B3-F001 gate-correctness package and the B3-F003 one-line gate fix.
