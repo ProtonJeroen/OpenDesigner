@@ -5007,3 +5007,138 @@ reported check IDs. The row-23 column defect in `docs/LOCAL_AI_TASK_TIMES.csv` o
 `72484fe`) into `develop`; nothing else in B3 remains open for delivery. B4
 (`reconstructPlanarRimHole` refusal-predicate extraction) starts only after that merge,
 followed by the B3-F001 gate-correctness package and the B3-F003 one-line gate fix.
+
+---
+
+## 44. Code Quality & Architecture Improvement — Package B3-Q1.1 / B3-Q1.2 (2026-12-10, geometric tolerance gate analysis and design finalisation)
+
+**Snapshot:** 2026-12-10 | **Worktree:** `/home/Jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b3q1-tolerance-gate` @ (this B3-Q1.2 documentation commit)
+on `a6623229cea5cc978baa041ea450934153138b8f` = `origin/develop` (PR #97 squash-merged
+at `2026-12-10T20:23:48Z`, head `c4caa5dc365c`; the B3.5 acceptance text is present in
+that tree, the individual B3 commits are not ancestors because of the squash) |
+**Working tree:** clean at session start, `git status --porcelain` empty; the new branch
+was created with `git checkout -b refactor/v0.5.7-b3q1-tolerance-gate origin/develop`
+and `git rev-list --left-right --count origin/develop...HEAD` = `0 0`.
+**Verified by execution in this session:** the read-only Python probes and the `git`
+and `gh pr view` commands in the table below. **Not executed in this session:** any
+build, any test, any `quality.py` corpus run, any baseline regeneration, any push, any
+PR — B3-Q1.1 is read-only analysis and B3-Q1.2 is a design record, so build and test
+time stay `not measured` in both task-time rows.
+
+**Task objective and completion status.** B3-Q1.1: analyse finding B3-F001 — the
+`geometric_tolerance` protection in `tools/quality/boundaries.py` and its gate logic —
+and report unprotected expressions, false positives, detection patterns, regression
+tests and a baseline migration strategy. **Complete**, reported in chat and now recorded
+in `docs/REFACTORING_PLAN.md` §20. B3-Q1.2: finalise the design in §20 with the six
+requested amendments (protect changes **and** removals of existing executable test
+tolerances while new test tolerances stay informational; cover equivalent C++ numeric
+spellings including leading decimals and suffixes; detect removal of a protected
+expression even when the replacement no longer matches the detector; handle multi-line
+comments, escaped quotes, character literals and raw strings; preserve all unrelated
+protection categories; separate detector, gate and baseline migration), define
+acceptance criteria and regression tests, record Q1.1 progress and timing, commit
+documentation locally. **Complete.** No detector code, gate code, production source,
+test source, baseline JSON, build, push or PR was produced; the finding stays open in
+`docs/CODE_QUALITY_AUDIT.md` §18 as B3-F001.
+
+**Root cause, as measured.** The pattern `PROTECTED["geometric_tolerance"]`
+(`tools/quality/boundaries.py:75-76`) is
+`r"\b(?:1e-6|ToleranceAngular|ToleranceLinear|Tolerance::Set|SetTolerance)\b"`.
+Measured against the checked-out tree: it matches 18 lines in `src/`, which are exactly
+the 18 rows committed in `docs/quality-baseline/metrics.json`; 17 of those 18 are
+comment or refusal-string text and 1 is executable (`src/PartPresentation.h:87`). The
+literal half cannot match the project's own spelling `1.e-N` (`1.e-8` ×99, `1.e-7` ×81,
+`1.e-6` ×39, `1.e-12` ×33, `1.e-9` ×32, `1.e-10` ×11, `1.e-5` ×9, `1.e-4` ×8, `1.e-16` ×4,
+`1.e-14` ×2, `1.e-24` ×1, `2.e-9` ×2, `1.0e-6` ×5, `1.0e-12` ×2, `0.000001` ×2), and the
+API half names OCCT symbols this codebase never calls (`ToleranceAngular`,
+`ToleranceLinear`, `Tolerance::Set`, `SetTolerance` = 0 occurrences in `src/`) while the
+accessors it does call (`BRep_Tool::Tolerance` 10 lines, `Precision::Confusion` 47,
+`Precision::Angular` 9) are unmatched. Consequence: relaxing `1.e-8` → `1.e-4` at
+`src/BRepReconstruction.cpp:246` — the unaffected-area check inside `finishLocal` —
+adds no protected row and removes none, so `quality.py check` exits 0. `tests/` is
+outside the inventory entirely, because `boundaries.measure()` iterates
+`corpus_obj.production`: 848 executable tolerance rows in 86 test files are untracked.
+Why the gap survived package B1: `tools/quality/selftest.py` (34 legs) exercises the
+**gate** on synthetic rows and never the **detector** over source text, so a pattern
+matching nothing executable passes every leg.
+
+**Technical decisions recorded in §20.** (1) One detector, three categories:
+`geometric_tolerance` (`src/`, mandatory), `test_tolerance` (`tests/`, mixed tier —
+change and removal mandatory, addition informational), `tolerance_prose` (both corpora,
+informational). (2) Numeric coverage by construction: mantissa `1.` / `1.0` / `.5` /
+`1`, optional negative exponent, optional `f`/`F`/`l`/`L` suffix, C++14 digit separators,
+hexadecimal `p`-exponent literals, written-out small decimals; **negative exponent only**
+because the positive-exponent literals in `src/` (`1.e9` ×22, `1.e7` ×18, `1.e100` ×4,
+`1.e300` ×3) are sentinels and scale factors. `Precision::IsInfinite` (8 lines) is
+excluded as a finiteness guard, not a tolerance. (3) Detection runs on a masked line
+produced by a new `code_only()` scanner (line comment, multi-line block comment, string
+with `\"` and `\\`, character literal `'"'` `'\''` `'\\'`, raw string `R"d(…)d"`), so
+prose moves to the informational category instead of being deleted from the inventory.
+(4) The gate gains removal detection: a removed row is accounted for only when the same
+file carries it with the same hash in the new set, so `1.e-8` → `0.5` or →
+`toleranceCeiling()` is a mandatory `protected_path_removal`. (5) A
+`detail.protected_path_detector` version marker written by the engine and compared by
+the gate turns a stale inventory into exit 2 with an actionable regeneration message
+instead of ~388 phantom findings. (6) Identity stays `(file, line, hash)`; the tolerance
+categories hash the whitespace-collapsed code portion, the four preserved categories
+keep `sha1(line.strip())` so their rows stay byte-identical.
+
+**Files changed and why.**
+
+| File | Change |
+|---|---|
+| `docs/REFACTORING_PLAN.md` | New §20 "B3-Q1 — Geometric tolerance gate: Q1.1 analysis and Q1.2 design record": 20.1 measured basis, 20.2 Q1.2a detector (pattern, `code_only()` scanner, category/tier table, hash basis), 20.3 Q1.2b gate (removal detection, tier routing, detector-version marker), 20.4 Q1.2c baseline migration and commit ordering, 20.5 acceptance criteria Q1.01-Q1.12, 20.6 regression tests (19 new legs, 34 → 53), 20.7 non-goals and limitations. Plus a B3-Q1 pointer paragraph in §14.1 and a note that PR #97 has since merged at `a662322` |
+| `docs/LOCAL_AI_PROGRESS.md` | This §44 handover snapshot (mandatory handover for the task) |
+| `docs/LOCAL_AI_TASK_TIMES.csv` | Two appended rows, `…-q1.1` (1034.074 s) and `…-q1.2` (1185.981 s), both `pass` with build and test time `not measured`; existing rows untouched, including the known row-23 column defect |
+
+**Commands executed.**
+
+| Command | Result |
+|---|---|
+| `run_typescript` `new Date().toISOString()` at task start | `2026-12-10T20:59:34.743Z` (B3-Q1.2 start) |
+| `git status --porcelain` / `git rev-parse HEAD` | clean tree at `c4caa5dc365c` on `refactor/v0.5.7-b3-finishlocal-interface` |
+| `git fetch origin` + `git log --oneline -3 origin/develop` | `origin/develop` = `a662322 refactor(reconstruction): package B3 finishLocal LocalEdit interface (#97) (#97)` |
+| `git checkout -b refactor/v0.5.7-b3q1-tolerance-gate origin/develop` | branch created, tracking `origin/develop`; `git rev-list --left-right --count origin/develop...HEAD` = `0 0` |
+| `gh pr view 97 --json state,mergedAt,mergeCommit,headRefOid` | `state=MERGED`, `mergedAt=2026-12-10T20:23:48Z`, merge commit `a6623229cea5…`, head `c4caa5dc365c…` |
+| `git merge-base --is-ancestor 72484fe origin/develop` | **NO** — PR #97 was squash-merged; `git grep -c "B3.5" a662322 -- docs/…` confirms the B3.5 acceptance text is in the develop tree (3 / 9 / 1 occurrences) |
+| Read-only Python probe over `src/` (literal + API alternation, spelling census, prose/code split, layer split) | 18 matched lines = 18 baseline rows; 1 executable + 17 prose; 406 executable rows in 53 files under the Q1.2 detector; 23 prose; API-name counts 0/0/0/0; `BRep_Tool::Tolerance` 10, `Precision::Confusion` 47, `Precision::Angular` 9, `Precision::IsInfinite` 8 |
+| Read-only Python probe over `tests/` | 848 executable rows in 86 files, 27 prose rows — none of it in the inventory |
+| Read-only probe of `docs/quality-baseline/metrics.json` | 160,008 bytes; category counts `atomic_refusal` 11, `certification_gate` 88, `geometric_tolerance` 18, `kernel_safety` 9, `validity_requirement` 29; prose-only rows 37/88 (`certification_gate`) and 1/9 (`kernel_safety`) |
+| Read-only probe of `tools/quality/selftest.py` and `gate.py` | 34 legs, no detector-over-source-text leg; protected-path block at `gate.py:214-238` keys on `(file, line, hash)` and reports only substantive **added** rows |
+| Read-only regex probe of the Q1.2a pattern (spelling matrix, sentinel and API checks) | 18 spellings matched (`1e-8`, `1.e-8`, `1.0e-8`, `.5e-6`, `0.5e-6`, `1E-8`, `1.e-8f`, `1.e-8L`, `1'000e-9`, `0x1p-20`, `0.000001`, `0x1.8p-10`, `1.e-12`, `2.e-9`, `1.e-4`, `1.e-24`), 13 non-tolerance spellings rejected (`1.e9`, `1.e7`, `1.e100`, `1.e300`, `1e6`, `1.5`, `0.5`, `100`, `1e+8`, `1.e-8x`, `x1.e-8`, `0x1p20`, `1.5e+3`); 65 tolerance-literal lines in `src/BRepReconstruction.cpp` |
+| First draft of the same pattern, probed before committing | `[{_DIGITS}]?` interpolated into a malformed character class and silently failed to match `1.e-8`; corrected to `(?:{_DIGITS})?` — the measured reason the Q1.03 spelling-matrix leg is load-bearing |
+| `git diff --numstat` after all documentation edits | 3 files, +350/−0 (`docs/REFACTORING_PLAN.md` +213, `docs/LOCAL_AI_PROGRESS.md` +135, `docs/LOCAL_AI_TASK_TIMES.csv` +2) — no production, test, CMake, baseline or audit file touched |
+
+**Q1.1 progress and timing.** Q1.1 start `2026-12-10T20:26:54.819Z`, end
+`2026-12-10T20:44:08.893Z`, duration **1034.074 s**, result `pass`, build and test time
+`not measured` (read-only analysis, nothing built or run). Q1.2 start
+`2026-12-10T20:59:34.743Z`, end recorded with the task-time row appended in this
+session, result `pass`, build and test time `not measured`. Both rows are appended at
+the end of `docs/LOCAL_AI_TASK_TIMES.csv`; existing rows, including the known row-23
+column defect, are untouched.
+
+**Remaining problems and known limitations.** B3-F001 stays open until Q1.2c lands: no
+detector, gate or baseline was changed. The Q1.2 inventory figures (406 / 848 / 50 rows)
+come from a read-only probe of the checked-out tree, not from `quality.py` itself, so
+Q1.2c must confirm them from the engine's own output in the pinned container. 78 of the
+406 production rows are continuation fragments of multi-line statements, so a clang-format
+reflow of such a statement still trips the gate — statement-level hashing is deferred to
+Q1.3, as is prose masking for `certification_gate` (37 of 88 rows) and `kernel_safety`
+(1 of 9), which would otherwise break criterion Q1.09. Named tolerances are protected at
+their definition line only. B3-F003 (container `quality` route does not gate `tidy`/`format`)
+stays separate and open. Not run in this session: any build, the local test suite,
+`ci/validation.sh`, `ci/local-ci.sh`, `quality.py check`, `quality.py selftest`, and every
+manual GUI observation.
+
+**Exact next recommended development step.** Implement Q1.2b first on this branch
+(`tools/quality/gate.py`: removal detection, category tier routing,
+`detail.protected_path_detector` comparison) plus the gate-side legs of §20.6, then Q1.2a
+(`tools/quality/boundaries.py`: `code_only()` scanner, the new tolerance pattern, the
+three tolerance categories over `production` + `tests`, the detector-side legs), then Q1.2c
+(regenerate the four baselines with `ci/local-ci.sh quality` and copy them from
+`/tmp/opendesigner-ci-san-logs/`). Q1.2a in isolation is knowingly red with exit 2 on the
+detector-version mismatch; the green point is the branch tip after Q1.2c, evidenced by
+`python3 tools/quality/quality.py selftest` (53 legs) and `ci/local-ci.sh quality`.
+Update `docs/CODE_QUALITY_AUDIT.md` §18 B3-F001 to resolved with that evidence in the
+Q1.2c commit.
