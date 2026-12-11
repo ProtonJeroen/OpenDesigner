@@ -5142,3 +5142,116 @@ detector-version mismatch; the green point is the branch tip after Q1.2c, eviden
 `python3 tools/quality/quality.py selftest` (53 legs) and `ci/local-ci.sh quality`.
 Update `docs/CODE_QUALITY_AUDIT.md` §18 B3-F001 to resolved with that evidence in the
 Q1.2c commit.
+
+## 45. Code Quality & Architecture Improvement — Package B3-Q1.3 (2026-12-11, tolerance gate logic in `gate.py`)
+
+**Snapshot.** Date 2026-12-11, worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b3q1-tolerance-gate`, baseline commit `1795a10` (docs-only B3-Q1.2
+record), whose parent `a662322` is `origin/develop` HEAD. Working tree at the end of
+the task: `tools/quality/gate.py`, `tools/quality/selftest.py`,
+`docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv` modified, nothing else;
+no push, no PR. Every command below was executed in this session and its output read
+back; nothing is reconstructed from the design document.
+
+**Side finding worth carrying forward.** `git log --oneline -3 origin/develop` shows
+`a662322 refactor(reconstruction): package B3 finishLocal LocalEdit interface (#97)
+(#97)`, so PR #97 is merged into `develop`. The `AGENTS.md` / `CLAUDE.md` v0.5.7 status
+line still says package B3 is "in PR review (PR #97 open against `develop`, not merged)"
+and `docs/ROADMAP.md` carries the same wording; both are stale on that point. Not
+touched here — out of scope for this task.
+
+**Task objective and completion status.** Implement the gate half of the approved
+B3-Q1 design (`docs/REFACTORING_PLAN.md` §20.3, package Q1.2b) in
+`tools/quality/gate.py`: detect changes **and removals** of protected tolerances,
+treat new test tolerances as informational while keeping existing ones
+mandatorily protected, handle detector-schema compatibility as documented, and
+preserve the unrelated protection categories and the line-shift behaviour. Add
+focused gate selftests, run the complete quality selftest suite, verify
+compatibility with the existing v1 inventory, record results and timing, commit
+locally. **Complete for Q1.3.** Explicitly not done, by instruction: the detector
+(`tools/quality/boundaries.py`, Q1.2a), baseline regeneration (Q1.2c), any C++ or
+test-source change, push, PR.
+
+**Root cause.** B3-F001 is a gate hole, not only a detector hole. The pre-Q1
+protected-path block (`gate.py:214-238` at `1795a10`) iterated
+`report["detail"]["protected_paths"]` only, and appended a mandatory
+`protected_path_change` **only when substantive additions existed**. So a protected
+line replaced by something the detector cannot match — `1.e-8` → `0.5`, or
+`1.e-8` → `toleranceCeiling()` — removes an inventory row and adds none, and the
+gate exited 0 on exactly that edit. Two further gaps: no tier split, so a new
+test threshold would have been mandatory while a relaxed existing one was invisible
+(the `added`/`removed` sets were computed but only `added` was used); and no
+detector-revision marker, so a reworked pattern set would have been read as
+hundreds of phantom findings instead of a measurement failure.
+
+**Technical decisions.**
+
+| Decision | Effect |
+|---|---|
+| Category tier tuples `MANDATORY_CATEGORIES` (the five existing), `MIXED_CATEGORIES = ("test_tolerance",)`, `INFORMATIONAL_CATEGORIES = ("tolerance_prose",)`, a category in none of them defaulting to mandatory | A category a future detector adds cannot become unprotected by being unknown to the gate; the four non-tolerance categories keep mandatory protection in both directions |
+| Tier is a pair `(addition_tier, removal_tier)`; `test_tolerance` is `(informational, mandatory)` | New test threshold → informational `new_test_tolerance`; changed or deleted existing test threshold → mandatory |
+| Removal accounting is symmetric with the existing addition rule: a row is a real removal only when it does not reappear in the same file with the same hash | Pure reflow stays a non-finding; `1.e-8` → `0.5` and `1.e-8` → named constant become mandatory `protected_path_removal` |
+| Categories iterated over `set(new) \| set(old)` with `.get(category, [])` and `.get("protected_paths", {})` on both sides | A category that disappears entirely reports every row as removed; a payload without the key no longer raises `KeyError` |
+| `detail.protected_path_detector` compared with `PROTECTED_PATH_DETECTOR_DEFAULT = 1` when absent; a mismatch prints both revisions plus `regenerate with ci/local-ci.sh quality` and returns 2 | The v1 committed baseline (no key) stays valid against a v1 measurement, and a revision-2 measurement against it is a measurement failure rather than phantom findings |
+| Payload shape kept as `added` / `removed` / `line_shift_only` / `examples[:10]`, `moved` still counted as files present on both sides | Existing consumers and the existing `protected tolerance change detected` leg keep working; only `kind` is new (`protected_path_removal`, `new_test_tolerance`) |
+| `check()` returns `2 if detector_mismatch else (1 if mandatory else 0)` | Exit-code contract from `docs/quality-baseline/README.md` preserved: 0 clean, 1 new mandatory finding, 2 measurement failure |
+
+**Files changed and why.**
+
+| File | Change |
+|---|---|
+| `tools/quality/gate.py` | +155/−32: module docstring mandatory/informational lists rewritten; `MANDATORY_CATEGORIES`, `MIXED_CATEGORIES`, `INFORMATIONAL_CATEGORIES`, `PROTECTED_PATH_DETECTOR_DEFAULT`; `_protected_path_tiers()`, `_protected_path_findings()`, `_protected_path_detector_mismatch()`; the inline protected-path block replaced by those helpers |
+| `tools/quality/selftest.py` | +224/−1: `import hashlib`, `tolerance_row()` fixture helper hashing `sha1(text.strip())[:12]` (the current detector basis, so the legs stay valid under the future whitespace-collapsed basis), `t_line_shift_not_a_finding` extended to assert no removal finding, 12 new legs registered after it, module docstring extended |
+| `docs/LOCAL_AI_PROGRESS.md` | This §45 handover snapshot (mandatory handover) |
+| `docs/LOCAL_AI_TASK_TIMES.csv` | One appended row `v0.5.7-b3q1-tolerance-gate-q1.3` (2111.218 s, `pass`, test 60.998 s, build `not measured`, 1 context compaction); append-only verified with `difflib` over exact lines — a single insertion at line 53, the known row-24 column defect untouched |
+
+**Commands executed, with results.**
+
+| Command | Result |
+|---|---|
+| `run_typescript` `new Date().toISOString()` at task start | `2026-12-11T17:52:34.554Z`; end `2026-12-11T18:27:45.772Z`, duration 2111.218 s |
+| `python3 -m py_compile tools/quality/gate.py tools/quality/selftest.py` | clean |
+| `python3 tools/quality/quality.py selftest` | **46 passed, 0 failed** in 60.998 s (34 legs at `1795a10`); the 12 new legs all PASS, including `pre-Q1 protected-path baseline refused: stale_baseline_exit=2 newer_baseline_exit=2` and `unrelated protection categories preserved: clean=0 identical=True removal=1` |
+| `python3 tools/quality/quality.py check --compile-db build-audit/compile_commands.json --changed-from origin/develop` | **exit 0**, `0 mandatory, 0 informational findings`, `scoped against 3 changed files`, 38.916 s; no phantom protected-path finding against the committed v1 `metrics.json`; only pre-existing informational notes (analyzer-version mismatch, 9 unmeasured corpus files carried from the baseline) |
+| Read-only probe `/tmp/q1b_probe.py` over the committed `docs/quality-baseline/metrics.json` (18 `geometric_tolerance` / 88 `certification_gate` / 29 `validity_requirement` / 11 `atomic_refusal` / 9 `kernel_safety` rows, no `protected_path_detector` key) | v1 self-compare exit 0; one `geometric_tolerance` row removed → exit 1 `MANDATORY protected_path_removal`; one `kernel_safety` row removed → exit 1; pure line shift → exit 0; new `test_tolerance` row → exit 0 `informational new_test_tolerance`; measurement with `protected_path_detector=2` vs the v1 baseline → exit 2 with the regeneration command and no findings |
+| `git diff --numstat` | `gate.py` 155/32, `selftest.py` 224/1, CSV 5/4 (git's long-line diff display; `difflib` proves a pure one-line insertion) |
+
+**Remaining problems and known limitations.** B3-F001 is **still open**: with the
+v1 detector the gate is green because the v1 inventory is unchanged, and
+`test_tolerance` / `tolerance_prose` do not exist in the v1 category set, so
+`new_test_tolerance` and the prose downgrade cannot fire in production until Q1.2a
+lands. The gate is therefore a necessary half of the fix, not the fix. Not run in
+this session: any C++ build, CTest, `ci/validation.sh`, `ci/local-ci.sh`, the
+sanitizer suite, and every manual GUI observation. `quality.py check` ran on the
+Fedora host, so the analyzer-version mismatch is informational rather than a
+matched-toolchain run; the pinned-container `ci/local-ci.sh quality` route stays for
+Q1.2c. Prose masking for `certification_gate` (37 of 88 rows) and `kernel_safety`
+(1 of 9) is still deferred, as is statement-level hashing for the 78 continuation
+fragments — both recorded in §20.7. B3-F003 (container `quality` route does not
+gate `tidy`/`format`) stays separate and open.
+
+**Exact next recommended development step.** Q1.2a in `tools/quality/boundaries.py`:
+the `code_only()` scanner, the tolerance literal pattern from §20.2, the three
+tolerance categories (`geometric_tolerance`, `test_tolerance`, `tolerance_prose`)
+over `production` + `tests`, and `detail.protected_path_detector = 2` in the
+measurement payload, plus the detector-side legs of §20.6 (53 legs total once Q1.2a
+lands, since Q1.3 already added 12 of the 19). Q1.2a in isolation is knowingly red
+with exit 2 on the detector-revision mismatch — that is the designed behaviour this
+task just implemented, and the green point is the branch tip after Q1.2c regenerates
+the four baselines with `ci/local-ci.sh quality`. Update `docs/CODE_QUALITY_AUDIT.md`
+§18 B3-F001 to resolved with that evidence in the Q1.2c commit.
+
+**Findings a fresh session needs.** (1) Shell redirection into repository files is
+stripped by this harness: `printf '%s\n' 'row' >> docs/…csv` printed the row to
+stdout and left the file untouched (`git diff --numstat` empty). Append with the
+`edit` tool against a unique tail of the last line, then verify with `difflib`
+over exact lines. (2) `selftest.skeleton(**detail_overrides)` merges its kwargs
+straight into `report["detail"]`, so `skeleton(protected_path_detector=2)` needs no
+signature change. (3) Fixture hashes must use `sha1(text.strip())[:12]` to match
+the detector in force; the fixture lines are unindented pure code so they stay
+valid under the whitespace-collapsed basis Q1.2a introduces. (4) The selftest suite
+takes about 61 s, dominated by the `unguarded multiprocessing entry point fails fast`
+leg (60 s worker timeout) — budget for it when re-running. (5) `git diff -U0` on
+this CSV displays byte-identical long lines as changed pairs; do not read that as
+content drift.
+
