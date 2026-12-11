@@ -5255,3 +5255,157 @@ leg (60 s worker timeout) — budget for it when re-running. (5) `git diff -U0` 
 this CSV displays byte-identical long lines as changed pairs; do not read that as
 content drift.
 
+## 46. Code Quality & Architecture Improvement — Package B3-Q1.4 (2026-12-11, tolerance detector and C++ masking in `boundaries.py`)
+
+**Snapshot.** Date 2026-12-11, worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b3q1-tolerance-gate`, baseline commit `3f0d0a6` (the B3-Q1.3 handover
+and task-time row), 4 commits ahead of `origin/develop` (`a662322`), nothing pushed.
+Working tree at the end of the task: `tools/quality/boundaries.py`, `tools/quality/gate.py`,
+`tools/quality/quality.py`, `tools/quality/selftest.py`, `docs/LOCAL_AI_PROGRESS.md` and
+`docs/LOCAL_AI_TASK_TIMES.csv` modified, nothing else; committed locally, no push, no
+PR. Every count below was measured in this session against the real corpus; nothing is
+carried over from the design document.
+
+**Task objective and completion status.** Implement the detector half of the approved
+B3-Q1 design (`docs/REFACTORING_PLAN.md` §20.2, package Q1.2a) in `tools/quality/boundaries.py`:
+the tolerance detector plus C++ code masking, with detector-level and corpus-level
+selftests covering numeric spellings, OCCT APIs, comments, escaped quotes, character
+literals, raw strings and multiline comments; verify the production / test / prose inventories,
+that the unrelated protection categories keep their hashes, that a duplicate protected-row
+removal is detected, and that the run exits 2 against the existing v1 baseline. **Complete
+for Q1.4.** Explicitly not done, by instruction: the baseline regeneration (Q1.2c), any
+C++ or test-source change, push, PR.
+
+**Root cause the detector had to close.** The v1 `PROTECTED["geometric_tolerance"]`
+pattern matched 18 lines in `src/` — one executable line and 17 prose lines — while
+406 executable rows in 53 `src/` files and 848 in 86 `tests/` files were unmatched, and
+`tests/` was never scanned at all (B3-Q1.1 measurement). So the gate protected comments
+about tolerances and left the tolerances themselves, and every test threshold, unprotected.
+The fix is a scanner, not a wider regex: tolerance text has to be separated from tolerance
+*code* before any tier decision is possible.
+
+**Technical decisions.**
+
+1. **Three scans with a side/tier split.** `TOLERANCE_SCANS` maps
+   `geometric_tolerance` → (`production`, code), `test_tolerance` → (`tests`, code) and
+   `tolerance_prose` → (`production` + `tests`, prose). Prose findings are informational
+   in both directions, so editing a comment or a refusal message cannot be mistaken for
+   relaxing a tolerance.
+2. **Numeric boundaries are lookarounds, not `\b`** — a deliberate deviation from §20.2,
+   recorded here. `\b` cannot match a leading-dot literal such as `.5e-6`, because there is
+   no word character before the dot. The pattern uses `(?<![\w.'])` and `(?![\w'])` instead,
+   which also stops a tolerance from being matched out of the middle of a longer decimal.
+   Consequence measured on this tree: `\b` gives 408 / 851 rows, the lookarounds give 408 /
+   844. The 7-row difference is the fractional-tail class — `\b` matches `.00000000001`
+   inside `35.00000000001`, `.000001` inside `20.000001`, and the same in `40.000006` and
+   `5.000002` — which are coordinates, not tolerances. The plan's 406 / 848 pair was
+   measured at Q1.1 on a pre-B2/B3 tree, so it is not directly comparable.
+3. **API spellings are inventoried alongside literals.** `TOLERANCE_API` covers
+   `Precision::{Confusion,Intersection,Approximation,Angular,PConfusion,PIntersection,PApproximation}`,
+   `(BRep_Tool|Shape|GFTol|BRepGUtil)::Tolerance`, `Tolerance(Angular|Linear)` and
+   `SetTolerance\s*\(`. `Precision::IsInfinite` is deliberately excluded: it is not a
+   tolerance ceiling and protecting it would invite false findings.
+4. **`code_only()` is a masking state machine**, not a regex: states code, line comment,
+   block comment, string, char and raw string, blanking every non-code character with one
+   space so the masked text keeps exact column positions. `prose_only()` is its exact inverse
+   (code blanked, comments kept), which is what makes the prose inventory the complement of
+   the code inventory rather than a second guess. Unterminated constructs run to end of file.
+   Two masking bugs were found by probe and fixed: the `//` delimiters themselves must be
+   blanked rather than kept, and the raw-string closer is `")" + delim + '"'` — the closing
+   paren belongs to the closer, so `R"(…)"` was previously mis-scanned.
+5. **Hash basis is the whitespace-collapsed portion of the row**, `sha1(...)[:12]`. Row
+   identity (`file`, `line`, `hash`) is unchanged from v1, so the four preserved categories
+   keep byte-identical patterns and byte-identical hashes; rows gained `kind`
+   (`literal` > `api`, `prose` for prose) and `layer` (`"test"` for `tests/`) fields only.
+6. **Detector revision marker.** `PROTECTED_PATH_DETECTOR = 2` is reported in both
+   `summary` and the `measure()` payload, and `quality.py` now copies it into
+   `detail.protected_path_detector` so the gate can compare it with the baseline. The
+   committed v1 `metrics.json` has no such key, and the gate defaults an absent key to
+   revision 1.
+7. **Gate pairing is now a multiset (B3-F002).** The Q1.3 line-shift pairing matched
+   additions against removals by existence of a `(file, hash)` pair. A file can legitimately
+   carry two rows with the same hash, and existence-based pairing let one shifted row absorb
+   both removals, reporting nothing when one of the two had actually been deleted. The new
+   selftest leg caught it (`gate=0` where `gate=1` was required); pairing now consumes
+   matches from a `Counter` pool in both directions. `line_shift_only` keeps its existing
+   file-count meaning, unchanged.
+
+**Files changed and why** (`git diff --numstat` against `3f0d0a6`):
+
+| File | +/- | Why |
+| --- | --- | --- |
+| `tools/quality/boundaries.py` | 213/2 | Detector patterns, three scans, `code_only()` / `prose_only()` masking, `_tolerance_rows()`, revision marker, revision-2 docstring paragraph |
+| `tools/quality/quality.py` | 1/0 | Exposes `protected_path_detector` in the `detail` payload the gate reads |
+| `tools/quality/gate.py` | 22/7 | Multiset `(file, hash)` pairing for line shifts, closing B3-F002 |
+| `tools/quality/selftest.py` | 166/0 | 9 new legs (46 → 55) plus `TESTS` registrations |
+| `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv` | handover §46, one appended row |
+
+**Commands and results** (all executed in this session, output read back):
+
+| Command | Result |
+| --- | --- |
+| `python3 tools/quality/quality.py selftest` | **55 passed, 0 failed** in 61.022 s (46 legs at `3f0d0a6`); the 9 new legs all PASS, including `duplicate protected row removal detected: gate=1` |
+| `python3 tools/quality/quality.py check --compile-db build-audit/compile_commands.json --changed-from origin/develop` | **exit 2** in 41.120 s: `protected-path detector revision mismatch: baseline=1 measurement=2` plus `the committed protected-path inventory predates the tolerance detector revision; regenerate with ci/local-ci.sh quality`, and `0 mandatory, 0 informational findings` — the designed red point until Q1.2c |
+| Read-only probe `/tmp/q14_verify.py` over the real corpus and `docs/quality-baseline/metrics.json` | Preserved categories identical as `(file, hash)` **multisets**: `certification_gate` 88/21 files, `validity_requirement` 29/14, `atomic_refusal` 11/4, `kernel_safety` 9/4; `only_in_baseline` and `only_in_current` empty for all four, so only line numbers shifted (B2/B3 merges in `src/BRepReconstruction.cpp`) |
+| Read-only probe `/tmp/q14_prose.py` | `geometric_tolerance` 408 rows / 53 files (343 `literal` + 65 `api`), `test_tolerance` 844 rows / 86 files (805 `literal` + 39 `api`), `tolerance_prose` 50 rows / 21 files (23 `src/` + 27 `tests/`), matching §20.4's prose split exactly |
+| `difflib` over exact CSV lines | `equal old[0:53]`, `insert old[53:53] new[53:54]`, `prefix_identical True` — append-only proven |
+
+**Measured inventories.** Detector revision 2. Production code tolerances 408 rows in
+53 files; test tolerances 844 rows in 86 files; tolerance prose 50 rows in 21 files
+(23 production, 27 test). Largest files: `src/BRepReconstruction.cpp` 62,
+`src/CylindricalMoveGeometry.cpp` 52, `tests/MoveFaceTest.cpp` 45,
+`tests/SourceIndependenceTest.cpp` 45, `tests/experimental/PlanarSweepClearanceExperiment.cpp`
+12 prose rows.
+
+**Remaining problems and known limitations.**
+
+- The branch is **knowingly red**: `quality.py check` exits 2 on the detector-revision
+  mismatch until Q1.2c regenerates the baselines. That is the behaviour Q1.3 designed and
+  Q1.4 now exercises; it is not a regression.
+- A tolerance written as the **fractional tail of a longer decimal coordinate** is not
+  inventoried (the deliberate lookaround deviation above).
+- Prose masking is applied to the tolerance categories only. `certification_gate`
+  (37 of 88 rows) and `kernel_safety` (1 of 9) still match comment lines, because their
+  patterns are kept byte-identical to v1 on purpose; statement-level hashing for the 78
+  continuation fragments also stays deferred, as §20.7 records.
+- `Precision::IsInfinite` is out of the protected set by design.
+- 55 selftest legs ship against the 53 implied by §20.6's table: the OCCT tolerance-API
+  leg and the duplicate-protected-row-removal leg are additions beyond the plan.
+- `quality.py check` ran on the Fedora host, so the analyzer-version mismatch stays
+  informational rather than a matched-toolchain run; the pinned-container route is for Q1.2c.
+- Not run in this session: any C++ build, CTest, `ci/validation.sh`, `ci/local-ci.sh`,
+  the sanitizer suite, and every manual GUI observation.
+
+**Exact next recommended development step.** Q1.2c: regenerate the four baselines in
+`docs/quality-baseline/` with `ci/local-ci.sh quality` in the pinned OCCT 7.9.3 container,
+which carries `protected_path_detector: 2` and the new category set, then re-run
+`python3 tools/quality/quality.py check --compile-db build-audit/compile_commands.json
+--changed-from origin/develop` and expect exit 0 on the matched toolchain. Update
+`docs/CODE_QUALITY_AUDIT.md` §18 B3-F001 to resolved with that evidence in the same commit,
+and correct the §20.6 leg count to 55.
+
+**Findings a fresh session needs.**
+
+1. `boundaries.py` real shape, which a summary is not reliable about: `LAYERS` is
+   `{layer: tuple_of_paths}` for L5/L4/L3/L2 only, `RANK` maps `"L1".."L5"`, `layer_of()`
+   returns `"L1"` for anything unmatched, `measure(corpus_obj, graph)` takes **two**
+   arguments, and file reads are `open(f"{corpus_obj.repo_root}/{path}", encoding="utf-8",
+   errors="replace")`. Rebuild changes by surgical `edit` calls against the real file;
+   a rewrite from a compaction summary produced a broken file that had to be restored
+   with `git checkout HEAD -- tools/quality/boundaries.py`.
+2. Two masking invariants that are easy to get wrong and were wrong once: the `//`
+   delimiters are blanked, and the raw-string closer is `")" + delim + '"'`.
+3. `\b` versus lookarounds changes the test inventory by 7 rows (851 vs 844) and the
+   production inventory not at all; if a future task re-derives §20.4's 406 / 848 pair,
+   it is measuring a pre-B2/B3 tree.
+4. The existence-based line-shift pairing hole (B3-F002): protected rows must be paired
+   as multisets, because identical `(file, hash)` rows within one file are normal.
+5. The committed baseline has no `protected_path_detector` key; the gate reads an absent
+   key as revision 1, which is what makes the v1 comparison refuse rather than report
+   hundreds of phantom findings.
+6. Shell redirection into repository files is stripped by this harness; append CSV rows
+   with the `edit` tool against a unique tail and prove it with `difflib`. `git diff -U0`
+   on this CSV shows byte-identical long lines as changed pairs.
+7. The selftest suite takes about 61 s, dominated by the `unguarded multiprocessing
+   entry point fails fast` leg (60 s worker timeout); budget for it when re-running.
+

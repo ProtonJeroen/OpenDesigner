@@ -406,6 +406,163 @@ def t_unrelated_protection_categories_preserved() -> tuple:
                 f"removal={removal_status}")
 
 
+# --------------------------------------------------------------------------- B3-Q1.2a
+# Detector legs for the tolerance detector and the C++ masking (docs/REFACTORING_PLAN.md
+# §20.6, legs 5-10 and 19, plus the OCCT API and duplicate-row cases). They prove
+# the detector sees every spelling of a tolerance, refuses the near-miss numbers,
+# and cannot be fooled by a tolerance that only appears in a comment, a string
+# body, a character literal or a raw string.
+
+def t_tolerance_spellings_detected() -> tuple:
+    """Leg 5: every documented spelling of a tolerance is inventoried (Q1.03)."""
+    spellings = ("1e-8", "1.e-8", "1.0e-8", ".5e-6", "0.5e-6", "1E-8",
+                 "1.e-8f", "1.e-8L", "1'000e-9", "0x1p-20", "0.000001")
+    missed = [spelling for spelling in spellings
+              if not boundaries.TOLERANCE_LITERAL.search(f"if (v >= {spelling}) {{ return; }}")]
+    return not missed, f"spellings={len(spellings)} missed={missed}"
+
+
+def t_tolerance_near_miss_numbers_excluded() -> tuple:
+    """Leg 6: ordinary numbers and identifier fragments stay out of the inventory.
+
+    A negative exponent is the discriminator, so the positive-exponent sentinels
+    the audit refuses to inventory (1.e9, 1.e100, 1.e300) must not match, and
+    neither may a tolerance-shaped tail of an identifier.
+    """
+    numbers = ("1.e9", "1.e7", "1.e100", "1.e300", "1e6", "1.5", "0.5", "100",
+               "1e+8", "1.e-8x", "x1.e-8", "0x1p20", "1.5e+3", "1e6f")
+    matched = [number for number in numbers
+               if boundaries.TOLERANCE.search(f"if (v >= {number}) {{ return; }}")]
+    return not matched, f"numbers={len(numbers)} matched={matched}"
+
+
+def t_block_comment_suppressed() -> tuple:
+    """Leg 7: a tolerance inside a multi-line block comment is prose, not code."""
+    text = ("void f() {\n"
+            "  /* the 1e-6 ceiling\n"
+            "     and 1.e-8 coverage apply here */\n"
+            "  if (v >= 1.e-7) { return; }\n"
+            "}\n")
+    masked = boundaries.code_only(text)
+    code_rows = [number for number, line in enumerate(masked, 1)
+                 if boundaries.TOLERANCE.search(line)]
+    prose_rows = [number for number, (line, blank)
+                  in enumerate(zip(text.splitlines(), masked), 1)
+                  if boundaries.TOLERANCE.search(boundaries.prose_only(line, blank))]
+    ok = code_rows == [4] and prose_rows == [2, 3]
+    return ok, f"code_rows={code_rows} prose_rows={prose_rows}"
+
+
+def t_escaped_quote_suppressed() -> tuple:
+    """Leg 8: an escaped quote does not end a string, and code after it is scanned.
+
+    The string body carries a tolerance that must not be inventoried as code;
+    the ``\\"`` sequence must not close the string early, which would leak the
+    rest of the message into the code inventory.
+    """
+    line = 'throw std::invalid_argument("says \\"1e-6\\" loudly"); if (v >= 1.e-7) { return; }'
+    masked = boundaries.code_only(line)[0]
+    prose = boundaries.prose_only(line, masked)
+    ok = ("1e-6" not in masked and "1.e-7" in masked
+          and "1e-6" in prose and boundaries.TOLERANCE.search(prose))
+    return ok, f"masked={masked!r}"
+
+
+def t_character_literal_suppressed() -> tuple:
+    """Leg 9: character literals are masked, including quote and backslash forms."""
+    text = ("char quote = '\"'; char apostrophe = '\\''; char backslash = '\\\\';\n"
+            "if (v >= 1.e-7) { return; }\n")
+    masked = boundaries.code_only(text)
+    code_rows = [number for number, line in enumerate(masked, 1)
+                 if boundaries.TOLERANCE.search(line)]
+    ok = (code_rows == [2] and "'" not in masked[0] and '"' not in masked[0]
+          and len(masked[0]) == len(text.splitlines()[0]))
+    return ok, f"code_rows={code_rows} masked_1={masked[0]!r}"
+
+
+def t_raw_string_suppressed() -> tuple:
+    """Leg 10: raw string bodies are masked, with and without a delimiter.
+
+    An unterminated raw string runs to the end of the input rather than raising
+    or leaking the body into the code inventory.
+    """
+    text = ('auto name = R"(the 1e-6 ceiling)"; if (v >= 1.e-7) { return; }\n'
+            'auto other = R"d(1.e-8)d"; if (v >= 1.e-9) { return; }\n'
+            'auto bad = R"y(1.e-8\n')
+    masked = boundaries.code_only(text)
+    code_rows = [number for number, line in enumerate(masked, 1)
+                 if boundaries.TOLERANCE.search(line)]
+    ok = (code_rows == [1, 2] and "1e-6" not in masked[0] and "1.e-7" in masked[0]
+          and "1.e-8" not in masked[1] and "1.e-9" in masked[1]
+          and "1.e-8" not in masked[2])
+    return ok, f"code_rows={code_rows} masked_3={masked[2]!r}"
+
+
+def t_occt_tolerance_api_detected() -> tuple:
+    """The OCCT tolerance APIs are inventoried; infinity guards are not."""
+    apis = ("Precision::Confusion", "Precision::Intersection", "Precision::Approximation",
+            "Precision::Angular", "Precision::PConfusion", "Precision::PIntersection",
+            "Precision::PApproximation", "BRep_Tool::Tolerance(face)",
+            "Shape::Tolerance(shape)", "GFTol::Tolerance(edge)",
+            "BRepGUtil::Tolerance(shape)", "ToleranceAngular(edge)",
+            "ToleranceLinear(edge, 1.e-7)", "topo.SetTolerance(1.e-6);")
+    missed = [api for api in apis if not boundaries.TOLERANCE_API.search(api)]
+    guards = ("Precision::IsInfinite(x)", "BRep_Tool::IsClosed(p, s)", "Shape::ToleranceX(s)")
+    leaked = [guard for guard in guards if boundaries.TOLERANCE_API.search(guard)]
+    return not missed and not leaked, f"apis={len(apis)} missed={missed} leaked={leaked}"
+
+
+def t_tolerance_detector_corpus_probe() -> tuple:
+    """Leg 19: one corpus measurement splits into code, test and prose inventories.
+
+    The same tolerance value in a comment and in code must land in different
+    categories, and the row must carry the layer and kind the gate reports.
+    """
+    root = temp_repo({
+        "src/Kernel.cpp": ("// the 1e-6 reconstruction ceiling\n"
+                           "void f() {\n"
+                           "  if (v >= 1.e-8) { return; }\n"
+                           "  throw std::invalid_argument(\"exceeds 1e-6\");\n"
+                           "}\n"),
+        "tests/test_reconstruction.cpp": ("// prose 1e-6 mention\n"
+                                          "ASSERT_NEAR(volume, 1.0, 1.e-7);\n"),
+    })
+    corpus_obj = corpus.build_corpus(root)
+    paths = boundaries.measure(corpus_obj, include_graph.measure(corpus_obj))
+    geometric = [(row["file"], row["line"], row["kind"], row["layer"])
+                 for row in paths["protected_paths"]["geometric_tolerance"]]
+    test_rows = [(row["file"], row["line"], row["kind"], row["layer"])
+                 for row in paths["protected_paths"]["test_tolerance"]]
+    prose = sorted((row["file"], row["line"])
+                   for row in paths["protected_paths"]["tolerance_prose"])
+    ok = (geometric == [("src/Kernel.cpp", 3, "literal", "L1")]
+          and test_rows == [("tests/test_reconstruction.cpp", 2, "literal", "test")]
+          and prose == [("src/Kernel.cpp", 1), ("src/Kernel.cpp", 4),
+                        ("tests/test_reconstruction.cpp", 1)]
+          and paths["protected_path_detector"] == 2
+          and paths["summary"]["protected_path_detector"] == 2)
+    return ok, (f"geometric={geometric} test={test_rows} prose={prose} "
+                f"detector={paths['protected_path_detector']}")
+
+
+def t_duplicate_protected_row_removal_detected() -> tuple:
+    """Two identical protected rows: shifting one must not account for deleting
+    the other.
+
+    Pairing additions against removals by existence rather than by count lets a
+    single shifted row absorb two removals, so deleting one of two identical
+    protected lines reports nothing (B3-F002).
+    """
+    first = tolerance_row("src/BRepMeasurement.cpp", 26, "constexpr double t = 1.e-12;")
+    second = tolerance_row("src/BRepMeasurement.cpp", 40, "constexpr double t = 1.e-12;")
+    shifted = dict(first, line=27)
+    report = skeleton(protected_paths={"geometric_tolerance": [shifted]})
+    baseline = skeleton(protected_paths={"geometric_tolerance": [first, second]})
+    status, output = gate_with(report, baseline)
+    ok = status == 1 and "MANDATORY protected_path_removal" in output
+    return ok, f"gate={status}"
+
+
 def t_complexity_informational() -> tuple:
     report = skeleton(functions_over_threshold=[breach("src/New.cpp", "newFunction")])
     status, output = gate_with(report, skeleton())
@@ -1097,6 +1254,15 @@ TESTS = (
     ("test tolerance line shift not a finding", t_test_tolerance_line_shift_not_a_finding),
     ("pre-Q1 protected-path baseline refused", t_pre_q1_protected_path_baseline_refused),
     ("unrelated protection categories preserved", t_unrelated_protection_categories_preserved),
+    ("tolerance spellings detected", t_tolerance_spellings_detected),
+    ("tolerance near-miss numbers excluded", t_tolerance_near_miss_numbers_excluded),
+    ("block comment tolerance suppressed", t_block_comment_suppressed),
+    ("escaped quote tolerance suppressed", t_escaped_quote_suppressed),
+    ("character literal suppressed", t_character_literal_suppressed),
+    ("raw string tolerance suppressed", t_raw_string_suppressed),
+    ("OCCT tolerance API detected", t_occt_tolerance_api_detected),
+    ("tolerance detector splits corpus", t_tolerance_detector_corpus_probe),
+    ("duplicate protected row removal detected", t_duplicate_protected_row_removal_detected),
     ("complexity increase is informational", t_complexity_informational),
     ("historical findings do not block", t_historical_does_not_block),
     ("failed measurement is not clean", t_measurement_failure_not_clean),

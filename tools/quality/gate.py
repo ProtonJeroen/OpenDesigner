@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections import Counter
 
 
 def check_list(report_rows: list, baseline_path: str, class_key: str = "class",
@@ -253,13 +254,27 @@ def _protected_path_findings(report: dict, baseline: dict) -> tuple:
             continue
         moved = len({f for _, f, _ in added} & {f for _, f, _ in removed})
         # An addition or a removal that pairs off with the other side on
-        # (file, hash) is a line shift of an unchanged protected line.
-        substantive_added = [row for row in added
-                             if not any(row[0] == old[0] and row[2] == old[2]
-                                        for old in removed)]
-        substantive_removed = [old for old in removed
-                               if not any(new[0] == old[0] and new[2] == old[2]
-                                          for new in added)]
+        # (file, hash) is a line shift of an unchanged protected line. The
+        # pairing is a multiset, not a set: a file can carry two rows with the
+        # same hash, and existence-based pairing would account for both of their
+        # removals against a single shifted addition, reporting nothing when one
+        # of the two was actually deleted (B3-F002).
+        shift_pool = Counter((row[0], row[2]) for row in removed)
+        substantive_added = []
+        for row in added:
+            key = (row[0], row[2])
+            if shift_pool[key]:
+                shift_pool[key] -= 1
+            else:
+                substantive_added.append(row)
+        shift_pool = Counter((row[0], row[2]) for row in added)
+        substantive_removed = []
+        for row in removed:
+            key = (row[0], row[2])
+            if shift_pool[key]:
+                shift_pool[key] -= 1
+            else:
+                substantive_removed.append(row)
         addition_tier, removal_tier = _protected_path_tiers(category)
         if substantive_added:
             finding = {
