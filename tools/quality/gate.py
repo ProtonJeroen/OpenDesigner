@@ -5,14 +5,25 @@ docs/quality-baseline/. Findings are split into two classes:
 
   mandatory   architecture cycles, new upward (kernel -> UI) include edges,
               Qt UI includes appearing in a kernel/adapter/document layer file,
-              any change to a protected path (tolerances, certification gates,
-              validity requirements, atomic-refusal boundaries, kernel safety
-              calls), and any new correctness-class compiler or clang-tidy
-              finding. These exit 1 and require a documented review.
+              a change to or a removal of a protected path (tolerances,
+              certification gates, validity requirements, atomic-refusal
+              boundaries, kernel safety calls), a change to or a removal of an
+              existing test tolerance, and any new correctness-class compiler or
+              clang-tidy finding. These exit 1 and require a documented review.
 
-  informational complexity, length, duplication, file growth and
-              informational-class static-analysis findings. These are reported
-              and exit 0.
+  informational complexity, length, duplication, file growth,
+              informational-class static-analysis findings, a newly added
+              test tolerance and any change to tolerance prose. These are
+              reported and exit 0.
+
+A protected-path row is compared by ``(file, line, hash)``. A row that moved
+line with an unchanged hash is a line shift and is not a finding; a row that
+disappeared without reappearing in the same file with the same hash is a
+removal of protected code, mandatory even when the replacement is no longer
+recognisable to the detector (B3-F001, package B3-Q1.2b). The protected-path
+detector revision is recorded in the measurement and in the baseline; a
+mismatch is a measurement failure (exit 2) with a regeneration command rather
+than a comparison of two incompatible inventories.
 
 Historical findings stay in the baseline and never block a merge. A rename or
 extraction is recorded in docs/quality-baseline/renames.json so that a moved
@@ -180,6 +191,124 @@ def _identity_key(row: dict) -> tuple:
     return (row["file"], row["qualified"], row.get("signature_hash", ""))
 
 
+# Protected-path category tiers (docs/REFACTORING_PLAN.md §20.3, package B3-Q1.2b).
+# A category in none of the three tuples is treated as mandatory: a category a
+# future detector adds must not become unprotected by being unknown to the gate.
+MANDATORY_CATEGORIES = ("geometric_tolerance", "certification_gate",
+                        "validity_requirement", "atomic_refusal", "kernel_safety")
+MIXED_CATEGORIES = ("test_tolerance",)
+INFORMATIONAL_CATEGORIES = ("tolerance_prose",)
+
+# Revision of the protected-path detector. The engine records it as
+# ``detail.protected_path_detector`` from the tolerance-detector revision (2)
+# onwards; a measurement or baseline without the key was produced by revision 1,
+# the pre-tolerance pattern set.
+PROTECTED_PATH_DETECTOR_DEFAULT = 1
+
+
+def _protected_path_tiers(category: str) -> tuple:
+    """Tier of an addition and of a removal in one protected-path category."""
+    if category in INFORMATIONAL_CATEGORIES:
+        return "informational", "informational"
+    if category in MIXED_CATEGORIES:
+        return "informational", "mandatory"
+    return "mandatory", "mandatory"
+
+
+def _protected_path_findings(report: dict, baseline: dict) -> tuple:
+    """Compare the protected-path inventory of a measurement with the baseline.
+
+    Identity is ``(file, line, hash)``. A row that changed line but kept its hash
+    is a line shift and is not a finding. A removed row is accounted for only
+    when the same file carries it with the same hash in the new set, so replacing
+    a protected expression with something the detector no longer matches -
+    ``0.5``, or a named constant such as ``toleranceCeiling()`` - is a real
+    change of a protected line: it removes a row and adds none, and the gate
+    used to exit 0 on exactly that (B3-F001).
+
+    Tier by category: an addition in a mandatory category is mandatory as before;
+    a removal in a mandatory or mixed category is a mandatory
+    ``protected_path_removal``; an addition in ``test_tolerance`` is an
+    informational ``new_test_tolerance``, because a new test threshold is a
+    reviewable fact rather than a regression, while changing or deleting an
+    existing one is mandatory; ``tolerance_prose`` is reported in both
+    directions and never blocks, so editing a comment or a refusal message
+    cannot be mistaken for relaxing a tolerance.
+    """
+    mandatory: list[dict] = []
+    informational: list[dict] = []
+    new_paths = report.get("detail", {}).get("protected_paths", {})
+    old_paths = baseline.get("detail", {}).get("protected_paths", {})
+    # A category present only in the baseline has lost every row. Iterating the
+    # measurement alone would see nothing at all, which is the hole removal
+    # detection exists to close.
+    for category in sorted(set(new_paths) | set(old_paths)):
+        old_rows = {(row["file"], row["line"], row["hash"])
+                    for row in old_paths.get(category, [])}
+        new_rows = {(row["file"], row["line"], row["hash"])
+                    for row in new_paths.get(category, [])}
+        added = sorted(new_rows - old_rows)
+        removed = sorted(old_rows - new_rows)
+        if not (added or removed):
+            continue
+        moved = len({f for _, f, _ in added} & {f for _, f, _ in removed})
+        # An addition or a removal that pairs off with the other side on
+        # (file, hash) is a line shift of an unchanged protected line.
+        substantive_added = [row for row in added
+                             if not any(row[0] == old[0] and row[2] == old[2]
+                                        for old in removed)]
+        substantive_removed = [old for old in removed
+                               if not any(new[0] == old[0] and new[2] == old[2]
+                                          for new in added)]
+        addition_tier, removal_tier = _protected_path_tiers(category)
+        if substantive_added:
+            finding = {
+                "kind": "new_test_tolerance" if category in MIXED_CATEGORIES
+                        else "protected_path_change",
+                "category": category,
+                "added": len(substantive_added), "removed": len(removed),
+                "line_shift_only": moved,
+                "examples": [
+                    {"file": file, "line": line, "hash": digest}
+                    for file, line, digest in substantive_added[:10]],
+            }
+            if addition_tier == "informational":
+                informational.append(finding)
+            else:
+                mandatory.append(finding)
+        if substantive_removed:
+            finding = {
+                "kind": "protected_path_removal", "category": category,
+                "removed": len(substantive_removed), "added": len(added),
+                "line_shift_only": moved,
+                "examples": [
+                    {"file": file, "line": line, "hash": digest}
+                    for file, line, digest in substantive_removed[:10]],
+            }
+            if removal_tier == "informational":
+                informational.append(finding)
+            else:
+                mandatory.append(finding)
+    return mandatory, informational
+
+
+def _protected_path_detector_mismatch(report: dict, baseline: dict) -> tuple | None:
+    """Detector revisions of the measurement and of the baseline, when they differ.
+
+    A baseline written by another detector revision cannot be compared row-for-row:
+    every row of a reworked pattern set would look added or removed. The pair is
+    returned so the caller can report both sides and treat the run as a
+    measurement failure instead of inventing findings.
+    """
+    report_detector = report.get("detail", {}).get("protected_path_detector",
+                                                   PROTECTED_PATH_DETECTOR_DEFAULT)
+    baseline_detector = baseline.get("detail", {}).get("protected_path_detector",
+                                                       PROTECTED_PATH_DETECTOR_DEFAULT)
+    if report_detector == baseline_detector:
+        return None
+    return baseline_detector, report_detector
+
+
 def check(report: dict, baseline_path: str, changed_files: set | None = None,
           root: str | None = None) -> int:
     baseline = _load(baseline_path)
@@ -217,29 +346,21 @@ def check(report: dict, baseline_path: str, changed_files: set | None = None,
         if row["file"] not in old_qt:
             mandatory.append({"kind": "qt_include_in_kernel_layer", **row})
 
-    # Protected paths.
-    for category, rows in report["detail"]["protected_paths"].items():
-        old_rows = {
-            (row["file"], row["line"], row["hash"])
-            for row in baseline["detail"]["protected_paths"].get(category, [])}
-        new_rows = {
-            (row["file"], row["line"], row["hash"])
-            for row in rows}
-        added = sorted(new_rows - old_rows)
-        removed = sorted(old_rows - new_rows)
-        if added or removed:
-            moved = len({f for _, f, _ in added} & {f for _, f, _ in removed})
-            substantive = [row for row in added if not any(
-                row[0] == old[0] and row[2] == old[2] for old in removed)]
-            if substantive:
-                mandatory.append({
-                    "kind": "protected_path_change", "category": category,
-                    "added": len(substantive), "removed": len(removed),
-                    "line_shift_only": moved,
-                    "examples": [
-                        {"file": file, "line": line, "hash": digest}
-                        for file, line, digest in substantive[:10]],
-                })
+    # Protected paths. A detector-revision mismatch makes the row comparison
+    # meaningless, because the two inventories were produced by different pattern
+    # sets: it is a measurement failure with a regeneration command rather than a
+    # wall of phantom findings.
+    detector_mismatch = _protected_path_detector_mismatch(report, baseline)
+    if detector_mismatch:
+        baseline_detector, report_detector = detector_mismatch
+        print(f"quality gate: protected-path detector revision mismatch: "
+              f"baseline={baseline_detector} measurement={report_detector}")
+        print("  the committed protected-path inventory predates the tolerance detector "
+              "revision; regenerate with ci/local-ci.sh quality")
+    else:
+        path_mandatory, path_informational = _protected_path_findings(report, baseline)
+        mandatory.extend(path_mandatory)
+        informational.extend(path_informational)
 
     # Complexity: new breaches and growth of existing functions.
     renames = _renames(root or os.getcwd())
@@ -311,4 +432,6 @@ def check(report: dict, baseline_path: str, changed_files: set | None = None,
               f"(carried from the baseline: {carried_unmeasured})")
     if changed_files is not None:
         print(f"  scoped against {len(changed_files)} changed files")
-    return 1 if mandatory else 0
+    # A protected-path detector mismatch is a measurement failure: the inventories
+    # are not comparable, so the run can never be read as clean.
+    return 2 if detector_mismatch else (1 if mandatory else 0)
