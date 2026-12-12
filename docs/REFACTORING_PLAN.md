@@ -1576,3 +1576,22 @@ step was added to `.github/workflows/quality.yml`, invoking
 runs. It runs on the checkout because staging excludes `ci/`; no changed-file
 condition, advisory status or gate policy change is introduced. PR and workflow
 verification are recorded in `LOCAL_AI_PROGRESS.md` §49.
+
+### B3-Q2.7 — Approved GUI diagnostics for PR #99
+
+Q2.6 reproduced load sensitivity but none of the three CI failures. Limit this
+step to observations in the existing tests.
+
+- Separate background popup observation, empty selection and absent command
+  session checks in their existing order. Invoke the popup once.
+- Record native exposure, QWidget and native frames, viewport and anchor target
+  before manual projection placement and on failure. Use the existing positioner
+  trace for actual fit and move decisions. Keep native placement and waits intact.
+- Emit monotonic stage and cumulative timings for HiDPI revolutions. Identify
+  the active stage even if CTest terminates the process.
+
+Acceptance requires building the shared target, running all three registered
+tests and reviewing the diagnostics and unchanged predicates, MATRIX verdicts,
+timeouts and scheduling. No readiness changes, retries, production edits, gate
+changes or baseline regeneration. The investigation remains open until failure
+evidence identifies a cause. Header-only analysis remains deferred to B3-Q3.

@@ -35,6 +35,7 @@
 #include <QMenu>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QJsonObject>
@@ -1089,8 +1090,22 @@ void SourceIndependenceTest::legBlends() {
 // ---------------------------------------------------------------------------
 void SourceIndependenceTest::legRevolutions() {
     const QString leg="revolutions";
+    const bool timed=qEnvironmentVariableIntValue("QT_SCALE_FACTOR")==2;
+    QElapsedTimer clock;
+    clock.start();
+    qint64 previous=0;
+    const auto stage=[&](const char* next) {
+        if(!timed) return;
+        const auto now=clock.elapsed();
+        // Flush each boundary so a timeout leaves the active stage in the CI log.
+        std::cerr<<"revolutions-hidpi previous_ms="<<(now-previous)
+                 <<" total_ms="<<now<<" entering="<<next<<std::endl;
+        previous=now;
+    };
+    stage("viewer");
     CadViewport v; v.resize(1000,800); v.show(); QApplication::processEvents(); v.initializeViewer();
 
+    stage("revolve");
     // Route A: the application Revolve session on a rectangular profile.
     Construction::Object wp; wp.id="si-revolve-wp"; wp.name="Revolve Workplane"; wp.kind=Construction::Kind::Workplane;
     Construction::Object axis; axis.id="si-revolve-axis"; axis.name="Revolve axis"; axis.kind=Construction::Kind::Axis;
@@ -1126,6 +1141,7 @@ void SourceIndependenceTest::legRevolutions() {
     verdict(v,0,before,capture,leg,"Revolve 360 deg of an offset rectangle","accept",tubeArea*20.0,1e-6,true);
     const auto revolved=v.boxes_[0].shape;
 
+    stage("boolean");
     // Route B: the same tube from a Boolean subtraction of two cylinders.
     const auto axisFrame=gp_Ax2(gp_Pnt(0,10,0),gp_Dir(0,1,0));
     const auto outer=BRepPrimAPI_MakeCylinder(axisFrame,60,20).Shape();
@@ -1133,6 +1149,7 @@ void SourceIndependenceTest::legRevolutions() {
     const auto booleanTube=siCombineCut(outer,inner);
     compare(leg,"Revolve vs Boolean tube",revolved,booleanTube);
 
+    stage("move-cap");
     // Move Face on the end cap of each route.
     auto moveCap=[&](const QString& cell)->TopoDS_Shape {
         Capture capture(v);
@@ -1150,6 +1167,7 @@ void SourceIndependenceTest::legRevolutions() {
     const auto booleanMoved=moveCap("Boolean tube Move Face end cap +10");
     compare(leg,"Revolve vs Boolean tube after Move Face",revolvedMoved,booleanMoved);
 
+    stage("cap-and-placement-matrix");
     // P3B.2.4: the reported failure was one of the two planar end caps, so both
     // caps in both directions must be exercised on both routes. The original
     // leg only ever moved the cap furthest along the axis by +10, which is
@@ -1204,6 +1222,7 @@ void SourceIndependenceTest::legRevolutions() {
         }
     }
 
+    stage("split-profile");
     // Route C: the same tube from a Revolve whose profile carries an extra
     // collinear vertex on the outer axial edge, which is the shape the reported
     // document produces: two stacked bands on one analytic carrier. The premise
@@ -1266,6 +1285,7 @@ void SourceIndependenceTest::legRevolutions() {
             .arg(bandsAt(splitMoved,40.0)).arg(faceCount(splitMoved)));
 
 
+    stage("rotate-face");
     // Rotate Face on the end cap, and Delete Face on the inner wall: both must
     // behave the same whichever route produced the tube.
     for(const auto& pair:std::vector<std::pair<QString,TopoDS_Shape>>{
@@ -1281,6 +1301,7 @@ void SourceIndependenceTest::legRevolutions() {
         commitValue(v,10);
         verdict(v,0,before,capture,leg,QString("%1 Rotate Face end cap 10 deg").arg(pair.first),"accept",0.0);
     }
+    stage("delete-face");
     // Delete Face on the inner wall closes the hole: the healed solid is the
     // full outer cylinder, so the analytic delta is the volume of the removed
     // bore. Both routes must reach the same certified material.
@@ -1296,6 +1317,7 @@ void SourceIndependenceTest::legRevolutions() {
                 std::numbers::pi*40.0*40.0*20.0);
     }
     finishLeg("revolutions");
+    stage("complete");
 }
 
 // ---------------------------------------------------------------------------

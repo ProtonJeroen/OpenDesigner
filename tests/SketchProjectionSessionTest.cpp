@@ -1,4 +1,5 @@
 #include "CommandPanelTestHelpers.h"
+#include "CommandPanelPositioner.h"
 #include "CadViewport.h"
 #include "MainWindow.h"
 #include <QApplication>
@@ -20,6 +21,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScreen>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QTreeWidget>
@@ -370,6 +372,12 @@ struct SketchProjectionSessionTest {
             w.windowHandle()->setFramePosition(origin);
             waitForPanelPosition(w,origin,"projection fixture did not settle on its screen");
         }
+        // Use the positioner's own anchor/local/target trace only in this fixture.
+        const bool traceEnabled=qEnvironmentVariableIsSet("OPENDESIGNER_PANEL_TRACE");
+        if(!traceEnabled) qputenv("OPENDESIGNER_PANEL_TRACE","1");
+        const auto restoreTrace=qScopeGuard([traceEnabled] {
+            if(!traceEnabled) qunsetenv("OPENDESIGNER_PANEL_TRACE");
+        });
         auto& v=*w.viewport_;v.startSketchProjection();auto* panel=v.sketchProjectionPanel_;
         CommandPanelTest::waitForInitialAnchor(*panel,v,"projection panel not anchored to viewport +12");
         const auto bounds=[&]{return QRect(v.mapToGlobal(QPoint()),v.size());};
@@ -388,8 +396,27 @@ struct SketchProjectionSessionTest {
         // Request frame coordinates explicitly. QWidget::move() converts them
         // to client coordinates using decoration margins that may still be zero;
         // late decorations can shift the frame and trigger viewport clamping.
+        const auto logPlacement=[&](const char* phase) {
+            const auto* native=panel->windowHandle();
+            const auto current=panel->frameGeometry();
+            const auto viewport=bounds();
+            const auto anchor=CommandPanelPositioner::boundedFrame(viewport,current.size(),{},true);
+            QString state;
+            QDebug(&state)<<"projection placement"<<phase<<"requested"<<at
+                <<"exposed"<<(native && native->isExposed())<<"frame"<<current
+                <<"native frame"<<(native?native->frameGeometry():QRect())
+                <<"viewport"<<viewport<<"positioner present"<<(v.commandPanelPositioner_!=nullptr)
+                <<"anchor target"<<anchor<<"local offset"<<current.topLeft()-viewport.topLeft();
+            std::cerr<<state.toStdString()<<'\n';
+        };
+        logPlacement("before move");
         panel->windowHandle()->setFramePosition(at);
-        waitForPanelPosition(*panel,at,"projection manual placement did not finish configuring");
+        try {
+            waitForPanelPosition(*panel,at,"projection manual placement did not finish configuring");
+        } catch(...) {
+            logPlacement("move failed");
+            throw;
+        }
         pick(v,{{0,top(v)}});
         waitForPanelPosition(*panel,at,"selection/preview reset user panel position");
         QWheelEvent wheel(QPointF(100,120),QPointF(v.mapToGlobal(QPoint(100,120))),QPoint(),QPoint(0,120),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);

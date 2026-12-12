@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §49 (B3-Q2.1–Q2.5). Earlier entries record their session dates.
+Current snapshot in §49 (B3-Q2.1–Q2.7). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -5681,16 +5681,21 @@ remaining diagnostic limitation. Keep revision-2 detector and baseline together;
 any future inventory difference must be reported before a separately authorized
 baseline migration. Do not merge or start Q2 in this task.
 
-## 49. B3-Q2.1–Q2.5 — Local tidy gate (2026-12-12)
+## 49. B3-Q2.1–Q2.7 — Local tidy gate and GUI investigation (2026-12-12)
 
 **Snapshot:** 2026-12-12. **Worktree:** `/home/Jeroen/OpenDesigner-develop`.
 **Branch:** `refactor/v0.5.7-b3q2-local-tidy-gate`.
-**Q2.5 baseline/current HEAD at preparation:** `05acc0af0288f9efb1df60904d46c6e7e16d2de3`
+**Q2.6 baseline HEAD:** `2f8164a498e19a4a24da8966d1ccf107b5c9f745`.
+Q2.7 adds focused diagnostics in three test files and records the approved scope.
+All three affected tests pass. Q2.6 investigation records are preserved in this
+local commit. CI failure causes remain unresolved. Q2.7 results and limitations
+follow the historical Q2.1–Q2.6 records below.
+**Q2.5 baseline at preparation:** `05acc0af0288f9efb1df60904d46c6e7e16d2de3`
 (Q2.4 acceptance documentation, based on `develop` at `23e69e5`). The delivery commit is
 the commit containing this snapshot (`git log -1 --oneline`). Working tree was
 clean at start. Q2.5 corrects missing permanent runner-test integration before the
 authorized commit, push and PR targeting `develop`; no merge is authorized.
-**Attribution for Q2.1–Q2.5: Codex CLI.**
+**Attribution for Q2.1–Q2.7: Codex CLI.**
 
 **Objective/status.** Q2.3 implemented the approved tidy-only `--gate` change and
 all eight runner regressions in `REFACTORING_PLAN.md` §21. Focused tests and all
@@ -5946,12 +5951,236 @@ re-triggers final-head workflows; their later status is reported in the PR body
 and final delivery report without inventing timing or rewriting this historical
 cutoff. No gates weakened, no baseline regenerated, no merge or Q3 work.
 
-**Current preparation status.** HEAD is `bfd2ffb`, tracking the same remote head;
+**Historical Q2.5 preparation status.** HEAD was `bfd2ffb`, tracking the same remote head;
 only delivery documentation/timing changes are prepared for the final commit.
 `git diff origin/develop --check` passes. After the authorized bookkeeping push,
 read the exact final-head checks before making any later all-green claim.
 
-**Exact next recommended step.** Inspect the final-head PR checks. If Build remains
+**Q2.5 recommended step (superseded by Q2.6 below).** Inspect the final-head PR checks. If Build remains
 red, investigate the existing GUI popup failure and HiDPI timing in a separate
 scoped task with runner evidence; do not relax budgets/assertions or fold C++
 changes into this gate-delivery PR. Await maintainer review; do not merge or start Q3.
+
+### Q2.6 GUI instability investigation (executed 2026-12-12)
+
+**Objective/status:** investigate the three Build failures on PR #99 without changing
+the implementation. Analysis complete, **60 targeted test executions PASS / 0 FAIL**;
+none reproduced the CI failures. This is not a successful full-suite validation or
+a claim that CI is fixed. No GitHub retry, commit, push, merge or Q3 work was performed.
+
+**CI logs reviewed in this session** using the GitHub connector
+`fetch_workflow_job_logs(repo_full_name="ProtonJeroen/OpenDesigner", job_id=...)`:
+
+| Existing Build job | Failure | Other affected tests / suite result |
+| --- | --- | --- |
+| [150707270268](https://github.com/ProtonJeroen/OpenDesigner/actions/runs/48997860871/job/150707270268), attempt 1, `bfd2ffb` | `source-independence-revolutions-hidpi` TIMEOUT 120.02 s, after accepted MATRIX output; no geometric assertion reported | selection 48.64 s, projection 13.61 s PASS; 186/187 PASS, 1892.67 s |
+| [150721967580](https://github.com/ProtonJeroen/OpenDesigner/actions/runs/48997860871/job/150721967580), attempt 2, same head | `selection-context` FAIL 1.30 s: `background menu selected geometry or started a command` | HiDPI revolutions 110.72 s, projection 12.40 s PASS; 186/187 PASS, 1729.57 s |
+| [150736860736](https://github.com/ProtonJeroen/OpenDesigner/actions/runs/49007002616/job/150736860736), `2f8164a` | `sketch-projection-sessions` FAIL 11.21 s: manual placement expected `(287,112)`, QWidget/native frames both `(870,99 368x402)`, xcb/DPR 1, elapsed 2010 ms | selection 31.15 s, HiDPI revolutions 78.54 s PASS; 186/187 PASS, 1320.62 s |
+
+These are historical executions, freshly inspected here. In the selection failure,
+`profile-extrusion-sessions-hidpi` was the actual overlapping peer: started
+17:29:07.833Z, ended 17:29:46.220Z (38.39 s); selection started 17:29:26.052Z,
+18.22 s into that peer. The HiDPI timeout overlapped standard revolutions and
+subsequent Boolean legs. Different failure signatures do not establish one cause.
+The branch has no C++/test/CMake changes against `develop` at `23e69e5` and no
+baseline JSON changes; the new tidy gate does not run in the Build test command.
+
+**Isolation and B0 review (verified from current configuration/source).** Build uses
+one fresh `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX"` around
+`ctest --test-dir build -C Release --output-on-failure -j2`, xcb/software GL.
+All three tests use `OpenDesignerSelectionContextTests`, with separate processes.
+Generated CTest properties confirm selection and HiDPI revolutions can overlap
+(both TIMEOUT 120); **projection already has RUN_SERIAL TRUE**, TIMEOUT 180.
+Its failing native-position helper has a separate, unchanged 2000 ms condition wait.
+B0's proven inherited KDE/Wayland display/compositor problem is documented in
+`CODE_QUALITY_AUDIT.md` §11: dedicated Xvfb without a WM passed 18/18 and a focus
+competitor passed 3/3. That finding cannot be transferred to fresh CI Xvfb.
+B2's separate parallel `delete-part-sessions` focus failure (50/51 parallel,
+51/51 serial) establishes a precedent for interference, not this task's cause.
+
+**Reference environment and commands actually run.** The previous staged/build
+directories were absent, so configure staged a fresh private-file-excluding copy;
+the existing host build was preserved. Pinned image `opendesigner-ci-occt793:latest`,
+ID `6505451291ad5ebd0a3a98cc2b622c452aa3d863b3ae94495250dbca06e7d76d`:
+Ubuntu 24.04.5, GCC 13.3.0, Qt 6.4.2, OCCT 7.9.3, CTest 3.28.3.
+Default affinity was CPUs 0–15, no cgroup CPU quota; renderer thread limits unset.
+The explicit four-CPU controls below do not claim to match GitHub's CPU allocation.
+All 217 staged C++/header files and CMakeLists.txt matched the checkout byte for byte.
+Only the shared test target was built, with the required maximum `-j4`:
+
+```bash
+/usr/bin/time -f %e -o /tmp/b3-q26-configure.time env OPENDESIGNER_CI_RUN_ID=b3-q26-20261212 ci/local-ci.sh configure > /tmp/b3-q26-configure.log 2>&1
+/usr/bin/time -f %e -o /tmp/b3-q26-build.time env OPENDESIGNER_CI_RUN_ID=b3-q26-20261212 ci/local-ci.sh container-action bash -c 'cmake --build /build -j4 --target OpenDesignerSelectionContextTests; status=$?; exit ${status}' > /tmp/b3-q26-build.log 2>&1
+/usr/bin/time -f %e -o /tmp/b3-q26-matrix.time env OPENDESIGNER_CI_RUN_ID=b3-q26-20261212 ci/local-ci.sh container-action bash -c 'python3 /build/b3-q26/driver.py; status=$?; exit ${status}' > /tmp/b3-q26-matrix.log 2>&1
+/usr/bin/time -f %e -o /tmp/b3-q26-cpu4.time env OPENDESIGNER_CI_RUN_ID=b3-q26-20261212 ci/local-ci.sh container-action bash -c 'python3 /build/b3-q26/driver_cpu4.py; status=$?; exit ${status}' > /tmp/b3-q26-cpu4.log 2>&1
+/usr/bin/time -f %e -o /tmp/b3-q26-peer.time env OPENDESIGNER_CI_RUN_ID=b3-q26-20261212 ci/local-ci.sh container-action bash -c 'python3 /build/b3-q26/peer_driver.py; status=$?; exit ${status}' > /tmp/b3-q26-peer.log 2>&1
+/usr/bin/time -f %e -o /tmp/b3-q26-trace.time env OPENDESIGNER_CI_RUN_ID=b3-q26-20261212 ci/local-ci.sh container-action bash -c 'python3 /build/b3-q26/trace_driver.py; status=$?; exit ${status}' > /tmp/b3-q26-trace.log 2>&1
+```
+
+Configure PASS 1.20 s; target build PASS 118/118 steps, 86.20 s. Drivers and raw
+logs are temporary artifacts under `/tmp/opendesigner-ci-build/b3-q26/`, mounted
+as `/build/b3-q26`, not repository changes. Each run's JSON records exact launcher
+and CTest argv; the CTest command uses `--test-dir /build -C Release
+--output-on-failure -j N -R '^(<selected names>)$' --output-junit <unique.xml>`.
+Serial/shared use N=1/2 inside one fresh Xvfb; private-display parallel runs use
+two N=1 processes on separate fresh Xvfb servers, at most two active tests.
+Every server uses the CI screen/GLX options, xcb and software GL. Projection runs
+alone in every mode, respecting its serial contract. No timeout or timeout-scale
+override. The drivers finish the matrix even if a test fails: counts below were
+verified from all JUnit cases (`status=run`, no failure) and CTest return codes,
+not inferred from the outer driver's exit status.
+
+**Repeated results.** Main matrix: three repeats per mode, counterbalanced order
+serial/shared/private → shared/private/serial → private/serial/shared, 27/27 PASS.
+Median seconds (range), n=3 in each cell:
+
+| Test | Serial | Shared-display parallel | Private-display parallel |
+| --- | --- | --- | --- |
+| selection-context | 8.24 (8.02–8.25) | 26.71 (25.18–30.25) | 25.41 (24.66–25.91) |
+| source-independence-revolutions-hidpi | 26.13 (25.92–30.56) | 32.22 (30.81–36.88) | 31.98 (31.51–32.46) |
+| sketch-projection-sessions, runs alone | 5.09 (4.83–5.33) | 4.93 (4.86–6.81) | 5.17 (4.92–5.74) |
+
+Four-CPU stress control: standard and HiDPI revolutions, same three-mode/three-repeat
+counterbalanced matrix, 18/18 PASS. Median seconds (range), n=3:
+
+| Test | Serial | Shared-display parallel | Private-display parallel |
+| --- | --- | --- | --- |
+| standard revolutions | 14.52 (13.83–14.55) | 36.27 (33.98–37.48) | 37.41 (34.85–39.08) |
+| HiDPI revolutions | 51.44 (50.93–53.80) | 59.60 (58.37–64.14) | 60.70 (60.08–64.01) |
+
+A read-only process snapshot confirmed four llvmpipe renderer threads and CPU
+affinity 0–3 in this control. Concurrent rendering/workload affects latency even
+on separate displays. Resource contention is supported; its exact CPU/memory
+contribution and the CI timeout's cause are not established. No 120 s timeout reproduced.
+
+Actual selection-peer control: profile-extrusion-sessions-hidpi plus selection,
+four CPUs, three shared-display and three private-display pairs, 12/12 PASS.
+Repeat 1 starts simultaneously; repeats 2/3 start selection 13.183 s later
+(47.5% of the first shared peer's measured 27.7533 s), matching relative CI phase,
+not an exact hardware/timing replay. Selection seconds: shared 31.8782 / 15.5233 /
+15.8005; private 27.1466 / 15.5737 / 15.6866. No popup failure reproduced.
+Three projection-only runs with existing `OPENDESIGNER_PANEL_TRACE=1` also PASS:
+5.41057 / 5.17454 / 4.86593 s. Their successful JUnit output was truncated at
+1024 bytes before the manual-move transition; it cannot establish that transition's
+cause, and tracing itself may affect scheduling.
+
+The four test-command wall times are respectively **352.76 / 570.16 / 175.90 /
+16.11 s**, total **1114.93 s**, 60 PASS / 0 FAIL / 0 skipped.
+`case-timings.csv` contains all 60 individual timings; `summary.json`, per-run
+JSON/JUnit/logs, `environment.json` and `properties.json` are in the scratch directory.
+These scratch artifacts are not durable repository evidence; the measured summaries
+and commands above are the handover record.
+
+**Shared display/input observations and uncertainty.** The scratch observer sampled
+X pointer, button/modifier mask, focus and WM selection every 100 ms. Before/after
+each observed run: pointer (640,512), mask 0, focus PointerRoot, WM owner 0; sampled
+pointers/masks stayed unchanged, while application focus varied during runs.
+No persistent input contamination observed in this subset. Brief grabs/focus changes
+between samples and state from the full 187-test predecessor history remain untested.
+Relevant tests use synthetic in-process events; source inspection found no cursor
+warps/native test-input injector in these paths. Fresh displays and private-display
+controls do not prove absence of all suite-order or timing interactions.
+
+**Source-level candidates, not proven CI causes.** `SelectionContextTest.cpp:161`
+observes the popup once using a zero timer, closes it and returns `shown`.
+The assertion at line 312 combines popup observation, empty selection and absent
+session, so its message cannot identify which condition failed. Qt 6.4.2 specifies
+no ordering between zero timers and other event sources
+([pinned Qt source](https://raw.githubusercontent.com/qt/qtbase/v6.4.2/src/corelib/kernel/qtimer.cpp)).
+`CommandPanelTestHelpers.h:15` checks the initial QWidget anchor without requiring
+native exposure/frame agreement; projection then requests a native frame move.
+`CommandPanelPositioner.cpp` has queued fit/expose/reconcile and native-move
+acknowledgment paths. The CI frame remaining at the anchor is compatible with a
+readiness/configure/anchor race, but no trace establishes that sequence on failure.
+Neither a shared-X focus cause nor a production geometry defect is demonstrated.
+
+**Smallest proposed corrective action / exact next step:** in a separately authorized
+follow-up, first distinguish the three popup assertion conditions and capture the
+native exposure/frame/positioner state at failed manual placement (use untruncated
+verbose trace output). A narrow condition-driven popup-visibility/initial-native-
+readiness adjustment is the first candidate to test, while retaining every semantic
+assertion and existing budget. Do not prescribe blanket RUN_SERIAL for these three:
+projection is already serial and private displays do not remove the slowdown.
+Scheduling the heavy HiDPI test alone could be a measured mitigation after further
+confirmation; it is not an established root-cause repair. No single corrective
+change is justified for all three failures yet; PR #99 Build remains unresolved.
+
+**Scope/verification:** `podman ps -a --filter name=opendesigner-ci-b3-q26-20261212`
+is empty after all actions, confirming owned-container cleanup. No full CTest,
+quality selftests, runner regressions, quality/reference full validation, sanitizers,
+physical GUI, Fedora KDE/Wayland or mixed-monitor HiDPI checks were run in Q2.6.
+Virtual HiDPI tests above are not physical HiDPI acceptance. No unsupported modeling
+case was exercised or newly refused. Only this handover and the timing CSV changed;
+historical CSV bytes and baseline JSONs are preserved. No commit/push requested here.
+
+**Q2.6 timing (Codex CLI):** start `2026-12-12T18:38:43.540Z`; end `2026-12-12T19:13:33.009Z`;
+actual wall duration **2089.469 s**, recorded in the single appended B3-Q2.6 CSV row.
+Build 86.20 s, configure 1.20 s separately, test commands 1114.93 s;
+one observed context compaction. CSV result `pass` means analysis completed,
+with CI root causes still uncertain; it does not mean Build has passed.
+
+### Q2.7 focused GUI diagnostics (2026-12-12, Codex CLI)
+
+Continued from `2f8164a` with the uncommitted Q2.6 records above.
+Worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b3q2-local-tidy-gate`. Completed and prepared for the
+authorized local commit containing this snapshot. Q2.6 records are included.
+After commit the working tree is expected clean. No push or GitHub CI retry.
+
+Approved scope is persisted in REFACTORING_PLAN.md §21. Changes are limited to
+that plan, this handover, the append-only timing CSV and three test files.
+SelectionContextTest.cpp separates the existing popup, selection and session
+predicates in their original short-circuit order, with one popup invocation.
+SketchProjectionSessionTest.cpp records native exposure, native/widget frames,
+viewport, derived anchor target and local offset before placement and on failure.
+It enables the existing production positioner trace for the placement fixture
+and restores the prior environment setting on scope exit, including exceptions.
+Actual anchor/local/target decisions remain in that trace. Private internal
+opening/acknowledgment fields are not exposed by the production API.
+SourceIndependenceTest.cpp emits flushed monotonic stage and cumulative timings
+for the registered QT_SCALE_FACTOR=2 revolutions leg.
+
+Executed commands in the pinned Q2.6 reference image, Qt 6.4.2 / OCCT 7.9.3,
+with the existing build directory preserved:
+
+```bash
+env OPENDESIGNER_CI_RUN_ID=b3-q27 ci/local-ci.sh stage
+/usr/bin/time -f %e -o /tmp/b3-q27-build.time env OPENDESIGNER_CI_RUN_ID=b3-q27 ci/local-ci.sh container-action cmake --build /build -j4 --target OpenDesignerSelectionContextTests
+/usr/bin/time -f %e -o /tmp/b3-q27-test.time env OPENDESIGNER_CI_RUN_ID=b3-q27 ci/local-ci.sh container-action bash -c 'QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir /build -C Release -V -j2 -R "^(selection-context|sketch-projection-sessions|source-independence-revolutions-hidpi)$"; status=$?; exit ${status}' > /tmp/b3-q27-test.log 2>&1
+podman ps -a --filter name=opendesigner-ci-b3-q27
+git diff --check
+```
+
+Incremental shared-target build PASS, **8.01 s**, all three modified translation
+units compiled and linked. Registered CTest group **3 PASS / 0 FAIL**, command
+wall **36.42 s**, CTest **36.16 s**. Selection 25.66 s, HiDPI revolutions 31.27 s,
+projection 4.88 s. Projection retained RUN_SERIAL and ran after the parallel pair.
+Revolutions retained **457 checks / 0 failures**, all **26 MATRIX rows accepted**.
+Verbose output at `/tmp/b3-q27-test.log` retains the full successful trace.
+Container ownership query returned no containers.
+
+Measured revolutions stage durations in ms were viewer 262, revolve 1865,
+Boolean 39, move-cap 2472, cap/placement matrix 17200, split profile 3130,
+rotate face 4050 and delete face 2180. Cumulative completion was 31198 ms.
+Projection before placement showed exposed=true, matching native/widget frame
+(870,99 368x402), requested (287,112), and matching derived anchor target.
+Subsequent existing trace showed anchor=false after manual placement.
+
+Verification by source comparison confirmed the revolutions body is identical
+after removing added timing statements, the placement predicates and wait helper
+are unchanged, and the popup helper is unchanged. The three selection checks
+preserve the original evaluation order and failure behavior. Staged test files
+matched checkout bytes. Production, CMake, CI, gates and all nine baseline JSONs
+are unchanged. Historical CSV bytes, including Q2.6, remain an exact prefix.
+Whitespace checks PASS. No waits, retries or event processing were added.
+
+No failure was reproduced. Failure-only messages and the exception snapshot were
+reviewed, not dynamically exercised. Logging adds overhead and may influence
+scheduling, so passing runs cannot prove identical timing or resolve the CI root
+cause. No full CTest, quality suites, sanitizers or physical GUI/Fedora KDE/Wayland/
+mixed-monitor HiDPI acceptance was run. Existing unsupported-case assertions
+remain intact. No production edits, baseline regeneration, merge or Q3 work.
+
+Next recommended step is an authorized collection of failure evidence using these
+diagnostics before selecting a corrective change. Current scope ends with the
+local commit. Q2.7 timing is recorded in its single CSV row, attributed to Codex CLI.
