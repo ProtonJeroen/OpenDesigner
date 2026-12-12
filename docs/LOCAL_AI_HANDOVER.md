@@ -1,5 +1,7 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-12 | **Base:** `develop` at `23e69e5` | **Branch:** `refactor/v0.5.7-b3q2-local-tidy-gate` | **Validated source:** `25776b9` (B3-Q2.4) | v0.5.7 unreleased; local branch unmerged.
+**Snapshot:** 2026-12-13 | **Base:** `develop` at `aeb847d` | **Branch:** `refactor/v0.5.7-b3q3-header-analysis` | Codex CLI, documentation-only proposal awaiting approval.
+
+Current header-analysis proposal is in `docs/REFACTORING_PLAN.md` §22. Investigation evidence and limitations are in `docs/LOCAL_AI_PROGRESS.md` §50. B2-F003 remains open. Earlier package records below are historical. No implementation or delivery is authorized by this design task.
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 

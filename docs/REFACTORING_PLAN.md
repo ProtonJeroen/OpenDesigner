@@ -1595,3 +1595,200 @@ tests and reviewing the diagnostics and unchanged predicates, MATRIX verdicts,
 timeouts and scheduling. No readiness changes, retries, production edits, gate
 changes or baseline regeneration. The investigation remains open until failure
 evidence identifies a cause. Header-only analysis remains deferred to B3-Q3.
+
+## 22. B3-Q3.1 + Q3.2 — Changed-header analysis (proposed, awaiting approval)
+
+### Investigation and scope
+
+Codex CLI reviewed `corpus.py`, `include_graph.py`, `quality.py`,
+`compiler_warnings.py`, `tidy.py`, `gate.py`, `.clang-tidy` and the GitHub Quality
+workflow on `develop` at `aeb847d`. B2-F003 remains open. This section proposes
+implementation work and does not claim that header coverage has been repaired.
+
+The corpus contains tracked `.cpp` and `.h` files in src/tests. Both analyzers
+intersect a nonempty `--only` list with corpus `.cpp` paths. Headers never expand
+to includers. A header-only list gives warnings zero targets (CLI exit 2) and
+makes tidy raise a no-target error. A header plus an unrelated changed `.cpp`
+can succeed without analyzing any includer of that header. This is a coverage
+blind spot even though a header-only change does not currently return a clean
+zero-target success. Existing selected units can report header diagnostics.
+`.clang-tidy` already enables a src/tests header filter.
+
+`quality.py --changed-from` currently supplies changed paths to the metrics gate,
+not warnings/tidy target selection. The workflow instead passes a newline-based
+`git diff --name-only` list to all three changed-file commands. Rename status and
+old names are lost. Deleted paths cannot be analyzed in HEAD. An empty `--only`
+is currently indistinguishable from an omitted scope and expands to full corpus.
+
+The architecture graph scans literal includes, including inactive branches, and
+resolves using local/src/tests paths plus a unique-basename heuristic. It ignores
+read failures and has no compiler search-path, macro or generated-header model.
+Its unresolved entries become aggregate external counts. It must not be used as
+proof that a changed header has no dependent translation units. Preserve its
+architecture measurement semantics and baseline representation.
+
+Read-only probe using build_corpus and include_graph.measure on this checkout
+found 217 measured files, 68 headers, 149 translation units and 519 edges.
+Reverse transitive traversal found 58 units for src/CadViewport.h and 5 for
+tests/CommandPanelTestHelpers.h, versus zero targets for either current header-only
+selection. All 68 headers have at least one lexical dependent unit. These are
+lexical observations, not compiler-verified coverage or performance measurements.
+
+### Proposed selection contract
+
+1. Introduce one shared selection planner for warnings and tidy. Keep corpus
+   membership and gate identities unchanged. Explicit selection must distinguish
+   omitted scope, empty scope, changed-source selection, fallback and error.
+   No-scope local commands continue to measure the full corpus exactly as today.
+   Keep direct `.cpp` selection supported. A header passed explicitly must receive
+   the same dependency expansion and coverage checks as a changed header.
+2. Produce a versioned selection manifest once after configure/build in Quality.
+   Read `git diff --name-status -z --find-renames <merge-base> HEAD` with checked
+   subprocess status and a NUL-safe parser. Record base/head IDs and both names of
+   renames. Inspect all changed paths before filtering so build configuration,
+   analyzer configuration and dependency inputs can trigger conservative fallback.
+   A shallow/missing revision or failed diff is an error, never an empty change.
+3. Normalize compile database file paths against each entry's directory. Preserve
+   argument vectors and working directories. Retain all distinct commands for a
+   unit instead of silently overwriting duplicates. Canonicalize aliases without
+   escaping the repository or confusing duplicate basenames. Conflicting commands
+   require analysis of each distinct context, or an actionable unsupported-context
+   error until that support exists. Missing/invalid entries must remain visible.
+   Do not invent flags, guess a nearby unit, or compile headers as standalone units.
+4. Discover current dependencies with the configured compiler and each relevant
+   compile command, using dependency-only output directed to temporary files.
+   Remove compile/output/dependency side-effect flags while retaining language,
+   defines, include directories, forced includes and working directory. Do not
+   execute the command through a shell. Response files and wrappers must be
+   resolved explicitly or reported unsupported. Include generated and system-marked
+   project headers in discovery. Generated nodes can connect a tracked header to a
+   corpus unit without becoming new measured corpus members. Discover every corpus
+   unit/context to establish a complete reverse dependency map for this build.
+5. Combine compiler dependencies with conservative literal-include reachability
+   to account for inactive conditional includes. Use a separate resolver carrying
+   provenance and uncertainty, not the architecture graph's basename heuristic.
+   Recognize quoted and angle includes with actual search paths and forced includes.
+   A successfully resolved unique include contributes an edge. Cycles use a visited
+   set. Macro includes, ambiguous resolution, unreadable files, generated inputs or
+   unsupported constructs must mark uncertainty rather than disappear. Compiler
+   dependencies establish active coverage, while lexical edges conservatively
+   broaden selection. Neither proves all preprocessor configurations are tested.
+6. Select the union of directly changed surviving `.cpp` units and every transitive
+   dependent corpus unit of changed surviving headers, across all configured
+   contexts. Sort and deduplicate contexts deterministically. Keep project header
+   findings from selected units, including unchanged files. Do not filter the
+   findings back to the original changed list. Preserve current identity, digest,
+   tier, analyzer-version and known-failure rules unchanged.
+
+### Change types, fallback and failures
+
+| Condition | Required behavior |
+| --- | --- |
+| Added/modified header | Resolve HEAD dependents and require active coverage in at least one supported compile context. Select all conservative dependents, not a representative unit. |
+| Renamed header | Record old/new paths and select the entire current TU corpus. This avoids claiming HEAD can reconstruct old reverse edges. Check new-path coverage and report the removed identity. |
+| Deleted header | Select the entire current TU corpus. Never invoke an analyzer or formatter on the removed path. Successful current analysis can validate removal when no dependency still requires it. A remaining unresolved include is an error. |
+| Deleted source | Record deletion, do not analyze absent source. Conservatively select the current corpus when deletion affects dependency interpretation. |
+| Include/build/config changes or uncertain graph | Select the entire current corpus with a recorded reason. No arbitrary fan-in cap or truncation. |
+| Missing selected compile entry / malformed database | Report selection coverage failure and exit 2. A full fallback cannot repair missing compilation context. List paths and configure/build remedy. |
+| Dependency scanner fails | Attempt full current-corpus analysis where valid commands exist and preserve diagnostics. Do not claim complete changed-header coverage unless usable dependency evidence is recovered. Otherwise exit 2. |
+| Added/modified header has no active includer, even after fallback | Exit 2 with an explicit unvalidated-header report. Require a real project/test TU or supported configuration that consumes it. No fabricated standalone harness or silent exemption. This stricter coverage contract is proposed for approval. |
+| Only inactive conditional coverage | Analyze conservative dependents, report inactive coverage, then exit 2 if no supported context actively includes the changed header. Testing every possible define combination remains outside scope. |
+| No relevant changes | Emit a verified not-applicable selection with reason. Skip changed-file warning/tidy invocation explicitly. Full metrics and selftests still run. |
+| Relevant changes yield zero targets | Full fallback where possible, otherwise exit 2. An empty selection must never silently become success or full scope through Python truthiness. |
+| External/unsupported file types | Report exclusions explicitly. Keep `.cpp`/`.h` corpus policy. A changed include-like file consumed by a corpus unit (e.g. `.inc`) triggers full fallback and coverage checking. Unrecognized C++ extensions require explicit unsupported-scope reporting, not a clean header-coverage claim. |
+
+Full fallback is conservative target selection, not permission to hide unresolved
+coverage. New selection failures are infrastructure errors outside historical
+analyzer-failure matching and are not baseline-regenerated away. Analyzer failures
+from actual warning/tidy runs retain their current known/new matching rules.
+Precedence remains infrastructure/measurement error 2, mandatory regression 1,
+otherwise 0. Reports distinguish selection completeness from analyzer success.
+
+The manifest records input revisions, corpus/database/config fingerprints, changed
+statuses, selected contexts, header-to-unit reasons, unresolved inputs, fallbacks,
+coverage status and timings. Consumers reject mismatched/stale manifests. Initially
+reuse only within the same job, with no cross-run cache. Dependency scans must not
+write build objects or overwrite compiler-generated dependency files.
+
+### CLI, workflow and policy boundaries
+
+Proposed CLI additions are `quality.py select --changed-from <base> --out <manifest>`
+and `warnings|tidy --selection <manifest>`. Exact option names remain an
+implementation detail. Reject ambiguous combinations with `--only`. Explicit
+`--only` headers use the same planner without needing a Git change list. Local
+no-scope calls require neither Git history nor a selection manifest, preserving
+the staged-manifest full-corpus route and its existing known analyzer failures.
+
+Quality creates and validates one selection manifest after its existing build,
+then shares it across both mandatory analyzers. Keep `--gate` on both commands.
+Keep full metrics measurement, architecture gates and unconditional selftests and
+eight runner regressions. Publish the selection report and available analyzer
+reports even on failure, while preserving the original failure exit status.
+
+Formatting remains advisory and uses only existing changed source/header files,
+never the expanded TU set. Deletions are reported and skipped. A verified empty
+format selection prints not-applicable and never triggers whole-repository format.
+Do not change `.clang-tidy`, gate policy, timeouts, worker limits or baseline JSONs.
+Selection validation adds explicit coverage errors, subject to approval, without
+reclassifying existing findings. B2-F003 closes only after implementation acceptance.
+
+### Proposed permanent regression coverage
+
+Each case must assert selected contexts, coverage reasons and exit status. Use
+synthetic fixtures, then real compiler/clang-tidy integration in the pinned image.
+
+| Case | Expected evidence |
+| --- | --- |
+| Q3.R1 Direct header-only change | Unchanged includer selected by both analyzers. New mandatory header finding exits 1. |
+| Q3.R2 Transitive chain and cycle | All reachable units selected once per context, termination guaranteed. |
+| Q3.R3 Mixed unrelated source/header changes | Union includes header dependents and changed source. No lost header coverage. |
+| Q3.R4 Added header with/without consumer | Consumer analyzed, orphan explicitly exits 2. |
+| Q3.R5 Rename, with and without Git rename detection | Old/new identity handled, full fallback, no removed path invocation. |
+| Q3.R6 Deleted header | Full fallback passes valid removal, unresolved surviving include exits 2. |
+| Q3.R7 Deleted/renamed TU | No absent-file invocation, correct surviving corpus/context selection. |
+| Q3.R8 Missing/empty/malformed compile DB | Actionable exit 2, no success or arbitrary borrowed flags. |
+| Q3.R9 Multiple commands, relative paths and spaces | Correct working directories, all contexts retained, NUL-safe names. |
+| Q3.R10 Duplicate basenames/search-order ambiguity | Exact compiler resolution or recorded full fallback, no guessed unique identity. |
+| Q3.R11 Angle, forced, macro and generated includes | Active dependencies found, unsupported discovery cannot yield false clean coverage. |
+| Q3.R12 Conditional include and inactive-only header | Conservative selection, active/inactive distinction, unsupported coverage exits 2. |
+| Q3.R13 Empty changes vs empty relevant selection | Verified not-applicable versus full fallback/error, omitted scope still full corpus. |
+| Q3.R14 Scanner timeout/read error/stale manifest | Bounded failure, artifacts retained, exit 2 unless coverage is recovered. |
+| Q3.R15 Existing baseline semantics | Historical digest subsets/line shifts pass, new digest/tier M blocks, tier I and version rules preserved, new/known analysis failures retain precedence. |
+| Q3.R16 Formatting and local route | Only changed existing files formatted advisory, full-corpus local warning/tidy gate sequence unchanged, existing eight runner cases pass. |
+| Q3.R17 Workflow integration and negative control | Header-only PR fixture reaches both real analyzer commands. Disabling expansion loses the expected header finding and makes the regression fail. |
+| Q3.R18 Configuration and extension changes | Full fallback for changed include/build inputs, unsupported source types visible, no silently excluded dependency. |
+
+Register these tests in permanent Quality validation, with tool absence an explicit
+failure in the pinned integration environment. Retain all 60 existing selftests
+and eight runner cases. Do not claim isolated planner mocks establish analyzer
+header coverage. Verify mandatory fixture diagnostics in the header itself and
+unchanged project header-filter configuration. New/known failure tests must avoid
+silently broadening baseline exemptions.
+
+### Performance and acceptance criteria
+
+Reverse traversal is O(V+E) after discovery. Compiler discovery visits all configured
+corpus contexts, so a header-only change can cost more than today's source-only
+selection. A core header can select most of the corpus. Renames/deletions and
+uncertainty deliberately trade speed for full analysis. Retain bounded worker pools
+and existing per-file analyzer limits. Dependency discovery needs explicit bounded
+per-command and overall budgets, chosen from measurements during implementation,
+with timeout reported as failure rather than success. No timing figures are
+estimated here.
+
+Measure discovery, selection and analyzer wall times separately for a leaf header,
+CadViewport.h, a transitive test helper and full fallback on the pinned image.
+Record counts, peak resource observations and cold/warm conditions. Share the
+manifest between analyzers and scan unchanged dependency inputs only once per job.
+Any later persistent cache requires content/config/toolchain fingerprints and
+invalidation tests. Do not change CI budgets to conceal a performance regression.
+
+Acceptance requires all regression cases above plus existing 60+8 suites passing,
+negative-control failure, real header-only mandatory diagnostic detection, complete
+reasoned manifests, equivalent full-versus-selected findings for selected header
+fixtures, and unchanged baseline bytes and gate identities. Validate rename/delete,
+missing context and unresolved coverage outcomes in the actual workflow sequence.
+Record performance before delivery. No production/CMake behavior change, baseline
+regeneration or advisory-formatting change belongs in this package. This design
+requires approval before implementation, particularly the explicit inactive/orphan
+header coverage failure and full fallback for rename/delete cases.

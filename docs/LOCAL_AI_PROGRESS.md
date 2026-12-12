@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §49 (B3-Q2.1–Q2.7). Earlier entries record their session dates.
+Current snapshot in §50 (B3-Q3.1 + Q3.2). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6184,3 +6184,51 @@ remain intact. No production edits, baseline regeneration, merge or Q3 work.
 Next recommended step is an authorized collection of failure evidence using these
 diagnostics before selecting a corrective change. Current scope ends with the
 local commit. Q2.7 timing is recorded in its single CSV row, attributed to Codex CLI.
+
+
+## 50. B3-Q3.1 + Q3.2 — Header analysis and proposed design
+
+Snapshot 2026-12-13 Europe/Amsterdam (timing timestamps use UTC).
+Worktree `/home/Jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b3q3-header-analysis`, baseline `aeb847d153d501210d5415b21df32f62d23c0621`.
+Codex CLI. Tree clean at start. Documentation-only local commit contains this
+snapshot, identified by `git log -1 --oneline` after commit. No push or PR.
+
+Investigation and design complete, awaiting approval in REFACTORING_PLAN.md §22.
+B2-F003 remains open. Analyzer `.cpp` filtering loses header dependents. Pure header
+selection errors today, while a mixed unrelated source/header change can pass with
+missing header coverage. The architecture graph is heuristic and cannot certify
+absence of dependencies. Compile DB loading also overwrites duplicate source
+contexts and does not normalize relative file paths despite its absolute-key contract.
+
+Proposed shared planner combines compiler dependencies with conservative include
+reachability, records coverage and reasons, falls back to full current corpus for
+rename/delete/uncertainty, and fails explicitly when surviving headers cannot be
+validated in any supported context. Orphan/inactive-only header failures require
+approval. Gate policy, historical failure matching, full local scope and advisory
+formatting stay intact. Eighteen regression cases and performance/acceptance criteria
+are specified. No implementation, scripts, C++ or baseline changes.
+
+Read source and workflow with `cat`, `sed` and `rg`. Executed a read-only Python
+probe with `PYTHONDONTWRITEBYTECODE=1`, importing corpus and include_graph from
+`tools/quality`, calling `build_corpus('.')`, `measure(corpus)` and reverse
+transitive traversal over returned edges. Found 217 measured files, 68 headers,
+149 units and 519 edges. CadViewport.h has 58 lexical dependent units and
+CommandPanelTestHelpers.h has 5. All 68 headers have lexical dependents.
+Both header-only current target intersections contain zero `.cpp` units.
+These observations do not verify compiler dependencies or performance.
+
+Builds/tests intentionally not run for this documentation-only task. No selftest,
+runner, CTest, sanitizer, container or physical GUI/Fedora KDE/Wayland/HiDPI result
+is claimed. No new modeling case was exercised. The initial branch-create attempt
+hit read-only shared Git metadata, then succeeded with approved escalation.
+
+Changed files are REFACTORING_PLAN.md for the proposal, LOCAL_AI_PROGRESS.md for
+this snapshot, LOCAL_AI_HANDOVER.md for navigation and LOCAL_AI_TASK_TIMES.csv
+for one measured combined-task row. Historical CSV bytes preserved. Whitespace,
+CSV structure and documentation-only scope checked before commit.
+
+Next step is design approval, especially fallback and unvalidated-header behavior.
+After approval implement the planner and permanent regression coverage in a separate
+task. Stop here. Timing covers the combined Q3.1+Q3.2 task, with no invented separate
+phase timings. Previous unfinished Q2.8 timing is not reconstructed in this session.
