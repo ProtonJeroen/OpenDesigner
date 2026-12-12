@@ -86,6 +86,7 @@ def measure(root: str, compile_db: str, workers: int, worker_timeout: float = 60
             "upward_edges": bounds["upward_edges"],
             "boundary_findings": bounds["findings"],
             "protected_paths": bounds["protected_paths"],
+            "protected_path_detector": bounds["protected_path_detector"],
             "duplicate_blocks": dup["spans"],
             "headers": foot["headers"],
         },
