@@ -186,8 +186,36 @@ The committed baselines in `docs/quality-baseline/` are generated **inside the
 reference container**, because that is the toolchain GitHub Actions runs (clang
 18.1.3). `ci/local-ci.sh quality` stages the tree, configures and builds natively
 to produce the compilation database, then runs `selftest`, `check`, `warnings
---gate`, `tidy` and `format` in one container, writing the four JSON files to
-`/tmp/opendesigner-ci-san-logs/`. Copy them into the baseline directory:
+--gate`, `tidy --gate` and advisory `format` in one container, writing the four JSON
+files to `/tmp/opendesigner-ci-san-logs/`. Tidy retains full-corpus scope from the
+staged manifest, unlike GitHub's PR changed-file selection. Its existing gate
+compares against the committed baseline: new Tier M findings exit 1 on matching
+analyzers, informational or version-sensitive findings exit 0, and new analysis
+failures exit 2 even alongside mandatory debt. Exact baseline-known failures stay
+visible without blocking. Tidy writes its JSON before gating; a nonzero result
+stops the chain and skips formatting without losing that status. Formatting
+deviations remain advisory and never rewrite source files. Header-only dependency
+resolution is deferred to B3-Q3.
+
+Focused runner regressions require neither a CAD build nor Podman:
+
+```bash
+python3 tools/quality/test_local_runner.py
+python3 tools/quality/quality.py selftest
+```
+
+The eight runner cases execute the actual `run_quality()` shell function with
+local transport and synthetic analyzer results, retaining real tidy/format CLI
+dispatch, JSON output and baseline gating. They cover mandatory/informational and
+historical findings, new message digests, analyzer mismatch, new/known failures,
+and advisory formatting. The container stage excludes `ci/`, so these runner
+integration tests run separately on the checkout; existing engine selftests still
+run inside the container. `OPENDESIGNER_TEST_LOCAL_RUNNER` can point at a temporary
+copy of the runner with tidy's `--gate` removed: the focused suite must fail.
+
+The quality action does not update committed baselines. Copy generated reports
+into the baseline directory only for a separately reviewed baseline migration;
+a failed gate is not authorization to absorb new findings:
 
 ```bash
 ci/local-ci.sh quality

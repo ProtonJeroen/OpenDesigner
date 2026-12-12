@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §49 (B3-Q2.1/Q2.2). Earlier entries record their session dates.
+Current snapshot in §49 (B3-Q2.1–Q2.3). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -5681,76 +5681,112 @@ remaining diagnostic limitation. Keep revision-2 detector and baseline together;
 any future inventory difference must be reported before a separately authorized
 baseline migration. Do not merge or start Q2 in this task.
 
-## 49. B3-Q2.1/Q2.2 — Approved local tidy gate design (2026-12-12)
+## 49. B3-Q2.1–Q2.3 — Local tidy gate (2026-12-12)
 
 **Snapshot:** 2026-12-12. **Worktree:** `/home/Jeroen/OpenDesigner-develop`.
 **Branch:** `refactor/v0.5.7-b3q2-local-tidy-gate`.
-**Baseline/current HEAD at preparation:** `23e69e59867500550afc17f8b1be8558114a7367`
-(`develop` at task start). The local delivery commit is the commit containing this
-snapshot (`git log -1 --oneline`); its SHA cannot be embedded in itself. Working
-tree initially clean; only the three documentation files listed below are changed
-for the authorized local commit. No push or PR is authorized.
-**Attribution:** Q2.1 analysis and Q2.2 design recording: **Codex CLI**.
+**Q2.3 baseline/current HEAD at preparation:** `59c023bbff05aa64f2cfd70295aecb278f66f028`
+(Q2.2 local design commit, based on `develop` at `23e69e5`). The delivery commit is
+the commit containing this snapshot (`git log -1 --oneline`). Working tree was
+clean at start; seven task files below are prepared for the authorized local
+commit. No push or PR. **Attribution for Q2.1, Q2.2 and Q2.3: Codex CLI.**
 
-**Objective/status.** Q2.2 records the approved Q2.1 design in
-`REFACTORING_PLAN.md` §21, including all eight regression cases and implementation
-acceptance criteria. Documentation complete; fix and regression implementation
-unstarted, **B3-F003 open**. Header-only analysis is explicitly deferred to B3-Q3.
+**Objective/status.** Q2.3 implemented the approved tidy-only `--gate` change and
+all eight runner regressions in `REFACTORING_PLAN.md` §21. Focused tests and all
+existing quality selftests pass. Removing the flag in a temporary runner makes
+the regression suite fail. Q2.A1–A3, A5 and A6 have local evidence; Q2.A4 (full
+reference-container validation) was explicitly excluded and remains pending.
+**B3-F003 remains open pending that validation.** Header-only analysis stays B3-Q3.
 
-**Q2.1 evidence (historical, recovered from its completed Codex task report).**
-Task `01a26a99-1f94-7320-a3b3-352f84e4b03b` analyzed the same baseline with a clean
-tree and modified no files. Local tidy lacked `--gate`; GitHub PR tidy already
-gated changed `.cpp` files against the committed baseline. Local full-corpus scope
-is broader and should remain so. Findings are whole-file, not changed-line.
-Header diagnostics can come from translation units, but header-only/deletion-only
-selections can lack eligible `.cpp` files; dependent-unit resolution belongs to Q3.
-Baseline values inspected were M 1,064 / I 23,696 / 13 failures, not fresh results.
+**Root cause and decisions.** The local route bypassed `gate.check_list()` by
+omitting `--gate`. Only that flag was added to the actual runner. Full-corpus
+scope, staged manifest, compile database, workers, JSON path, `&&` sequence,
+status capture, container wrapper and advisory formatting are unchanged. The gate
+engine is unchanged: identities/digest subsets remain historical, new Tier M debt
+exits 1 with matching versions, analyzer mismatch makes it version-sensitive,
+new failures exit 2 with precedence, and exact known failures stay visible.
+Tidy writes JSON before gating and skips formatting on failure.
 
-**Root cause and decisions (source paths re-inspected in Q2.2).** The local route
-bypasses `gate.check_list()` by omitting `--gate`. Add the flag to tidy only;
-preserve full-corpus scope, compile database, workers, JSON path, existing identity
-and digest rules, version-sensitive downgrade, historical failure allowance and
-exit **2** precedence over new Tier M exit **1**. The existing shell chain already
-short-circuits and propagates errors; preserve it. JSON precedes the gate, so tidy
-failure still leaves its report and skips advisory formatting. Formatting remains
-advisory with no source mutation. No baseline regeneration or gate rewrite needed.
-Detailed Q2.1 findings and the eight proposed cases are preserved in §21.
+**Regression harness.** `tools/quality/test_local_runner.py` extracts and executes
+the checked-out `run_quality()` function verbatim under Bash `set -euo pipefail`.
+Only container transport, earlier stages (selftest/check/warnings) and analyzer
+measurements are substituted. Actual tidy/format CLI dispatch, JSON writing,
+committed-baseline gate logic and shell command sequence run in subprocesses.
+Fixtures and baselines are synthetic and temporary. Each case checks status,
+command order, full-corpus arguments, manifest export, report presence on failure,
+format skipping and unchanged fixture source/baseline bytes. Transport/Podman and
+ownership cleanup are not exercised by this harness. The suite is separate from
+engine selftests because container staging excludes `ci/`; run it on the checkout.
 
-**Timing evidence.** Q2.1's own recorded timestamps were
-`2026-12-12T14:12:49.297Z` → `2026-12-12T14:13:58.945Z`, **69.648 s**;
-its CSV row was withheld under that task's explicit no-file-modification rule.
-Q2.2 now appends that exact historical row, without reconstructing timing, plus
-one measured Q2.2 row. Q2.2 start was captured as the first tool action at
-`2026-12-12T15:32:09.289Z`; end captured after document validation at
-`2026-12-12T15:35:02.155Z`, duration **172.866 s**. Both tasks are recorded in the CSV.
-Build/test times and context compactions are `not measured`.
+| Case | Verified result |
+|---|---|
+| Q2.R1 new M, matching versions | runner exit 1, mandatory verdict, report retained, no format |
+| Q2.R2 new I only | visible informational verdict, exit 0 |
+| Q2.R3 historical signature, line shift and digest subset | exit 0, no new findings |
+| Q2.R4 new digest at known M signature | exit 1 |
+| Q2.R5 analyzer mismatch and new M | visible version-sensitive verdict, exit 0 |
+| Q2.R6 new failure alone and alongside M | both variants exit 2, no format |
+| Q2.R7 baseline-known failure | visible carried failure, exit 0 |
+| Q2.R8 formatting deviation after tidy success | advisory report, exit 0, source unchanged |
 
-**Files changed and why (three).** `docs/REFACTORING_PLAN.md` persists approved
-design, findings, eight cases, acceptance and Q3 deferral;
-`docs/LOCAL_AI_PROGRESS.md` records this handover, historical evidence and Codex CLI
-attribution; `docs/LOCAL_AI_TASK_TIMES.csv` appends the measured Q2.1 and Q2.2 rows
-while preserving every existing byte. No scripts, C++ sources, tests or baselines
-changed; no private `.odc` file touched.
+**Commands actually executed / measured results.** No application build.
 
-**Validation and intentionally omitted checks.** Q2.1 build/test commands: none,
-**0 PASS / 0 FAIL**. Q2.2 build/test commands: none, **0 PASS / 0 FAIL**.
-Documentation verification: `git diff --check` (**PASS**, exit 0) and
-`python3 /tmp/b3-q22-verify.py` (read-only assertions, **6 PASS / 0 FAIL**). These check the
-eight-case/acceptance record, three-file scope, historical CSV byte preservation
-and captured timing arithmetic; they do not execute the proposed regressions.
-No application build, quality selftest, CTest, host/container quality route,
-sanitizer, GUI, Fedora KDE/Wayland or HiDPI checks were run for this documentation
-task. Implementation acceptance, including one reference-container quality run,
-remains pending. Existing manual release checks remain open and are not affected.
+- `/usr/bin/time -f %e -o /tmp/b3-q23-focused.time python3 tools/quality/test_local_runner.py`:
+  **8 PASS / 0 FAIL**, exit 0, **2.91 s** wall (unittest 2.821 s).
+- `/usr/bin/time -f %e -o /tmp/b3-q23-selftest.time python3 tools/quality/quality.py selftest --out /tmp/b3-q23-selftest.json`:
+  **57 PASS / 3 FAIL**, exit 1, **1.11 s**. Same sandbox multiprocessing restrictions
+  as Q1.7; the three worker tests failed, with no production changes to fix.
+- `/usr/bin/time -f %e -o /tmp/b3-q23-selftest-unsandboxed.time python3 tools/quality/quality.py selftest --out /tmp/b3-q23-selftest-unsandboxed.json`:
+  approved escalation, **60 PASS / 0 FAIL**, exit 0, **61.08 s**, JSON output written.
+- Negative control: copied `ci/local-ci.sh` to `/tmp/b3-q23-local-ci-no-gate.sh`
+  with only tidy's ` --gate` removed, leaving the checkout untouched. Ran
+  `env OPENDESIGNER_TEST_LOCAL_RUNNER=/tmp/b3-q23-local-ci-no-gate.sh /usr/bin/time -f %e -o /tmp/b3-q23-mutation.time python3 tools/quality/test_local_runner.py`:
+  exit **1**, **all 8 methods fail / 9 failing assertions** (R6 has two subcases),
+  **3.24 s**. R1/R4 incorrectly exit 0, both R6 variants incorrectly exit 0,
+  and all other cases lack the required tidy gate verdict: expected negative proof.
+- `bash -n ci/local-ci.sh`: **PASS**, exit 0. `git diff --check`: **PASS**, exit 0.
+- Read-only Python comparison to `59c023b`: historical CSV bytes unchanged before
+  append; no C++ or baseline JSON diff; runner differs only by tidy's `--gate`.
+  Final CSV-prefix check verifies exactly one appended Q2.3 row.
 
-**Remaining limitations / safely refused cases.** No new refusal behavior is
-implemented. Zero eligible translation units are already refused; header-only
-coverage remains a Q3 limitation. Existing analyzer-version downgrades and
-baseline-known failures remain policy, not new exceptions. Historical Q1 scanner
-evidence in §48 is preserved and was not re-executed here.
+**Files changed and why (seven).** `ci/local-ci.sh` enables the existing tidy gate;
+`tools/quality/test_local_runner.py` supplies the eight integration regressions;
+`docs/LOCAL_CI.md` and `docs/quality-baseline/README.md` document full-corpus gating,
+exit codes, advisory formatting and separate checkout test command;
+`docs/REFACTORING_PLAN.md` records implementation with Q2.A4 pending;
+this snapshot records evidence and limitations; `docs/LOCAL_AI_TASK_TIMES.csv`
+appends one measured Q2.3 row without rewriting historical bytes.
 
-**Exact next recommended step.** In a separately authorized implementation task,
-apply §21's tidy-only flag change and route-document updates, add the controlled
-runner regressions, prove removing `--gate` breaks coverage, and run one pinned
-reference-container quality validation with unchanged baselines. Stop this task
-after the local documentation commit and report; no implementation, push or PR.
+**Preserved Q2.1/Q2.2 evidence (historical).** Q2.1 completed Codex task
+`01a26a99-1f94-7320-a3b3-352f84e4b03b` on clean `develop` at `23e69e5`, with no file
+changes or tests. Local scope is broader than GitHub PR whole-changed-file scope;
+header-only/deletion-only selections may have no eligible translation units.
+Stored baseline M 1,064 / I 23,696 / 13 failures were inspected values, not fresh
+measurements. Q2.1 timing: `2026-12-12T14:12:49.297Z` →
+`2026-12-12T14:13:58.945Z`, **69.648 s**. Q2.2 persisted the approved design,
+eight cases and acceptance in three documentation files; its document assertions
+passed 6/6 and whitespace checks passed; no build/test. Q2.2 timing:
+`2026-12-12T15:32:09.289Z` → `2026-12-12T15:35:02.155Z`, **172.866 s**.
+Both original timing rows remain byte-preserved. Q1 scanner evidence in §48 remains
+historical and was not re-executed except through the existing selftest suite.
+
+**Q2.3 timing.** Start recorded as first tool action at
+`2026-12-12T15:45:01.405Z`; end captured after validation at
+`2026-12-12T15:51:15.522Z`, duration **374.117 s**, appended to the CSV. Successful test-command wall times total **63.99 s** (2.91 + 61.08);
+negative control 3.24 s and restricted attempt 1.11 s are documented separately.
+Build time and context compactions: `not measured`.
+
+**Remaining limitations / intentionally not run.** No C++ changes, baseline
+regeneration, full reference-container validation, full host quality run, CTest,
+sanitizer, GUI, Fedora KDE/Wayland or HiDPI checks. Existing manual release checks
+remain open. No new unsupported-case refusal was added; zero eligible translation
+units remain refused and header-only resolution stays Q3. The controlled harness
+proves CLI/gate/shell integration, not real analyzer corpus output or Podman
+transport. No baseline JSON, private `.odc`, tolerance, certification or gate
+policy was changed; no test was weakened. No commit/push to develop or PR action.
+
+**Exact next recommended step.** In a separately authorized task, run the focused
+checkout suite and one pinned `ci/local-ci.sh quality` validation with unchanged
+baselines, read the explicit tidy verdict and assess Q2.A4 before closing
+B3-F003. Keep header-only analysis for B3-Q3. Stop Q2.3 after the local commit and
+report; no full container run, push or PR in this task.

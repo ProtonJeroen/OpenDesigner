@@ -230,7 +230,7 @@ run_quality() {
         python3 tools/quality/quality.py selftest --out /logs/selftest.json && \
         python3 tools/quality/quality.py check --compile-db /build/compile_commands.json --workers ${build_jobs} --out /logs/metrics.json && \
         python3 tools/quality/quality.py warnings --compile-db /build/compile_commands.json --out /logs/warnings.json --gate && \
-        python3 tools/quality/quality.py tidy --compile-db /build/compile_commands.json --workers ${build_jobs} --out /logs/tidy.json && \
+        python3 tools/quality/quality.py tidy --compile-db /build/compile_commands.json --workers ${build_jobs} --out /logs/tidy.json --gate && \
         python3 tools/quality/quality.py format --compile-db /build/compile_commands.json --out /logs/formatting.json; \
         status=\$?; echo 'quality exit status: '\${status}; exit \${status}"
     extra_mounts=()

@@ -1460,9 +1460,11 @@ See `LOCAL_AI_PROGRESS.md` §48 for commands and current-session evidence.
 **Status (2026-12-12):** Q2.1 analysis complete; Q2.2 records the approved design
 only, from `develop` at `23e69e59867500550afc17f8b1be8558114a7367`, on
 `refactor/v0.5.7-b3q2-local-tidy-gate`. Both tasks are attributed to **Codex CLI**.
-Implementation and validation are pending; **B3-F003 remains open**. Q2.1 evidence
-and both tasks' timing are recorded in `LOCAL_AI_PROGRESS.md` §49 and the append-only
-`LOCAL_AI_TASK_TIMES.csv`.
+Q2.3 implements the approved flag change and eight runner regressions, with focused
+and engine-selftest evidence in `LOCAL_AI_PROGRESS.md` §49. Full reference-container
+validation (Q2.A4) remains pending and was explicitly excluded from Q2.3;
+**B3-F003 remains open pending that validation**. Q2.1 findings and all three
+tasks' timing are recorded in §49 and the append-only `LOCAL_AI_TASK_TIMES.csv`.
 
 ### 21.1 Q2.1 findings and scope
 
