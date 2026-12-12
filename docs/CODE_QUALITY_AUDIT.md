@@ -1787,7 +1787,10 @@ those paths (the report carries no scaling note), the reference-container saniti
 suite, the opt-in `viewport-pixel-scaling-framebuffer` and `move-face-box-shadow-observation`
 legs, the CI-gated `command-panel-cross-screen` and `experimental-whole-section-lines`
 legs, findings **B3-F001** and **B3-F003**, or the `src/EdgeBlendFeatures.cpp`
-deferral. PR #97 subsequently merged at `a662322`. See `LOCAL_AI_PROGRESS.md` §48 for the Q1 masking findings.
+deferral. PR #97 subsequently merged at `a662322`. B3-Q1.7 corrects the two Q1 masking
+findings (digit separators and bare line comments), with 60/60 selftests passing and
+all seven committed revision-2 protected inventories unchanged; see
+`LOCAL_AI_PROGRESS.md` §48. No baseline migration or gate change was required.
 
 ### Remaining limitations after B3
 

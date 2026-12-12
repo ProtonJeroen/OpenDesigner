@@ -2567,8 +2567,9 @@ errors=0`.
 ### B3 quality follow-up
 
 - [ ] **B3-Q1 — geometric tolerance gate (B3-F001).** Review detector revision 2,
-  removal checks and the matching baselines together. The cloud review reproduced
-  two masking gaps despite 55 passing selftests. See `LOCAL_AI_PROGRESS.md` §48.
+  removal checks and the matching baselines together. B3-Q1.7 fixes the two scanner
+  gaps found in cloud review; 60/60 selftests pass and all seven revision-2 protected
+  inventories and hash multisets are unchanged. See `LOCAL_AI_PROGRESS.md` §48.
 - [ ] **B3-Q2 — local container clang-tidy gate enforcement (B3-F003).** Pending.
   The local quality route still measures tidy findings without enforcing the gate.
 

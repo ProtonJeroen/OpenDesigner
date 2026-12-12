@@ -133,6 +133,13 @@ TOLERANCE_SCANS = {
 
 PROTECTED_PATH_DETECTOR = 2
 
+# Consume preprocessing-number tokens before looking for quoted bodies. Their
+# apostrophes separate digits (including hex letters), never character literals.
+# The left boundary keeps the 8 in a u8'a' character literal out of this path.
+# This is lexical masking only; TOLERANCE still decides which numbers to protect.
+_CPP_NUMBER = re.compile(
+    r"(?<![\w.])(?:[0-9]|\.[0-9])(?:[eEpP][+-]|[a-zA-Z0-9_.]|'[a-zA-Z0-9_])*")
+
 
 def layer_of(path: str) -> str:
     """Approved layer for a production file; L1 is the remainder of ``src/``."""
@@ -183,16 +190,12 @@ def code_only(text: str) -> list[str]:
         while i < n:
             ch = line[i]
             nxt = line[i + 1] if i + 1 < n else ""
-            if state == "line":  # a line comment ends at the newline
-                out.append(" " * (n - i))
-                i = n
-                state = "code"
-                continue
             if state == "code":
                 if ch == "/" and nxt == "/":
-                    out.append("  ")
-                    i += 2
-                    state = "line"
+                    # Mask the rest now, even when // is the end of the line.
+                    # No line-comment state may survive a physical newline.
+                    out.append(" " * (n - i))
+                    i = n
                     continue
                 if ch == "/" and nxt == "*":
                     out.append("  ")
@@ -206,6 +209,12 @@ def code_only(text: str) -> list[str]:
                         out.append(" " * (j + 1 - i))
                         i = j + 1
                         state = "raw"
+                        continue
+                if ch in "0123456789" or (ch == "." and nxt and nxt in "0123456789"):
+                    number = _CPP_NUMBER.match(line, i)
+                    if number:
+                        out.append(number.group())
+                        i = number.end()
                         continue
                 if ch in "\"'":
                     j, closed = _scan_quoted(line, i + 1, ch)

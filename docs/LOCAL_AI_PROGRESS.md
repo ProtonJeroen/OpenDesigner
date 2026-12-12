@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §48 (B3-Q1.6). Earlier entries record their session dates.
+Current snapshot in §48 (B3-Q1.7). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -5564,49 +5564,119 @@ database.
    §46 finding 6): append with the `edit` tool against a unique tail and prove it with
    `difflib`.
 
-## 48. B3-Q1.6 — Cloud review and PR preparation (2026-12-12)
+## 48. B3-Q1.7 — Scanner defect correction (2026-12-12)
 
-Started clean at `91a8799` on `refactor/v0.5.7-b3q1-tolerance-gate` in
-`/workspace/OpenDesigner`. Base `origin/develop` is `a662322` (PR #97 merged).
-Review complete. Prepare a draft against develop while the following issues remain.
+**Snapshot:** 2026-12-12. **Worktree:** `/home/Jeroen/OpenDesigner-develop`.
+**Branch:** `refactor/v0.5.7-b3q1-tolerance-gate`, PR #98 (draft, base `develop`).
+**Baseline commit:** `2f9567ac7d4bc3742f553da50253d8844fa4bc04` (Q1.6).
+The delivery commit is the commit containing this snapshot (`git log -1 --oneline`).
+At snapshot preparation, HEAD is the baseline and the eight task files listed below
+are modified; no unrelated changes. Commit and push are explicitly authorized.
+Current-session claims below were verified by execution, except where marked historical.
 
-**Two scanner gaps reproduced in memory.** In `tools/quality/boundaries.py`,
-`code_only("1'000e-9;\na=1.e-8;")` treats the separator as a character quote,
-masking the exponent and the next line. The Q1.03 test calls the regex directly.
-`code_only("//\na=1.e-8;")` also masks the assignment because the line-comment
-state resets only when another character is consumed. Neither trigger hid a
-tolerance in the checked corpus. Add end-to-end masking regressions and fix
-both in Q1 before merge. B3-Q2 (local container clang-tidy enforcement) remains
-unstarted. The diagnostic `line_shift_only` also counts overlapping line numbers
-across files instead of matched shifts. The gate decision uses separate multiset pairing.
+**Objective/status.** Both confirmed scanner defects corrected; complete quality
+selftest suite passes, and all protected inventories match the committed revision-2
+baseline. Ready for the authorized commit and push to the existing PR. No C++ edits,
+gate weakening, baseline regeneration, merge or Q2 work.
 
-**Cloud execution.** `python3 tools/quality/quality.py selftest` initially gave
-43 pass / 12 fail. With local libclang 18.1.1 and tidy/format 18.1.8,
-`python3 tools/quality/quality.py selftest --out .work/result.json` gave 53/2,
-then **55 pass / 0 fail**, exit 0 in 1.602 s with Debian clang++ 19.1.7 on PATH.
-Temporary tools and results moved under `.git/q16`. No pinned Podman image,
-Podman executable or compile database here. No build, full quality route,
-CTest, sanitizer, GUI, KDE/Wayland or HiDPI checks run. §47 container results
-are historical. No task start captured, so elapsed task time is unmeasured.
+**Root cause and decisions.** `code_only()` interpreted every apostrophe as a
+character quote, so `1'000e-9` and hexadecimal separators could hide later code.
+It now consumes preprocessing-number tokens unchanged before checking quotes;
+identifier boundaries preserve genuine prefixed character literals such as `u8'a'`.
+The tolerance regex and hash policy are unchanged. Separately, a bare `//` left
+line-comment state active because no following character consumed that state.
+The scanner now masks the entire physical-line remainder immediately without
+carrying line-comment state. Multiline block/quoted/raw bodies keep their state.
 
-**Read-only comparison with develop.** Python checks against `git show` and
-the working tree reproduced all 408 production, 844 test and 50 prose rows.
-All 137 other protected (file, hash) entries including multiplicity survive.
-Removing only the `src/BRepCertification.cpp:113` row in memory made
-`gate.check` return 1 with mandatory `protected_path_removal`. This corrects
-the finding name in §47 and isolates the removal from other metrics.
-Both detector markers are 2. Architecture, duplicates, tool versions, unmeasured
-files and warnings are unchanged. The same 147 functions exceed thresholds,
-but records differ. B3 added LocalEdit, raised production classes 154 → 155
-and reduced functions above five parameters 28 → 27. The finishLocal record
-changed identity, parameters 10 → 4 and physical lines 42 → 49, retaining
-CCN 21 and nesting 3. All 859 tidy keys and 13 prior failures persist.
-Only the swappable-parameter count changed (4 → 2) with the removal of
-adjacent shape parameters. Formatting changes match the five B3 source/test files.
+**Changed files and purpose (eight).** `tools/quality/boundaries.py` fixes number and
+line-comment handling; `tools/quality/selftest.py` adds five scanner-to-inventory
+legs asserting exact masks, hashes, line numbers and code/prose classification in
+both synthetic production and test files. `docs/REFACTORING_PLAN.md` records the
+60-leg matrix and scanner contract; `docs/CODE_QUALITY_AUDIT.md`, `docs/ROADMAP.md`
+and `docs/LOCAL_AI_HANDOVER.md` update the gap status and navigation; this progress
+snapshot records evidence and limitations; `docs/LOCAL_AI_TASK_TIMES.csv` gets one
+append-only measured row. No standing rule changed.
 
-**Delivery changes.** AGENTS.md, CLAUDE.md, ROADMAP, LOCAL_AI_HANDOVER,
-CODE_QUALITY_AUDIT and REFACTORING_PLAN reflect the merge and follow-up scope.
-§20.6 lists all 21 added legs. This snapshot supersedes §47 for delivery.
-Commit `3f0d0a6` normalized CRLF to LF on task CSV lines 40, 41, 43 and 48.
-Restored the original terminators so all 50 develop lines form an exact byte
-prefix. No field changed. No C++, quality implementation or baseline edits in Q1.6.
+**Build/tests actually executed.** No application build (Python scanner-only change).
+
+- Before-fix proof: imported the scanner from `git show 2f9567a:tools/quality/boundaries.py`
+  into an in-memory module and ran the five new selftest functions against it.
+  Decimal separators, hexadecimal separators, characters after separated numbers,
+  and bare comments: **4 expected FAIL**; multiline preservation: **1 PASS**.
+- `/usr/bin/time -f 'SELFTEST_SECONDS=%e' -o /tmp/b3-q17-selftest.time python3 tools/quality/quality.py selftest --out /tmp/b3-q17-selftest.json`:
+  **57 PASS / 3 FAIL**, exit 1, **0.81 s**. All scanner legs passed. A guarded
+  `/tmp/b3-q17-workers.py` diagnostic exposed `PermissionError: [Errno 1] Operation
+  not permitted` from multiprocessing; these were sandbox restrictions.
+- `/usr/bin/time -f 'SELFTEST_SECONDS=%e' -o /tmp/b3-q17-selftest-unsandboxed.time python3 tools/quality/quality.py selftest --out /tmp/b3-q17-selftest-unsandboxed.json`:
+  run with approved escalation, **60 PASS / 0 FAIL**, exit 0, **61.07 s**.
+  JSON output serialization also passed. No source changes after this run.
+- `git diff --check` and `git diff --check origin/develop`: **PASS**, exit 0.
+- Read-only inventory comparison below: **7/7 PASS**; full rows, `(file, hash)`
+  multisets and hash-only multisets all identical, including multiplicity.
+
+| Category | Baseline rows | Current rows | Exact differences |
+|---|---:|---:|---|
+| geometric_tolerance | 408 | 408 | none |
+| test_tolerance | 844 | 844 | none |
+| tolerance_prose | 50 | 50 | none |
+| certification_gate | 88 | 88 | none |
+| validity_requirement | 29 | 29 | none |
+| atomic_refusal | 11 | 11 | none |
+| kernel_safety | 9 | 9 | none |
+
+**Exact inventory command executed** (repository root; exits on any difference):
+
+```bash
+python3 - <<'PY'
+from collections import Counter
+import json
+from pathlib import Path
+import subprocess
+import sys
+sys.path.insert(0, 'tools/quality')
+import boundaries, corpus, include_graph
+revision = '2f9567ac7d4bc3742f553da50253d8844fa4bc04'
+data = subprocess.check_output(['git', 'show', revision + ':docs/quality-baseline/metrics.json'])
+old = json.loads(data)['detail']
+c = corpus.build_corpus(str(Path.cwd()))
+new = boundaries.measure(c, include_graph.measure(c))
+assert old['protected_path_detector'] == new['protected_path_detector'] == 2
+assert Path('docs/quality-baseline/metrics.json').read_bytes() == data
+assert old['protected_paths'].keys() == new['protected_paths'].keys()
+for category, before in sorted(old['protected_paths'].items()):
+    after = new['protected_paths'][category]
+    for key in (lambda r: json.dumps(r, sort_keys=True),
+                lambda r: (r['file'], r['hash']), lambda r: r['hash']):
+        a, b = Counter(map(key, before)), Counter(map(key, after))
+        assert a == b, (category, a-b, b-a)
+    print(category, len(before), len(after), 'PASS: full rows / file-hash / hash multisets')
+assert not subprocess.check_output(['git', 'diff', revision, '--', 'src', 'tests', 'docs/quality-baseline'])
+print('PASS: C++ sources and baseline files unchanged')
+PY
+```
+
+**Remaining limitations / checks intentionally not run.** This remains a deterministic
+text scanner, not a C++ preprocessor or semantic parser. Existing tolerance-pattern
+scope and raw-line matching for the four unrelated categories remain unchanged.
+The new multiline leg checks continued block, quoted and raw bodies, including
+unterminated block-comment EOF; the existing raw-string leg checks raw EOF.
+No new unsupported-case refusal was added. The diagnostic
+`line_shift_only` still counts overlapping line numbers across files; actual gate
+pairing uses separate `(file, hash)` multisets. B3-Q2 / B3-F003 stays unstarted.
+No C++ build, CTest, full host/container quality route, sanitizer, GUI, Fedora
+KDE/Wayland or HiDPI checks were run or required for this Python scanner correction.
+Historical acceptance and open release checks in §47 and the roadmap remain historical.
+
+**Preserved Q1.6 findings (historical, not re-executed here).** Cloud review passed
+55/55 after toolchain setup. It preserved all 137 unrelated protected hashes and
+reproduced 408/844/50 tolerance rows; removal at `BRepCertification.cpp:113` produced
+mandatory `protected_path_removal`. All 859 tidy keys and 13 prior failures persisted;
+only the swappable-parameter count fell 4 → 2 with merged B3 `LocalEdit`. Formatting
+changes matched the five B3 C++ files. Four historical CSV terminators normalized
+by `3f0d0a6` were restored so develop's 50 rows form an exact byte prefix; do not
+rewrite them. The pinned container results in §47 were not rerun here.
+
+**Exact next step.** After the authorized commit/push, review PR #98's checks and
+remaining diagnostic limitation. Keep revision-2 detector and baseline together;
+any future inventory difference must be reported before a separately authorized
+baseline migration. Do not merge or start Q2 in this task.

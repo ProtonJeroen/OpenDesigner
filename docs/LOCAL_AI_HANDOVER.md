@@ -264,9 +264,11 @@ site (`src/BRepInvariantExtrusion.cpp:185`) has no check ID in that round and Hi
 observation of these paths is not covered. The maintainer subsequently merged
 [PR #97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) at `a662322`.
 
-**B3-Q1.6 review.** Keep detector revision 2 and its baselines together. See
-`LOCAL_AI_PROGRESS.md` §48 for the cloud verification and two masking gaps to resolve
-before merging Q1. B3-Q2 is local container clang-tidy gate enforcement (B3-F003).
+**B3-Q1.7 scanner correction.** Keep detector revision 2 and its baselines together.
+The two masking gaps from Q1.6 are fixed with regression coverage; the complete
+selftest suite passes 60/60 and all seven protected inventories and hash multisets
+match the committed baseline. See `LOCAL_AI_PROGRESS.md` §48 for execution evidence.
+B3-Q2 remains unstarted: local container clang-tidy gate enforcement (B3-F003).
 
 **As of 2026-12-08 package B2 — command-session invariants — is implemented, validated,
 delivered for review and accepted for delivery** on

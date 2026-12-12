@@ -1293,6 +1293,11 @@ category.
 
 The detector runs on a **masked** line, not the raw line:
 
+B3-Q1.7 consumes C++ preprocessing-number tokens before checking for character
+quotes, preserving decimal and hexadecimal digit separators. Line comments mask
+the physical-line remainder immediately, so even a bare `//` ends at its newline.
+Block, string, character and raw-string masking keep their multiline state.
+
 ```python
 def code_only(text: str) -> list[str]:
     """One entry per physical line: comments, string and raw-string bodies and
@@ -1395,7 +1400,7 @@ detector revision; regenerate with `ci/local-ci.sh quality`".
 | Q1.11 | No tolerance, assertion, ceiling or tier is weakened; only Q1.2c changes a baseline | reviewed diff of all three commits |
 | Q1.12 | `python3 tools/quality/quality.py selftest` and `ci/local-ci.sh quality` green at the branch tip; `check --changed-from origin/develop` green on the documentation-only change | CI and local run evidence |
 
-### 20.6 Regression tests (`tools/quality/selftest.py`, 34 existing + 21 new = 55)
+### 20.6 Regression tests (`tools/quality/selftest.py`, 34 existing + 26 new = 60)
 
 | # | Leg | Expected |
 |---|---|---|
@@ -1420,9 +1425,18 @@ detector revision; regenerate with `ci/local-ci.sh quality`".
 | 19 | `detector corpus probe` — `boundaries.measure()` over a two-file temp corpus holding both a `1.e-8` comparison and a `1e-6` comment, asserting the code/prose split | split asserted |
 | 20 | OCCT tolerance API detected | API matches and exclusions checked |
 | 21 | Duplicate protected row removal detected | exit 1 |
+| 22 | Decimal digit separators scanned through masking and both corpus inventories | exact code rows and hashes; no prose rows |
+| 23 | Hexadecimal digit separators scanned, including alphabetic hex digits | exact code rows and hashes; no prose rows |
+| 24 | Genuine character literals after separated numbers, including escaped and `u8` forms | character bodies masked; following tolerances preserved |
+| 25 | Empty line comments, trailing `//`, consecutive comments, blank lines, CRLF and EOF | following code lines inventoried |
+| 26 | Multiline block comments, raw strings, quoted bodies and unterminated EOF | exact column-preserving mask and code/prose inventories |
 
-The spelling matrix tests the regex directly. Q1.03 remains incomplete through
-the full scanner for digit separators (see `LOCAL_AI_PROGRESS.md` §48).
+The original spelling matrix tests the regex directly. B3-Q1.7 adds scanner-to-inventory
+coverage: legs 22–25 fail with the scanner at `2f9567a` and pass after correction;
+leg 26 preserves the multiline contract. The complete suite passes 60/60.
+All seven protected inventories (1,439 rows) and their hash multisets are identical
+to the committed revision-2 baseline; no baseline migration was needed or performed.
+See `LOCAL_AI_PROGRESS.md` §48 for commands and current-session evidence.
 
 ### 20.7 Non-goals and limitations of Q1.2
 

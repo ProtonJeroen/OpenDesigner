@@ -498,6 +498,85 @@ def t_raw_string_suppressed() -> tuple:
     return ok, f"code_rows={code_rows} masked_3={masked[2]!r}"
 
 
+def _scanner_inventory_matches(text: str, expected: list[str]) -> tuple:
+    """Check column-preserving masking and complete code/prose rows in both corpora."""
+    masked = boundaries.code_only(text)
+    root = temp_repo({"src/Kernel.cpp": text, "tests/ScannerTest.cpp": text})
+    paths = boundaries.measure(corpus.build_corpus(root), {"edges": []})["protected_paths"]
+    expected_prose = []
+    ok = masked == expected
+    counts = {}
+    for path, category in (("src/Kernel.cpp", "geometric_tolerance"),
+                           ("tests/ScannerTest.cpp", "test_tolerance")):
+        rows = []
+        for number, (source, code) in enumerate(zip(text.splitlines(), expected), 1):
+            if boundaries.TOLERANCE.search(code):
+                rows.append(dict(tolerance_row(path, number, " ".join(code.split())),
+                                 layer=boundaries._row_layer(path), kind="literal"))
+            prose = boundaries.prose_only(source, code)
+            if boundaries.TOLERANCE.search(prose):
+                expected_prose.append(
+                    dict(tolerance_row(path, number, " ".join(prose.split())),
+                         layer=boundaries._row_layer(path), kind="prose"))
+        ok = ok and paths[category] == rows
+        counts[category] = len(paths[category])
+    expected_prose.sort(key=lambda row: (row["file"], row["line"]))
+    ok = ok and paths["tolerance_prose"] == expected_prose
+    return ok, f"mask_matches={masked == expected} code_rows={counts} prose_rows={len(paths['tolerance_prose'])}"
+
+
+def t_decimal_digit_separators_scanned() -> tuple:
+    lines = [f"double t = {number};" for number in
+             ("1'000e-9", "1'000'000e-12", "1.000'001e-9", ".000'001e-6")]
+    # Separators in integer and exponent tokens must not hide later tolerances.
+    lines += ["auto n = 1'000; double t = 1.e-8;",
+              "auto n = 1e1'0; double t = 1.e-8;", "double next = 1.e-7;"]
+    return _scanner_inventory_matches("\n".join(lines), lines)
+
+
+def t_hexadecimal_digit_separators_scanned() -> tuple:
+    lines = [f"double t = {number};" for number in
+             ("0x1'0p-20", "0xA'Bp-20", "0x1.A'Bp-20", "0Xf'Fp-20")]
+    lines += ["auto n = 0xA'B; double t = 1.e-8;",
+              "auto n = 0b1'0; double t = 1.e-8;", "double next = 1.e-7;"]
+    return _scanner_inventory_matches("\n".join(lines), lines)
+
+
+def t_character_literals_with_numbers_scanned() -> tuple:
+    # A preceding digit in u8 must not make its quote a numeric separator.
+    literals = ("'a'", "'1'", "'1e-8'", "'\\''", "'\\\\'", "'\"'",
+                "u8'a'", "u'1'", "U'a'", "L'a'")
+    lines = [f"auto n = 1'000; auto c = {literal}; double t = 1.e-8;"
+             for literal in literals]
+    expected = [line.replace(literal[literal.index("'"):],
+                             " " * len(literal[literal.index("'"):]), 1)
+                for line, literal in zip(lines, literals)]
+    return _scanner_inventory_matches("\n".join(lines), expected)
+
+
+def t_empty_line_comments_end_at_newline() -> tuple:
+    lines = ["//", "double a = 1.e-8;", "  //", "double b = 1.e-7;",
+             "double c = 1.e-6;//", "", "double d = 1.e-9;",
+             "//", "//", "double e = 1.e-8;", "// ", "double f = 1.e-7;", "//"]
+    expected = [line.split("//", 1)[0].ljust(len(line)) for line in lines]
+    return _scanner_inventory_matches("\r\n".join(lines), expected)
+
+
+def t_multiline_masking_preserved() -> tuple:
+    lines = ["/* 1'000e-9 //", "0xA'Bp-20 */ double a = 1.e-8;",
+             'auto s = R"tag(1\'000e-9 //', '0xA\'Bp-20)tag"; double b = 1.e-7;',
+             'auto s = "1e-8\\', '1e-9"; double c = 1.e-6;',
+             "auto c = '1e-8", "1e-9'; double d = 1.e-7;",
+             "/* unterminated 1e-8", "double hidden = 1.e-9;"]
+    expected = [" " * len(line) for line in lines]
+    for index in (2, 4, 6):
+        expected[index] = lines[index][:9] + " " * (len(lines[index]) - 9)
+    for index in (1, 3, 5, 7):
+        start = lines[index].index("; double") if index != 1 else lines[index].index(" double")
+        expected[index] = " " * start + lines[index][start:]
+    return _scanner_inventory_matches("\n".join(lines), expected)
+
+
 def t_occt_tolerance_api_detected() -> tuple:
     """The OCCT tolerance APIs are inventoried; infinity guards are not."""
     apis = ("Precision::Confusion", "Precision::Intersection", "Precision::Approximation",
@@ -1260,6 +1339,11 @@ TESTS = (
     ("escaped quote tolerance suppressed", t_escaped_quote_suppressed),
     ("character literal suppressed", t_character_literal_suppressed),
     ("raw string tolerance suppressed", t_raw_string_suppressed),
+    ("decimal digit separators scanned", t_decimal_digit_separators_scanned),
+    ("hexadecimal digit separators scanned", t_hexadecimal_digit_separators_scanned),
+    ("character literals with numbers scanned", t_character_literals_with_numbers_scanned),
+    ("empty line comments end at newline", t_empty_line_comments_end_at_newline),
+    ("multiline masking preserved", t_multiline_masking_preserved),
     ("OCCT tolerance API detected", t_occt_tolerance_api_detected),
     ("tolerance detector splits corpus", t_tolerance_detector_corpus_probe),
     ("duplicate protected row removal detected", t_duplicate_protected_row_removal_detected),
