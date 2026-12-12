@@ -1,4 +1,6 @@
-# OpenDesigner PR #79 — Local AI progress handover
+# OpenDesigner — AI progress handover
+
+Current snapshot in §48 (B3-Q1.6). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -5536,11 +5538,8 @@ Not run in this session: any CTest, `ci/validation.sh`, the sanitizer suite, and
 manual GUI / KDE / HiDPI observation; the container compile served only the compile
 database.
 
-**Exact next recommended development step.** Q2 (B3-Q2, the `finishLocal` contract
-hardening) on top of this branch, or first merge PR #97 and rebase. Before Q2 starts,
-`docs/REFACTORING_PLAN.md` §20.6's leg table should be reconciled with the shipped 55
-legs, and the tidy count-comparison gap noted above is a candidate for a small
-follow-up in `tools/quality/quality.py`.
+**Next step (corrected at Q1.6).** Review Q1 against `develop` at `a662322`
+(PR #97 merged). B3-Q2 is local container clang-tidy gate enforcement.
 
 **Findings a fresh session needs.**
 
@@ -5565,4 +5564,49 @@ follow-up in `tools/quality/quality.py`.
    §46 finding 6): append with the `edit` tool against a unique tail and prove it with
    `difflib`.
 
+## 48. B3-Q1.6 — Cloud review and PR preparation (2026-12-12)
 
+Started clean at `91a8799` on `refactor/v0.5.7-b3q1-tolerance-gate` in
+`/workspace/OpenDesigner`. Base `origin/develop` is `a662322` (PR #97 merged).
+Review complete. Prepare a draft against develop while the following issues remain.
+
+**Two scanner gaps reproduced in memory.** In `tools/quality/boundaries.py`,
+`code_only("1'000e-9;\na=1.e-8;")` treats the separator as a character quote,
+masking the exponent and the next line. The Q1.03 test calls the regex directly.
+`code_only("//\na=1.e-8;")` also masks the assignment because the line-comment
+state resets only when another character is consumed. Neither trigger hid a
+tolerance in the checked corpus. Add end-to-end masking regressions and fix
+both in Q1 before merge. B3-Q2 (local container clang-tidy enforcement) remains
+unstarted. The diagnostic `line_shift_only` also counts overlapping line numbers
+across files instead of matched shifts. The gate decision uses separate multiset pairing.
+
+**Cloud execution.** `python3 tools/quality/quality.py selftest` initially gave
+43 pass / 12 fail. With local libclang 18.1.1 and tidy/format 18.1.8,
+`python3 tools/quality/quality.py selftest --out .work/result.json` gave 53/2,
+then **55 pass / 0 fail**, exit 0 in 1.602 s with Debian clang++ 19.1.7 on PATH.
+Temporary tools and results moved under `.git/q16`. No pinned Podman image,
+Podman executable or compile database here. No build, full quality route,
+CTest, sanitizer, GUI, KDE/Wayland or HiDPI checks run. §47 container results
+are historical. No task start captured, so elapsed task time is unmeasured.
+
+**Read-only comparison with develop.** Python checks against `git show` and
+the working tree reproduced all 408 production, 844 test and 50 prose rows.
+All 137 other protected (file, hash) entries including multiplicity survive.
+Removing only the `src/BRepCertification.cpp:113` row in memory made
+`gate.check` return 1 with mandatory `protected_path_removal`. This corrects
+the finding name in §47 and isolates the removal from other metrics.
+Both detector markers are 2. Architecture, duplicates, tool versions, unmeasured
+files and warnings are unchanged. The same 147 functions exceed thresholds,
+but records differ. B3 added LocalEdit, raised production classes 154 → 155
+and reduced functions above five parameters 28 → 27. The finishLocal record
+changed identity, parameters 10 → 4 and physical lines 42 → 49, retaining
+CCN 21 and nesting 3. All 859 tidy keys and 13 prior failures persist.
+Only the swappable-parameter count changed (4 → 2) with the removal of
+adjacent shape parameters. Formatting changes match the five B3 source/test files.
+
+**Delivery changes.** AGENTS.md, CLAUDE.md, ROADMAP, LOCAL_AI_HANDOVER,
+CODE_QUALITY_AUDIT and REFACTORING_PLAN reflect the merge and follow-up scope.
+§20.6 lists all 21 added legs. This snapshot supersedes §47 for delivery.
+Commit `3f0d0a6` normalized CRLF to LF on task CSV lines 40, 41, 43 and 48.
+Restored the original terminators so all 50 develop lines form an exact byte
+prefix. No field changed. No C++, quality implementation or baseline edits in Q1.6.

@@ -1698,8 +1698,8 @@ evidence **and** the maintainer approves it.
   (PR #93); **B1 and its corrective package B1.1 are delivered, accepted and merged**
   (PR #94, #95); **B2 is delivered, accepted and merged** (PR #96, `develop` at
   `95980d2`); **B3 is delivered, validated and accepted by the maintainer's physical
-  round (6/6 PASS, B3.01-B3.06) on PR #97 head `244c74b`, which is open against
-  `develop` and not yet merged** (B3.4 documentation and delivery, B3.5 acceptance);
+  round (6/6 PASS, B3.01-B3.06) on PR #97 head `244c74b`, merged into `develop` at `a662322`**.
+  B3-Q1 is under review. B3-Q2 remains pending.
   B4-B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
@@ -2517,7 +2517,7 @@ stays at 10 because of its `changeSupport` signature. B3-F001 and B3-F003 stay o
 **Delivered for review (B3.4, 2026-12-09).** The B3 commits are pushed on
 `refactor/v0.5.7-b3-finishlocal-interface` and pull request
 [ProtonJeroen/OpenDesigner#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97)
-is open against `develop` at head `d4a4c1c` (13 files, `+850/-48`: 4 production
+was opened against `develop` at head `d4a4c1c` (13 files, `+850/-48`: 4 production
 sources, 1 test, 8 documentation and handover files). Both required GitHub workflows
 pass on that head: `Build` run `48422810553` **pass** in `26m33s` with
 `100% tests passed, 0 tests failed out of 187` and
@@ -2562,10 +2562,15 @@ unique_signatures=49, by_tier: {'I': 421, 'M': 39}` then `0 mandatory, 0 new fin
 against tidy.json`, and formatting advisory `deviating_files=5, deviating_lines=3165,
 errors=0`.
 
-**Next step.** The maintainer merges PR #97 - accepted, `mergeable=MERGEABLE`,
-`mergeStateStatus=CLEAN`, `reviewDecision` empty until a review is submitted. B4
-(`reconstructPlanarRimHole` refusal-predicate extraction) starts only after that merge,
-followed by the B3-F001 gate-correctness package and the B3-F003 one-line gate fix.
+**Merge.** PR #97 was squash-merged into `develop` at `a662322`.
+
+### B3 quality follow-up
+
+- [ ] **B3-Q1 — geometric tolerance gate (B3-F001).** Review detector revision 2,
+  removal checks and the matching baselines together. The cloud review reproduced
+  two masking gaps despite 55 passing selftests. See `LOCAL_AI_PROGRESS.md` §48.
+- [ ] **B3-Q2 — local container clang-tidy gate enforcement (B3-F003).** Pending.
+  The local quality route still measures tidy findings without enforcing the gate.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
@@ -2882,8 +2887,8 @@ new version/priority allocation explicitly (see scheduling boundaries above).
   #90, A3 merged as PR #91, A4 delivered as the prioritisation plan, merged as PR #92;
   implementation package **B0 is delivered as PR #93, physically accepted 10/10 and merged
   by the maintainer**, **package B1 (permanent quality controls) is delivered and merged as
-  PR #94**, and **package B1.1 (quality baseline alignment) is delivered and under review**;
-  B2–B10 are not started). Scope: official
+  PR #94**, and **B1.1, B2 and B3 merged via PRs #95–#97**.
+  B4–B10 are not started). Scope: official
   `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
   separation and dependency review, static analysis (clang-tidy) and formatting
   (clang-format) integrated as automated quality gates, function and file

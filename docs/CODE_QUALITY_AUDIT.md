@@ -2,8 +2,7 @@
 
 Status: **A1 complete (this document and `docs/CODING_STANDARDS.md`). A2 complete
 (`docs/ARCHITECTURE_AUDIT.md`). A3 complete (`docs/CODE_QUALITY_BASELINE.md`). A4 complete
-(`docs/REFACTORING_PLAN.md`). Implementation package B0 delivered and accepted for delivery
-(§11, PR #93, not merged); B1–B10 not started.**
+(`docs/REFACTORING_PLAN.md`). Packages B0 through B3 merged via PRs #93–#97.**
 Phase B0 began on explicit maintainer approval of the A4 pull request.
 
 - Branch: `audit/v0.5.7-a1-coding-standards`, baseline `develop` @ `2198cc7` (PR #88 merged).
@@ -1788,7 +1787,7 @@ those paths (the report carries no scaling note), the reference-container saniti
 suite, the opt-in `viewport-pixel-scaling-framebuffer` and `move-face-box-shadow-observation`
 legs, the CI-gated `command-panel-cross-screen` and `experimental-whole-section-lines`
 legs, findings **B3-F001** and **B3-F003**, or the `src/EdgeBlendFeatures.cpp`
-deferral. Acceptance is not a merge: PR #97 stays open with `reviewDecision` empty.
+deferral. PR #97 subsequently merged at `a662322`. See `LOCAL_AI_PROGRESS.md` §48 for the Q1 masking findings.
 
 ### Remaining limitations after B3
 

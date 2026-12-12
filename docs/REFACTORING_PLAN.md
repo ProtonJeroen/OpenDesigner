@@ -676,7 +676,7 @@ three lines B3.2 had disturbed (`233 985c7cff75bc`, `242 2fb095d3064c`, `246
 
 **B3.4 (2026-12-09) is documentation and PR delivery only**: no production file changed,
 the branch is pushed and PR
-[#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) against `develop` is open
+[#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) against `develop` was opened
 for maintainer review at head `d4a4c1c` (13 files, `+850/-48`). Both required GitHub
 workflows pass on that head: `Build` run `48422810553` in `26m33s` with `187/187`
 tests and `Total Test time (real) = 1153.49 sec`, and `quality.yml` run `48422810589`
@@ -697,7 +697,7 @@ the interactive paths that reach `BRepReconstruction::finishLocal` through the 1
 converted call sites. The report carried check IDs and results only, so the per-check
 scope wording lives in `docs/CODE_QUALITY_AUDIT.md` §18 and is the repository's mapping
 of those labels, not maintainer-supplied text. Package B3 is therefore **accepted for
-delivery**; the merge is still the maintainer's step. Not covered by the round: HiDPI/200%
+delivery** and merged at `a662322`. Not covered by the round: HiDPI/200%
 observation, the elliptical-cap call site (`src/BRepInvariantExtrusion.cpp:185`), the
 sanitizer suite, the opt-in and CI-gated legs, **B3-F001**, **B3-F003** and the
 `src/EdgeBlendFeatures.cpp` deferral. CI on the accepted head: `Build` run `48429349758`
@@ -985,7 +985,7 @@ package-level roadmap and the audit plan reserves A1–A6 for the audit phases t
 | **B0** | Reliable validation environment | A3-F007 root cause; libasan resolution (§5.4); stable PASS/FAIL reporting | No production geometry change; no test weakening | `tests/CommandPanelPositionerTest.cpp`, CI display config, `ci/` | — | Low for code, high for confidence | One of §5.2's outcomes documented; suite reports a stable count; D3 question narrowed | Revert config/test change |
 | **B1** | Incremental quality gates + reproducible metrics | §6 tiers, §7 baseline assets, module docs, include-graph and tolerance-path checks | No `-Werror`, no bulk reformat, no gate on the normal build's critical path | `tools/quality/`, `docs/quality-baseline/`, `docs/architecture/`, CI job | B0 (needs a trustworthy baseline) | Low | Baseline committed; gate runs in CI; acyclic + Qt-free checks pass | Revert the job |
 | **B2** | Explicit command-session invariants | §8 package | No new session type, no `SessionManager`, no geometry change | `src/CadViewport.{h,cpp}` + mechanical call sites | B1 (measures the 166 → 0 delta) | Low geometry / medium UI | `bugprone-unchecked-optional-access` ≈ 0 in changed lines; session and MoveFace legs unchanged | Revert series |
-| **B3** | Reconstruction interface readability | **B3.1 approved, B3.2 + B3.2b delivered, B3.3 validated, B3.4 in PR delivery, B3.5 accepted by the maintainer's physical round (6/6, B3.01-B3.06) at `244c74b`** (§9.1 delivered note): `LocalEdit` + designated initializers; `certifyFillet`/`certifyChamfer` (§A3-F011) deferred | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/CylindricalMoveGeometry.cpp`, `tests/CylindricalMoveGeometryTest.cpp`; `src/EdgeBlendFeatures.cpp` deferred | B2 | Low-medium | 13 call sites compile; 17 targeted MoveFace/cylindrical/invariant/elliptical legs unchanged, 17/17 PASS; parameters 10 → 4; B3.3: full native suite 189/189 PASS, container quality route exit 0 with both gates at 0 mandatory / 0 new, all three protected certification hashes unchanged; B3.5: maintainer physical acceptance 6/6 PASS (B3.01-B3.06) at head `244c74b`, CI `187/187` and all gates `0 mandatory, 0 new` | Per-commit revert |
+| **B3** | Reconstruction interface readability | **B3.1 approved, B3.2 + B3.2b delivered, B3.3 validated, B3.4 delivered, B3.5 accepted by the maintainer's physical round (6/6, B3.01-B3.06) at `244c74b`, merged at `a662322`** (§9.1 delivered note): `LocalEdit` + designated initializers; `certifyFillet`/`certifyChamfer` (§A3-F011) deferred | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/CylindricalMoveGeometry.cpp`, `tests/CylindricalMoveGeometryTest.cpp`; `src/EdgeBlendFeatures.cpp` deferred | B2 | Low-medium | 13 call sites compile; 17 targeted MoveFace/cylindrical/invariant/elliptical legs unchanged, 17/17 PASS; parameters 10 → 4; B3.3: full native suite 189/189 PASS, container quality route exit 0 with both gates at 0 mandatory / 0 new, all three protected certification hashes unchanged; B3.5: maintainer physical acceptance 6/6 PASS (B3.01-B3.06) at head `244c74b`, CI `187/187` and all gates `0 mandatory, 0 new` | Per-commit revert |
 | **B4** | Planar rim/hole readability | Design C (§9.3) | No refusal-message or status change | `src/CylindricalMoveGeometry.cpp` | B3 | Medium | Depth 9 → ≤5; every refusal predicate covered by a named test | Per-predicate revert |
 | **B5** | Canonical cylindrical carrier readability | Design B (§9.2) | No change to pinned-edge policy, fallback, or constants | `src/BRepReconstruction.cpp` | B3, B4 | **Medium-high** | Cylindrical + stacked-carrier + source-independence legs unchanged; **physical acceptance** of F2.9G.5A seam cases | Per-extraction revert |
 | **B6** | Feature-movement readability | Design D (§9.4) | No creation-history-specific paths, no sibling merging | `src/CylindricalMoveGeometry.cpp` | B3-B5 | Medium-high | Full MoveFace group + 16 legs unchanged; peak CCN falls, total does not rise | Per-extraction revert |
@@ -1047,7 +1047,7 @@ so the Fedora host Clang run remains the authoritative sanitizer evidence. **B2 
 on the Fedora KDE/Wayland desktop passed **14/14** manual checks (B2.01-B2.14) with no
 observations and no deviations on 2026-12-08, and `Quality` and `Build` are green on
 the acceptance head `9aa9e4e` (runs `47941299643`, `47941299511`). **PR #96 has been merged by the maintainer into `develop` at `95980d2`, so B2 is
-merged and B3 is authorised. B3-B10 remain otherwise unstarted.**
+merged and B3 is authorised. B4-B10 remain unstarted.**
 
 **B3 is delivered, validated and accepted for delivery** on branch `refactor/v0.5.7-b3-finishlocal-interface`
 (§9.1 delivered note): the approved B3.1 design is implemented as `BRepReconstruction::LocalEdit`
@@ -1060,7 +1060,7 @@ both at **0 mandatory / 0 new**), the changed-file architecture gate (0 mandator
 informational) and a toolchain-matched measurement of `finishLocal` (parameters 10 → 4,
 cyclomatic 21 unchanged, nesting 3 unchanged, clang-tidy tier M in `src/BRepReconstruction.*`
 19 → 17). `src/EdgeBlendFeatures.cpp` (`certifyFillet`/`certifyChamfer`, §A3-F011) is
-**explicitly deferred** and not part of B3. B3-F001 stays open, and the container
+**explicitly deferred** and not part of B3. B3-F001 was open at delivery, and the container
 clang-tidy enforcement gap is registered as **B3-F003** (§18 of
 `docs/CODE_QUALITY_AUDIT.md`). B3.4 is documentation and PR delivery only: PR
 [#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) was opened against `develop`
@@ -1069,14 +1069,10 @@ at head `d4a4c1c` with both required GitHub workflows green (`Build` `4842281055
 in `15m27s`). **B3.5 (2026-12-10) is the maintainer's physical acceptance of that PR at
 head `244c74b`: 6/6 PASS across B3.01-B3.06 with no notes**, CI `Build` `48429349758`
 `187/187` in `27m23s` and `quality.yml` `48429349781` all gates at `0 mandatory, 0 new`
-in `15m9s`. The PR is accepted but **not merged by this programme**.
+in `15m9s`. PR #97 merged into `develop` at `a662322`.
 
-Follow-up work on the same package is tracked as **B3-Q1** in §20: the
-`geometric_tolerance` protection category (finding B3-F001) matches no executable
-tolerance expression in `src/`, and the fix is split into Q1.2a detector, Q1.2b gate
-and Q1.2c baseline migration. The sentence above reflects the state at the time of
-writing — PR #97 merged into `develop` at `a662322` after the B3.5 acceptance record,
-and nothing in B3-Q1 changes production code.
+B3-Q1 (§20) addresses B3-F001. See `LOCAL_AI_PROGRESS.md` §48 for the
+remaining scanner gaps. B3-Q2 covers local container clang-tidy gate enforcement.
 
 ### 14.2 Dependency graph
 
@@ -1386,7 +1382,7 @@ detector revision; regenerate with `ci/local-ci.sh quality`".
 
 | ID | Criterion | Evidence route |
 |---|---|---|
-| Q1.01 | Every executable tolerance expression in `src/` is inventoried in `geometric_tolerance` | corpus probe: 406 rows in 53 files |
+| Q1.01 | Every executable tolerance expression in `src/` is inventoried in `geometric_tolerance` | 408 rows in 53 files at Q1.5 |
 | Q1.02 | Prose occurrences are inventoried in `tolerance_prose` and never block | selftest legs 11, 12 |
 | Q1.03 | Equivalent C++ spellings are detected: `1e-8`, `1.e-8`, `1.0e-8`, `.5e-6`, `0.5e-6`, `1E-8`, `1.e-8f`, `1.e-8L`, `1'000e-9`, `0x1p-20`, `0.000001` | spelling-matrix leg |
 | Q1.04 | Positive-exponent sentinels (`1.e9`, `1.e7`, `1.e100`, `1.e300`) are not tolerance rows | sentinel leg |
@@ -1399,7 +1395,7 @@ detector revision; regenerate with `ci/local-ci.sh quality`".
 | Q1.11 | No tolerance, assertion, ceiling or tier is weakened; only Q1.2c changes a baseline | reviewed diff of all three commits |
 | Q1.12 | `python3 tools/quality/quality.py selftest` and `ci/local-ci.sh quality` green at the branch tip; `check --changed-from origin/develop` green on the documentation-only change | CI and local run evidence |
 
-### 20.6 Regression tests (`tools/quality/selftest.py`, 34 legs today)
+### 20.6 Regression tests (`tools/quality/selftest.py`, 34 existing + 21 new = 55)
 
 | # | Leg | Expected |
 |---|---|---|
@@ -1418,17 +1414,15 @@ detector revision; regenerate with `ci/local-ci.sh quality`".
 | 13 | `test tolerance change detected` | exit 1 |
 | 14 | `test tolerance removal detected` | exit 1 |
 | 15 | `new test tolerance is informational` | exit 0, row reported |
-| 16 | `literal line shift is not a finding` | exit 0 |
+| 16 | `test tolerance line shift is not a finding` | exit 0 |
 | 17 | `pre-Q1.2 baseline refused` | exit 2 |
 | 18 | `unrelated protection categories preserved` | exit 0, identical row sets |
 | 19 | `detector corpus probe` — `boundaries.measure()` over a two-file temp corpus holding both a `1.e-8` comparison and a `1e-6` comment, asserting the code/prose split | split asserted |
+| 20 | OCCT tolerance API detected | API matches and exclusions checked |
+| 21 | Duplicate protected row removal detected | exit 1 |
 
-Leg 19 is the class of test whose absence let B3-F001 survive: every existing protected-path
-leg builds synthetic rows and never runs a pattern over source text. Expected leg count after
-Q1.2a and Q1.2b: **53**. Measured at Q1.5: **55** legs, all passing
-(`python3 tools/quality/quality.py selftest` → `self-tests: 55 passed, 0 failed`), the two
-extras being the OCCT tolerance-API leg and the duplicate protected-row removal leg added by
-Q1.4.
+The spelling matrix tests the regex directly. Q1.03 remains incomplete through
+the full scanner for digit separators (see `LOCAL_AI_PROGRESS.md` §48).
 
 ### 20.7 Non-goals and limitations of Q1.2
 
