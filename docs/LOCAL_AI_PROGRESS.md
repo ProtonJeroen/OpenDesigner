@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §48 (B3-Q1.7). Earlier entries record their session dates.
+Current snapshot in §49 (B3-Q2.1/Q2.2). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -5680,3 +5680,77 @@ rewrite them. The pinned container results in §47 were not rerun here.
 remaining diagnostic limitation. Keep revision-2 detector and baseline together;
 any future inventory difference must be reported before a separately authorized
 baseline migration. Do not merge or start Q2 in this task.
+
+## 49. B3-Q2.1/Q2.2 — Approved local tidy gate design (2026-12-12)
+
+**Snapshot:** 2026-12-12. **Worktree:** `/home/Jeroen/OpenDesigner-develop`.
+**Branch:** `refactor/v0.5.7-b3q2-local-tidy-gate`.
+**Baseline/current HEAD at preparation:** `23e69e59867500550afc17f8b1be8558114a7367`
+(`develop` at task start). The local delivery commit is the commit containing this
+snapshot (`git log -1 --oneline`); its SHA cannot be embedded in itself. Working
+tree initially clean; only the three documentation files listed below are changed
+for the authorized local commit. No push or PR is authorized.
+**Attribution:** Q2.1 analysis and Q2.2 design recording: **Codex CLI**.
+
+**Objective/status.** Q2.2 records the approved Q2.1 design in
+`REFACTORING_PLAN.md` §21, including all eight regression cases and implementation
+acceptance criteria. Documentation complete; fix and regression implementation
+unstarted, **B3-F003 open**. Header-only analysis is explicitly deferred to B3-Q3.
+
+**Q2.1 evidence (historical, recovered from its completed Codex task report).**
+Task `01a26a99-1f94-7320-a3b3-352f84e4b03b` analyzed the same baseline with a clean
+tree and modified no files. Local tidy lacked `--gate`; GitHub PR tidy already
+gated changed `.cpp` files against the committed baseline. Local full-corpus scope
+is broader and should remain so. Findings are whole-file, not changed-line.
+Header diagnostics can come from translation units, but header-only/deletion-only
+selections can lack eligible `.cpp` files; dependent-unit resolution belongs to Q3.
+Baseline values inspected were M 1,064 / I 23,696 / 13 failures, not fresh results.
+
+**Root cause and decisions (source paths re-inspected in Q2.2).** The local route
+bypasses `gate.check_list()` by omitting `--gate`. Add the flag to tidy only;
+preserve full-corpus scope, compile database, workers, JSON path, existing identity
+and digest rules, version-sensitive downgrade, historical failure allowance and
+exit **2** precedence over new Tier M exit **1**. The existing shell chain already
+short-circuits and propagates errors; preserve it. JSON precedes the gate, so tidy
+failure still leaves its report and skips advisory formatting. Formatting remains
+advisory with no source mutation. No baseline regeneration or gate rewrite needed.
+Detailed Q2.1 findings and the eight proposed cases are preserved in §21.
+
+**Timing evidence.** Q2.1's own recorded timestamps were
+`2026-12-12T14:12:49.297Z` → `2026-12-12T14:13:58.945Z`, **69.648 s**;
+its CSV row was withheld under that task's explicit no-file-modification rule.
+Q2.2 now appends that exact historical row, without reconstructing timing, plus
+one measured Q2.2 row. Q2.2 start was captured as the first tool action at
+`2026-12-12T15:32:09.289Z`; end captured after document validation at
+`2026-12-12T15:35:02.155Z`, duration **172.866 s**. Both tasks are recorded in the CSV.
+Build/test times and context compactions are `not measured`.
+
+**Files changed and why (three).** `docs/REFACTORING_PLAN.md` persists approved
+design, findings, eight cases, acceptance and Q3 deferral;
+`docs/LOCAL_AI_PROGRESS.md` records this handover, historical evidence and Codex CLI
+attribution; `docs/LOCAL_AI_TASK_TIMES.csv` appends the measured Q2.1 and Q2.2 rows
+while preserving every existing byte. No scripts, C++ sources, tests or baselines
+changed; no private `.odc` file touched.
+
+**Validation and intentionally omitted checks.** Q2.1 build/test commands: none,
+**0 PASS / 0 FAIL**. Q2.2 build/test commands: none, **0 PASS / 0 FAIL**.
+Documentation verification: `git diff --check` (**PASS**, exit 0) and
+`python3 /tmp/b3-q22-verify.py` (read-only assertions, **6 PASS / 0 FAIL**). These check the
+eight-case/acceptance record, three-file scope, historical CSV byte preservation
+and captured timing arithmetic; they do not execute the proposed regressions.
+No application build, quality selftest, CTest, host/container quality route,
+sanitizer, GUI, Fedora KDE/Wayland or HiDPI checks were run for this documentation
+task. Implementation acceptance, including one reference-container quality run,
+remains pending. Existing manual release checks remain open and are not affected.
+
+**Remaining limitations / safely refused cases.** No new refusal behavior is
+implemented. Zero eligible translation units are already refused; header-only
+coverage remains a Q3 limitation. Existing analyzer-version downgrades and
+baseline-known failures remain policy, not new exceptions. Historical Q1 scanner
+evidence in §48 is preserved and was not re-executed here.
+
+**Exact next recommended step.** In a separately authorized implementation task,
+apply §21's tidy-only flag change and route-document updates, add the controlled
+runner regressions, prove removing `--gate` breaks coverage, and run one pinned
+reference-container quality validation with unchanged baselines. Stop this task
+after the local documentation commit and report; no implementation, push or PR.

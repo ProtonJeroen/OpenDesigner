@@ -1454,3 +1454,100 @@ See `LOCAL_AI_PROGRESS.md` §48 for commands and current-session evidence.
 - **No production or test source changes, no tolerance value touched, no baseline regenerated**
   by Q1.1 or Q1.2. B3-F003 (container `quality` route does not gate `tidy`/`format`) stays
   separate and open.
+
+## 21. B3-Q2 — Local container clang-tidy gate (approved design)
+
+**Status (2026-12-12):** Q2.1 analysis complete; Q2.2 records the approved design
+only, from `develop` at `23e69e59867500550afc17f8b1be8558114a7367`, on
+`refactor/v0.5.7-b3q2-local-tidy-gate`. Both tasks are attributed to **Codex CLI**.
+Implementation and validation are pending; **B3-F003 remains open**. Q2.1 evidence
+and both tasks' timing are recorded in `LOCAL_AI_PROGRESS.md` §49 and the append-only
+`LOCAL_AI_TASK_TIMES.csv`.
+
+### 21.1 Q2.1 findings and scope
+
+`ci/local-ci.sh:run_quality()` invokes `tidy` without `--gate`. It writes a report
+but bypasses the existing baseline comparison in `tools/quality/quality.py`, so
+new Tier M findings and collected per-file analysis failures cannot fail the route
+through that comparison. Zero eligible files, missing tools and other exceptions
+can already fail; this correction must preserve those refusals.
+
+The local route analyzes all tracked production/test `.cpp` translation units
+from the staged corpus manifest. GitHub's PR route in `.github/workflows/quality.yml`
+resolves changes under `src/` and `tests/` against the merge base and passes
+`--only` to warnings, tidy and formatting; it analyzes whole selected files, not
+changed lines. Those changed-file steps are PR-only and omitted on push/manual
+events. Local full-corpus coverage intentionally remains broader. Do not introduce
+changed-file filtering or attempt scope parity in Q2.
+
+GitHub already invokes `tidy --gate` against committed
+`docs/quality-baseline/tidy.json`. The baseline inspected during Q2.1 contains
+1,064 Tier M occurrences, 23,696 Tier I occurrences and 13 analysis failures;
+these are stored values, not fresh analyzer results. Headers can yield diagnostics
+through selected translation units. Header-only or deletion-only selections can
+leave no eligible `.cpp` file and are currently refused rather than expanded to
+dependent translation units. **Header-only analysis is deferred to B3-Q3.**
+
+### 21.2 Approved implementation contract (not implemented by Q2.2)
+
+Add only `--gate` to the local tidy invocation; preserve its compile database,
+worker count, output path and full-corpus scope:
+
+```bash
+python3 tools/quality/quality.py tidy --compile-db /build/compile_commands.json --workers ${build_jobs} --out /logs/tidy.json --gate
+```
+
+Reuse `gate.check_list()` unchanged, including these existing semantics:
+
+- Finding identity excludes line numbers. Known signatures with only known message
+  digests (including subsets) remain historical; a new digest at a known signature
+  is new debt. No occurrence-count tightening is part of Q2.
+- With matching analyzer versions, new Tier M debt exits **1**; new informational
+  debt remains visible and exits **0**. Analyzer-version differences downgrade new
+  correctness findings to visible version-sensitive information. The existing
+  version comparison covers multiple recorded tools, not only clang-tidy.
+- New analysis failures exit **2**, taking precedence over Tier M debt. Exact
+  baseline-known failures remain visible without blocking.
+- Preserve JSON output before gating. Keep the existing `&&` sequence: failed tidy
+  skips formatting, its status is captured and returned through the container,
+  ownership wrapper, outer `set -e` script and cleanup trap. No exit-handling
+  rewrite is needed; formatting must never overwrite a failed tidy status.
+- Formatting remains an advisory measurement, without source changes or a gate.
+  Adding `--gate` to `format` currently has no effect because that command does not
+  consult the flag; Q2 must not add it or change formatting policy.
+
+During implementation, update the route descriptions in `docs/LOCAL_CI.md` and
+`docs/quality-baseline/README.md` to show `tidy --gate`. Baseline regeneration stays
+a separate deliberate operation; no baseline change is needed for this correction.
+No script, gate, selftest or baseline is changed by this design-record task.
+
+### 21.3 Eight proposed regression cases
+
+Use synthetic fixtures and a controlled runner harness exercising the actual local
+command sequence without a CAD build. Existing gate selftests alone do not protect
+the runner invocation or status propagation. These cases are proposed, not executed:
+
+| ID | Case | Required result |
+|---|---|---|
+| Q2.R1 | New Tier M finding, matching analyzer versions | Tidy verdict and outer runner exit **1** |
+| Q2.R2 | New Tier I finding only | Visible informational finding; exit **0** |
+| Q2.R3 | Historical finding, line shift or known digest subset | Exit **0** |
+| Q2.R4 | New digest at a known Tier M signature | Exit **1** |
+| Q2.R5 | Version mismatch with a new Tier M finding | Visible version-sensitive finding; exit **0** |
+| Q2.R6 | New analysis failure, including alongside Tier M debt | Exit **2**, preserved by the runner |
+| Q2.R7 | Baseline-known failure only | Visible carried failure; exit **0** |
+| Q2.R8 | Formatting deviation after successful tidy | Advisory report; exit **0**; source unchanged |
+
+### 21.4 Acceptance criteria for implementation and validation
+
+| ID | Criterion |
+|---|---|
+| Q2.A1 | The actual local tidy invocation carries `--gate`, keeps its compile database, worker count and JSON path, and retains full-corpus scope without `--only` |
+| Q2.A2 | All eight cases Q2.R1–Q2.R8 pass with existing gate semantics unchanged; the harness verifies runner status propagation, a tidy report on failure and that formatting cannot overwrite a failed tidy status |
+| Q2.A3 | Removing `--gate` from the invocation makes the regression coverage fail, proving integration coverage rather than only testing the gate directly |
+| Q2.A4 | One pinned reference-container `ci/local-ci.sh quality` run shows an explicit tidy gate verdict and preserves informational and advisory formatting policy |
+| Q2.A5 | Committed baselines remain unchanged; no baseline regeneration, policy weakening or source formatting is absorbed into the fix |
+| Q2.A6 | Route documentation describes `tidy --gate`; header-only analysis remains deferred to B3-Q3 |
+
+Q2.2 accepts this design record only. It does not claim that these implementation
+criteria have passed or close B3-F003.
