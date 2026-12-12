@@ -248,11 +248,13 @@ and the toolchain-matched container measurement gives `finishLocal` parameters
 **10 → 4** with cyclomatic 21 and nesting 3 unchanged. Never run
 `ci/local-ci.sh quality` concurrently with `ci/validation.sh native`: host load
 13-17 on 16 cores made one HiDPI leg exceed its `TIMEOUT 120`. **(4) Two findings
-stay open by design:** B3-F001 (the `geometric_tolerance` protected-path pattern
-matches prose, not `1.e-N` literals) and B3-F003 (`ci/local-ci.sh quality` runs
+were open by design at that round:** B3-F001 (the `geometric_tolerance` protected-path pattern
+matched prose, not `1.e-N` literals) and B3-F003 (`ci/local-ci.sh quality` runs
 `tidy` and `format` without `--gate`, so a new tier-M clang-tidy finding cannot fail
-that route). `src/EdgeBlendFeatures.cpp` (`certifyFillet`/`certifyChamfer`) is
-**deferred**, not part of B3. **(5) The maintainer's physical acceptance is complete
+that route). B3-F001 is **closed on `refactor/v0.5.7-b3q1-tolerance-gate`** by detector
+revision 2 in `tools/quality/boundaries.py` plus the B3-Q1.5 baseline migration (408
+`geometric_tolerance` rows in 53 files); B3-F003 stays open. `src/EdgeBlendFeatures.cpp`
+(`certifyFillet`/`certifyChamfer`) is **deferred**, not part of B3. **(5) The maintainer's physical acceptance is complete
 at the accepted head `244c74b`: 6/6 PASS, no notes, across B3.01 Planar Move Face,
 B3.02 Cylindrical Move, B3.03 Radial Pull, B3.04 Delete Face, B3.05 Obround and
 B3.06 Undo/Redo and Cancel.** The report carried check IDs and results only, so the

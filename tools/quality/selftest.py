@@ -463,8 +463,8 @@ def t_escaped_quote_suppressed() -> tuple:
     line = 'throw std::invalid_argument("says \\"1e-6\\" loudly"); if (v >= 1.e-7) { return; }'
     masked = boundaries.code_only(line)[0]
     prose = boundaries.prose_only(line, masked)
-    ok = ("1e-6" not in masked and "1.e-7" in masked
-          and "1e-6" in prose and boundaries.TOLERANCE.search(prose))
+    ok = bool("1e-6" not in masked and "1.e-7" in masked
+              and "1e-6" in prose and boundaries.TOLERANCE.search(prose))
     return ok, f"masked={masked!r}"
 
 

@@ -619,21 +619,18 @@
   },
   {
    "check": "bugprone-easily-swappable-parameters",
-   "count": 4,
+   "count": 2,
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:bugprone-easily-swappable-parameters",
    "lines": [
-    206,
-    207,
-    961
+    975,
+    990
    ],
    "message_digests": [
     "24805d08bb5f",
-    "383b6fcabcf0",
-    "595f145adae7",
-    "d8670c4158d6"
+    "595f145adae7"
    ],
-   "sample_message": "2 adjacent parameters of 'finishLocal' of similar type ('const TopoDS_Shape &') are easily swapped by mistake",
+   "sample_message": "2 adjacent parameters of 'sharedTarget' of similar type ('const TopoDS_Shape &') are easily swapped by mistake",
    "tier": "M"
   },
   {
@@ -642,7 +639,7 @@
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:bugprone-narrowing-conversions",
    "lines": [
-    1093
+    1107
    ],
    "message_digests": [
     "17032150b4ce"
@@ -656,9 +653,9 @@
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    363,
-    363,
-    363
+    370,
+    370,
+    370
    ],
    "message_digests": [
     "8c4d60f744ad",
@@ -714,8 +711,8 @@
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:modernize-return-braced-init-list",
    "lines": [
-    293,
-    349
+    300,
+    356
    ],
    "message_digests": [
     "dfaecabc9f9e"
@@ -729,7 +726,7 @@
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:modernize-use-emplace",
    "lines": [
-    442
+    449
    ],
    "message_digests": [
     "6ba449433529"
@@ -743,7 +740,7 @@
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:performance-inefficient-vector-operation",
    "lines": [
-    642
+    656
    ],
    "message_digests": [
     "950ad15560cc"
@@ -813,9 +810,9 @@
    "file": "src/BRepReconstruction.h",
    "identity": "src/BRepReconstruction.h:misc-non-private-member-variables-in-classes",
    "lines": [
-    66,
-    67,
-    68
+    77,
+    78,
+    79
    ],
    "message_digests": [
     "0de655d11c92",
@@ -833,9 +830,9 @@
    "file": "src/BRepReconstruction.h",
    "identity": "src/BRepReconstruction.h:modernize-use-nodiscard",
    "lines": [
-    71,
-    87,
-    88
+    82,
+    98,
+    99
    ],
    "message_digests": [
     "1af9de322ae9",
@@ -2441,7 +2438,7 @@
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:misc-use-anonymous-namespace",
    "lines": [
-    1537
+    1565
    ],
    "message_digests": [
     "5c29d228d3fd"
@@ -7517,7 +7514,7 @@
    "file": "tests/CylindricalMoveGeometryTest.cpp",
    "identity": "tests/CylindricalMoveGeometryTest.cpp:bugprone-exception-escape",
    "lines": [
-    811
+    820
    ],
    "message_digests": [
     "512797a9934d"
@@ -7531,7 +7528,7 @@
    "file": "tests/CylindricalMoveGeometryTest.cpp",
    "identity": "tests/CylindricalMoveGeometryTest.cpp:bugprone-integer-division",
    "lines": [
-    543
+    552
    ],
    "message_digests": [
     "6035d97d52fe"
@@ -7579,7 +7576,7 @@
    "identity": "tests/CylindricalMoveGeometryTest.cpp:readability-avoid-nested-conditional-operator",
    "lines": [
     406,
-    559
+    568
    ],
    "message_digests": [
     "2721915c6214"
@@ -7633,8 +7630,8 @@
    "file": "tests/CylindricalMoveGeometryTest.cpp",
    "identity": "tests/CylindricalMoveGeometryTest.cpp:readability-simplify-boolean-expr",
    "lines": [
-    591,
-    711
+    600,
+    720
    ],
    "message_digests": [
     "d7dad794462f"
@@ -14296,14 +14293,14 @@
   "binary": "/usr/bin/clang-tidy",
   "by_tier": {
    "I": 23696,
-   "M": 1066
+   "M": 1064
   },
   "checks_configured": 30,
   "checks_enabled": 243,
   "config": ".clang-tidy",
   "failed_files": 13,
   "files_analysed": 149,
-  "findings": 24762,
+  "findings": 24760,
   "unique_signatures": 859
  },
  "tiers": {

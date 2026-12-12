@@ -1366,6 +1366,13 @@ detector revision; regenerate with `ci/local-ci.sh quality`".
   `tolerance_prose` 50 rows; `certification_gate` 88, `validity_requirement` 29,
   `atomic_refusal` 11, `kernel_safety` 9 **unchanged row-for-row**. `metrics.json` grows from
   160,008 bytes by roughly 75 KB.
+- Measured correction at Q1.5: detector revision 2 gives `geometric_tolerance` **408** rows
+  in 53 files, `test_tolerance` **844** rows in 86 files and `tolerance_prose` **50** rows
+  in 21 files, on the Q1.5 tip and on the `1795a10` tree alike
+  (`OPENDESIGNER_QUALITY_CORPUS_MANIFEST=<manifest> python3 -c` over
+  `boundaries.measure`). The 406/848 above came from the Q1.1 hand probe, whose numeric
+  boundaries differ from the shipped detector's lookarounds; the delta is probe method,
+  not source drift. The 50 prose rows and the 53-file count match the design.
 - Commit order and the green point: **Q1.2b first** (green against the v1 inventory — removal
   detection, tier routing and the version comparison are all inert while both sides report
   detector 1), then **Q1.2a** (knowingly red in isolation: exit 2 on the detector-version
@@ -1418,7 +1425,10 @@ detector revision; regenerate with `ci/local-ci.sh quality`".
 
 Leg 19 is the class of test whose absence let B3-F001 survive: every existing protected-path
 leg builds synthetic rows and never runs a pattern over source text. Expected leg count after
-Q1.2a and Q1.2b: **53**.
+Q1.2a and Q1.2b: **53**. Measured at Q1.5: **55** legs, all passing
+(`python3 tools/quality/quality.py selftest` → `self-tests: 55 passed, 0 failed`), the two
+extras being the OCCT tolerance-API leg and the duplicate protected-row removal leg added by
+Q1.4.
 
 ### 20.7 Non-goals and limitations of Q1.2
 
