@@ -5700,6 +5700,9 @@ all 60 engine selftests and all eight checkout runner cases, with explicit clean
 gate verdicts, unchanged baselines, advisory formatting and verified cleanup.
 **Q2.A1–Q2.A6 pass; B3-F003 is closed locally on this unmerged branch.**
 Header-only analysis stays B3-Q3; this task did not start it.
+Q2.5 delivery is open as PR #99. Quality passed, but primary Build validation is
+blocked after two 186/187 attempts with different existing GUI-test failures;
+details and timing cutoff below. No all-green Build claim is made.
 
 **Root cause and decisions.** The local route bypassed `gate.check_list()` by
 omitting `--gate`. Only that flag was added to the actual runner. Full-corpus
@@ -5891,19 +5894,64 @@ Q2.5 append. `git diff origin/develop --check`: PASS, exit 0.
   sets, baseline bytes, staged source bytes and removed ownership directory.
 - No application build, full host/container quality sweep, local CTest, sanitizer,
   GUI, Fedora KDE/Wayland or HiDPI checks in Q2.5. The existing Q2.4 evidence above
-  is retained with its original source SHA; GitHub workflow results are pending.
+  is retained with its original source SHA; GitHub workflow results appear below.
 
-**Q2.5 files.** `.github/workflows/quality.yml` registers permanent runner coverage;
+**Q2.5 changed files (seven across both delivery commits).**
+`.github/workflows/quality.yml` registers permanent runner coverage;
 `docs/LOCAL_CI.md` documents that automation; `docs/REFACTORING_PLAN.md` records
-the delivery correction; this snapshot records review and validation. PR metadata
-and the single append-only timing row will be finalized after workflow validation.
+the delivery correction; `docs/LOCAL_AI_HANDOVER.md` and `docs/ROADMAP.md` link
+PR #99; this snapshot records actual review/validation and blockers;
+`docs/LOCAL_AI_TASK_TIMES.csv` appends one measured Q2.5 row. The complete branch
+diff remains 11 files, with no C++/CMake/gate-engine/baseline JSON changes.
 
-**Delivery status:** prepared for authorized commit/push and PR creation; GitHub
-Build and Quality validation pending. Q2.5 start was captured as the first tool
-action at `2026-12-12T16:26:46.865Z`; end/duration remain pending. Local build time:
+**Delivery status:** commit `bfd2ffbb11a9078642f613158db78e1879f8acbe` pushed with
+`git push -u origin refactor/v0.5.7-b3q2-local-tidy-gate`;
+[PR #99](https://github.com/ProtonJeroen/OpenDesigner/pull/99) opened against
+`develop` at `23e69e5` using the GitHub connector. GitHub reports it mergeable;
+Build run `48997860871` attempt 1 failed on `bfd2ffb`: **186/187 PASS**, sole
+failure `source-independence-revolutions-hidpi` at **120.02 s** timeout; CTest real
+time **1892.67 s**, exit 8. Logs contain accepted MATRIX progress before the timeout,
+not an assertion failure. This is the same timeout leg documented historically
+in B3.3; C++/CMake are unchanged. Runner timing variation is plausible, not proven
+by telemetry. One exact failed-job retry was requested through the GitHub connector
+without source, selection or budget changes. Attempt 2 (job `150721967580`) also
+finished **186/187 PASS**, CTest **1729.57 s**, exit 8. This time the only failure
+was `selection-context` at **1.30 s**, with `background menu selected geometry or
+started a command` (`tests/SelectionContextTest.cpp:313`, unchanged). The prior
+HiDPI revolutions timeout leg passed in **110.72 s**. `selection-context` passed
+on the target baseline in **32.55 s** and on PR attempt 1 in **48.64 s**.
+The second failure's cause is not established by this task; no C++/test repair,
+budget change, retry-until-green loop or assertion weakening is included.
+Read-only comparison with target `23e69e5` Build run `48983840755` (job
+`150662639437`) confirms **187/187 PASS**, CTest **1316.03 s**, and this same
+HiDPI revolutions leg **76.07 s** on identical C++/CMake. This supports an unchanged
+job retry; it does not prove a particular host-contention mechanism.
+Quality run `48997860881`
+passed: logs for job `150707270467` confirm **60/60** engine selftests, **8/8**
+runner cases (2.864 s), and metrics gate **0 mandatory / 0 informational**.
+Changed source/test file count is 0; changed-file warnings, tidy and formatting
+correctly report not applicable. The real full-corpus tidy verdict remains the
+separate Q2.4 container evidence above. **Primary delivery status: blocked by Build
+CI, with Quality green; PR remains open and unmerged.** The initial
+in-progress log download returned GitHub `404 BlobNotFound`; completed logs were
+read successfully. `gh run view 48997860871 --repo ProtonJeroen/OpenDesigner --json status,conclusion,jobs,headSha,createdAt,updatedAt`
+supplied job timestamps omitted by the connector.
+Q2.5 start was captured as the first tool
+action at `2026-12-12T16:26:46.865Z`; primary-validation end recorded at
+`2026-12-12T17:58:13.396Z`, duration **5486.531 s**, CSV result **blocked**. Local build time:
 `not measured`; measured runner test time **2.88 s**; context compactions:
-`not measured`. No gates weakened, no baseline regenerated, no merge or Q3 work.
+`not measured`. The measured end is the primary-validation cutoff after both
+Build attempts and Quality were inspected. The documentation/timing commit
+re-triggers final-head workflows; their later status is reported in the PR body
+and final delivery report without inventing timing or rewriting this historical
+cutoff. No gates weakened, no baseline regenerated, no merge or Q3 work.
 
-**Exact next recommended step.** Push the reviewed branch, create the authorized
-PR against `develop`, verify Build and Quality including the new runner step,
-then finalize delivery documentation and timing. Do not merge or start Q3.
+**Current preparation status.** HEAD is `bfd2ffb`, tracking the same remote head;
+only delivery documentation/timing changes are prepared for the final commit.
+`git diff origin/develop --check` passes. After the authorized bookkeeping push,
+read the exact final-head checks before making any later all-green claim.
+
+**Exact next recommended step.** Inspect the final-head PR checks. If Build remains
+red, investigate the existing GUI popup failure and HiDPI timing in a separate
+scoped task with runner evidence; do not relax budgets/assertions or fold C++
+changes into this gate-delivery PR. Await maintainer review; do not merge or start Q3.

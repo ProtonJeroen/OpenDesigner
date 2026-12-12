@@ -278,6 +278,20 @@ analysis failures stay visible without new failures. B3-F003 is closed on this
 unmerged branch; header-only analysis remains deferred to B3-Q3. Do not treat this
 as GUI/HiDPI acceptance or a release. Exact commands and limitations: §49.
 
+**B3-Q2.5 delivery.** [PR #99](https://github.com/ProtonJeroen/OpenDesigner/pull/99)
+targets `develop` at `23e69e5`. Delivery review found that the runner suite had no
+permanent automated caller; commit `bfd2ffb` adds an unconditional mandatory step
+to the existing Quality workflow for PR, develop-push and manual events. No C++
+source, gate engine or baseline JSON changed. Build and Quality verification is
+recorded in `LOCAL_AI_PROGRESS.md` §49; read the PR's current head checks before
+claiming a new delivery commit green. No merge or Q3 work is authorized here.
+Primary delivery verification on `bfd2ffb`: Quality passed 60/60 selftests and
+8/8 runner regressions; Build remained blocked after two 186/187 attempts
+(HiDPI revolutions timeout, then a different selection-context popup assertion).
+Both failures and the successful `develop` comparison are retained in §49.
+Final bookkeeping-head checks may follow that timing cutoff; inspect the PR's
+latest exact head status rather than treating historical local acceptance as CI green.
+
 **As of 2026-12-08 package B2 — command-session invariants — is implemented, validated,
 delivered for review and accepted for delivery** on
 `refactor/v0.5.7-b2-command-session-invariants` (baseline `dd0ef25`, the

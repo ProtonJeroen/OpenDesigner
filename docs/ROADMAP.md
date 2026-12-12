@@ -2579,7 +2579,10 @@ errors=0`.
   bytes and successful cleanup. Full-corpus scope, existing exit semantics and
   advisory formatting retained. Negative control passed in Q2.3; see
   `LOCAL_AI_PROGRESS.md` §49. Feature branch remains unmerged; header-only analysis
-  is deferred to B3-Q3, which this task did not start.
+  is deferred to B3-Q3, which this task did not start. Delivered for review in
+  [PR #99](https://github.com/ProtonJeroen/OpenDesigner/pull/99); Q2.5 adds permanent
+  runner-test coverage to the Quality workflow. Actual workflow attempts and
+  results are recorded in §49.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 
