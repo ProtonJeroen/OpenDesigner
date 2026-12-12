@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §49 (B3-Q2.1–Q2.4). Earlier entries record their session dates.
+Current snapshot in §49 (B3-Q2.1–Q2.5). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -5681,15 +5681,16 @@ remaining diagnostic limitation. Keep revision-2 detector and baseline together;
 any future inventory difference must be reported before a separately authorized
 baseline migration. Do not merge or start Q2 in this task.
 
-## 49. B3-Q2.1–Q2.4 — Local tidy gate (2026-12-12)
+## 49. B3-Q2.1–Q2.5 — Local tidy gate (2026-12-12)
 
 **Snapshot:** 2026-12-12. **Worktree:** `/home/Jeroen/OpenDesigner-develop`.
 **Branch:** `refactor/v0.5.7-b3q2-local-tidy-gate`.
-**Q2.4 baseline/current HEAD at preparation:** `25776b92d61eeff4db25e82119cfe524c53aa0a5`
-(Q2.3 implementation, based on `develop` at `23e69e5`). The delivery commit is
+**Q2.5 baseline/current HEAD at preparation:** `05acc0af0288f9efb1df60904d46c6e7e16d2de3`
+(Q2.4 acceptance documentation, based on `develop` at `23e69e5`). The delivery commit is
 the commit containing this snapshot (`git log -1 --oneline`). Working tree was
-clean at start; six documentation files are prepared for the authorized local
-commit. No push or PR. **Attribution for Q2.1–Q2.4: Codex CLI.**
+clean at start. Q2.5 corrects missing permanent runner-test integration before the
+authorized commit, push and PR targeting `develop`; no merge is authorized.
+**Attribution for Q2.1–Q2.5: Codex CLI.**
 
 **Objective/status.** Q2.3 implemented the approved tidy-only `--gate` change and
 all eight runner regressions in `REFACTORING_PLAN.md` §21. Focused tests and all
@@ -5778,7 +5779,7 @@ historical and was not re-executed except through the existing selftest suite.
 negative control 3.24 s and restricted attempt 1.11 s are documented separately.
 Build time and context compactions: `not measured`.
 
-### Q2.4 reference-container acceptance (current-session execution)
+### Q2.4 reference-container acceptance (executed in Q2.4; historical in Q2.5)
 
 **Environment.** Rootless Podman image `opendesigner-ci-occt793:latest`, ID
 `6505451291ad5ebd0a3a98cc2b622c452aa3d863b3ae94495250dbca06e7d76d`, created
@@ -5858,6 +5859,51 @@ change, gate weakening, baseline regeneration, private `.odc` access, push, PR o
 work. Zero eligible translation units remain refused; header-only resolution is
 still deferred to Q3. Local B3-F003 closure is not a merge or release acceptance.
 
-**Exact next recommended step.** Review the local Q2 implementation and acceptance
-documentation, then await maintainer direction. Stop Q2.4 after its authorized
-local documentation commit and report; do not push, open a PR or start Q3.
+### Q2.5 review and PR delivery
+
+**Review finding and correction.** On clean `05acc0a`, the eight runner tests were
+only a documented manual command: no CI or other permanent automation invoked
+them. This missing integration was reported to the maintainer before delivery.
+An unconditional `Local quality runner regressions` step now runs
+`python3 tools/quality/test_local_runner.py` in the existing GitHub Quality workflow
+on PRs, pushes to `develop` and manual runs. No changed-file condition or
+`continue-on-error` is present. It runs on the checkout because staged trees omit
+`ci/`. `ci/local-ci.sh`, the test harness and all gate policies remain unchanged.
+
+**Complete branch review.** `git fetch origin develop` confirmed target
+`23e69e59867500550afc17f8b1be8558114a7367`. The branch diff contains only the approved
+tidy flag, eight-case harness, workflow registration, documentation and append-only
+timing rows. Read-only assertions verify C++ sources, tests, CMake and gate engine
+unchanged; all nine baseline JSON files equal the target's committed bytes; the
+target's historical CSV bytes are an exact prefix with four Q2 rows before the
+Q2.5 append. `git diff origin/develop --check`: PASS, exit 0.
+
+**Q2.5 local checks executed.**
+
+- `/usr/bin/time -f %e -o /tmp/b3-q25-runner.time python3 tools/quality/test_local_runner.py`:
+  **8 PASS / 0 FAIL**, exit 0, **2.88 s** wall (unittest 2.806 s).
+- Direct calls to `selftest.t_workflow_guards()` and
+  `selftest.t_workflow_guard_detects()`: **2 PASS / 0 FAIL**. A separate assertion
+  verifies the exact runner command is unconditional and cannot continue on error.
+- `python3 /tmp/b3-q24-verify.py`: **9 PASS / 0 FAIL**, re-reading Q2.4's saved
+  artifacts, not re-running its build/analyzers. It confirms historical 60/60
+  container selftests, clean explicit gates, analyzer agreement, known failure
+  sets, baseline bytes, staged source bytes and removed ownership directory.
+- No application build, full host/container quality sweep, local CTest, sanitizer,
+  GUI, Fedora KDE/Wayland or HiDPI checks in Q2.5. The existing Q2.4 evidence above
+  is retained with its original source SHA; GitHub workflow results are pending.
+
+**Q2.5 files.** `.github/workflows/quality.yml` registers permanent runner coverage;
+`docs/LOCAL_CI.md` documents that automation; `docs/REFACTORING_PLAN.md` records
+the delivery correction; this snapshot records review and validation. PR metadata
+and the single append-only timing row will be finalized after workflow validation.
+
+**Delivery status:** prepared for authorized commit/push and PR creation; GitHub
+Build and Quality validation pending. Q2.5 start was captured as the first tool
+action at `2026-12-12T16:26:46.865Z`; end/duration remain pending. Local build time:
+`not measured`; measured runner test time **2.88 s**; context compactions:
+`not measured`. No gates weakened, no baseline regenerated, no merge or Q3 work.
+
+**Exact next recommended step.** Push the reviewed branch, create the authorized
+PR against `develop`, verify Build and Quality including the new runner step,
+then finalize delivery documentation and timing. Do not merge or start Q3.

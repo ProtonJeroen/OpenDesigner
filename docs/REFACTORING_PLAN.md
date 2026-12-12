@@ -1567,3 +1567,12 @@ committed baseline JSONs and all 217 staged production/test source files; Q2.A6
 by the route documentation and Q3 deferral. Container cleanup returned 0 and left
 no task-owned container or ownership directory. No source, script or gate policy
 was changed during Q2.4 validation, and no baseline was regenerated.
+
+**Q2.5 delivery correction (Codex CLI).** Review found that the eight runner
+regressions were documented and executed locally but absent from permanent
+automation. Before delivery, an unconditional `Local quality runner regressions`
+step was added to `.github/workflows/quality.yml`, invoking
+`python3 tools/quality/test_local_runner.py` on PRs, pushes to `develop` and manual
+runs. It runs on the checkout because staging excludes `ci/`; no changed-file
+condition, advisory status or gate policy change is introduced. PR and workflow
+verification are recorded in `LOCAL_AI_PROGRESS.md` §49.

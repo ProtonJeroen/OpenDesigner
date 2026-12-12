@@ -210,7 +210,10 @@ dispatch, JSON output and baseline gating. They cover mandatory/informational an
 historical findings, new message digests, analyzer mismatch, new/known failures,
 and advisory formatting. The container stage excludes `ci/`, so these runner
 integration tests run separately on the checkout; existing engine selftests still
-run inside the container. `OPENDESIGNER_TEST_LOCAL_RUNNER` can point at a temporary
+run inside the container. The GitHub `Quality` workflow runs all eight as the
+unconditional `Local quality runner regressions` step on PRs, pushes to `develop`
+and manual runs, regardless of changed-file scope (B3-Q2.5 delivery correction).
+`OPENDESIGNER_TEST_LOCAL_RUNNER` can point at a temporary
 copy of the runner with tidy's `--gate` removed: the focused suite must fail.
 
 The quality action does not update committed baselines. Copy generated reports

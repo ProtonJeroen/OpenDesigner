@@ -154,6 +154,12 @@ jobs:
         # must not block unchanged code.
         run: python3 tools/quality/quality.py selftest
 
+      - name: Local quality runner regressions
+        # Exercise the actual ci/local-ci.sh run_quality sequence on the checkout.
+        # The container stage excludes ci/, so this suite runs separately from
+        # the engine self-tests. Keep it unconditional for PR, push and manual runs.
+        run: python3 tools/quality/test_local_runner.py
+
       - name: Measurement engine
         run: python3 tools/quality/quality.py measure --compile-db "$QUALITY_COMPILE_DB" --workers 2 --out /tmp/quality-metrics.json
 
