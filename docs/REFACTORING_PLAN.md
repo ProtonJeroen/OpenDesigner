@@ -1460,11 +1460,14 @@ See `LOCAL_AI_PROGRESS.md` §48 for commands and current-session evidence.
 **Status (2026-12-12):** Q2.1 analysis complete; Q2.2 records the approved design
 only, from `develop` at `23e69e59867500550afc17f8b1be8558114a7367`, on
 `refactor/v0.5.7-b3q2-local-tidy-gate`. Both tasks are attributed to **Codex CLI**.
-Q2.3 implements the approved flag change and eight runner regressions, with focused
-and engine-selftest evidence in `LOCAL_AI_PROGRESS.md` §49. Full reference-container
-validation (Q2.A4) remains pending and was explicitly excluded from Q2.3;
-**B3-F003 remains open pending that validation**. Q2.1 findings and all three
-tasks' timing are recorded in §49 and the append-only `LOCAL_AI_TASK_TIMES.csv`.
+Q2.3 implements the approved flag change and eight runner regressions. Q2.4 validates
+the pinned reference-container route on source `25776b9`: **60/60** quality selftests,
+**8/8** checkout runner tests, explicit tidy gate **0 mandatory / 0 new**, unchanged
+baseline bytes and successful cleanup. **Q2.A1–Q2.A6 pass; B3-F003 is closed locally
+on this branch (2026-12-12)**. Formatting remains advisory and header-only analysis
+stays deferred to B3-Q3. Commands, limitations, Codex CLI attribution and all four
+tasks' timing are recorded in `LOCAL_AI_PROGRESS.md` §49 and the append-only
+`LOCAL_AI_TASK_TIMES.csv`. This branch is not merged.
 
 ### 21.1 Q2.1 findings and scope
 
@@ -1527,7 +1530,8 @@ No script, gate, selftest or baseline is changed by this design-record task.
 
 Use synthetic fixtures and a controlled runner harness exercising the actual local
 command sequence without a CAD build. Existing gate selftests alone do not protect
-the runner invocation or status propagation. These cases are proposed, not executed:
+the runner invocation or status propagation. This approved design-time matrix is
+implemented by Q2.3 and passes all eight cases in Q2.4; see §49 for execution evidence:
 
 | ID | Case | Required result |
 |---|---|---|
@@ -1553,3 +1557,13 @@ the runner invocation or status propagation. These cases are proposed, not execu
 
 Q2.2 accepts this design record only. It does not claim that these implementation
 criteria have passed or close B3-F003.
+
+**Q2.4 acceptance (2026-12-12, source `25776b9`, Codex CLI).** Q2.A1 is verified
+by the actual full-corpus invocation; Q2.A2 by eight runner integration tests;
+Q2.A3 by the preserved Q2.3 negative-control evidence on the unchanged runner;
+Q2.A4 by the pinned container run (exit 0, explicit tidy verdict, retained M/I
+historical debt and advisory formatting); Q2.A5 by byte comparisons of all nine
+committed baseline JSONs and all 217 staged production/test source files; Q2.A6
+by the route documentation and Q3 deferral. Container cleanup returned 0 and left
+no task-owned container or ownership directory. No source, script or gate policy
+was changed during Q2.4 validation, and no baseline was regenerated.

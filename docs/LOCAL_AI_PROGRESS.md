@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §49 (B3-Q2.1–Q2.3). Earlier entries record their session dates.
+Current snapshot in §49 (B3-Q2.1–Q2.4). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -5681,22 +5681,24 @@ remaining diagnostic limitation. Keep revision-2 detector and baseline together;
 any future inventory difference must be reported before a separately authorized
 baseline migration. Do not merge or start Q2 in this task.
 
-## 49. B3-Q2.1–Q2.3 — Local tidy gate (2026-12-12)
+## 49. B3-Q2.1–Q2.4 — Local tidy gate (2026-12-12)
 
 **Snapshot:** 2026-12-12. **Worktree:** `/home/Jeroen/OpenDesigner-develop`.
 **Branch:** `refactor/v0.5.7-b3q2-local-tidy-gate`.
-**Q2.3 baseline/current HEAD at preparation:** `59c023bbff05aa64f2cfd70295aecb278f66f028`
-(Q2.2 local design commit, based on `develop` at `23e69e5`). The delivery commit is
+**Q2.4 baseline/current HEAD at preparation:** `25776b92d61eeff4db25e82119cfe524c53aa0a5`
+(Q2.3 implementation, based on `develop` at `23e69e5`). The delivery commit is
 the commit containing this snapshot (`git log -1 --oneline`). Working tree was
-clean at start; seven task files below are prepared for the authorized local
-commit. No push or PR. **Attribution for Q2.1, Q2.2 and Q2.3: Codex CLI.**
+clean at start; six documentation files are prepared for the authorized local
+commit. No push or PR. **Attribution for Q2.1–Q2.4: Codex CLI.**
 
 **Objective/status.** Q2.3 implemented the approved tidy-only `--gate` change and
 all eight runner regressions in `REFACTORING_PLAN.md` §21. Focused tests and all
-existing quality selftests pass. Removing the flag in a temporary runner makes
-the regression suite fail. Q2.A1–A3, A5 and A6 have local evidence; Q2.A4 (full
-reference-container validation) was explicitly excluded and remains pending.
-**B3-F003 remains open pending that validation.** Header-only analysis stays B3-Q3.
+existing quality selftests pass. Q2.3 proved that removing the flag in a temporary
+runner makes the regression suite fail. Q2.4 now passes the pinned-container route,
+all 60 engine selftests and all eight checkout runner cases, with explicit clean
+gate verdicts, unchanged baselines, advisory formatting and verified cleanup.
+**Q2.A1–Q2.A6 pass; B3-F003 is closed locally on this unmerged branch.**
+Header-only analysis stays B3-Q3; this task did not start it.
 
 **Root cause and decisions.** The local route bypassed `gate.check_list()` by
 omitting `--gate`. Only that flag was added to the actual runner. Full-corpus
@@ -5729,7 +5731,7 @@ engine selftests because container staging excludes `ci/`; run it on the checkou
 | Q2.R7 baseline-known failure | visible carried failure, exit 0 |
 | Q2.R8 formatting deviation after tidy success | advisory report, exit 0, source unchanged |
 
-**Commands actually executed / measured results.** No application build.
+**Q2.3 commands / measured results (historical).** No application build in Q2.3.
 
 - `/usr/bin/time -f %e -o /tmp/b3-q23-focused.time python3 tools/quality/test_local_runner.py`:
   **8 PASS / 0 FAIL**, exit 0, **2.91 s** wall (unittest 2.821 s).
@@ -5749,7 +5751,7 @@ engine selftests because container staging excludes `ci/`; run it on the checkou
   append; no C++ or baseline JSON diff; runner differs only by tidy's `--gate`.
   Final CSV-prefix check verifies exactly one appended Q2.3 row.
 
-**Files changed and why (seven).** `ci/local-ci.sh` enables the existing tidy gate;
+**Q2.3 files changed and why (historical, seven).** `ci/local-ci.sh` enables the existing tidy gate;
 `tools/quality/test_local_runner.py` supplies the eight integration regressions;
 `docs/LOCAL_CI.md` and `docs/quality-baseline/README.md` document full-corpus gating,
 exit codes, advisory formatting and separate checkout test command;
@@ -5776,17 +5778,86 @@ historical and was not re-executed except through the existing selftest suite.
 negative control 3.24 s and restricted attempt 1.11 s are documented separately.
 Build time and context compactions: `not measured`.
 
-**Remaining limitations / intentionally not run.** No C++ changes, baseline
-regeneration, full reference-container validation, full host quality run, CTest,
-sanitizer, GUI, Fedora KDE/Wayland or HiDPI checks. Existing manual release checks
-remain open. No new unsupported-case refusal was added; zero eligible translation
-units remain refused and header-only resolution stays Q3. The controlled harness
-proves CLI/gate/shell integration, not real analyzer corpus output or Podman
-transport. No baseline JSON, private `.odc`, tolerance, certification or gate
-policy was changed; no test was weakened. No commit/push to develop or PR action.
+### Q2.4 reference-container acceptance (current-session execution)
 
-**Exact next recommended step.** In a separately authorized task, run the focused
-checkout suite and one pinned `ci/local-ci.sh quality` validation with unchanged
-baselines, read the explicit tidy verdict and assess Q2.A4 before closing
-B3-F003. Keep header-only analysis for B3-Q3. Stop Q2.3 after the local commit and
-report; no full container run, push or PR in this task.
+**Environment.** Rootless Podman image `opendesigner-ci-occt793:latest`, ID
+`6505451291ad5ebd0a3a98cc2b622c452aa3d863b3ae94495250dbca06e7d76d`, created
+2026-12-06. Read from the running container: Ubuntu 24.04.5 LTS, GCC 13.3.0,
+clang/clang-tidy/clang-format 18.1.3, Qt 6.4.2, OCCT 7.9.3, Python 3.12.3,
+CMake 3.28.3; libclang binding `cursor-kinds=209` in the metrics report. All
+recorded analyzer versions exactly match the committed metrics baseline.
+Sandboxed Podman inventory/image inspection failed on read-only
+`/run/user/1000/libpod`; approved escalation was used for the real container run
+and inventory/cleanup commands. No toolchain change was made.
+
+**Exact validation commands and results.**
+
+```bash
+/usr/bin/time -f %e -o /tmp/b3-q24-quality.time env OPENDESIGNER_CI_RUN_ID=b3-q24-20261212 PS4='+ ${EPOCHREALTIME} ' bash -x ci/local-ci.sh quality > /tmp/b3-q24-quality.log 2>&1
+/usr/bin/time -f %e -o /tmp/b3-q24-runner.time python3 tools/quality/test_local_runner.py
+python3 /tmp/b3-q24-verify.py
+podman ps -a --filter name=opendesigner-ci-b3-q24-20261212 --format '{{.Names}} {{.Status}}'
+env OPENDESIGNER_CI_RUN_ID=b3-q24-20261212 ci/local-ci.sh cleanup
+podman ps --format '{{.Names}} {{.Status}}'
+```
+
+- Quality route **PASS**, exit 0, **1065.60 s** overall. It reused the existing
+  build directory, configured Release with compile database, and ran
+  `cmake --build /build -j 4` in the pinned container: **363/363 steps PASS**.
+  Timestamped Bash trace measures `compile()` wall time including container
+  startup as **253.785398 s**, configure **0.659380 s**. No clean rebuild.
+- Container `python3 tools/quality/quality.py selftest --out /logs/selftest.json`:
+  **60 PASS / 0 FAIL**, exit 0; independent command wall time was not measured.
+- Checkout runner integration suite: **8 PASS / 0 FAIL**, exit 0, **3.13 s** wall
+  (unittest 3.060 s). These run separately because staging excludes `ci/`.
+  Q2.A3 uses Q2.3's historical negative control above; runner/test code is unchanged.
+- Full-corpus metrics gate: **0 mandatory / 0 informational**, no measurement or
+  worker failures; all 31 unmeasured files are baseline-known and identical.
+- Warnings gate: **0 mandatory / 0 new**, 149 analyzed files, 123 occurrences / 41
+  signatures, correctness-class count 0. The 13 failures exactly match the baseline.
+- Tidy: **24,760 occurrences / 859 signatures**, M **1,064**, I **23,696**, 149
+  analyzed files. Explicit verdict: `quality gate: 0 mandatory, 0 new findings
+  against tidy.json`; all 13 failures exactly match the baseline. No version
+  mismatch banner or new analysis failure appears in real-corpus output.
+- Formatting: **216/217 files**, **37,184 deviating lines**, **0 errors**; it
+  remained advisory and the outer route printed `quality exit status: 0`.
+- Read-only report checker: **9 PASS / 0 FAIL** after correcting its initial
+  whole-log search, which had falsely matched deliberate synthetic selftest
+  failure/version-mismatch markers. The corrected search starts after the 60/60
+  selftest summary; no repository code, gate or test was changed for this correction.
+  It validates report freshness, exact baseline failure sets, version agreement,
+  real verdicts, all **nine baseline JSON files byte-identical** to both initial
+  SHA-256 snapshots and committed `25776b9` bytes, and all **217 staged source/header
+  files byte-identical** to the checkout after formatting. No source/script/test diff.
+- Cleanup **PASS**: normal EXIT trace removes the original ownership directory
+  `/tmp/tmp.zzj4xtvNLX`; task-filtered `podman ps -a` is empty, explicit cleanup exits
+  **0**, and final global `podman ps` is empty. No other task's containers were stopped.
+- `git diff --check` and staged equivalent: **PASS**, exit 0. CSV byte-prefix
+  verification preserves all historical bytes and checks one appended Q2.4 row.
+
+**Q2.4 changed files (six, documentation only).** `docs/CODE_QUALITY_AUDIT.md`
+closes B3-F003 while retaining its historical diagnosis; `docs/ROADMAP.md` marks
+Q2 locally accepted; `docs/REFACTORING_PLAN.md` records all six acceptance criteria;
+`docs/LOCAL_AI_HANDOVER.md` updates navigation and local acceptance; this snapshot
+records actual commands, environment and limitations; `docs/LOCAL_AI_TASK_TIMES.csv`
+appends measured Q2.4 timing. No baseline regeneration or baseline JSON modification.
+
+**Q2.4 timing.** Start recorded as first tool action at
+`2026-12-12T15:52:06.662Z`; end captured after documentation validation at
+`2026-12-12T16:25:28.732Z`, duration **2002.070 s**, appended to the CSV. Build time **253.785398 s** is measured `compile()` wall time; test
+time **3.13 s** covers the measured runner suite only. Container selftests are
+included in the **1065.60 s** route total but were not timed independently;
+context compactions: `not measured`.
+
+**Remaining limitations / intentionally not run.** The 13 baseline-known missing
+compile-database entries remain visible for gated/experimental units; this task
+adds no coverage for them. The 31 baseline-known unmeasured files remain. No full
+host quality run, CTest, sanitizer, GUI, Fedora KDE/Wayland or HiDPI checks; existing
+manual release gates stay open. No C++/script/test changes, tolerance or certification
+change, gate weakening, baseline regeneration, private `.odc` access, push, PR or Q3
+work. Zero eligible translation units remain refused; header-only resolution is
+still deferred to Q3. Local B3-F003 closure is not a merge or release acceptance.
+
+**Exact next recommended step.** Review the local Q2 implementation and acceptance
+documentation, then await maintainer direction. Stop Q2.4 after its authorized
+local documentation commit and report; do not push, open a PR or start Q3.
