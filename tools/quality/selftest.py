@@ -5,11 +5,18 @@ production sources: the infrastructure is proven to detect things without
 committing deliberately broken code. Run with:
 
     python3 tools/quality/quality.py selftest
+
+The tolerance-protection legs added by package B3-Q1.2b prove the other half
+of that contract: a changed or removed protected tolerance row is mandatory
+in either direction, a new test threshold is informational while an existing
+one stays protected, and an inventory from another detector revision is a
+measurement failure rather than a set of phantom findings.
 """
 
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import multiprocessing
 import os
@@ -93,6 +100,18 @@ def breach(file: str, qualified: str, cyclomatic: int = 20, physical_lines: int 
 
 
 def protected(file: str, line: int, digest: str) -> dict:
+    return {"file": file, "line": line, "hash": digest}
+
+
+def tolerance_row(file: str, line: int, text: str) -> dict:
+    """A protected-path row built from source text rather than a synthetic digest.
+
+    Hashed the way the current detector hashes, ``sha1(line.strip())``. The fixture
+    lines carry no indentation and no comment or string body, so the digest is
+    identical under the whitespace-collapsed code basis the tolerance detector
+    uses from package B3-Q1.2a: these gate legs stay valid across that change.
+    """
+    digest = hashlib.sha1(text.strip().encode("utf-8")).hexdigest()[:12]
     return {"file": file, "line": line, "hash": digest}
 
 
@@ -194,7 +213,354 @@ def t_line_shift_not_a_finding() -> tuple:
     report = skeleton(protected_paths={"geometric_tolerance": [protected("src/G.cpp", 9, "aaaa")]})
     baseline = skeleton(protected_paths={"geometric_tolerance": [protected("src/G.cpp", 3, "aaaa")]})
     status, output = gate_with(report, baseline)
-    return status == 0 and "protected_path_change" not in output, f"gate={status}"
+    return (status == 0 and "protected_path_change" not in output
+            and "protected_path_removal" not in output), f"gate={status}"
+
+
+# --------------------------------------------------------------------------- B3-Q1.2b
+# Gate legs for the tolerance-protection contract (docs/REFACTORING_PLAN.md §20.6,
+# legs 1-4 and 11-18). They build protected-path rows the way the detector does,
+# so the gate logic is proven without depending on the detector pattern that
+# package B3-Q1.2a introduces.
+
+def t_tolerance_relaxation_detected() -> tuple:
+    """Leg 1: relaxing a protected tolerance in src/ is mandatory (Q1.06)."""
+    old = tolerance_row("src/BRepReconstruction.cpp", 246,
+                        "if (unaffectedArea >= 1.e-8) { return true; }")
+    new = tolerance_row("src/BRepReconstruction.cpp", 246,
+                        "if (unaffectedArea >= 1.e-4) { return true; }")
+    report = skeleton(protected_paths={"geometric_tolerance": [new]})
+    baseline = skeleton(protected_paths={"geometric_tolerance": [old]})
+    status, output = gate_with(report, baseline)
+    ok = (status == 1 and "MANDATORY protected_path_change" in output
+          and "MANDATORY protected_path_removal" in output)
+    return ok, f"gate={status}"
+
+
+def t_tolerance_literal_deletion_detected() -> tuple:
+    """Leg 2: deleting a protected tolerance line is mandatory (Q1.06)."""
+    old = tolerance_row("src/BRepReconstruction.cpp", 246,
+                        "if (unaffectedArea >= 1.e-8) { return true; }")
+    report = skeleton(protected_paths={"geometric_tolerance": []})
+    baseline = skeleton(protected_paths={"geometric_tolerance": [old]})
+    status, output = gate_with(report, baseline)
+    ok = (status == 1 and "MANDATORY protected_path_removal" in output
+          and "protected_path_change" not in output)
+    return ok, f"gate={status}"
+
+
+def t_tolerance_replacement_outside_detector_detected() -> tuple:
+    """Leg 3: `1.e-8` replaced by `0.5` removes a protected row and adds none.
+
+    This is the hole B3-F001 left after the pattern fix: the replacement is
+    invisible to the detector, so only removal detection can report it.
+    """
+    old = tolerance_row("src/BRepReconstruction.cpp", 246,
+                        "if (unaffectedArea >= 1.e-8) { return true; }")
+    report = skeleton(protected_paths={"geometric_tolerance": []})
+    baseline = skeleton(protected_paths={"geometric_tolerance": [old]})
+    status, output = gate_with(report, baseline)
+    ok = status == 1 and "MANDATORY protected_path_removal" in output
+    return ok, f"gate={status}"
+
+
+def t_tolerance_replaced_by_named_constant_detected() -> tuple:
+    """Leg 4: `1.e-8` replaced by a named constant is mandatory for the same reason."""
+    old = tolerance_row("src/BRepMeasurement.cpp", 26,
+                        "constexpr double integrationTolerance = 1.e-12;")
+    new = tolerance_row("src/BRepMeasurement.cpp", 26,
+                        "constexpr double integrationTolerance = integrationCeiling();")
+    report = skeleton(protected_paths={"geometric_tolerance": []})
+    baseline = skeleton(protected_paths={"geometric_tolerance": [old]})
+    status, output = gate_with(report, baseline)
+    ok = status == 1 and "MANDATORY protected_path_removal" in output
+    return ok, f"gate={status} replacement_row_hashed={new['hash'] != old['hash']}"
+
+
+def t_tolerance_comment_edit_not_a_finding() -> tuple:
+    """Leg 11: editing tolerance prose is reported, never mandatory (Q1.02)."""
+    old = tolerance_row("src/BRepReconstruction.h", 12,
+                        "// keeps the 1e-6 reconstruction ceiling")
+    new = tolerance_row("src/BRepReconstruction.h", 12,
+                        "// keeps the 1e-6 reconstruction and topology ceiling")
+    report = skeleton(protected_paths={"tolerance_prose": [new]})
+    baseline = skeleton(protected_paths={"tolerance_prose": [old]})
+    status, output = gate_with(report, baseline)
+    ok = (status == 0 and "informational protected_path_change" in output
+          and "MANDATORY" not in output)
+    return ok, f"gate={status}"
+
+
+def t_refusal_message_edit_not_a_finding() -> tuple:
+    """Leg 12: deleting a refusal-message text line is prose, not a relaxed gate."""
+    old = tolerance_row("src/BRepCertification.cpp", 88,
+                        'throw std::invalid_argument("shell exceeds the 1e-6 ceiling");')
+    report = skeleton(protected_paths={"tolerance_prose": []})
+    baseline = skeleton(protected_paths={"tolerance_prose": [old]})
+    status, output = gate_with(report, baseline)
+    ok = status == 0 and "informational protected_path_removal" in output
+    return ok, f"gate={status}"
+
+
+def t_test_tolerance_change_detected() -> tuple:
+    """Leg 13: relaxing an existing test threshold is mandatory (Q1.08)."""
+    old = tolerance_row("tests/test_reconstruction.cpp", 412,
+                        "ASSERT_NEAR(volume, 1.0, 1.e-7);")
+    new = tolerance_row("tests/test_reconstruction.cpp", 412,
+                        "ASSERT_NEAR(volume, 1.0, 1.e-4);")
+    report = skeleton(protected_paths={"test_tolerance": [new]})
+    baseline = skeleton(protected_paths={"test_tolerance": [old]})
+    status, output = gate_with(report, baseline)
+    ok = (status == 1 and "MANDATORY protected_path_removal" in output
+          and "informational new_test_tolerance" in output)
+    return ok, f"gate={status}"
+
+
+def t_test_tolerance_removal_detected() -> tuple:
+    """Leg 14: deleting an existing test assertion is mandatory (Q1.08)."""
+    old = tolerance_row("tests/test_reconstruction.cpp", 412,
+                        "ASSERT_NEAR(volume, 1.0, 1.e-7);")
+    report = skeleton(protected_paths={"test_tolerance": []})
+    baseline = skeleton(protected_paths={"test_tolerance": [old]})
+    status, output = gate_with(report, baseline)
+    ok = status == 1 and "MANDATORY protected_path_removal" in output
+    return ok, f"gate={status}"
+
+
+def t_new_test_tolerance_informational() -> tuple:
+    """Leg 15: a test threshold that did not exist before is a reviewable fact."""
+    new = tolerance_row("tests/test_reconstruction.cpp", 500,
+                        "ASSERT_NEAR(area, 0.5, 1.e-9);")
+    report = skeleton(protected_paths={"test_tolerance": [new]})
+    baseline = skeleton(protected_paths={"test_tolerance": []})
+    status, output = gate_with(report, baseline)
+    ok = (status == 0 and "informational new_test_tolerance" in output
+          and "MANDATORY" not in output)
+    return ok, f"gate={status}"
+
+
+def t_test_tolerance_line_shift_not_a_finding() -> tuple:
+    """Leg 16: a reflowed test file moves lines, it does not relax thresholds."""
+    old = tolerance_row("tests/test_reconstruction.cpp", 412,
+                        "ASSERT_NEAR(volume, 1.0, 1.e-7);")
+    shifted = dict(old, line=419)
+    report = skeleton(protected_paths={"test_tolerance": [shifted]})
+    baseline = skeleton(protected_paths={"test_tolerance": [old]})
+    status, output = gate_with(report, baseline)
+    ok = (status == 0 and "protected_path_change" not in output
+          and "protected_path_removal" not in output)
+    return ok, f"gate={status}"
+
+
+def t_pre_q1_protected_path_baseline_refused() -> tuple:
+    """Leg 17: a baseline from another detector revision is a measurement failure.
+
+    Row sets are identical on both sides, so exit 2 can only come from the
+    revision marker: comparing inventories produced by different pattern sets
+    would otherwise read as hundreds of phantom findings.
+    """
+    rows = [tolerance_row("src/BRepReconstruction.cpp", 246,
+                          "if (unaffectedArea >= 1.e-8) { return true; }")]
+    fresh = skeleton(protected_paths={"geometric_tolerance": rows},
+                     protected_path_detector=2)
+    stale = skeleton(protected_paths={"geometric_tolerance": rows})
+    forward, forward_output = gate_with(fresh, stale)
+    reverse, reverse_output = gate_with(stale, fresh)
+    ok = (forward == 2 and reverse == 2
+          and "predates the tolerance detector revision" in forward_output
+          and "ci/local-ci.sh quality" in forward_output
+          and "protected_path_removal" not in forward_output)
+    return ok, f"stale_baseline_exit={forward} newer_baseline_exit={reverse}"
+
+
+def t_unrelated_protection_categories_preserved() -> tuple:
+    """Leg 18: the four non-tolerance categories keep mandatory protection (Q1.09)."""
+    categories = {
+        "certification_gate": ["if (!BRepCertification::areValidAndClosedShells(candidate)) {",
+                               "return BRepCertification::certifyShell(shape, tolerance);"],
+        "validity_requirement": ["if (!face.IsValid()) { return false; }",
+                                 "if (shape.ShapeType() == TopAbs_SHELL) { return true; }"],
+        "atomic_refusal": ['throw std::invalid_argument("unsupported: mixed orientation");',
+                           "throw ModelingError(\"refused: open shell\");"],
+        "kernel_safety": ["BRepMesh_IncrementalMesh(shape, deflection, Standard_False, tolerance);",
+                          "BRepGUtil::SetSafeInputMode(true);"],
+    }
+    baseline_rows = {name: [tolerance_row(f"src/G{order}.cpp", order + 1, text)
+                            for order, text in enumerate(texts)]
+                     for name, texts in categories.items()}
+    baseline = skeleton(protected_paths=copy.deepcopy(baseline_rows))
+    report = skeleton(protected_paths=copy.deepcopy(baseline_rows))
+    clean_status, clean_output = gate_with(report, baseline)
+    identical = (sorted(row["hash"] for rows in baseline_rows.values() for row in rows)
+                 == sorted(row["hash"] for rows in report["detail"]["protected_paths"].values()
+                           for row in rows))
+    # The same inventory with one kernel-safety call removed must be mandatory.
+    relaxed = skeleton(protected_paths=copy.deepcopy(baseline_rows))
+    relaxed["detail"]["protected_paths"]["kernel_safety"].pop()
+    removal_status, removal_output = gate_with(relaxed, baseline)
+    ok = (clean_status == 0 and "0 mandatory, 0 informational" in clean_output
+          and identical and removal_status == 1
+          and "MANDATORY protected_path_removal" in removal_output
+          and "category=kernel_safety" in removal_output)
+    return ok, (f"clean={clean_status} identical={identical} "
+                f"removal={removal_status}")
+
+
+# --------------------------------------------------------------------------- B3-Q1.2a
+# Detector legs for the tolerance detector and the C++ masking (docs/REFACTORING_PLAN.md
+# §20.6, legs 5-10 and 19, plus the OCCT API and duplicate-row cases). They prove
+# the detector sees every spelling of a tolerance, refuses the near-miss numbers,
+# and cannot be fooled by a tolerance that only appears in a comment, a string
+# body, a character literal or a raw string.
+
+def t_tolerance_spellings_detected() -> tuple:
+    """Leg 5: every documented spelling of a tolerance is inventoried (Q1.03)."""
+    spellings = ("1e-8", "1.e-8", "1.0e-8", ".5e-6", "0.5e-6", "1E-8",
+                 "1.e-8f", "1.e-8L", "1'000e-9", "0x1p-20", "0.000001")
+    missed = [spelling for spelling in spellings
+              if not boundaries.TOLERANCE_LITERAL.search(f"if (v >= {spelling}) {{ return; }}")]
+    return not missed, f"spellings={len(spellings)} missed={missed}"
+
+
+def t_tolerance_near_miss_numbers_excluded() -> tuple:
+    """Leg 6: ordinary numbers and identifier fragments stay out of the inventory.
+
+    A negative exponent is the discriminator, so the positive-exponent sentinels
+    the audit refuses to inventory (1.e9, 1.e100, 1.e300) must not match, and
+    neither may a tolerance-shaped tail of an identifier.
+    """
+    numbers = ("1.e9", "1.e7", "1.e100", "1.e300", "1e6", "1.5", "0.5", "100",
+               "1e+8", "1.e-8x", "x1.e-8", "0x1p20", "1.5e+3", "1e6f")
+    matched = [number for number in numbers
+               if boundaries.TOLERANCE.search(f"if (v >= {number}) {{ return; }}")]
+    return not matched, f"numbers={len(numbers)} matched={matched}"
+
+
+def t_block_comment_suppressed() -> tuple:
+    """Leg 7: a tolerance inside a multi-line block comment is prose, not code."""
+    text = ("void f() {\n"
+            "  /* the 1e-6 ceiling\n"
+            "     and 1.e-8 coverage apply here */\n"
+            "  if (v >= 1.e-7) { return; }\n"
+            "}\n")
+    masked = boundaries.code_only(text)
+    code_rows = [number for number, line in enumerate(masked, 1)
+                 if boundaries.TOLERANCE.search(line)]
+    prose_rows = [number for number, (line, blank)
+                  in enumerate(zip(text.splitlines(), masked), 1)
+                  if boundaries.TOLERANCE.search(boundaries.prose_only(line, blank))]
+    ok = code_rows == [4] and prose_rows == [2, 3]
+    return ok, f"code_rows={code_rows} prose_rows={prose_rows}"
+
+
+def t_escaped_quote_suppressed() -> tuple:
+    """Leg 8: an escaped quote does not end a string, and code after it is scanned.
+
+    The string body carries a tolerance that must not be inventoried as code;
+    the ``\\"`` sequence must not close the string early, which would leak the
+    rest of the message into the code inventory.
+    """
+    line = 'throw std::invalid_argument("says \\"1e-6\\" loudly"); if (v >= 1.e-7) { return; }'
+    masked = boundaries.code_only(line)[0]
+    prose = boundaries.prose_only(line, masked)
+    ok = bool("1e-6" not in masked and "1.e-7" in masked
+              and "1e-6" in prose and boundaries.TOLERANCE.search(prose))
+    return ok, f"masked={masked!r}"
+
+
+def t_character_literal_suppressed() -> tuple:
+    """Leg 9: character literals are masked, including quote and backslash forms."""
+    text = ("char quote = '\"'; char apostrophe = '\\''; char backslash = '\\\\';\n"
+            "if (v >= 1.e-7) { return; }\n")
+    masked = boundaries.code_only(text)
+    code_rows = [number for number, line in enumerate(masked, 1)
+                 if boundaries.TOLERANCE.search(line)]
+    ok = (code_rows == [2] and "'" not in masked[0] and '"' not in masked[0]
+          and len(masked[0]) == len(text.splitlines()[0]))
+    return ok, f"code_rows={code_rows} masked_1={masked[0]!r}"
+
+
+def t_raw_string_suppressed() -> tuple:
+    """Leg 10: raw string bodies are masked, with and without a delimiter.
+
+    An unterminated raw string runs to the end of the input rather than raising
+    or leaking the body into the code inventory.
+    """
+    text = ('auto name = R"(the 1e-6 ceiling)"; if (v >= 1.e-7) { return; }\n'
+            'auto other = R"d(1.e-8)d"; if (v >= 1.e-9) { return; }\n'
+            'auto bad = R"y(1.e-8\n')
+    masked = boundaries.code_only(text)
+    code_rows = [number for number, line in enumerate(masked, 1)
+                 if boundaries.TOLERANCE.search(line)]
+    ok = (code_rows == [1, 2] and "1e-6" not in masked[0] and "1.e-7" in masked[0]
+          and "1.e-8" not in masked[1] and "1.e-9" in masked[1]
+          and "1.e-8" not in masked[2])
+    return ok, f"code_rows={code_rows} masked_3={masked[2]!r}"
+
+
+def t_occt_tolerance_api_detected() -> tuple:
+    """The OCCT tolerance APIs are inventoried; infinity guards are not."""
+    apis = ("Precision::Confusion", "Precision::Intersection", "Precision::Approximation",
+            "Precision::Angular", "Precision::PConfusion", "Precision::PIntersection",
+            "Precision::PApproximation", "BRep_Tool::Tolerance(face)",
+            "Shape::Tolerance(shape)", "GFTol::Tolerance(edge)",
+            "BRepGUtil::Tolerance(shape)", "ToleranceAngular(edge)",
+            "ToleranceLinear(edge, 1.e-7)", "topo.SetTolerance(1.e-6);")
+    missed = [api for api in apis if not boundaries.TOLERANCE_API.search(api)]
+    guards = ("Precision::IsInfinite(x)", "BRep_Tool::IsClosed(p, s)", "Shape::ToleranceX(s)")
+    leaked = [guard for guard in guards if boundaries.TOLERANCE_API.search(guard)]
+    return not missed and not leaked, f"apis={len(apis)} missed={missed} leaked={leaked}"
+
+
+def t_tolerance_detector_corpus_probe() -> tuple:
+    """Leg 19: one corpus measurement splits into code, test and prose inventories.
+
+    The same tolerance value in a comment and in code must land in different
+    categories, and the row must carry the layer and kind the gate reports.
+    """
+    root = temp_repo({
+        "src/Kernel.cpp": ("// the 1e-6 reconstruction ceiling\n"
+                           "void f() {\n"
+                           "  if (v >= 1.e-8) { return; }\n"
+                           "  throw std::invalid_argument(\"exceeds 1e-6\");\n"
+                           "}\n"),
+        "tests/test_reconstruction.cpp": ("// prose 1e-6 mention\n"
+                                          "ASSERT_NEAR(volume, 1.0, 1.e-7);\n"),
+    })
+    corpus_obj = corpus.build_corpus(root)
+    paths = boundaries.measure(corpus_obj, include_graph.measure(corpus_obj))
+    geometric = [(row["file"], row["line"], row["kind"], row["layer"])
+                 for row in paths["protected_paths"]["geometric_tolerance"]]
+    test_rows = [(row["file"], row["line"], row["kind"], row["layer"])
+                 for row in paths["protected_paths"]["test_tolerance"]]
+    prose = sorted((row["file"], row["line"])
+                   for row in paths["protected_paths"]["tolerance_prose"])
+    ok = (geometric == [("src/Kernel.cpp", 3, "literal", "L1")]
+          and test_rows == [("tests/test_reconstruction.cpp", 2, "literal", "test")]
+          and prose == [("src/Kernel.cpp", 1), ("src/Kernel.cpp", 4),
+                        ("tests/test_reconstruction.cpp", 1)]
+          and paths["protected_path_detector"] == 2
+          and paths["summary"]["protected_path_detector"] == 2)
+    return ok, (f"geometric={geometric} test={test_rows} prose={prose} "
+                f"detector={paths['protected_path_detector']}")
+
+
+def t_duplicate_protected_row_removal_detected() -> tuple:
+    """Two identical protected rows: shifting one must not account for deleting
+    the other.
+
+    Pairing additions against removals by existence rather than by count lets a
+    single shifted row absorb two removals, so deleting one of two identical
+    protected lines reports nothing (B3-F002).
+    """
+    first = tolerance_row("src/BRepMeasurement.cpp", 26, "constexpr double t = 1.e-12;")
+    second = tolerance_row("src/BRepMeasurement.cpp", 40, "constexpr double t = 1.e-12;")
+    shifted = dict(first, line=27)
+    report = skeleton(protected_paths={"geometric_tolerance": [shifted]})
+    baseline = skeleton(protected_paths={"geometric_tolerance": [first, second]})
+    status, output = gate_with(report, baseline)
+    ok = status == 1 and "MANDATORY protected_path_removal" in output
+    return ok, f"gate={status}"
 
 
 def t_complexity_informational() -> tuple:
@@ -874,6 +1240,29 @@ TESTS = (
     ("Qt include in kernel layer detected", t_qt_include_detected),
     ("protected tolerance change detected", t_protected_change_detected),
     ("source line shift is not a finding", t_line_shift_not_a_finding),
+    ("tolerance relaxation detected", t_tolerance_relaxation_detected),
+    ("tolerance literal deletion detected", t_tolerance_literal_deletion_detected),
+    ("tolerance replacement outside detector detected",
+     t_tolerance_replacement_outside_detector_detected),
+    ("tolerance replaced by named constant detected",
+     t_tolerance_replaced_by_named_constant_detected),
+    ("tolerance comment edit not a finding", t_tolerance_comment_edit_not_a_finding),
+    ("refusal message edit not a finding", t_refusal_message_edit_not_a_finding),
+    ("test tolerance change detected", t_test_tolerance_change_detected),
+    ("test tolerance removal detected", t_test_tolerance_removal_detected),
+    ("new test tolerance informational", t_new_test_tolerance_informational),
+    ("test tolerance line shift not a finding", t_test_tolerance_line_shift_not_a_finding),
+    ("pre-Q1 protected-path baseline refused", t_pre_q1_protected_path_baseline_refused),
+    ("unrelated protection categories preserved", t_unrelated_protection_categories_preserved),
+    ("tolerance spellings detected", t_tolerance_spellings_detected),
+    ("tolerance near-miss numbers excluded", t_tolerance_near_miss_numbers_excluded),
+    ("block comment tolerance suppressed", t_block_comment_suppressed),
+    ("escaped quote tolerance suppressed", t_escaped_quote_suppressed),
+    ("character literal suppressed", t_character_literal_suppressed),
+    ("raw string tolerance suppressed", t_raw_string_suppressed),
+    ("OCCT tolerance API detected", t_occt_tolerance_api_detected),
+    ("tolerance detector splits corpus", t_tolerance_detector_corpus_probe),
+    ("duplicate protected row removal detected", t_duplicate_protected_row_removal_detected),
     ("complexity increase is informational", t_complexity_informational),
     ("historical findings do not block", t_historical_does_not_block),
     ("failed measurement is not clean", t_measurement_failure_not_clean),

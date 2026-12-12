@@ -13,10 +13,10 @@
    "total_lines": 81
   },
   {
-   "deviating_lines": 136,
+   "deviating_lines": 135,
    "file": "src/BRepInvariantExtrusion.cpp",
    "status": "deviating",
-   "total_lines": 199
+   "total_lines": 204
   },
   {
    "deviating_lines": 167,
@@ -61,16 +61,16 @@
    "total_lines": 24
   },
   {
-   "deviating_lines": 806,
+   "deviating_lines": 801,
    "file": "src/BRepReconstruction.cpp",
    "status": "deviating",
-   "total_lines": 1189
+   "total_lines": 1203
   },
   {
-   "deviating_lines": 41,
+   "deviating_lines": 37,
    "file": "src/BRepReconstruction.h",
    "status": "deviating",
-   "total_lines": 170
+   "total_lines": 181
   },
   {
    "deviating_lines": 124,
@@ -181,10 +181,10 @@
    "total_lines": 583
   },
   {
-   "deviating_lines": 1459,
+   "deviating_lines": 1431,
    "file": "src/CylindricalMoveGeometry.cpp",
    "status": "deviating",
-   "total_lines": 1727
+   "total_lines": 1757
   },
   {
    "deviating_lines": 19,
@@ -745,10 +745,10 @@
    "total_lines": 1133
   },
   {
-   "deviating_lines": 764,
+   "deviating_lines": 761,
    "file": "tests/CylindricalMoveGeometryTest.cpp",
    "status": "deviating",
-   "total_lines": 879
+   "total_lines": 888
   },
   {
    "deviating_lines": 129,
@@ -1307,9 +1307,9 @@
   "binary": "/usr/bin/clang-format",
   "clean": 1,
   "config": "tools/quality/config/clang-format.yaml",
-  "corpus_lines": 53681,
+  "corpus_lines": 53750,
   "deviating_files": 216,
-  "deviating_lines": 37225,
+  "deviating_lines": 37184,
   "errors": 0,
   "files": 217
  }

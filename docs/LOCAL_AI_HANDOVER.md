@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-10 | **Baseline:** `origin/develop` `95980d2` (**PR #88 merged** as `2198cc794a27b6c42387a569548eae933eb7f388` at `2026-12-04T09:39:51Z`, **PR #89 — Audit Phase A1 — merged** as `b8d7a50b8ca7d1e754ce99c3b252425ba5cf0f2b` at `2026-12-04T11:53:00Z`, **PR #90 — Phase A2 — merged** as `24ec77ad98872e1aee47ac8697031de1586facf9` at `2026-12-04T13:58:41Z`, **PR #91 — Phase A3 — merged** as `ce756f4` at `2026-12-04T19:03:24Z`, **PR #92 — Phase A4 — merged** as `80a23e0ee90a5d6da4c4eda9038be986cb3750b7` at `2026-12-04T22:53:10Z`, **PR #93 — package B0 — merged** as `b9790da94b6cfab0af6256fa7fc64005226bb43a` (committer date `2026-12-05T19:07:13+01:00`), **PR #94 — package B1 — merged**, **PR #95 — package B1.1 — merged** as `dd0ef25`, **PR #96 — package B2 — merged** as `95980d2`; local `develop` is stale — always branch from `origin/develop`; v0.5.6 released, v0.5.7 merged but unreleased) | **Current branch:** `refactor/v0.5.7-b3-finishlocal-interface` @ `244c74b` plus the B3.5 acceptance and handover commit that follows it (B3.1 design, B3.2 + B3.2b implementation, B3.3 validation, B3.4 documentation and PR delivery, B3.5 maintainer physical acceptance; all B3 commits pushed, **PR #97 open against `develop` with both required GitHub workflows green and the maintainer's physical acceptance recorded 6/6 PASS (B3.01-B3.06) at `244c74b`**, not merged) (implementation package **B0 — Reliable Validation Environment — delivered as PR #93 and merged by the maintainer**; **B1 — Permanent Incremental Code Quality Controls — delivered as PR #94 and merged**; **B1.1 — quality baseline alignment — delivered as PR #95 and merged**; **B2 — command-session invariants — implemented, validated, delivered as PR #96, accepted by the maintainer's physical round (14/14 PASS, B2.01-B2.14) and merged at `95980d2`**; **B3 — `finishLocal` `LocalEdit` request interface — implemented, validated, accepted by the maintainer's physical round (6/6 PASS, B3.01-B3.06) and in PR review**; **B4-B10 not started**) | **Audience:** Mistral Vibe / Qwen3-Coder local agent
+**Snapshot:** 2026-12-12 | **Base:** `origin/develop` at `a662322` (PR #97 merged) | **Branch:** `refactor/v0.5.7-b3q1-tolerance-gate` | **Reviewed tip:** `91a8799` | v0.5.7 unreleased.
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -248,22 +248,25 @@ and the toolchain-matched container measurement gives `finishLocal` parameters
 **10 → 4** with cyclomatic 21 and nesting 3 unchanged. Never run
 `ci/local-ci.sh quality` concurrently with `ci/validation.sh native`: host load
 13-17 on 16 cores made one HiDPI leg exceed its `TIMEOUT 120`. **(4) Two findings
-stay open by design:** B3-F001 (the `geometric_tolerance` protected-path pattern
-matches prose, not `1.e-N` literals) and B3-F003 (`ci/local-ci.sh quality` runs
+were open by design at that round:** B3-F001 (the `geometric_tolerance` protected-path pattern
+matched prose, not `1.e-N` literals) and B3-F003 (`ci/local-ci.sh quality` runs
 `tidy` and `format` without `--gate`, so a new tier-M clang-tidy finding cannot fail
-that route). `src/EdgeBlendFeatures.cpp` (`certifyFillet`/`certifyChamfer`) is
-**deferred**, not part of B3. **(5) The maintainer's physical acceptance is complete
+that route). B3-F001 is **closed on `refactor/v0.5.7-b3q1-tolerance-gate`** by detector
+revision 2 in `tools/quality/boundaries.py` plus the B3-Q1.5 baseline migration (408
+`geometric_tolerance` rows in 53 files); B3-F003 stays open. `src/EdgeBlendFeatures.cpp`
+(`certifyFillet`/`certifyChamfer`) is **deferred**, not part of B3. **(5) The maintainer's physical acceptance is complete
 at the accepted head `244c74b`: 6/6 PASS, no notes, across B3.01 Planar Move Face,
 B3.02 Cylindrical Move, B3.03 Radial Pull, B3.04 Delete Face, B3.05 Obround and
 B3.06 Undo/Redo and Cancel.** The report carried check IDs and results only, so the
 per-check scope wording in `docs/CODE_QUALITY_AUDIT.md` §18 is the repository's mapping
 of those labels onto the `finishLocal` call paths, not maintainer text; the elliptical-cap
 site (`src/BRepInvariantExtrusion.cpp:185`) has no check ID in that round and HiDPI/200%
-observation of these paths is not covered. Next step: the maintainer merges **PR
-#97** (https://github.com/ProtonJeroen/OpenDesigner/pull/97, accepted head `244c74b`, 13
-files `+967/-48`, `Build` run `48429349758` `187/187` in `27m23s` and `quality.yml`
-run `48429349781` all gates `0 mandatory, 0 new` in `15m9s`); B4
-(`reconstructPlanarRimHole` refusal-predicate extraction) starts after that merge.
+observation of these paths is not covered. The maintainer subsequently merged
+[PR #97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) at `a662322`.
+
+**B3-Q1.6 review.** Keep detector revision 2 and its baselines together. See
+`LOCAL_AI_PROGRESS.md` §48 for the cloud verification and two masking gaps to resolve
+before merging Q1. B3-Q2 is local container clang-tidy gate enforcement (B3-F003).
 
 **As of 2026-12-08 package B2 — command-session invariants — is implemented, validated,
 delivered for review and accepted for delivery** on

@@ -676,7 +676,7 @@ three lines B3.2 had disturbed (`233 985c7cff75bc`, `242 2fb095d3064c`, `246
 
 **B3.4 (2026-12-09) is documentation and PR delivery only**: no production file changed,
 the branch is pushed and PR
-[#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) against `develop` is open
+[#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) against `develop` was opened
 for maintainer review at head `d4a4c1c` (13 files, `+850/-48`). Both required GitHub
 workflows pass on that head: `Build` run `48422810553` in `26m33s` with `187/187`
 tests and `Total Test time (real) = 1153.49 sec`, and `quality.yml` run `48422810589`
@@ -697,7 +697,7 @@ the interactive paths that reach `BRepReconstruction::finishLocal` through the 1
 converted call sites. The report carried check IDs and results only, so the per-check
 scope wording lives in `docs/CODE_QUALITY_AUDIT.md` §18 and is the repository's mapping
 of those labels, not maintainer-supplied text. Package B3 is therefore **accepted for
-delivery**; the merge is still the maintainer's step. Not covered by the round: HiDPI/200%
+delivery** and merged at `a662322`. Not covered by the round: HiDPI/200%
 observation, the elliptical-cap call site (`src/BRepInvariantExtrusion.cpp:185`), the
 sanitizer suite, the opt-in and CI-gated legs, **B3-F001**, **B3-F003** and the
 `src/EdgeBlendFeatures.cpp` deferral. CI on the accepted head: `Build` run `48429349758`
@@ -985,7 +985,7 @@ package-level roadmap and the audit plan reserves A1–A6 for the audit phases t
 | **B0** | Reliable validation environment | A3-F007 root cause; libasan resolution (§5.4); stable PASS/FAIL reporting | No production geometry change; no test weakening | `tests/CommandPanelPositionerTest.cpp`, CI display config, `ci/` | — | Low for code, high for confidence | One of §5.2's outcomes documented; suite reports a stable count; D3 question narrowed | Revert config/test change |
 | **B1** | Incremental quality gates + reproducible metrics | §6 tiers, §7 baseline assets, module docs, include-graph and tolerance-path checks | No `-Werror`, no bulk reformat, no gate on the normal build's critical path | `tools/quality/`, `docs/quality-baseline/`, `docs/architecture/`, CI job | B0 (needs a trustworthy baseline) | Low | Baseline committed; gate runs in CI; acyclic + Qt-free checks pass | Revert the job |
 | **B2** | Explicit command-session invariants | §8 package | No new session type, no `SessionManager`, no geometry change | `src/CadViewport.{h,cpp}` + mechanical call sites | B1 (measures the 166 → 0 delta) | Low geometry / medium UI | `bugprone-unchecked-optional-access` ≈ 0 in changed lines; session and MoveFace legs unchanged | Revert series |
-| **B3** | Reconstruction interface readability | **B3.1 approved, B3.2 + B3.2b delivered, B3.3 validated, B3.4 in PR delivery, B3.5 accepted by the maintainer's physical round (6/6, B3.01-B3.06) at `244c74b`** (§9.1 delivered note): `LocalEdit` + designated initializers; `certifyFillet`/`certifyChamfer` (§A3-F011) deferred | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/CylindricalMoveGeometry.cpp`, `tests/CylindricalMoveGeometryTest.cpp`; `src/EdgeBlendFeatures.cpp` deferred | B2 | Low-medium | 13 call sites compile; 17 targeted MoveFace/cylindrical/invariant/elliptical legs unchanged, 17/17 PASS; parameters 10 → 4; B3.3: full native suite 189/189 PASS, container quality route exit 0 with both gates at 0 mandatory / 0 new, all three protected certification hashes unchanged; B3.5: maintainer physical acceptance 6/6 PASS (B3.01-B3.06) at head `244c74b`, CI `187/187` and all gates `0 mandatory, 0 new` | Per-commit revert |
+| **B3** | Reconstruction interface readability | **B3.1 approved, B3.2 + B3.2b delivered, B3.3 validated, B3.4 delivered, B3.5 accepted by the maintainer's physical round (6/6, B3.01-B3.06) at `244c74b`, merged at `a662322`** (§9.1 delivered note): `LocalEdit` + designated initializers; `certifyFillet`/`certifyChamfer` (§A3-F011) deferred | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/CylindricalMoveGeometry.cpp`, `tests/CylindricalMoveGeometryTest.cpp`; `src/EdgeBlendFeatures.cpp` deferred | B2 | Low-medium | 13 call sites compile; 17 targeted MoveFace/cylindrical/invariant/elliptical legs unchanged, 17/17 PASS; parameters 10 → 4; B3.3: full native suite 189/189 PASS, container quality route exit 0 with both gates at 0 mandatory / 0 new, all three protected certification hashes unchanged; B3.5: maintainer physical acceptance 6/6 PASS (B3.01-B3.06) at head `244c74b`, CI `187/187` and all gates `0 mandatory, 0 new` | Per-commit revert |
 | **B4** | Planar rim/hole readability | Design C (§9.3) | No refusal-message or status change | `src/CylindricalMoveGeometry.cpp` | B3 | Medium | Depth 9 → ≤5; every refusal predicate covered by a named test | Per-predicate revert |
 | **B5** | Canonical cylindrical carrier readability | Design B (§9.2) | No change to pinned-edge policy, fallback, or constants | `src/BRepReconstruction.cpp` | B3, B4 | **Medium-high** | Cylindrical + stacked-carrier + source-independence legs unchanged; **physical acceptance** of F2.9G.5A seam cases | Per-extraction revert |
 | **B6** | Feature-movement readability | Design D (§9.4) | No creation-history-specific paths, no sibling merging | `src/CylindricalMoveGeometry.cpp` | B3-B5 | Medium-high | Full MoveFace group + 16 legs unchanged; peak CCN falls, total does not rise | Per-extraction revert |
@@ -1047,7 +1047,7 @@ so the Fedora host Clang run remains the authoritative sanitizer evidence. **B2 
 on the Fedora KDE/Wayland desktop passed **14/14** manual checks (B2.01-B2.14) with no
 observations and no deviations on 2026-12-08, and `Quality` and `Build` are green on
 the acceptance head `9aa9e4e` (runs `47941299643`, `47941299511`). **PR #96 has been merged by the maintainer into `develop` at `95980d2`, so B2 is
-merged and B3 is authorised. B3-B10 remain otherwise unstarted.**
+merged and B3 is authorised. B4-B10 remain unstarted.**
 
 **B3 is delivered, validated and accepted for delivery** on branch `refactor/v0.5.7-b3-finishlocal-interface`
 (§9.1 delivered note): the approved B3.1 design is implemented as `BRepReconstruction::LocalEdit`
@@ -1060,7 +1060,7 @@ both at **0 mandatory / 0 new**), the changed-file architecture gate (0 mandator
 informational) and a toolchain-matched measurement of `finishLocal` (parameters 10 → 4,
 cyclomatic 21 unchanged, nesting 3 unchanged, clang-tidy tier M in `src/BRepReconstruction.*`
 19 → 17). `src/EdgeBlendFeatures.cpp` (`certifyFillet`/`certifyChamfer`, §A3-F011) is
-**explicitly deferred** and not part of B3. B3-F001 stays open, and the container
+**explicitly deferred** and not part of B3. B3-F001 was open at delivery, and the container
 clang-tidy enforcement gap is registered as **B3-F003** (§18 of
 `docs/CODE_QUALITY_AUDIT.md`). B3.4 is documentation and PR delivery only: PR
 [#97](https://github.com/ProtonJeroen/OpenDesigner/pull/97) was opened against `develop`
@@ -1069,7 +1069,10 @@ at head `d4a4c1c` with both required GitHub workflows green (`Build` `4842281055
 in `15m27s`). **B3.5 (2026-12-10) is the maintainer's physical acceptance of that PR at
 head `244c74b`: 6/6 PASS across B3.01-B3.06 with no notes**, CI `Build` `48429349758`
 `187/187` in `27m23s` and `quality.yml` `48429349781` all gates at `0 mandatory, 0 new`
-in `15m9s`. The PR is accepted but **not merged by this programme**.
+in `15m9s`. PR #97 merged into `develop` at `a662322`.
+
+B3-Q1 (§20) addresses B3-F001. See `LOCAL_AI_PROGRESS.md` §48 for the
+remaining scanner gaps. B3-Q2 covers local container clang-tidy gate enforcement.
 
 ### 14.2 Dependency graph
 
@@ -1223,3 +1226,217 @@ PR merges, branch-protection changes, or the start of any B-phase.
    behaviour changes, which has not been verified on those platforms.
 8. **The plan is a proposal, not a schedule.** No engineering time estimates are given, per the
    A4 brief.
+
+---
+
+## 20. B3-Q1 — Geometric tolerance gate: Q1.1 analysis and Q1.2 design record (2026-12-10)
+
+**Status at the time of writing.** Q1.1 is complete as a read-only analysis, performed on
+`refactor/v0.5.7-b3-finishlocal-interface` @ `c4caa5d` (tree identical to `origin/develop`
+`a662322`). Q1.2 is this design record, on branch `refactor/v0.5.7-b3q1-tolerance-gate` @
+`a662322`. Neither task changes detector code, gate code, a committed baseline or any
+production source. Implementation is split into **Q1.2a** (detector), **Q1.2b** (gate) and
+**Q1.2c** (baseline migration); all three are unstarted. The finding stays open in
+`docs/CODE_QUALITY_AUDIT.md` §18 as **B3-F001** until Q1.2c lands.
+
+### 20.1 Measured basis (Q1.1, re-measured against the checked-out tree)
+
+| Measurement | Value |
+|---|---|
+| Lines in `src/` matched by `PROTECTED["geometric_tolerance"]` (`tools/quality/boundaries.py:75-76`) | 18 — exactly the 18 rows committed in `docs/quality-baseline/metrics.json` |
+| …of which executable code | 1 — `src/PartPresentation.h:87`, the only tolerance literal written in the prose spelling |
+| …of which comment or string text | 17 (10 comments, 7 refusal-message texts) |
+| Executable tolerance rows in `src/` under the Q1.2 detector | 406 in 53 files |
+| Executable tolerance rows in `tests/` | 848 in 86 files — **not scanned at all**, because `boundaries.measure()` iterates `corpus_obj.production` |
+| Prose occurrences of the detector in `src/` + `tests/` | 23 + 27 |
+| `ToleranceAngular`, `ToleranceLinear`, `Tolerance::Set`, `SetTolerance` in `src/` | 0, 0, 0, 0 — the alternation names real OCCT APIs (`AppDef_Compute::ToleranceAngular/ToleranceLinear`, `AppDef_Variational::SetTolerance`) that this codebase never calls |
+| Accessors the codebase does call | `BRep_Tool::Tolerance` 10 lines, `Precision::Confusion` 47, `Precision::Angular` 9, `Precision::IsInfinite` 8 — all unmatched |
+| `src/BRepReconstruction.cpp:246`, the `1.e-8` unaffected-area check inside `finishLocal` | unmatched today, matched by the Q1.2 detector |
+
+Root causes, in order of severity: (1) the literal-form blind spot — `\b1e-6\b` cannot match
+`1.e-6`, which is the project's spelling (`1.e-8` 99, `1.e-7` 81, `1.e-6` 39, `1.e-12` 33,
+`1.e-9` 32, `1.e-10` 11, `1.e-5` 9, `1.e-4` 8, `1.e-16` 4, `1.e-14` 2, `1.e-24` 1, `2.e-9` 2,
+`1.0e-6` 5, `1.0e-12` 2, `0.000001` 2); (2) a dead API half of the pattern; (3) prose inventoried
+as protection, so a comment edit blocks and a value edit does not; (4) `tests/` outside the
+inventory; (5) the reason the gap survived B1 — `tools/quality/selftest.py` exercises the
+**gate** on synthetic rows and never the **detector**, so a pattern matching nothing executable
+passes all 34 legs.
+
+### 20.2 Q1.2a — Detector (`tools/quality/boundaries.py`)
+
+```python
+_DIGITS = r"[0-9](?:[0-9'])*"        # C++14 digit separators allowed
+_MANT   = rf"(?:{_DIGITS}\.(?:{_DIGITS})?|\.{_DIGITS}|{_DIGITS})"   # 1.  1.0  .5  1
+_FLOAT  = rf"{_MANT}[eE]-[0-9]+[fFlL]?"            # negative exponent only, float suffix
+_HEX    = rf"0[xX][0-9a-fA-F](?:[0-9a-fA-F'])*(?:\.(?:[0-9a-fA-F']+))?[pP]-[0-9]+[fFlL]?"
+_SMALL  = r"0?\.[0]{5,}[0-9]*"                        # written-out small decimals
+TOLERANCE_LITERAL = rf"\b(?:{_FLOAT}|{_HEX}|{_SMALL})\b"
+TOLERANCE_API = (r"\bPrecision::(?:Confusion|Intersection|Approximation|Angular"
+                 r"|PConfusion|PIntersection|PApproximation)\b"
+                 r"|\b(?:BRep_Tool|Shape|GFTol|BRepGUtil)::Tolerance\b"
+                 r"|\b(?:ToleranceAngular|ToleranceLinear)\b|\bSetTolerance\s*\(")
+```
+
+This pattern was validated read-only against the Q1.03 matrix: all 18 spellings match, and
+none of `1.e9`, `1.e7`, `1.e100`, `1.e300`, `1e6`, `1.5`, `0.5`, `100`, `1e+8`, `1.e-8x`,
+`x1.e-8`, `0x1p20` or `1.5e+3` matches. The first draft of this design wrote `[{_DIGITS}]?`,
+which interpolates into a malformed character class and silently failed to match the
+trailing-dot form `1.e-8` — the project's dominant spelling. That is the class of detector
+bug the spelling-matrix leg exists to catch, and the reason the leg is mandatory rather
+than advisory.
+
+Negative exponent is the discriminator: the positive-exponent literals in `src/` (`1.e9` ×22,
+`1.e7` ×18, `1.e100` ×4, `1.e300` ×3) are sentinels and scale factors, not tolerances, and are
+excluded by construction. `Precision::IsInfinite` is deliberately **not** a tolerance constant
+(finiteness guard, 8 lines); if it is to be protected it belongs in a separate `numeric_guard`
+category.
+
+The detector runs on a **masked** line, not the raw line:
+
+```python
+def code_only(text: str) -> list[str]:
+    """One entry per physical line: comments, string and raw-string bodies and
+    character literals replaced by spaces. States: code, line comment, block
+    comment (may span lines), string bodies (an escaped quote or an escaped
+    backslash must not end the string), character literals (double quote,
+    apostrophe or backslash, each escapable), raw strings R"d( ... )d". An unterminated construct
+    ends at EOF, so malformed input still yields a deterministic mask."""
+```
+
+Categories and tiers:
+
+| Category | Corpus | Tier | Pattern basis |
+|---|---|---|---|
+| `geometric_tolerance` | `src/` | mandatory | new detector, code-masked |
+| `test_tolerance` | `tests/` | mixed — change and removal mandatory, addition informational | new detector, code-masked |
+| `tolerance_prose` | `src/` + `tests/` | informational | same detector, prose-masked remainder |
+| `certification_gate`, `validity_requirement`, `atomic_refusal`, `kernel_safety` | `src/` | mandatory | **unchanged patterns, unchanged raw-line matching and unchanged `sha1(line.strip())` hashing** |
+
+Row shape gains two fields for navigation — `layer` (from the existing `layer_of()` table, so a
+kernel tolerance and a UI tolerance are distinguishable at a glance) and `kind` (`literal`,
+`api`, `prose`). Neither is part of identity. Identity stays `(file, line, hash)`; for the
+tolerance categories the hash is taken over the **whitespace-collapsed code portion** of the
+line, which removes indentation noise without hiding a value change. The four preserved
+categories keep their existing hash basis so their rows stay byte-identical (criterion Q1.09).
+
+### 20.3 Q1.2b — Gate (`tools/quality/gate.py`)
+
+The current protected-path block (lines 214-238) reports only **added** rows: `removed` is
+counted and never judged. That leaves a second hole independent of the pattern — replacing
+`1.e-8` with a value the detector does not match (`0.5`, or a named constant such as
+`toleranceCeiling()`) removes the row and adds none, so the gate exits 0. Fix:
+
+```python
+MANDATORY_CATEGORIES   = ("geometric_tolerance", "certification_gate", "validity_requirement",
+                          "atomic_refusal", "kernel_safety")
+MIXED_CATEGORIES       = ("test_tolerance",)
+INFORMATIONAL_CATEGORIES = ("tolerance_prose",)
+
+# A removed row is accounted for only when the same file carries it with the same hash
+# in the new set (a pure line shift). Anything else is a real change of a protected line.
+unaccounted = [old for old in removed
+               if not any(new[0] == old[0] and new[2] == old[2] for new in added)]
+```
+
+| Situation | Category | Result |
+|---|---|---|
+| Row added, hash not in `removed` | mandatory category | mandatory `protected_path_change` (as today) |
+| Row removed, hash not in `added` | mandatory or mixed category | mandatory `protected_path_removal` (new) |
+| Row added in `tests/` | `test_tolerance` | informational `new_test_tolerance` |
+| Row removed or changed in `tests/` | `test_tolerance` | mandatory — an existing test threshold was relaxed or deleted |
+| Row added or removed in `tolerance_prose` | informational | reported, never blocks |
+| Row shifted, same hash | any | `line_shift_only`, not reported (as today) |
+
+A detector-version marker keeps a mismatched baseline a measurement failure rather than a
+wall of phantom findings: the engine writes `detail.protected_path_detector = 2` (Q1.2a), the
+gate compares it against the baseline value, defaulting to `1` when absent (Q1.2b), and a
+mismatch exits **2** with "the committed protected-path inventory predates the tolerance
+detector revision; regenerate with `ci/local-ci.sh quality`".
+
+### 20.4 Q1.2c — Baseline migration
+
+- Regenerate the four gate baselines in the pinned reference container (`ci/local-ci.sh quality`,
+  copy the JSONs from `/tmp/opendesigner-ci-san-logs/`), per `docs/quality-baseline/README.md`.
+  Baselines are regenerated, never hand-edited.
+- Expected inventory: `geometric_tolerance` 18 → 406 rows; `test_tolerance` 848 rows;
+  `tolerance_prose` 50 rows; `certification_gate` 88, `validity_requirement` 29,
+  `atomic_refusal` 11, `kernel_safety` 9 **unchanged row-for-row**. `metrics.json` grows from
+  160,008 bytes by roughly 75 KB.
+- Measured correction at Q1.5: detector revision 2 gives `geometric_tolerance` **408** rows
+  in 53 files, `test_tolerance` **844** rows in 86 files and `tolerance_prose` **50** rows
+  in 21 files, on the Q1.5 tip and on the `1795a10` tree alike
+  (`OPENDESIGNER_QUALITY_CORPUS_MANIFEST=<manifest> python3 -c` over
+  `boundaries.measure`). The 406/848 above came from the Q1.1 hand probe, whose numeric
+  boundaries differ from the shipped detector's lookarounds; the delta is probe method,
+  not source drift. The 50 prose rows and the 53-file count match the design.
+- Commit order and the green point: **Q1.2b first** (green against the v1 inventory — removal
+  detection, tier routing and the version comparison are all inert while both sides report
+  detector 1), then **Q1.2a** (knowingly red in isolation: exit 2 on the detector-version
+  mismatch, which is the intended bound rather than 388 phantom findings), then **Q1.2c**
+  (green tip). CI gates the PR head, so the intermediate SHA must not be merged or treated as
+  a green point.
+- No tolerance value, assertion, ceiling, timeout or gate tier is weakened anywhere in the
+  sequence; the four production source trees are untouched by Q1.2a/b/c.
+
+### 20.5 Acceptance criteria
+
+| ID | Criterion | Evidence route |
+|---|---|---|
+| Q1.01 | Every executable tolerance expression in `src/` is inventoried in `geometric_tolerance` | 408 rows in 53 files at Q1.5 |
+| Q1.02 | Prose occurrences are inventoried in `tolerance_prose` and never block | selftest legs 11, 12 |
+| Q1.03 | Equivalent C++ spellings are detected: `1e-8`, `1.e-8`, `1.0e-8`, `.5e-6`, `0.5e-6`, `1E-8`, `1.e-8f`, `1.e-8L`, `1'000e-9`, `0x1p-20`, `0.000001` | spelling-matrix leg |
+| Q1.04 | Positive-exponent sentinels (`1.e9`, `1.e7`, `1.e100`, `1.e300`) are not tolerance rows | sentinel leg |
+| Q1.05 | Masking handles `//`, multi-line `/* */`, escaped quotes, character literals and raw strings | four masking legs |
+| Q1.06 | Removal of a protected expression is mandatory even when the replacement no longer matches the detector | legs 3, 4 |
+| Q1.07 | A pure line shift of a protected row stays non-mandatory | extended existing leg |
+| Q1.08 | Test tolerances: change or removal mandatory, addition informational | legs 13, 14, 15 |
+| Q1.09 | The four unrelated categories are preserved row-for-row (counts and hashes) | baseline diff, leg 18 |
+| Q1.10 | A baseline from the previous detector version exits 2 with an actionable message, never a silent comparison | leg 17 |
+| Q1.11 | No tolerance, assertion, ceiling or tier is weakened; only Q1.2c changes a baseline | reviewed diff of all three commits |
+| Q1.12 | `python3 tools/quality/quality.py selftest` and `ci/local-ci.sh quality` green at the branch tip; `check --changed-from origin/develop` green on the documentation-only change | CI and local run evidence |
+
+### 20.6 Regression tests (`tools/quality/selftest.py`, 34 existing + 21 new = 55)
+
+| # | Leg | Expected |
+|---|---|---|
+| 1 | `tolerance literal relaxation detected` — `1.e-8` → `1.e-4` in `src/` | exit 1 |
+| 2 | `tolerance literal deletion detected` — protected line removed | exit 1 |
+| 3 | `tolerance replacement outside the detector detected` — `1.e-8` → `0.5` | exit 1 |
+| 4 | `tolerance replaced by a named constant detected` — `1.e-8` → `toleranceCeiling()` | exit 1 |
+| 5 | `numeric spelling matrix detected` — the eleven spellings of Q1.03 | all matched |
+| 6 | `positive exponent sentinel excluded` | no row |
+| 7 | `multi-line block comment suppressed` | no row |
+| 8 | `escaped quote suppressed` — `\"1.e-8\"` inside a string | no row, following code still scanned |
+| 9 | `character literal suppressed` — double quote, apostrophe and backslash written as character literals | no row, following code still scanned |
+| 10 | `raw string suppressed` — `R"(1.e-8)"` | no row |
+| 11 | `tolerance comment edit is not a finding` | exit 0 |
+| 12 | `refusal message edit is not a finding` | exit 0 |
+| 13 | `test tolerance change detected` | exit 1 |
+| 14 | `test tolerance removal detected` | exit 1 |
+| 15 | `new test tolerance is informational` | exit 0, row reported |
+| 16 | `test tolerance line shift is not a finding` | exit 0 |
+| 17 | `pre-Q1.2 baseline refused` | exit 2 |
+| 18 | `unrelated protection categories preserved` | exit 0, identical row sets |
+| 19 | `detector corpus probe` — `boundaries.measure()` over a two-file temp corpus holding both a `1.e-8` comparison and a `1e-6` comment, asserting the code/prose split | split asserted |
+| 20 | OCCT tolerance API detected | API matches and exclusions checked |
+| 21 | Duplicate protected row removal detected | exit 1 |
+
+The spelling matrix tests the regex directly. Q1.03 remains incomplete through
+the full scanner for digit separators (see `LOCAL_AI_PROGRESS.md` §48).
+
+### 20.7 Non-goals and limitations of Q1.2
+
+- **Statement-level hashing is out of scope.** 78 of the 406 production rows are continuation
+  fragments of multi-line statements, so a clang-format reflow of such a statement still trips
+  the gate — the behaviour B3-F002 recorded and concluded was "the gate doing its job". A
+  normalised-logical-statement hash would remove that noise; registered as a follow-up (Q1.3).
+- **Prose suppression for the other categories is out of scope.** 37 of the 88
+  `certification_gate` rows and 1 of the 9 `kernel_safety` rows are prose-only today; masking
+  them would change those inventories and break Q1.09. Also Q1.3.
+- **Named tolerances are tracked at their definition, not at their use.**
+  `constexpr double integrationTolerance=1.e-12;` (`src/BRepMeasurement.cpp:26`) is protected
+  because the literal is on the line; a call site that passes the name is not, and a change
+  to the definition is caught while a change to a call-site argument is not.
+- **No production or test source changes, no tolerance value touched, no baseline regenerated**
+  by Q1.1 or Q1.2. B3-F003 (container `quality` route does not gate `tidy`/`format`) stays
+  separate and open.
