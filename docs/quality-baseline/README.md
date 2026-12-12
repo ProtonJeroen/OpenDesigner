@@ -30,12 +30,23 @@ because the reference-container sanitizer suite was not executed in B1.
 Regenerate the gate baselines from the pinned reference environment:
 
 ```bash
-ci/local-ci.sh quality   # selftest, check, warnings --gate, tidy, format inside the container
+ci/local-ci.sh quality   # selftest, check, warnings --gate, tidy --gate, advisory format
 ```
 
-That action writes the four JSON files to `/tmp/opendesigner-ci-san-logs/`; copy
-them into this directory. Regenerate the host comparison set from the repository
-root:
+That action compares full-corpus tidy findings against the committed `tidy.json`,
+preserving historical signatures/digest subsets, informational findings, analyzer
+version handling and known analysis failures. New Tier M debt exits 1 on matching
+analyzers; new analysis failures exit 2 with precedence over debt. Tidy writes
+its report before gating; failure stops the sequence, preserves its exit status
+and skips advisory formatting. Successful formatting measures deviations without
+changing sources. Header-only analysis remains deferred to B3-Q3.
+
+The action writes reports to `/tmp/opendesigner-ci-san-logs/` and never updates
+baselines itself. Copy them into this directory only during an explicitly reviewed
+baseline migration; do not copy a failed run to silence findings. The build-free
+runner integration suite is `python3 tools/quality/test_local_runner.py` (see
+`docs/LOCAL_CI.md`); it uses synthetic fixtures and never edits these baselines.
+Regenerate the host comparison set from the repository root:
 
 ```bash
 python3 tools/quality/quality.py measure  --compile-db build-audit/compile_commands.json --out docs/quality-baseline/comparison/fedora-clang-23.1.6/metrics.json

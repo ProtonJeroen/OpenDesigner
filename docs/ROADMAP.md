@@ -1699,7 +1699,8 @@ evidence **and** the maintainer approves it.
   (PR #94, #95); **B2 is delivered, accepted and merged** (PR #96, `develop` at
   `95980d2`); **B3 is delivered, validated and accepted by the maintainer's physical
   round (6/6 PASS, B3.01-B3.06) on PR #97 head `244c74b`, merged into `develop` at `a662322`**.
-  B3-Q1 is under review. B3-Q2 remains pending.
+  B3-Q1 is under review. B3-Q2 is implemented and reference-container validated
+  locally (B3-Q2.4, 2026-12-12); its feature branch is not merged.
   B4-B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
@@ -2430,8 +2431,9 @@ certification gate or refusal message in `BRepReconstruction::finishLocal` chang
   `0 mandatory, 0 informational findings`; the +7 line shift against the baseline rows
   is `line_shift_only`, which the gate does not report at all. No baseline was
   regenerated and no gate code changed.
-- **B3-F003 (open, registered in `docs/CODE_QUALITY_AUDIT.md` §18 - found by B3.3, not
-  caused by B3).** The reference-container quality route is not a clang-tidy gate.
+- **B3-F003 (closed locally by B3-Q2.4 on 2026-12-12; historical finding registered
+  in `docs/CODE_QUALITY_AUDIT.md` §18, found by B3.3, not caused by B3).** At B3.3,
+  the reference-container quality route was not a clang-tidy gate.
   `ci/local-ci.sh run_quality` (script lines 219-235) runs `selftest`, then `check …
   --gate`, then `warnings … --gate`, then `tidy` and `format` with **no** `--gate`, so
   `tidy` and `format` are reports: a new tier-M clang-tidy finding in production code
@@ -2570,8 +2572,17 @@ errors=0`.
   removal checks and the matching baselines together. B3-Q1.7 fixes the two scanner
   gaps found in cloud review; 60/60 selftests pass and all seven revision-2 protected
   inventories and hash multisets are unchanged. See `LOCAL_AI_PROGRESS.md` §48.
-- [ ] **B3-Q2 — local container clang-tidy gate enforcement (B3-F003).** Pending.
-  The local quality route still measures tidy findings without enforcing the gate.
+- [x] **B3-Q2 — local container clang-tidy gate enforcement (B3-F003).** Implemented
+  in `25776b9` and accepted locally by Q2.4 on 2026-12-12: pinned container quality
+  exit 0, selftests **60/60 PASS**, checkout runner integrations **8/8 PASS**, explicit
+  tidy gate **0 mandatory / 0 new**, no new analysis failures, unchanged baseline
+  bytes and successful cleanup. Full-corpus scope, existing exit semantics and
+  advisory formatting retained. Negative control passed in Q2.3; see
+  `LOCAL_AI_PROGRESS.md` §49. Feature branch remains unmerged; header-only analysis
+  is deferred to B3-Q3, which this task did not start. Delivered for review in
+  [PR #99](https://github.com/ProtonJeroen/OpenDesigner/pull/99); Q2.5 adds permanent
+  runner-test coverage to the Quality workflow. Actual workflow attempts and
+  results are recorded in §49.
 
 ## Planned — v0.5.8 Advanced Hole Editing
 

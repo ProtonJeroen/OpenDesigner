@@ -1,5 +1,5 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-12 | **Base:** `origin/develop` at `a662322` (PR #97 merged) | **Branch:** `refactor/v0.5.7-b3q1-tolerance-gate` | **Reviewed tip:** `91a8799` | v0.5.7 unreleased.
+**Snapshot:** 2026-12-12 | **Base:** `develop` at `23e69e5` | **Branch:** `refactor/v0.5.7-b3q2-local-tidy-gate` | **Validated source:** `25776b9` (B3-Q2.4) | v0.5.7 unreleased; local branch unmerged.
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -253,7 +253,9 @@ matched prose, not `1.e-N` literals) and B3-F003 (`ci/local-ci.sh quality` runs
 `tidy` and `format` without `--gate`, so a new tier-M clang-tidy finding cannot fail
 that route). B3-F001 is **closed on `refactor/v0.5.7-b3q1-tolerance-gate`** by detector
 revision 2 in `tools/quality/boundaries.py` plus the B3-Q1.5 baseline migration (408
-`geometric_tolerance` rows in 53 files); B3-F003 stays open. `src/EdgeBlendFeatures.cpp`
+`geometric_tolerance` rows in 53 files); B3-F003 is **closed locally by B3-Q2.4**
+(2026-12-12), with reference-container acceptance on `25776b9` (see §49 of
+`LOCAL_AI_PROGRESS.md`). `src/EdgeBlendFeatures.cpp`
 (`certifyFillet`/`certifyChamfer`) is **deferred**, not part of B3. **(5) The maintainer's physical acceptance is complete
 at the accepted head `244c74b`: 6/6 PASS, no notes, across B3.01 Planar Move Face,
 B3.02 Cylindrical Move, B3.03 Radial Pull, B3.04 Delete Face, B3.05 Obround and
@@ -268,7 +270,27 @@ observation of these paths is not covered. The maintainer subsequently merged
 The two masking gaps from Q1.6 are fixed with regression coverage; the complete
 selftest suite passes 60/60 and all seven protected inventories and hash multisets
 match the committed baseline. See `LOCAL_AI_PROGRESS.md` §48 for execution evidence.
-B3-Q2 remains unstarted: local container clang-tidy gate enforcement (B3-F003).
+**B3-Q2 local acceptance.** Tidy now uses the existing gate over the full corpus.
+Q2.4 reference-container quality exited 0 with 60/60 selftests, explicit tidy
+**0 mandatory / 0 new**, unchanged baseline JSON bytes and successful cleanup;
+checkout runner integrations passed 8/8. Formatting stays advisory and existing
+analysis failures stay visible without new failures. B3-F003 is closed on this
+unmerged branch; header-only analysis remains deferred to B3-Q3. Do not treat this
+as GUI/HiDPI acceptance or a release. Exact commands and limitations: §49.
+
+**B3-Q2.5 delivery.** [PR #99](https://github.com/ProtonJeroen/OpenDesigner/pull/99)
+targets `develop` at `23e69e5`. Delivery review found that the runner suite had no
+permanent automated caller; commit `bfd2ffb` adds an unconditional mandatory step
+to the existing Quality workflow for PR, develop-push and manual events. No C++
+source, gate engine or baseline JSON changed. Build and Quality verification is
+recorded in `LOCAL_AI_PROGRESS.md` §49; read the PR's current head checks before
+claiming a new delivery commit green. No merge or Q3 work is authorized here.
+Primary delivery verification on `bfd2ffb`: Quality passed 60/60 selftests and
+8/8 runner regressions; Build remained blocked after two 186/187 attempts
+(HiDPI revolutions timeout, then a different selection-context popup assertion).
+Both failures and the successful `develop` comparison are retained in §49.
+Final bookkeeping-head checks may follow that timing cutoff; inspect the PR's
+latest exact head status rather than treating historical local acceptance as CI green.
 
 **As of 2026-12-08 package B2 — command-session invariants — is implemented, validated,
 delivered for review and accepted for delivery** on

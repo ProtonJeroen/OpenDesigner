@@ -309,8 +309,10 @@ struct SelectionContextTest {
         require(!v.undoAction()->isEnabled() && !v.redoAction()->isEnabled(),"empty history actions enabled");
         require(v.undoAction()->shortcut()==QKeySequence(Qt::CTRL|Qt::Key_Z)
             && v.redoAction()->shortcut()==QKeySequence(Qt::CTRL|Qt::Key_Y),"wrong history shortcuts");
-        require(popup(v,QPoint(5,5)) && v.selectionContext().kind==CadViewport::SelectionContext::Kind::None
-            && !v.commandSession_,"background menu selected geometry or started a command");
+        require(popup(v,QPoint(5,5)),"background popup was not observed");
+        require(v.selectionContext().kind==CadViewport::SelectionContext::Kind::None,
+                "background popup left a nonempty selection");
+        require(!v.commandSession_,"background popup started a command session");
         v.rotating_=true; require(!popup(v,QPoint(5,5)),"context menu interrupted camera orbit");v.rotating_=false;
         v.panning_=true; require(!popup(v,QPoint(5,5)),"context menu interrupted camera pan");v.panning_=false;
         v.addBox(); v.addBox(); v.fitAll();

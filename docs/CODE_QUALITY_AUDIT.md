@@ -1687,8 +1687,24 @@ baselines inside the pinned reference container (`ci/local-ci.sh quality`, never
 mixing host measurements into a container baseline, B1-F016) is no longer needed to
 green this branch.
 
-**B3-F003 - the reference-container quality route does not gate clang-tidy (open,
-found by B3.3 validation; registered, not fixed).** `ci/local-ci.sh run_quality`
+**B3-F003 - the reference-container quality route did not gate clang-tidy (closed
+by B3-Q2.4 on 2026-12-12, on `refactor/v0.5.7-b3q2-local-tidy-gate`).**
+Implementation `25776b9` adds only `--gate` to the local tidy command. Reference
+image `6505451291ad` (Ubuntu 24.04, clang 18.1.3, Qt 6.4.2, OCCT 7.9.3) validation
+exited 0: quality selftests **60/60 PASS**, checkout runner integrations **8/8 PASS**,
+metrics gate **0 mandatory / 0 informational**, warnings and tidy gates each
+**0 mandatory / 0 new**. Tidy explicitly printed its verdict against `tidy.json`;
+its 24,760 occurrences (M 1,064 / I 23,696) and 13 baseline-known failures remained
+historical, with no new analysis failure or analyzer-version downgrade. Formatting
+stayed advisory (216/217 files, 37,184 lines, zero errors). All nine committed
+baseline JSONs and all 217 staged production/test source files stayed byte-identical;
+cleanup left no task-owned container or ownership directory. Q2.A1–Q2.A6 are met,
+including Q2.3's recorded negative control (removing tidy's flag fails all eight
+methods). No baseline regeneration, gate policy change or Q3 work. This is local
+branch acceptance, not a merge or release claim. Commands, timings, environment
+limitations and Codex CLI attribution: `LOCAL_AI_PROGRESS.md` §49.
+
+**Historical diagnosis at B3.3 (preserved).** `ci/local-ci.sh run_quality`
 (script lines 219-235) runs the quality legs in this order:
 
 ```
@@ -1808,11 +1824,12 @@ all seven committed revision-2 protected inventories unchanged; see
   `develop` still carries the v1 detector with the v1 baselines, so it stays self-consistent
   until this branch lands; the two revisions must never be mixed, which `gate.py` enforces
   with exit 2.
-- B3-F003 stays open as a route gap: `ci/local-ci.sh quality` runs `tidy` and `format`
-  without `--gate`, so a new tier-M clang-tidy finding in production code cannot fail
-  that route. The GitHub `Quality` workflow does gate tidy over the changed files, so
-  the exposure is local-validation-only. Fixing it changes a gate and is out of the
-  B3 brief.
+- B3-F003 is closed locally by B3-Q2.4 (2026-12-12): the approved tidy-only flag
+  change in `25776b9` passed the reference-container quality route with an explicit
+  **0 mandatory / 0 new** tidy verdict, 60 engine selftests and eight runner
+  integration cases. Full-corpus scope, historical debt policy, status propagation
+  and advisory formatting are preserved. Baseline JSONs are unchanged; header-only
+  analysis remains deferred to B3-Q3. See §49 of `LOCAL_AI_PROGRESS.md`.
 - **Corrected by B3.3 (2026-12-09):** the 17 targeted legs were not the whole
   evidence base. B3.3 ran the full native suite (**189/189 PASS**, `908.51 s`), the
   reference-container quality route (exit 0, self-tests 34/34, both gated legs at
