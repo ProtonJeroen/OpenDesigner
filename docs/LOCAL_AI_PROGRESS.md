@@ -6190,8 +6190,10 @@ local commit. Q2.7 timing is recorded in its single CSV row, attributed to Codex
 
 Snapshot 2026-12-13 Europe/Amsterdam (timestamps UTC). Worktree
 `/home/jeroen/OpenDesigner-develop`; branch `refactor/v0.5.7-b3q3-header-analysis`;
-implementation baseline `c8db175`; Codex CLI. At task start the tree was clean.
-Implementation and documentation committed locally; no push or PR.
+implementation baseline `c8db175`; implementation commit `64e5015`; Codex CLI.
+At task start the tree was clean. Implementation and documentation are committed
+locally; this final handover/timing snapshot is committed in the follow-up local
+documentation commit. No push or PR.
 
 Implemented the approved §22 design: shared compiler/lexical dependency selection,
 NUL-safe change parsing, cycle-safe traversal, deduplicated units with every compile

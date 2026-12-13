@@ -229,7 +229,7 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 ## 12. Immediate next investigation
 
 **Current task handoff (2026-12-13):** B3-Q3.3 header-aware selection is
-implemented on `refactor/v0.5.7-b3q3-header-analysis`; see the latest snapshot
+implemented on `refactor/v0.5.7-b3q3-header-analysis` at `64e5015`; see the latest snapshot
 in `docs/LOCAL_AI_PROGRESS.md` §50 and design/implementation record in
 `docs/REFACTORING_PLAN.md` §22. The pinned container passed 60 quality selftests
 and 19 selection regressions; checkout runner tests passed 8/8. A measured
