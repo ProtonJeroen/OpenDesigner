@@ -228,6 +228,18 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 
 ## 12. Immediate next investigation
 
+**Current task handoff (2026-12-13):** B3-Q3.3 header-aware selection is
+implemented on `refactor/v0.5.7-b3q3-header-analysis`; see the latest snapshot
+in `docs/LOCAL_AI_PROGRESS.md` §50 and design/implementation record in
+`docs/REFACTORING_PLAN.md` §22. The pinned container passed 60 quality selftests
+and 19 selection regressions; checkout runner tests passed 8/8. A measured
+149-unit leaf-header probe took 57.418 s and correctly returned an error due to
+27 missing compilation/coverage entries and 16 fallback reasons. Do not treat
+that probe as a passing gate. Next, review compile-database coverage against the
+full CI build before Q3.4 delivery validation. No Q4 work has started.
+
+The following package-B3 material is retained as historical engineering context.
+
 **As of 2026-12-10 package B3 — `finishLocal` request interface — is implemented,
 validated, delivered for review and accepted by the maintainer's physical round** on
 `refactor/v0.5.7-b3-finishlocal-interface` (baseline `95980d2`, the maintainer's merge

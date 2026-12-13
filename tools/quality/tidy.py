@@ -39,7 +39,7 @@ FILE_TIMEOUT = 600  # seconds per file: clang-tidy on OCCT headers is slow but b
 
 _TIER_LINE = re.compile(r"^#\s*tier:\s*([MID])\s+(\S+)")
 _DIAGNOSTIC = re.compile(
-    r"^(?P<file>[^\s:]+):(?P<line>\d+):(?P<col>\d+):\s*"
+    r"^(?P<file>[^:]+):(?P<line>\d+):(?P<col>\d+):\s*"
     r"(?P<severity>error|warning|note):\s*(?P<message>.*?)"
     r"\s*\[(?P<check>[A-Za-z_][\w.-]*)\](?:/(?P<note>.*))?$")
 
@@ -134,17 +134,25 @@ def measure(corpus_obj, db: dict, only: tuple = (), jobs: int = 4) -> dict:
     # discovered by accident from a parent-directory search.
     def run_one(relative: str):
         absolute = os.path.join(repo_root, relative)
-        entry = db.get(absolute)
-        if entry is None:
+        entries = db.get(absolute)
+        if entries is None:
             return (relative, None, [], "no compile-database entry")
-        args = parse_args_for(entry, absolute)
-        command = [binary, "-quiet", "-config-file", config, absolute, "--", *args]
-        try:
-            proc = subprocess.run(command, capture_output=True, text=True, check=False,
-                                  timeout=FILE_TIMEOUT)
-        except subprocess.TimeoutExpired:
-            return (relative, None, [], f"clang-tidy exceeded {FILE_TIMEOUT} s")
-        return (relative, proc.returncode, proc.stderr.splitlines() + proc.stdout.splitlines(), "")
+        if not isinstance(entries, list):
+            entries = [entries]
+        lines, failures = [], []
+        for context, entry in enumerate(entries, 1):
+            args = parse_args_for(entry, absolute)
+            command = [binary, "-quiet", "-config-file", config, absolute, "--", *args]
+            try:
+                proc = subprocess.run(command, capture_output=True, text=True, check=False,
+                                      timeout=FILE_TIMEOUT, cwd=entry.get("directory") or None)
+            except subprocess.TimeoutExpired:
+                failures.append(f"context {context}: clang-tidy exceeded {FILE_TIMEOUT} s")
+                continue
+            lines.extend(proc.stderr.splitlines() + proc.stdout.splitlines())
+            if proc.returncode:
+                failures.append(f"context {context}: clang-tidy exit {proc.returncode}")
+        return (relative, 1 if failures else 0, lines, "; ".join(failures))
 
     if jobs > 1:
         from concurrent.futures import ThreadPoolExecutor
@@ -166,7 +174,10 @@ def measure(corpus_obj, db: dict, only: tuple = (), jobs: int = 4) -> dict:
             match = _DIAGNOSTIC.match(line)
             if not match:
                 continue
-            path = os.path.realpath(match["file"])
+            entry = db[os.path.join(repo_root, relative)]
+            if isinstance(entry, list):
+                entry = entry[0]
+            path = os.path.realpath(os.path.join(entry.get("directory") or repo_root, match["file"]))
             root = os.path.realpath(repo_root)
             if not path.startswith(root + os.sep):
                 continue

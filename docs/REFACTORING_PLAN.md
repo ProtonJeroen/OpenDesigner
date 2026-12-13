@@ -1596,14 +1596,15 @@ timeouts and scheduling. No readiness changes, retries, production edits, gate
 changes or baseline regeneration. The investigation remains open until failure
 evidence identifies a cause. Header-only analysis remains deferred to B3-Q3.
 
-## 22. B3-Q3.1 + Q3.2 — Changed-header analysis (proposed, awaiting approval)
+## 22. B3-Q3 — Changed-header analysis (approved and implemented)
 
 ### Investigation and scope
 
 Codex CLI reviewed `corpus.py`, `include_graph.py`, `quality.py`,
 `compiler_warnings.py`, `tidy.py`, `gate.py`, `.clang-tidy` and the GitHub Quality
 workflow on `develop` at `aeb847d`. B2-F003 remains open. This section proposes
-implementation work and does not claim that header coverage has been repaired.
+implementation work. The approved implementation and its validation limits are
+recorded below.
 
 The corpus contains tracked `.cpp` and `.h` files in src/tests. Both analyzers
 intersect a nonempty `--only` list with corpus `.cpp` paths. Headers never expand
@@ -1789,6 +1790,33 @@ reasoned manifests, equivalent full-versus-selected findings for selected header
 fixtures, and unchanged baseline bytes and gate identities. Validate rename/delete,
 missing context and unresolved coverage outcomes in the actual workflow sequence.
 Record performance before delivery. No production/CMake behavior change, baseline
-regeneration or advisory-formatting change belongs in this package. This design
-requires approval before implementation, particularly the explicit inactive/orphan
-header coverage failure and full fallback for rename/delete cases.
+regeneration or advisory-formatting change belongs in this package.
+
+### B3-Q3.3 implementation record
+
+`tools/quality/selection.py` supplies the shared compiler- and lexical-dependency
+planner and integrity-checked selection manifest. Warnings and tidy consume every
+retained command context, deduplicate findings, and retain their existing gate
+semantics. GitHub Quality runs the permanent selection regressions and shares the
+manifest across warning/tidy gates. Formatting remains advisory and scopes only
+to changed existing files. The local no-scope route remains full corpus. No C++
+production files or baseline JSON changed.
+
+Verified in the pinned reference container: 60/60 quality selftests and 19/19
+header-selection tests passed; the selection suite uses real g++, clang-tidy and
+clang-format and its negative control fails when dependency expansion is removed.
+The eight runner tests passed on the checkout (2.831 s); attempting those tests
+inside the pinned staged container failed because staging intentionally omits
+`ci/local-ci.sh`, which the tests inspect. No claim is made for an in-container
+runner result. Focused selection regression suite time was 2.657 s in the
+container. One leaf-header discovery probe scanned the 149-unit corpus in 57.418
+s (57.522 s total), selecting all 149 units but returning `error` with 27 missing
+context/coverage errors and 16 fallback reasons. This is a conservative refusal,
+not an accepted clean gate result; missing compilation entries and the orphan
+`tests/FaceSelectionTest.h` prevent complete coverage in this staged compile DB.
+The production workflow therefore requires a complete supported compilation
+database for changed-header validation. Only the leaf-header scenario was timed;
+CadViewport, helper-header and full-fallback performance scenarios were not run.
+No peak resource measurement was captured. Full reference-container `quality`
+validation, full analyzer corpus checks, CTest, sanitizer, GUI and physical
+Fedora KDE/Wayland/HiDPI checks were not run for this implementation task.

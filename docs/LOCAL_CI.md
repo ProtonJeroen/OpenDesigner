@@ -188,14 +188,19 @@ reference container**, because that is the toolchain GitHub Actions runs (clang
 to produce the compilation database, then runs `selftest`, `check`, `warnings
 --gate`, `tidy --gate` and advisory `format` in one container, writing the four JSON
 files to `/tmp/opendesigner-ci-san-logs/`. Tidy retains full-corpus scope from the
-staged manifest, unlike GitHub's PR changed-file selection. Its existing gate
+staged manifest. GitHub PR warning and tidy gates resolve changed translation
+units from a shared selection manifest, including direct and transitive dependents
+of changed headers. Missing compilation contexts and unresolved header coverage
+are reported as infrastructure errors rather than clean selections. Rename,
+delete, configuration changes and uncertain dependency graphs expand to the full
+current corpus while retaining any coverage errors. Its existing gate
 compares against the committed baseline: new Tier M findings exit 1 on matching
 analyzers, informational or version-sensitive findings exit 0, and new analysis
 failures exit 2 even alongside mandatory debt. Exact baseline-known failures stay
 visible without blocking. Tidy writes its JSON before gating; a nonzero result
 stops the chain and skips formatting without losing that status. Formatting
-deviations remain advisory and never rewrite source files. Header-only dependency
-resolution is deferred to B3-Q3.
+deviations remain advisory and never rewrite source files. The PR selection does
+not alter this full-corpus local route.
 
 Focused runner regressions require neither a CAD build nor Podman:
 
@@ -213,7 +218,9 @@ integration tests run separately on the checkout; existing engine selftests stil
 run inside the container. The GitHub `Quality` workflow runs all eight as the
 unconditional `Local quality runner regressions` step on PRs, pushes to `develop`
 and manual runs, regardless of changed-file scope (B3-Q2.5 delivery correction).
-`OPENDESIGNER_TEST_LOCAL_RUNNER` can point at a temporary
+The permanent header selection suite adds 18 designed cases plus an escaping,
+stale-manifest and generated-input regression. It runs in the pinned container
+where clang tooling is available. `OPENDESIGNER_TEST_LOCAL_RUNNER` can point at a temporary
 copy of the runner with tidy's `--gate` removed: the focused suite must fail.
 
 The quality action does not update committed baselines. Copy generated reports

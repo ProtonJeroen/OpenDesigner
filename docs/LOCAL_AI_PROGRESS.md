@@ -6186,49 +6186,59 @@ diagnostics before selecting a corrective change. Current scope ends with the
 local commit. Q2.7 timing is recorded in its single CSV row, attributed to Codex CLI.
 
 
-## 50. B3-Q3.1 + Q3.2 — Header analysis and proposed design
+## 50. B3-Q3.3 — Header-aware quality analysis implementation
 
-Snapshot 2026-12-13 Europe/Amsterdam (timing timestamps use UTC).
-Worktree `/home/Jeroen/OpenDesigner-develop`, branch
-`refactor/v0.5.7-b3q3-header-analysis`, baseline `aeb847d153d501210d5415b21df32f62d23c0621`.
-Codex CLI. Tree clean at start. Documentation-only local commit contains this
-snapshot, identified by `git log -1 --oneline` after commit. No push or PR.
+Snapshot 2026-12-13 Europe/Amsterdam (timestamps UTC). Worktree
+`/home/jeroen/OpenDesigner-develop`; branch `refactor/v0.5.7-b3q3-header-analysis`;
+implementation baseline `c8db175`; Codex CLI. At task start the tree was clean.
+Implementation and documentation committed locally; no push or PR.
 
-Investigation and design complete, awaiting approval in REFACTORING_PLAN.md §22.
-B2-F003 remains open. Analyzer `.cpp` filtering loses header dependents. Pure header
-selection errors today, while a mixed unrelated source/header change can pass with
-missing header coverage. The architecture graph is heuristic and cannot certify
-absence of dependencies. Compile DB loading also overwrites duplicate source
-contexts and does not normalize relative file paths despite its absolute-key contract.
+Implemented the approved §22 design: shared compiler/lexical dependency selection,
+NUL-safe change parsing, cycle-safe traversal, deduplicated units with every compile
+context retained, integrity/fingerprint checked manifests, full fallback with explicit
+errors for incomplete coverage, and changed-header integration for both gates. Direct
+`.cpp` selection remains supported. Local no-scope warning/tidy still covers the full
+corpus; gate/baseline policy and advisory formatting are preserved. Quality workflow
+permanently runs 19 header-selection tests in addition to the 60 selftests and eight
+runner tests. No C++ production source or baseline JSON changed.
 
-Proposed shared planner combines compiler dependencies with conservative include
-reachability, records coverage and reasons, falls back to full current corpus for
-rename/delete/uncertainty, and fails explicitly when surviving headers cannot be
-validated in any supported context. Orphan/inactive-only header failures require
-approval. Gate policy, historical failure matching, full local scope and advisory
-formatting stay intact. Eighteen regression cases and performance/acceptance criteria
-are specified. No implementation, scripts, C++ or baseline changes.
+Verified commands/results:
 
-Read source and workflow with `cat`, `sed` and `rg`. Executed a read-only Python
-probe with `PYTHONDONTWRITEBYTECODE=1`, importing corpus and include_graph from
-`tools/quality`, calling `build_corpus('.')`, `measure(corpus)` and reverse
-transitive traversal over returned edges. Found 217 measured files, 68 headers,
-149 units and 519 edges. CadViewport.h has 58 lexical dependent units and
-CommandPanelTestHelpers.h has 5. All 68 headers have lexical dependents.
-Both header-only current target intersections contain zero `.cpp` units.
-These observations do not verify compiler dependencies or performance.
+```bash
+env OPENDESIGNER_CI_RUN_ID=b3-q33 ci/local-ci.sh stage
+/usr/bin/time -f %e -o /tmp/b3-q33-final-quality.time env OPENDESIGNER_CI_RUN_ID=b3-q33 ci/local-ci.sh container-action bash -c 'python3 tools/quality/quality.py selftest && python3 tools/quality/test_selection.py'
+python3 tools/quality/test_local_runner.py
+git diff --check
+```
 
-Builds/tests intentionally not run for this documentation-only task. No selftest,
-runner, CTest, sanitizer, container or physical GUI/Fedora KDE/Wayland/HiDPI result
-is claimed. No new modeling case was exercised. The initial branch-create attempt
-hit read-only shared Git metadata, then succeeded with approved escalation.
+Pinned reference environment: quality selftests **60 PASS / 0 FAIL**; header
+selection regressions **19 PASS / 0 FAIL** (18 designed cases plus one additional
+escaping/stale-manifest/generated-input case); combined command **3.95 s**. The
+selection suite invokes g++, clang-tidy and clang-format and includes a negative
+control that fails when header expansion is disabled. Checkout runner suite:
+**8 PASS / 0 FAIL**, 2.779 s. An additional runner attempt inside the staged
+container failed 9 test subcases because its intentionally excluded `ci/` tree
+does not contain `/work/ci/local-ci.sh`; it does not contradict the checkout pass.
 
-Changed files are REFACTORING_PLAN.md for the proposal, LOCAL_AI_PROGRESS.md for
-this snapshot, LOCAL_AI_HANDOVER.md for navigation and LOCAL_AI_TASK_TIMES.csv
-for one measured combined-task row. Historical CSV bytes preserved. Whitespace,
-CSV structure and documentation-only scope checked before commit.
+Performance probe for one leaf header: 149 translation units, 57.418 s discovery,
+57.522 s total; conservative full-corpus selection returned explicit error with 27
+missing-context/coverage errors and 16 fallback reasons. This is not a clean gate
+validation: the corpus includes units omitted from this staged compile database and
+`tests/FaceSelectionTest.h` has no active includer. No CadViewport/helper/full-fallback
+timings or peak-memory observation captured. Host selftest cannot run because the
+host lacks Python clang bindings (55 pass / 5 fail); pinned-container selftest is the
+authoritative passing run. No app build, full `ci/local-ci.sh quality`, full analyzer
+corpus gate, CTest, sanitizer, GUI, or Fedora KDE/Wayland/HiDPI run. Unsupported
+compiler wrappers/response/module options, unresolved includes, orphan headers and
+missing compile contexts remain explicitly refused with exit 2.
 
-Next step is design approval, especially fallback and unvalidated-header behavior.
-After approval implement the planner and permanent regression coverage in a separate
-task. Stop here. Timing covers the combined Q3.1+Q3.2 task, with no invented separate
-phase timings. Previous unfinished Q2.8 timing is not reconstructed in this session.
+Changed files: `.github/workflows/quality.yml`, `tools/quality/{selection.py,
+test_selection.py,quality.py,compiler_warnings.py,tidy.py}`, `tools/quality/README.md`,
+`docs/LOCAL_CI.md`, `docs/REFACTORING_PLAN.md`, this progress snapshot, navigation
+handover and the append-only timing CSV. Historical CSV bytes and all baseline JSONs
+remain unchanged; C++ sources are unchanged. `git diff --check` passed.
+
+Next step: review the documented compile-database coverage limitation against the
+full CI build's configured corpus before B3-Q3.4 delivery validation. Do not treat
+the measured error-status probe as a passing header gate. Current task stops after
+the local implementation commit, with no Q4 work.

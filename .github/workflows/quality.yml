@@ -160,6 +160,9 @@ jobs:
         # the engine self-tests. Keep it unconditional for PR, push and manual runs.
         run: python3 tools/quality/test_local_runner.py
 
+      - name: Header-aware selection regressions
+        run: python3 tools/quality/test_selection.py
+
       - name: Measurement engine
         run: python3 tools/quality/quality.py measure --compile-db "$QUALITY_COMPILE_DB" --workers 2 --out /tmp/quality-metrics.json
 
@@ -169,96 +172,38 @@ jobs:
         # treated as a clean result.
         run: python3 tools/quality/quality.py check --compile-db "$QUALITY_COMPILE_DB" --workers 2
 
-      - name: Resolve the changed-file list
-        # One resolution, three consumers. The merge base is computed with
-        # `git merge-base` rather than taken from the API field, because the
-        # base branch tip can move while a PR is open. A missing base object
-        # fails actionably instead of leaving the gates with an empty list: an
-        # empty list is only ever a legitimate result of a diff that ran.
+      - name: Resolve changed-file translation units
+        id: selection
         if: github.event_name == 'pull_request'
         run: |
-          base_sha="${{ github.event.pull_request.base.sha }}"
-          if ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null; then
-            echo "base ${base_sha} is not in the fetched history: the checkout step must use fetch-depth: 0" >&2
-            exit 1
-          fi
-          base="$(git merge-base HEAD "${base_sha}")"
-          echo "base tip: ${base_sha}"
-          echo "merge base: ${base}"
-          git diff --name-only "${base}" HEAD -- 'src/*' 'tests/*' > /tmp/quality-changed-files.txt
-          echo "changed source or test files: $(wc -l < /tmp/quality-changed-files.txt)"
+          python3 tools/quality/quality.py select \
+            --changed-from "${{ github.event.pull_request.base.sha }}" \
+            --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
+            --out /tmp/quality-selection.json
 
       - name: Changed-file compiler warnings
-        # Incremental policy: only the files this change touches are compiled with
-        # -Wall -Wextra -Wpedantic, and only correctness-class findings are
-        # mandatory. Stylistic findings are printed for the reviewer. The full
-        # 148-file sweep is a local/container operation.
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
         run: |
-          if [ ! -f /tmp/quality-changed-files.txt ]; then
-            echo "changed-file list is missing: the resolve step did not run" >&2
-            exit 1
-          fi
-          mapfile -t files < /tmp/quality-changed-files.txt
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "no source or test files changed: warning gate not applicable"
-            exit 0
-          fi
-          echo "changed source files: ${#files[@]}"
-          # --gate compares the scoped run against docs/quality-baseline/warnings.json
-          # by finding identity, so a historical warning in a file this PR happens
-          # to touch is not reported as new debt. Only findings absent from the
-          # baseline count, and only correctness-class ones are mandatory. Exit 2
-          # means the analysis itself failed, which is never a clean result.
           python3 tools/quality/quality.py warnings --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
-            --only "${files[@]}" --out /tmp/quality-warnings.json --gate
+            --selection /tmp/quality-selection.json --out /tmp/quality-warnings.json --gate
 
       - name: Changed-file clang-tidy findings
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
         run: |
-          if [ ! -f /tmp/quality-changed-files.txt ]; then
-            echo "changed-file list is missing: the resolve step did not run" >&2
-            exit 1
-          fi
-          mapfile -t files < /tmp/quality-changed-files.txt
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "no source or test files changed: clang-tidy gate not applicable"
-            exit 0
-          fi
-          echo "changed source files: ${#files[@]}"
-          # Same incremental contract as the warning gate: findings are matched
-          # against docs/quality-baseline/tidy.json by identity, so the 1093
-          # historical mandatory-tier findings in the corpus do not block a PR
-          # that touches the files carrying them. Only a finding the baseline
-          # has never seen is mandatory, and only when the analyzer versions
-          # match the baseline that produced it.
           python3 tools/quality/quality.py tidy --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
-            --only "${files[@]}" --out /tmp/quality-tidy.json --gate
+            --selection /tmp/quality-selection.json --out /tmp/quality-tidy.json --gate
 
       - name: Formatting deviation on changed files
-        # Advisory only (approved formatting policy): repository-wide formatting
-        # drift is historical and must not block a merge. The numbers are printed
-        # so a reviewer can see whether a change adds deviation, and a developer
-        # can format one region with clang-format -i <file> or the selection
-        # recipe in docs/CODING_STANDARDS.md.
-        if: github.event_name == 'pull_request'
+        # Formatting uses changed existing files, never expanded translation units.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
         run: |
-          if [ ! -f /tmp/quality-changed-files.txt ]; then
-            echo "changed-file list is missing: the resolve step did not run" >&2
-            exit 1
-          fi
-          mapfile -t files < /tmp/quality-changed-files.txt
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "no source or test files changed: formatting check not applicable"
-            exit 0
-          fi
-          echo "changed source files: ${#files[@]}"
-          python3 tools/quality/quality.py format --only "${files[@]}" --out /tmp/quality-format.json
+          python3 tools/quality/quality.py format --compile-db "$QUALITY_COMPILE_DB" \
+            --selection /tmp/quality-selection.json --out /tmp/quality-format.json
 
       - name: Upload quality reports
         # Informational, but never silently empty: a missing report means an
         # analyzer did not run, which is a quality-infrastructure failure.
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@v4
         with:
           name: quality-reports

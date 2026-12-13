@@ -42,6 +42,7 @@ import include_graph  # noqa: E402
 import metrics  # noqa: E402
 import sanitizer_log  # noqa: E402
 import tidy  # noqa: E402
+import selection  # noqa: E402
 
 BASELINE_DIR = "docs/quality-baseline"
 COMPILE_DB = "build-audit/compile_commands.json"
@@ -52,7 +53,7 @@ def repo_root() -> str:
 
 
 def write_json(path: str, payload: dict) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=1, sort_keys=True)
         handle.write("\n")
@@ -137,7 +138,7 @@ def changed_files(root: str, revision: str) -> set:
 def main(argv: list) -> int:
     parser = argparse.ArgumentParser(prog="quality.py")
     parser.add_argument("command", choices=[
-        "measure", "check", "warnings", "tidy", "format", "sanitize", "module", "selftest"])
+        "measure", "check", "warnings", "tidy", "format", "sanitize", "module", "selftest", "select"])
     parser.add_argument("--compile-db", default=COMPILE_DB)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--worker-timeout", type=float, default=600.0,
@@ -148,6 +149,7 @@ def main(argv: list) -> int:
     parser.add_argument("--changed-from", dest="changed_from")
     parser.add_argument("--log", dest="log")
     parser.add_argument("--only", dest="only", nargs="*")
+    parser.add_argument("--selection")
     parser.add_argument("--gate", action="store_true")
     args = parser.parse_args(argv)
 
@@ -177,11 +179,76 @@ def main(argv: list) -> int:
             write_json(args.out, payload)
         return 0
 
+    selection_report = None
+    scoped_only = tuple(args.only or ())
+    if args.selection and (args.only is not None or args.changed_from):
+        parser.error("--selection cannot be combined with --only or --changed-from")
+    if args.selection and args.command not in ("warnings", "tidy", "format"):
+        parser.error("--selection is supported by warnings, tidy and format")
+    if args.command == "select" or (args.command in ("warnings", "tidy", "format")
+            and (args.selection or args.only is not None or args.changed_from)):
+        corpus_obj = corpus.build_corpus(root)
+        try:
+            if args.selection:
+                selection_report = selection.load(args.selection, corpus_obj, compile_db)
+            elif args.command == "format":
+                if args.changed_from:
+                    changes, _, _ = selection.changes_from(root, args.changed_from)
+                    files = [r["path"] for r in changes if not r["status"].startswith("D")]
+                else:
+                    files = args.only
+                scoped_only = tuple(p for p in files if p in corpus_obj.measured
+                                    and os.path.isfile(os.path.join(root, p)))
+            else:
+                if args.changed_from and args.only is not None:
+                    parser.error("--changed-from cannot be combined with --only")
+                if args.command == "select" and not args.out:
+                    parser.error("select requires --out")
+                if args.command == "select" and not args.changed_from and args.only is None:
+                    parser.error("select requires --changed-from or --only")
+                changes, base, head = (selection.changes_from(root, args.changed_from)
+                    if args.changed_from else (None, None, None))
+                selection_report = selection.plan(corpus_obj, compile_db,
+                    changes=changes, only=args.only, workers=args.workers)
+                selection_report.update(base=base, head=head)
+            if selection_report is not None:
+                print("selection: " + selection_report["status"] +
+                      f", units={len(selection_report['units'])}")
+                for error in selection_report["errors"]:
+                    print("  COVERAGE ERROR " + error, file=sys.stderr)
+                if args.command == "select":
+                    write_json(args.out, selection_report)
+                    return 2 if selection_report["errors"] else 0
+                scoped_only = tuple(selection_report["format_files"] if args.command == "format"
+                                    else selection_report["units"])
+            if not scoped_only:
+                payload = {"selection": selection_report, "not_applicable": True}
+                if args.out:
+                    write_json(args.out, payload)
+                print(args.command + ": no applicable files")
+                return 2 if selection_report and selection_report["errors"] and args.command != "format" else 0
+        except (OSError, ValueError, RuntimeError, selection.subprocess.SubprocessError) as exc:
+            if args.out:
+                write_json(args.out, {"selection_error": str(exc)})
+            print("selection failed: " + str(exc), file=sys.stderr)
+            return 2
+
+    def analyzer_db():
+        if selection_report is None:
+            return corpus.read_compile_db(compile_db)
+        return {os.path.join(root, p): entry for p, entry in selection_report["contexts"].items()}
+
+    def save_payload(payload):
+        if selection_report is not None:
+            payload["selection"] = selection_report
+        if args.out:
+            write_json(args.out, payload)
+
     if args.command == "warnings":
         corpus_obj = corpus.build_corpus(root)
-        db = corpus.read_compile_db(compile_db)
+        db = analyzer_db()
         payload = warnings.measure(corpus_obj, db, workers=args.workers,
-                                   only=tuple(args.only or ()))
+                                   only=scoped_only)
         print("compiler warnings: " + ", ".join(
             f"{key}={value}" for key, value in sorted(payload["summary"].items())))
         for failure in payload["failures"][:10]:
@@ -189,19 +256,19 @@ def main(argv: list) -> int:
         if payload["summary"]["files_analysed"] == 0:
             print("warnings: no files analysed", file=sys.stderr)
             return 2
-        if args.out:
-            write_json(args.out, payload)
+        save_payload(payload)
         if args.gate:
-            return gate.check_list(payload["warnings"],
+            status = gate.check_list(payload["warnings"],
                                    os.path.join(root, BASELINE_DIR, "warnings.json"),
                                    current_versions=corpus.tool_versions(),
                                    failures=payload["failures"])
-        return 0
+            return 2 if selection_report and selection_report["errors"] else status
+        return 2 if selection_report and selection_report["errors"] else 0
 
     if args.command == "tidy":
         corpus_obj = corpus.build_corpus(root)
-        db = corpus.read_compile_db(compile_db)
-        payload = tidy.measure(corpus_obj, db, only=tuple(args.only or ()),
+        db = analyzer_db()
+        payload = tidy.measure(corpus_obj, db, only=scoped_only,
                                jobs=args.workers)
         print("clang-tidy: " + ", ".join(
             f"{key}={value}" for key, value in sorted(payload["summary"].items())
@@ -210,23 +277,22 @@ def main(argv: list) -> int:
         if payload["summary"]["files_analysed"] == 0:
             print("tidy: no files analysed", file=sys.stderr)
             return 2
-        if args.out:
-            write_json(args.out, payload)
+        save_payload(payload)
         if args.gate:
-            return gate.check_list(payload["findings"],
+            status = gate.check_list(payload["findings"],
                                    os.path.join(root, BASELINE_DIR, "tidy.json"),
                                    class_key="tier",
                                    current_versions=corpus.tool_versions(),
                                    failures=payload["failures"])
-        return 0
+            return 2 if selection_report and selection_report["errors"] else status
+        return 2 if selection_report and selection_report["errors"] else 0
 
     if args.command == "format":
         corpus_obj = corpus.build_corpus(root)
-        payload = formatting.measure(corpus_obj, only=tuple(args.only or ()))
+        payload = formatting.measure(corpus_obj, only=scoped_only)
         print("formatting: " + ", ".join(
             f"{key}={value}" for key, value in sorted(payload["summary"].items())))
-        if args.out:
-            write_json(args.out, payload)
+        save_payload(payload)
         return 0
 
     if args.command == "module":

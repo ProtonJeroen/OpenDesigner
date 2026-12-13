@@ -28,33 +28,43 @@ exit code 2, never an empty clean report.
 # 1. What did my change introduce? (the gate; run from the repository root)
 python3 tools/quality/quality.py check --changed-from origin/develop
 
-# 2. Compiler warnings for the files I touched only
+# 2. Compiler warnings for one directly selected translation unit
 python3 tools/quality/quality.py warnings --only src/MoveFaceGeometry.cpp
 
-# 3. clang-tidy for the files I touched only
+# 3. clang-tidy for one directly selected translation unit
 python3 tools/quality/quality.py tidy --only src/MoveFaceGeometry.cpp
 
-# 4. Architecture: cycles, layer violations, protected geometry paths
+# 4. Changed-file CI selection, including dependent translation units of headers
+python3 tools/quality/quality.py select --changed-from origin/develop \
+  --compile-db build-audit/compile_commands.json --out /tmp/quality-selection.json
+python3 tools/quality/quality.py warnings --selection /tmp/quality-selection.json --gate
+python3 tools/quality/quality.py tidy --selection /tmp/quality-selection.json --gate
+
+# 5. Architecture: cycles, layer violations, protected geometry paths
 python3 tools/quality/quality.py check --changed-from origin/develop   # includes this
 python3 tools/quality/quality.py measure --out /tmp/architecture.json  # full detail
 
-# 5. One module, without paying for the whole corpus
+# 6. One module, without paying for the whole corpus
 python3 tools/quality/quality.py module --path src/BRep
 python3 tools/quality/quality.py module --path tests/move-face
 
-# 6. Formatting of a changed region (advisory; -n previews, -i writes)
+# 7. Formatting of a changed region (advisory; -n previews, -i writes)
 python3 tools/quality/quality.py format --only src/MoveFaceGeometry.cpp
 clang-format --style=file:tools/quality/config/clang-format.yaml \
   --lines=120:160 -n src/MoveFaceGeometry.cpp   # preview one region
 clang-format --style=file:tools/quality/config/clang-format.yaml \
   --lines=120:160 -i src/MoveFaceGeometry.cpp   # format only those lines
 
-# 7. Does the infrastructure still detect what it claims?
+# 8. Does the infrastructure still detect what it claims?
 python3 tools/quality/quality.py selftest
 ```
 
-Full measurement of the corpus takes about 90 s; `warnings` and `tidy` scale with
-the number of files passed to `--only`. Default `--workers 4` keeps memory under
+Full measurement of the corpus takes about 90 s. Changed-header selection scans
+each configured translation-unit context for dependencies before running both
+analyzers; it can cost more than source-only selection and can approach a full
+corpus pass for widely used headers. The manifest is shared by warnings and tidy.
+Missing contexts or unresolved coverage are infrastructure errors (exit 2), even
+when selection falls back to the full corpus. Default `--workers 4` keeps memory under
 about 1.5 GB; use `--workers 2` on a loaded machine.
 
 ## Reading the output
