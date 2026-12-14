@@ -1,7 +1,7 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-13 | **Base:** `develop` at `aeb847d` | **Branch:** `refactor/v0.5.7-b3q3-header-analysis` | Codex CLI, documentation-only proposal awaiting approval.
+**Snapshot:** 2026-12-14 | **Validation baseline:** `3ffbdd0` | **Branch:** `refactor/v0.5.7-b3q3-header-analysis` | Codex CLI, B3-Q3.4 validation blocked.
 
-Current header-analysis proposal is in `docs/REFACTORING_PLAN.md` §22. Investigation evidence and limitations are in `docs/LOCAL_AI_PROGRESS.md` §50. B2-F003 remains open. Earlier package records below are historical. No implementation or delivery is authorized by this design task.
+The approved header-analysis design and Q3.3 implementation record are in `docs/REFACTORING_PLAN.md` §22. Current validation evidence is in `docs/B3_Q3_4_VALIDATION.md` and `docs/LOCAL_AI_PROGRESS.md` §51. Podman cannot start in this session's read-only runtime filesystem; supplemental Kubuntu regressions are 84/87 PASS, with three worker-pool permission failures. Default reference configuration omits 13 measured TU contexts. The historical `tests/FaceSelectionTest.h` probe names an absent file. B2-F003 and reference acceptance remain open. Local documentation commit only; stop after validation, no push or PR. Earlier package records below are historical.
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 

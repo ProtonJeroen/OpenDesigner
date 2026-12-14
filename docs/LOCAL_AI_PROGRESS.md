@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §50 (B3-Q3.1 + Q3.2). Earlier entries record their session dates.
+Current snapshot in §51 (B3-Q3.4 validation). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6244,3 +6244,71 @@ Next step: review the documented compile-database coverage limitation against th
 full CI build's configured corpus before B3-Q3.4 delivery validation. Do not treat
 the measured error-status probe as a passing header gate. Current task stops after
 the local implementation commit, with no Q4 work.
+
+
+## 51. B3-Q3.4 — Reference-container validation blocked
+
+Snapshot 2026-12-14 UTC; worktree `/home/jeroen/OpenDesigner-develop`; branch
+`refactor/v0.5.7-b3q3-header-analysis`; starting HEAD
+`3ffbdd09efa90406b39231cd955139c4646843e7`, initially clean. Codex CLI 0.177.4.
+This snapshot accompanies a local documentation-only commit; read its SHA with
+`git log -1`. No push or PR. Full evidence and reproduction details:
+[validation record](B3_Q3_4_VALIDATION.md).
+
+Objective: validate the approved Q3 implementation in the pinned reference
+container, investigate Q3.3 errors, measure selection and demonstrate header gates.
+Status: **blocked, acceptance remains open**. Podman package 5.8.6 is installed,
+but every Podman operation fails creating `/run/user/1000/libpod` on the session's
+read-only filesystem. The full route exits 1 before configure/build. Host Ubuntu
+26.10/Kubuntu, GCC 15.3, LLVM 22.1.8, Python 3.14.8, Qt 6.11.2 and OCCT header
+7.9.3 were verified; running reference-image contents could not be verified.
+
+Actual commands/results (wall time):
+
+- `env OPENDESIGNER_CI_RUN_ID=b3-q34 ci/local-ci.sh quality`: blocked, exit 1,
+  0.16 s, no build/analyzer execution. The initial ownership query suppresses
+  Podman stderr, so the captured route log is empty.
+- `python3 tools/quality/test_local_runner.py`: 8 PASS / 0 FAIL, 2.89 s.
+- `python3 tools/quality/quality.py selftest --out /tmp/b3-q34-selftest.json`:
+  57 PASS / 3 FAIL, 1.05 s. The three worker tests encounter two pool creation
+  `PermissionError: [Errno 1] Operation not permitted` failures; serial fallback
+  retains measurements and removes logs. No requirements weakened.
+- `python3 tools/quality/test_selection.py`: 19 PASS / 0 FAIL, 2.81 s, real host
+  compiler/tidy gates, full/selected comparison and expansion negative control.
+- Separate clean existing-suite fixture: selected only unchanged `src/A.cpp`
+  from temporary changed `src/A.h`, warnings/tidy `--selection ... --gate` both
+  exit 0, 0.36 s. This and the 87 regressions are supplemental host evidence.
+- `quality.py select --compile-db /home/jeroen/build/OpenDesigner-kubuntu/compile_commands.json
+  --only <input> --out /tmp/b3-q34-<scenario>.json`: four sequential real-corpus
+  probes. Leaf ProfileSweepSelection/core CadViewport/helper CommandPanelTestHelpers
+  active consumers 2/58/5. Discovery 40.006/40.327/40.166 s; CMake full-fallback
+  discovery 40.143 s. All four exit 2 with 149 selected units, 361 contexts,
+  missing disabled Box Shadow context and two inactive include uncertainties.
+  Peak RSS 47,852–48,188 KiB. No reference timing or full analyzer timing claim.
+- `env OPENDESIGNER_CI_RUN_ID=b3-q34 ci/local-ci.sh cleanup`: exit 0;
+  subsequent `podman ps -a --filter name=opendesigner-ci-b3-q34` fails. No container
+  started, but lifecycle cleanup/inventory cannot be certified.
+
+Q3.3 reconstruction: reference CMake defaults omit 13 measured TUs (11 Boost
+experiment units, Qt>=6.11 cross-screen, disabled Box Shadow). Planner emits two
+errors and one incomplete-discovery fallback per missing unit. Two inactive
+BoxShadowObservation includes supply further uncertainty. Historical
+`tests/FaceSelectionTest.h` is absent, not a verified orphan: its invalid input
+explains the remaining error/fallback. This reconciles 27/16 structurally;
+prior `/tmp` artifacts are absent, so exact old manifest evidence is not recovered.
+A complete default build alone cannot repair disabled measured-unit contexts.
+
+Files changed: `docs/B3_Q3_4_VALIDATION.md` (evidence), `docs/REFACTORING_PLAN.md`
+(validation status), `docs/LOCAL_AI_HANDOVER.md` (navigation), this snapshot and
+append-only timing CSV. All ten tracked baseline files byte-identical to starting
+HEAD; no C++/CMake/tooling/workflow/config changes. No reference gates, reference
+60+19 tests, container cleanup lifecycle suite, CTest, sanitizer, GUI, physical
+KDE/Wayland/HiDPI or mixed-DPI acceptance claimed. No task start captured before
+the first action: task timestamps/duration remain `not measured`; regression
+command total 6.75 s is measured independently.
+
+Next recommended step: restore a session with functioning rootless Podman and
+verify the existing pinned image, then collect reference-route manifests and
+resolve full-corpus configuration/context integration in separately authorized
+corrective work. Preserve strict coverage and all baseline/gate semantics. B2-F003
+remains open. This task stops after local validation documentation; no Q4 work.

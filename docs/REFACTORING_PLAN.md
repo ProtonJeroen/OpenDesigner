@@ -1820,3 +1820,23 @@ CadViewport, helper-header and full-fallback performance scenarios were not run.
 No peak resource measurement was captured. Full reference-container `quality`
 validation, full analyzer corpus checks, CTest, sanitizer, GUI and physical
 Fedora KDE/Wayland/HiDPI checks were not run for this implementation task.
+
+### B3-Q3.4 reference-validation record
+
+Validation at `3ffbdd0` on 2026-12-14 is **blocked**, not accepted. The migrated
+Kubuntu host's Podman cannot create `/run/user/1000/libpod` in this session's
+read-only runtime filesystem; the full reference quality route exits before
+configure/build. Supplemental host execution ran all 87 quality regressions:
+84 PASS, three worker-pool permission failures. All 19 real-tool selection cases
+and eight checkout runner cases pass. A clean header-only fixture also passes
+both real analyzer gates. Host evidence does not establish pinned-image acceptance.
+
+The prior 27/16 report is reconciled structurally with 13 configuration-disabled
+measured TUs (two error messages and one fallback each), two unresolved inactive
+Box Shadow includes, and an invalid probe input. Correction: the earlier
+`tests/FaceSelectionTest.h` is absent, not a verified orphan header. The old
+manifest is unavailable, so exact historical strings remain unverified. Four
+real host selection scenarios and peak RSS are recorded separately from the
+unmeasured reference performance. Baseline bytes and implementation remain
+unchanged. See [the full validation record](B3_Q3_4_VALIDATION.md) for commands,
+counts, timings, migration observations, cleanup limits and unresolved defects.
