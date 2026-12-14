@@ -297,3 +297,23 @@ The quality configure also opts into `OPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON`
 (`OPENDESIGNER_CI_QUALITY_CONTEXTS=ON` for an explicit local configure), refusing
 missing prerequisites before measurement. The current execution record is
 [B3_Q3_4A_RESULTS.md](B3_Q3_4A_RESULTS.md).
+
+### LLVM18.1.3 analyzer null-guard backport (B3-Q3.4d.1)
+
+New reference images built from ci/Containerfile install
+`opendesigner-clang-tidy-18.1.3-nullguard1` first on PATH. The GitHub Quality
+workflow uses the same pinned package/source/patch/binary recipe and verifies its
+cache. Full banner, SHA and provenance identify the backport; the application
+compiler, enabled checks, filters, baselines and exit policies are unchanged.
+Existing images must be rebuilt or an explicitly validated image selected:
+
+```bash
+OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest ci/local-ci.sh quality
+```
+
+This selects the locally validated image; no full quality PASS is claimed.
+The eleven Boost analyses now finish, exposing14 mandatory identities; the three
+observer identities also remain. Use [the shared build recipe](../ci/clang-tidy-backport/README.md)
+and [execution record](B3_Q3_4D1_RESULTS.md) for reproduction, exact locked binary,
+build costs and platform limits. Do not silently use stock clang-tidy if artifact
+verification fails. Old images are retained for controlled historical comparison.

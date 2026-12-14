@@ -99,6 +99,8 @@ build_image() {
     # ci/occt-dependency.sh checks its pinned sha256 either way.
     mkdir -p "${context_dir}/occt-cache"
     cp "${ci_dir}/Containerfile" "${ci_dir}/occt-dependency.sh" "${context_dir}/"
+    mkdir -p "${context_dir}/clang-tidy-backport"
+    rsync -a --delete --exclude __pycache__/ "${ci_dir}/clang-tidy-backport/" "${context_dir}/clang-tidy-backport/"
     if [ -s "${occt_archive}" ]; then
         cp "${occt_archive}" "${context_dir}/occt-cache/occt-7.9.3.tar.gz"
     fi

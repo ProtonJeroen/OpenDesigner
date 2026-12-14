@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §51 (B3-Q3.4c investigation). Earlier entries record their session dates.
+Current snapshot in §51 (B3-Q3.4d.1 analyzer backport). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6246,92 +6246,97 @@ the measured error-status probe as a passing header gate. Current task stops aft
 the local implementation commit, with no Q4 work.
 
 
-## 51. B3-Q3.4c — Full-corpus analyzer investigation
+## 51. B3-Q3.4d.1 — LLVM analyzer backport
 
-Snapshot 2026-12-14 UTC; worktree `/home/jeroen/OpenDesigner-develop`; branch
-`refactor/v0.5.7-b3q3-header-analysis`; starting/pre-documentation-commit HEAD
-`4d95442bfb485d514c2b5ef0b8510fabefca88b8`, initially clean. Codex CLI0.177.4.
-Only documentation changes; final commit and status are read with `git log -1`
-and `git status --short` after the local commit. No implementation authorized.
-Claims here were verified in this investigation unless explicitly historical.
+Snapshot2026-12-14 UTC; worktree `/home/jeroen/OpenDesigner-develop`; branch
+`refactor/v0.5.7-b3q3-header-analysis`; start/pre-commit HEAD `2f579fa`, initially
+clean. Codex CLI0.177.4. Final SHA/status: `git log -1`, `git status --short` after
+local commit. Claims below verified in this session unless explicitly historical.
 
-Objective complete: individually reproduce eleven crashes and classify three
-mandatory observer identities, compare pre-Q3 commands/analyzer and persist an
-evidence-backed corrective design. **No fixes implemented; await maintainer
-approval. B2-F003 OPEN.** Full evidence/design, exact commands, per-file timings,
-raw signatures and limitations: [Q3.4c investigation](B3_Q3_4C_INVESTIGATION.md).
-Prior [Q3.4b validation](B3_Q3_4B_VALIDATION.md) retains the full-route failure,
-96/96 quality regressions, 8/8 ownership and header/refusal/platform evidence;
-those suites were not re-run or claimed as current-session results. Earlier
-[Q3.4a design](B3_Q3_4A_DESIGN.md)/[results](B3_Q3_4A_RESULTS.md) and
-[Q3.4 report](B3_Q3_4_VALIDATION.md) preserve coverage corrections and prior limits.
+Authorized null-guard-only backport implemented and validated. **All11 real Boost
+analyses complete; strict gate now exits1 on14 newly measurable mandatory
+identities. B2-F003 OPEN.** Observer still exits1 on its3 mandatory identities;
+no BoxShadowObservation, other production/test C++, baseline or gate-policy repair.
+Full evidence/commands/costs/new-finding table:
+[Q3.4d.1 results](B3_Q3_4D1_RESULTS.md),
+[provenance](B3_Q3_4D1_ANALYZER_PROVENANCE.json),
+[shared recipe](../ci/clang-tidy-backport/README.md).
+Earlier [Q3.4c](B3_Q3_4C_INVESTIGATION.md) preserves pre-Q3 comparison and observer
+corrective design; [Q3.4b](B3_Q3_4B_VALIDATION.md) preserves full-route failure,
+header/refusal/ownership/platform acceptance evidence. Those historical passes
+are not substituted for current results.
 
-Root cause: all11 clang-tidy18.1.3 crashes are the same UseConstraintsCheck
-null-TypeLoc defect processing Boost1.83 multiprecision::abs. Upstream issue91872
-and commit ba344760 identify the exact guard; its separate system-header skip hunk
-is outside the proposed correction. Normal-check minimal C++ reproducer compiles0
-and crashes tidy-11. Newly available real target contexts expose existing failures:
-archived pre-Q3 aeb847d and current source/tests/config/baselines are identical;
-matched historical/current DBs have all417 normalized command rows equal. Old
-analyzer reproduces11 crashes, gate2, and all22 findings exactly equal the current
-observer report (counts/lines/message digests). Original image/default options omit
-all12 affected commands; old gate0 carries12 baseline missing-command failures,
-not healthy analyzer coverage. Qt>=6.11 remains explicitly inactive separately.
+Root cause: clang-tidy18.1.3 UseConstraintsCheck dereferences null TypeLoc while
+processing nested dependent returns. Verified upstream fix ba3447601c435bb2b24ad9e3c8d146c578f00568
+(PR92019), base c13b7485b87909fcf739f62cfa382b55407433c0 (LLVM18.1.3).
+Only the2-line null guard is applied; omit upstream system-header matcher exclusion.
+Compile one checker object, verify every other modernize archive member unchanged,
+relink all Ubuntu checker modules and add metadata via LLVM version hook.
+All537 available checks and243 configured checks equal stock. Header filter,
+source corpus, compile arguments and gate policies unchanged. No suppression.
 
-Current commands/results (reference image ID7b12644c..., serial analyzer jobs1):
+Binary identity `opendesigner-clang-tidy-18.1.3-nullguard1`, SHA256
+`d4a4a76ecc8d666c389a120a077f78e1490e302719b91e733a1009a201527f51`.
+Version banner exposes identity/upstream fix; lock and provenance record exact
+source, patched source, patch, compiler and link inputs. Pinned Ubuntu18 packages
+`1:18.1.3-1ubuntu1`. Fresh relocated/downloaded build and production final image
+layer produce byte-identical binary/input manifests. Artifact/cache mismatch
+refuses; no stock fallback. GitHub wiring prepared and locally parsed/tested,
+**not executed remotely**. Existing default images are not retagged: select
+`OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest` or rebuild first.
+Final image ID4d711e1527b58464fd696d78e7c612b78c5568ad2c32c23721c12fcb95c0baf2.
 
-- `ci/local-ci.sh stage` with unique task run ID: PASS; archived historical source
-  outside worktree using git archive, no private files.
-- `... container-action cmake -S /build/b3-q34c/pre-src -B /build/b3-q34c/pre-default
-  -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON
-  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`: PASS0.757s,405 rows. Matched historical
-  configure on Boost image adds `-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON`, uses
-  pre-matched build dir: PASS0.794s,417 rows. No model build.
-- `... container-action python3 /build/b3-q34c/individual.py`: all11 Boost TUs
-  reproduce -11; observer raw tidy0 with diagnostics;139.408s total. Exact normal
-  configuration,243 checks, no checker overrides. Separate compiler probes using
-  real DB flags:12/12 syntax checks PASS,26.740s. No runtime-correctness inference.
-- `... container-action python3 /build/b3-q34c/historical.py matched`: old
-  tidy.measure+gate,11 crashes, gate2,140.046s. Default mode on original image:
-  no12 commands, gate0 with visible failures,0.191s. Wrapper exit0 is not gate0.
-- Current `quality.py tidy --only tests/experimental/BoxShadowObservation.cpp
-  --compile-db /build/compile_commands.json --out /build/b3-q34c/observer-gate.json
-  --gate` with staged manifest: expected1; no analyzer failures,3 new M/4 I.
-  Initial missing-manifest call failed before analysis; corrected and recorded.
-- `... container-action python3 /build/b3-q34c/minimal.py`: compiler0 (0.030s),
-  normal-check tidy-11 (0.236s). `probes.py` also tests actual Record traits/default
-  allocation and float infinity under clang++/g++, both0. Non-block/block TLS
-  synthetic throws both caught exit42; termination not reproduced; do not overclaim.
-- Versions queried in image (initial rg kernel probe127 corrected via Python).
-  Cleanup `env OPENDESIGNER_CI_RUN_ID=b3-q34c ci/local-ci.sh cleanup`:0;
-  final `podman ps -a --format '{{.Names}} {{.Status}}'`: empty.
+Actual commands/results (unique task-owned Podman names, source staged without
+private files, existing /build preserved):
 
-Observer classification: cpp63/102/134 catches intentionally protect production,
-but lose observer failure status; propose meaningful allocation-free handling.
-cpp32 float infinity converts exactly here; propose typed double infinity. cpp77
-is a separate size_t-to-signed iterator offset, with unchecked bounds/conversion;
-propose bounds/representability validation before arithmetic. cpp9 namespace TLS
-Record has potentially throwing string construction (trait false, zero allocations
-observed here); propose guarded block-local record plus trivial per-thread status
-and safe publication/read boundaries. No actual modeling defect or TLS termination
-was reproduced. Keep all findings TierM pending correction. Existing observer fault
-GUI test was read, not executed; add focused failure-stage and offset regressions.
+- `python3 /recipe/build.py --prefix /build/b3-q34d/analyzer --build-dir
+  /build/b3-q34d/build --source-cache /source`: labelled build PASS7.041s.
+  Independent /different-recipe mount, reproduced prefix/independent-build dir,
+  fresh download: PASS7.610s, exact same hash. Earlier metadata-incomplete relink
+  discarded6.854s. Final shared production image-layer build:
+  `podman build -t opendesigner-ci-occt793-q34d:latest -f
+  /tmp/b3-q34d-context/Containerfile /tmp/b3-q34d-context`: PASS41.23s total,
+  analyzer recipe7.371s. Full Ubuntu/OCCT base image not rebuilt.
+- `python3 /recipe/validate.py --analyzer /build/b3-q34d/analyzer/bin/clang-tidy
+  --repo /work --compile-db /build/compile_commands.json --out
+  /build/b3-q34d/validation`: **28/28 PASS**,119.334s.11 compiler+11 tidy real TU
+  calls all0; minimal stock-11/patched0, ordinary positive controls and system-header
+  positive control pass. No claim that analyzer exit0 equals clean project gate.
+- Installed-recipe `validate.py --controls-only --analyzer /opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy
+  --repo /work --out /build/b3-q34d/final-image-controls`:6/6 PASS0.912s.
+  Earlier updated CLI-mode controls6/6 PASS0.880s. Integrity harness3/3 PASS0.715s:
+  cache accepted, forged binary/sidecar and corrupt source refused.
+- Patched-image `container-action python3 /build/b3-q34d/regressions.py` then
+  `extra-regressions.py`: selftest60/60 PASS0.897s; runner8/8 PASS2.952s;
+  selection28/28 PASS7.365s, **96/96 PASS** final. Initial fixture invocations
+  failed because ci/ was unstaged and inherited full-tree manifest polluted
+  fixtures; corrected existing runner override and fixture environment. Passing60
+  not repeated; tests unchanged. Initial failed command times retained in report.
+- `container-action python3 /build/b3-q34d/gates.py` executes actual quality.py
+  tidy --only scopes with real DB/baselines and workers2: stock SectionVerifier
+  **2**,11.714s; patched all11 **1**,105.956s with0 analyzer failures/14 M/56 I;
+  observer **1**,13.528s with0 analyzer failures/3 M/4 I. Inactive Qt>=6.11 TU is
+  explicitly printed; selection regressions preserve missing-context exit2.
+- Shell syntax and Quality workflow YAML parse PASS. Final cleanup
+  `env OPENDESIGNER_CI_RUN_ID=b3-q34d ci/local-ci.sh cleanup`:0;
+  `podman ps -a --format '{{.Names}} {{.Status}}'`:empty. All10 baseline files,
+  quality engine/config, src/tests/CMake and budgets byte-identical to2f579fa.
 
-Changed files: investigation/design report; this snapshot; navigation handover;
-refactoring plan and audit status link; append-only timing CSV. Baseline JSONs,
-C++/Python/CMake/CI, diagnostic configuration and gate policies preserved. Local
-receipt scripts/logs in /tmp/opendesigner-ci-build/b3-q34c and /tmp/b3-q34c-*.log
-are supporting ephemeral evidence; durable reproduction/design is in the report.
+Files changed: shared analyzer lock/patch/builder/installer/entry point/fixtures/
+validator/README; Containerfile, image-context staging, Quality workflow; result
+and provenance records, CI/audit/refactoring/navigation/progress docs, append-only
+CLI timing. No standing-rule change or AGENTS/CLAUDE edit. Early setup/link/ownership
+issues and incomplete version-banner fix are recorded honestly in the result doc.
 
-Remaining limits: pristine pinned analyzer still crashes; no patched LLVM build,
-observer correction or fresh full-route/regression acceptance. CAD CTest, sanitizer,
-physical KDE/Wayland/HiDPI/mixed-DPI and Qt>=6.11 runtime not run. Prior nine
-metric declaration files/four Qt standalone-header gaps remain baseline-carried;
-this investigation does not change their status. No baseline/TU/dependency exclusion,
-policy weakening, push, PR or Q4 work. Private .odc untouched.
+Remaining:14 new experiment M identities (uninitialized variables, swappable
+parameters, narrowing, multiplication widening, static throwing initialization)
+need separate triage; they are not14 proven runtime bugs. Observer3 identities
+remain for separately authorized hardening. Full route, ownership8, model build,
+CAD CTest, sanitizer, physical KDE/Wayland/HiDPI/mixed-DPI and Qt>=6.11 runtime
+not run. Strict package/ABI/hash pins fail if dependencies drift; no automatic
+upgrade. Toolchain is patched Ubuntu18.1.3, not pristine upstream. No broad LLVM
+upgrade, new platform claim, baseline regeneration, push, PR or Q4.
 
-Exact next step: maintainer review/approval of report's four-part corrective design;
-then separately authorized null-guard-only analyzer backport with provenance and
-positive/negative checker controls, focused observer hardening, and fresh affected
-and full reference acceptance. Do not copy upstream system-header exclusion or
-baseline away failures. Stop after local documentation commit/report.
+Next step: maintainer review of local analyzer delivery, then separately authorize
+observer hardening and14-identity experimental triage/corrections. Only fresh
+complete reference acceptance can close B2-F003. Stop after local commit/report.

@@ -72,6 +72,35 @@ jobs:
           # supported geometry kernel and the CMake check rejects anything older.
           echo "system occt packages: $(dpkg -l 'libocct-*' 2>/dev/null | grep -c '^ii' || true)"
 
+      - name: Install pinned analyzer build dependencies
+        run: sudo bash ci/clang-tidy-backport/install-deps.sh
+
+      - name: Prepare the analyzer cache directory
+        run: |
+          sudo mkdir -p /opt/opendesigner-clang-tidy-18.1.3-nullguard1
+          sudo chown -R "$USER" /opt/opendesigner-clang-tidy-18.1.3-nullguard1
+
+      - name: Cache the null-guard-only analyzer
+        uses: actions/cache@v4
+        with:
+          path: /opt/opendesigner-clang-tidy-18.1.3-nullguard1
+          key: clang-tidy-nullguard1-ubuntu24-amd64-${{ hashFiles('ci/clang-tidy-backport/**') }}
+
+      - name: Build or verify the pinned analyzer
+        run: |
+          python3 ci/clang-tidy-backport/build.py \
+            --prefix /opt/opendesigner-clang-tidy-18.1.3-nullguard1 \
+            --build-dir /tmp/clang-tidy-backport-build
+          echo /opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin >> "$GITHUB_PATH"
+          cat /opt/opendesigner-clang-tidy-18.1.3-nullguard1/provenance.json
+          cp /opt/opendesigner-clang-tidy-18.1.3-nullguard1/provenance.json /tmp/quality-analyzer-provenance.json
+
+      - name: Analyzer crash and traversal controls
+        run: |
+          python3 ci/clang-tidy-backport/validate.py --controls-only \
+            --analyzer /opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy \
+            --repo "$GITHUB_WORKSPACE" --out /tmp/clang-tidy-controls
+
       - name: Record analyzer versions
         # The committed baseline records the versions it was produced with
         # (Fedora 45: clang/clang-tidy/clang-format 23.1.6). A different analyzer
@@ -81,7 +110,8 @@ jobs:
         # surface.
         run: |
           echo "clang:        $(clang++ --version | head -1)"
-          echo "clang-tidy:   $(clang-tidy --version | head -1)"
+          clang-tidy --version
+          sha256sum "$(command -v clang-tidy)"
           echo "clang-format: $(clang-format --version)"
           echo "python3-clang: $(dpkg-query -W -f='${Version}' python3-clang)"
           python3 - <<'EOF'

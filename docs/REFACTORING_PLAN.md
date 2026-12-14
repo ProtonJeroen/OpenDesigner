@@ -1943,3 +1943,19 @@ Twelve current real compiler syntax checks pass; analyzer failures still block.
 **B2-F003 remains OPEN.** Stop for maintainer approval before implementing the
 proposed corrections. Q3.4b's96+8 suite results remain historical; not re-run here.
 No code/configuration/baseline/policy edits, push, PR or Q4.
+
+### B3-Q3.4d.1 — Pinned analyzer null-guard backport delivered locally
+
+2026-12-14, baseline2f579fa: shared local/GitHub recipe applies only the PR92019
+null-TypeLoc guard to LLVM18.1.3's checker. Rebuild one object and relink all stock
+checker modules; preserve243 configured/537 available checks and system-header
+traversal. Source/patch/packages/final binary are locked; independent builds and
+reference image yield the same SHA. GitHub wiring validated locally, not remotely.
+
+All11 real compiler/tidy calls complete;28 controls PASS,96 quality regressions
+PASS. Real stock crash gates2. Patched11-file gate now exits1 with14 newly measurable
+M/56 I identities and zero analyzer failures. Observer retains3 M identities/gate1;
+no source repair, suppression, baseline/policy change. B2-F003 stays OPEN.
+[Execution, provenance, exact commands/costs and remaining work](B3_Q3_4D1_RESULTS.md).
+Full route/ownership/physical checks not rerun. Next: maintainer review, then
+separately authorized observer and experiment-finding corrections. No push/PR/Q4.

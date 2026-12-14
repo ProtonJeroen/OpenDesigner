@@ -1,21 +1,24 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-14 | **Investigation baseline:** `4d95442` | **Branch:** `refactor/v0.5.7-b3q3-header-analysis` | Codex CLI0.177.4, B3-Q3.4c.
+**Snapshot:**2026-12-14 | **Baseline:**`2f579fa` | **Branch:**`refactor/v0.5.7-b3q3-header-analysis` | Codex CLI0.177.4, B3-Q3.4d.1.
 
-**B2-F003 remains OPEN; corrections await maintainer approval.** All eleven
-Boost crashes reproduce individually with clang-tidy18.1.3; a minimal valid C++
-fixture identifies the upstream UseConstraintsCheck null-TypeLoc defect. Archived
-pre-Q3 source with matched contexts reproduces the same failures and observer
-findings; all417 normalized command rows agree. The twelve newly available contexts
-exposed existing defects. Three mandatory observer identities are classified,
-including the distinct iterator-offset issue hidden by the compact infinity sample.
-See [investigation and proposed corrective design](B3_Q3_4C_INVESTIGATION.md),
-progress §51 and refactoring §22. No correction, checker suppression, baseline
-regeneration or policy change was implemented. Current-session compiler syntax
-checks12/12 PASS; real analyzer failures remain exit2 and observer-only gate1.
-The [Q3.4b report](B3_Q3_4B_VALIDATION.md) preserves historical96 quality/eight
-ownership passes and full-route failure; those suites were not re-run here.
-Next: maintainer approval, then separately authorized targeted fixes and complete
-reference acceptance. No push, PR or Q4.
+**Null-guard-only analyzer backport validated; B2-F003 OPEN.** All11 Boost
+analyses now complete, exposing14 mandatory identities (real gate1, no analyzer
+failures). Observer retains3 mandatory identities; no C++ source repairs.
+The locked `opendesigner-clang-tidy-18.1.3-nullguard1` binary has identical hashes
+from independent builds and the reference image. Shared local/GitHub recipe retains
+all243 checks and dependency traversal; no upstream system-header exclusion.
+Actual28 validation cases and96 quality regressions pass. Stock crash still gates2;
+patched findings gate1. All baselines/policies preserved. GitHub execution/full
+route/ownership8/physical acceptance not run this session.
+
+See [results and new-finding table](B3_Q3_4D1_RESULTS.md),
+[binary provenance](B3_Q3_4D1_ANALYZER_PROVENANCE.json),
+[recipe](../ci/clang-tidy-backport/README.md), progress §51 and refactoring §22.
+Select validated image `opendesigner-ci-occt793-q34d:latest` explicitly or rebuild;
+old default images remain unchanged. Next: maintainer review, then authorized
+observer hardening and14-identity triage before complete acceptance. No push/PR/Q4.
+[Q3.4c](B3_Q3_4C_INVESTIGATION.md) retains controlled historical comparison;
+[Q3.4b](B3_Q3_4B_VALIDATION.md) retains earlier reference acceptance evidence.
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 

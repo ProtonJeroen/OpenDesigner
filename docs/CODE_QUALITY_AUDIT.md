@@ -1319,26 +1319,22 @@ because the host analyzer set differs from the container baseline, which is the 
 guard working as designed. Neither gate printed `not applicable`, the merge base
 resolved to `dd0ef25`, and no selected file failed to analyse.
 
-**B2-F003 - OPEN: final B3-Q3 reference acceptance is blocked (2026-12-14).**
-Header-dependent selection and explicit configured scope are implemented at
-`e9d5039`. Current reference tests pass (96 quality regressions, eight ownership
-checks), and real leaf/helper warning/tidy gates pass. However, the full pinned
-quality route exits 2: clang-tidy 18.1.3 crashes on eleven Boost experiment TUs
-(`modernize-use-constraints` on Boost 1.83), and BoxShadowObservation.cpp reports
-three new mandatory finding identities. No baseline/checker exception was added.
-The finding is **not closed**; a passing subset cannot satisfy the full acceptance
-condition. See [B3-Q3.4b validation](B3_Q3_4B_VALIDATION.md) for exact evidence,
-expanded-context results, safe refusal and remaining platform limitations.
+**B2-F003 - OPEN: complete B3-Q3 reference acceptance remains blocked (2026-12-14).**
+Header-dependent selection/configured coverage is implemented. Historical
+[Q3.4b validation](B3_Q3_4B_VALIDATION.md) recorded96 quality/eight ownership
+passes but eleven Boost analyzer crashes and three mandatory observer identities.
+[Q3.4c](B3_Q3_4C_INVESTIGATION.md) proved existing failures exposed by new contexts.
 
-Q3.4c investigation (2026-12-14, baseline `4d95442`) reproduces all eleven
-crashes individually and the three mandatory observer identities with matched
-pre-Q3 commands/analyzer. These are existing failures newly exposed by real
-compilation contexts. A minimal compiler-valid fixture isolates the upstream
-UseConstraintsCheck null-TypeLoc defect. Observer diagnostics include a distinct
-unchecked iterator-offset conversion at cpp77, not just infinity at cpp32.
-[Evidence and proposed corrective design](B3_Q3_4C_INVESTIGATION.md) await maintainer
-approval. No implementation, suppression, exclusion, baseline or gate change;
-B2-F003 stays OPEN pending fresh full acceptance after approved correction.
+[Q3.4d.1 backport delivery](B3_Q3_4D1_RESULTS.md), baseline2f579fa, now completes
+all eleven analyses using an auditable LLVM18.1.3 null-guard-only correction.
+No system-header exclusion;243 checks/config/filters/baselines/gate policies intact.
+Independent builds/reference image have an identical locked binary. Current28
+analyzer validation cases and96 quality regressions pass; ownership/full route
+not rerun. Actual eleven-file gate exits1 on14 newly measurable mandatory identities,
+with0 analyzer failures; observer retains3 mandatory identities. Stock crash still
+returns2. These findings remain for separate triage/hardening; no source fix,
+suppression or baseline exception. B2-F003 cannot close before fresh complete
+reference acceptance. Actual hosted GitHub execution remains unverified.
 
 Historical B2 observation: `warnings.measure` and `tidy.measure` filter
 `--only` to `.cpp`, so a header is analysed as part of every selected unit that includes
