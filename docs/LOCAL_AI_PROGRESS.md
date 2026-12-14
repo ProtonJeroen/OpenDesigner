@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §51 (B3-Q3.4 validation). Earlier entries record their session dates.
+Current snapshot in §51 (B3-Q3.4c investigation). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6246,104 +6246,92 @@ the measured error-status probe as a passing header gate. Current task stops aft
 the local implementation commit, with no Q4 work.
 
 
-## 51. B3-Q3.4b — Final reference-container validation
+## 51. B3-Q3.4c — Full-corpus analyzer investigation
 
 Snapshot 2026-12-14 UTC; worktree `/home/jeroen/OpenDesigner-develop`; branch
-`refactor/v0.5.7-b3q3-header-analysis`; starting/current pre-doc-commit HEAD
-`e9d5039d8ef88fd40895c736170371d4a1ed98be`, initially clean. Codex CLI 0.177.4.
-Only seven documentation/status/timing files change; no source, tests, CMake,
-quality implementation, CI or baseline edits. Read local final SHA with `git log -1`.
-Claims below were verified this session; no passing historical result substituted.
+`refactor/v0.5.7-b3q3-header-analysis`; starting/pre-documentation-commit HEAD
+`4d95442bfb485d514c2b5ef0b8510fabefca88b8`, initially clean. Codex CLI0.177.4.
+Only documentation changes; final commit and status are read with `git log -1`
+and `git status --short` after the local commit. No implementation authorized.
+Claims here were verified in this investigation unless explicitly historical.
 
-Objective: complete the full pinned quality route, 96+8 regressions, four real
-selection/analyzer scenarios, workflow/refusal/inactive evidence and cleanup;
-close B2-F003 only if all acceptance criteria pass. **Validation performed;
-acceptance BLOCKED, B2-F003 remains OPEN.** Exact complete commands, counts,
-resources and limitations: [validation record](B3_Q3_4B_VALIDATION.md).
+Objective complete: individually reproduce eleven crashes and classify three
+mandatory observer identities, compare pre-Q3 commands/analyzer and persist an
+evidence-backed corrective design. **No fixes implemented; await maintainer
+approval. B2-F003 OPEN.** Full evidence/design, exact commands, per-file timings,
+raw signatures and limitations: [Q3.4c investigation](B3_Q3_4C_INVESTIGATION.md).
+Prior [Q3.4b validation](B3_Q3_4B_VALIDATION.md) retains the full-route failure,
+96/96 quality regressions, 8/8 ownership and header/refusal/platform evidence;
+those suites were not re-run or claimed as current-session results. Earlier
+[Q3.4a design](B3_Q3_4A_DESIGN.md)/[results](B3_Q3_4A_RESULTS.md) and
+[Q3.4 report](B3_Q3_4_VALIDATION.md) preserve coverage corrections and prior limits.
 
-Root causes: real Boost contexts now expose clang-tidy 18.1.3 signal-11 failures
-while `modernize-use-constraints` processes `boost::multiprecision::abs` in
-Boost 1.83 default_ops.hpp. All eleven experiment TUs crash. Existing
-BoxShadowObservation.cpp additionally reports three new mandatory identities:
-`bugprone-empty-catch` (63/102/134), `bugprone-narrowing-conversions` (32/77),
-`cert-err58-cpp` (9). Single-TU unchanged-check reproduction returns -11;
-observer-only tidy finishes with zero analyzer failures but independently exits 1.
-No claim is made that the emitted static findings are reproduced runtime faults.
-No checker suppression, baseline exception or source repair was attempted.
+Root cause: all11 clang-tidy18.1.3 crashes are the same UseConstraintsCheck
+null-TypeLoc defect processing Boost1.83 multiprecision::abs. Upstream issue91872
+and commit ba344760 identify the exact guard; its separate system-header skip hunk
+is outside the proposed correction. Normal-check minimal C++ reproducer compiles0
+and crashes tidy-11. Newly available real target contexts expose existing failures:
+archived pre-Q3 aeb847d and current source/tests/config/baselines are identical;
+matched historical/current DBs have all417 normalized command rows equal. Old
+analyzer reproduces11 crashes, gate2, and all22 findings exactly equal the current
+observer report (counts/lines/message digests). Original image/default options omit
+all12 affected commands; old gate0 carries12 baseline missing-command failures,
+not healthy analyzer coverage. Qt>=6.11 remains explicitly inactive separately.
 
-Pinned image `opendesigner-ci-occt793-q34a:latest`, ID
-`7b12644cf1c9cd74d96b252384e807ab975f160a9eb028915eec51304a1e28f2`: Ubuntu
-24.04.5, GCC13.3, LLVM18.1.3, CMake3.28.3, Python3.12.3, Qt6.4.2, OCCT7.9.3,
-Boost1.83 verified. The actual metrics tool_versions exactly match the baseline.
-No package install or rebuild. Actual validation:
+Current commands/results (reference image ID7b12644c..., serial analyzer jobs1):
 
-- `/usr/bin/time -f 'wall_seconds=%e peak_rss_kib=%M' -o /tmp/b3-q34b-quality.time
-  env OPENDESIGNER_CI_RUN_ID=b3-q34b OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34a:latest
-  OPENDESIGNER_CI_SANITIZER_LOGS=/tmp/b3-q34b-quality ci/local-ci.sh quality`:
-  **FAIL exit 2, 1004.41 s**. Configure/build PASS (metadata target only, -j4;
-  build time not isolated). Selftests **60/60 PASS**. Metrics gate **0 mandatory /
-  0 informational**, measurement/worker failures 0; 13 old unmeasured files.
-  Warnings PASS 0 new findings, 123 occurrences/41 identities. Tidy has 11 new
-  crashes plus the one known Qt absent command, three mandatory/eight informational
-  new identities; no completeness claim from partial crashed reports. Route skips
-  formatting after failure. The known Qt failure does not waive new crash strings.
-- `... container-action python3 /build/b3-q34b/extra_regressions.py`: runner
-  **8 PASS**, selection **28 PASS**; inner commands `python3 tools/quality/test_local_runner.py`
-  and `python3 tools/quality/test_selection.py`, 3.185/7.890 s. With full-route
-  selftests, **96 quality regressions PASS / 0 FAIL**, no repeated passing suite.
-  Runner supplied byte-identically through existing override; ci/ remains excluded.
-- `ci/test-container-cleanup.sh opendesigner-ci-occt793-q34a:latest`: **8 PASS /
-  0 FAIL**, 74.49 s, ownership, failure/signal/concurrency/control checks all pass.
-- `... container-action python3 /build/b3-q34b/scenarios.py`: four sequential
-  `quality.py select --only <input> --out <manifest> --compile-db /build/compile_commands.json
-  --workers 4` probes: leaf 2TUs/14 contexts, core58/195, helper5/5, fallback148/361.
-  Every manifest has full149-TU inventory, exactly one inactive Qt record and zero
-  coverage errors. Leaf/core/helper have no fallback; CMake input has the one
-  expected full-fallback reason. Discovery 65.797/66.046/65.255/66.015 s;
-  command walls 65.967/66.231/65.437/66.194 s.
-- Shared-manifest warning/tidy gates: leaf **0/0** in 34.318/259.357 s; helper
-  **0/0** in 7.741/42.979 s; core **0/0** in 248.672/1174.597 s with no analyzer
-  failures and four new informational identities. Full fallback warnings **0**
-  in 353.228 s; tidy **2** in 1738.580 s. No selection error excuses a crashing
-  analyzer; gate statuses are actual inner CLI codes, not batch-harness summaries.
-- Actual Git/CLI fixture workflows: **6 PASS**, 24 real select/warnings/tidy/format
-  calls for clean header-only, mandatory header-only, rename, valid deletion,
-  broken deletion and known-baseline missing context. Expected exits 0/1/2 hold;
-  a known analyzer failure in both fixture baselines still cannot waive selection
-  errors. Unchanged includer selected; removed paths skipped. Permanent R1/R17
-  also verify header attribution/equivalence and disabled-expansion negative control.
-- Actual inactive project TU select returns **expected 2**, 0.545 s, and explicitly
-  prints path/Qt reason. Inactive-only headers, stale/conflicting metadata and
-  missing contexts still refuse. Full configured corpus is 149TUs, 417 DB rows,
-  148 active TUs/361 contexts; Qt6.4.2 cannot activate the Qt>=6.11 runtime test.
-- Normal-check crash reproduction: SectionVerifier.cpp **-11**, 17.902 s,
-  exact real DB flags, raw LLVM stack saved. Observer-only `quality.py tidy --only
-  tests/experimental/BoxShadowObservation.cpp --gate`: **1**, 14.618 s, no
-  analyzer failure, same three mandatory/four informational new identities.
-- Supplemental `quality.py format --compile-db /build/compile_commands.json --out
-  /build/b3-q34b/formatting.json`: **PASS 0**, 9.852 s, 217 files/216 deviating,
-  zero errors; advisory unchanged, no formatting applied. Not a passing full route.
-- Resource observations: warm caches, concurrent independent sweeps on 16 logical
-  CPUs, each capped at four workers; actual loaded timings, no cold/isolated claim.
-  Max-child RSS receipts and sampled container memory are qualified in the report.
-- Final task-owned inventory/monitor completion is in the validation record.
-  Source and all ten baseline byte comparisons, historical CSV prefix and
-  `git diff --check` PASS. No policy, threshold, timeout or tolerance change.
+- `ci/local-ci.sh stage` with unique task run ID: PASS; archived historical source
+  outside worktree using git archive, no private files.
+- `... container-action cmake -S /build/b3-q34c/pre-src -B /build/b3-q34c/pre-default
+  -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`: PASS0.757s,405 rows. Matched historical
+  configure on Boost image adds `-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON`, uses
+  pre-matched build dir: PASS0.794s,417 rows. No model build.
+- `... container-action python3 /build/b3-q34c/individual.py`: all11 Boost TUs
+  reproduce -11; observer raw tidy0 with diagnostics;139.408s total. Exact normal
+  configuration,243 checks, no checker overrides. Separate compiler probes using
+  real DB flags:12/12 syntax checks PASS,26.740s. No runtime-correctness inference.
+- `... container-action python3 /build/b3-q34c/historical.py matched`: old
+  tidy.measure+gate,11 crashes, gate2,140.046s. Default mode on original image:
+  no12 commands, gate0 with visible failures,0.191s. Wrapper exit0 is not gate0.
+- Current `quality.py tidy --only tests/experimental/BoxShadowObservation.cpp
+  --compile-db /build/compile_commands.json --out /build/b3-q34c/observer-gate.json
+  --gate` with staged manifest: expected1; no analyzer failures,3 new M/4 I.
+  Initial missing-manifest call failed before analysis; corrected and recorded.
+- `... container-action python3 /build/b3-q34c/minimal.py`: compiler0 (0.030s),
+  normal-check tidy-11 (0.236s). `probes.py` also tests actual Record traits/default
+  allocation and float infinity under clang++/g++, both0. Non-block/block TLS
+  synthetic throws both caught exit42; termination not reproduced; do not overclaim.
+- Versions queried in image (initial rg kernel probe127 corrected via Python).
+  Cleanup `env OPENDESIGNER_CI_RUN_ID=b3-q34c ci/local-ci.sh cleanup`:0;
+  final `podman ps -a --format '{{.Names}} {{.Status}}'`: empty.
 
-Files changed: `docs/B3_Q3_4B_VALIDATION.md` (evidence), `CODE_QUALITY_AUDIT.md`
-(B2-F003 remains open, historical description clarified), `ROADMAP.md` and
-`REFACTORING_PLAN.md` (status), navigation/progress handovers and append-only task
-CSV. Other task-family findings/design stay in Q3.4/Q3.4a records linked there.
+Observer classification: cpp63/102/134 catches intentionally protect production,
+but lose observer failure status; propose meaningful allocation-free handling.
+cpp32 float infinity converts exactly here; propose typed double infinity. cpp77
+is a separate size_t-to-signed iterator offset, with unchecked bounds/conversion;
+propose bounds/representability validation before arithmetic. cpp9 namespace TLS
+Record has potentially throwing string construction (trait false, zero allocations
+observed here); propose guarded block-local record plus trivial per-thread status
+and safe publication/read boundaries. No actual modeling defect or TLS termination
+was reproduced. Keep all findings TierM pending correction. Existing observer fault
+GUI test was read, not executed; add focused failure-stage and offset regressions.
 
-Remaining limits: real Qt>=6.11 runtime, physical KDE/Wayland/HiDPI/mixed-DPI,
-CAD CTest and sanitizer not run. Nine declaration-only metric files plus four Qt
-standalone-header context gaps remain baseline-carried, separate from the current
-new failures. Staged linked-worktree .git pointer emits an optional revision-probe
-message; manifest/content hashes define the staged corpus, not an empty Git diff.
-Private .odc files untouched. No all-platform or full-analyzer acceptance claim.
+Changed files: investigation/design report; this snapshot; navigation handover;
+refactoring plan and audit status link; append-only timing CSV. Baseline JSONs,
+C++/Python/CMake/CI, diagnostic configuration and gate policies preserved. Local
+receipt scripts/logs in /tmp/opendesigner-ci-build/b3-q34c and /tmp/b3-q34c-*.log
+are supporting ephemeral evidence; durable reproduction/design is in the report.
 
-Next step: separately authorize corrective investigation/repair of the pinned
-UseConstraintsCheck/Boost crash and review/correction of observer findings while
-preserving policies, then rerun affected failed checks with fresh manifests before
-closing B2-F003. Do not blanket-exclude files or baseline away crashes. No code fix,
-push, PR, merge or Q4 was started. Stop after the local documentation commit/report.
+Remaining limits: pristine pinned analyzer still crashes; no patched LLVM build,
+observer correction or fresh full-route/regression acceptance. CAD CTest, sanitizer,
+physical KDE/Wayland/HiDPI/mixed-DPI and Qt>=6.11 runtime not run. Prior nine
+metric declaration files/four Qt standalone-header gaps remain baseline-carried;
+this investigation does not change their status. No baseline/TU/dependency exclusion,
+policy weakening, push, PR or Q4 work. Private .odc untouched.
+
+Exact next step: maintainer review/approval of report's four-part corrective design;
+then separately authorized null-guard-only analyzer backport with provenance and
+positive/negative checker controls, focused observer hardening, and fresh affected
+and full reference acceptance. Do not copy upstream system-header exclusion or
+baseline away failures. Stop after local documentation commit/report.

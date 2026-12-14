@@ -1330,6 +1330,16 @@ The finding is **not closed**; a passing subset cannot satisfy the full acceptan
 condition. See [B3-Q3.4b validation](B3_Q3_4B_VALIDATION.md) for exact evidence,
 expanded-context results, safe refusal and remaining platform limitations.
 
+Q3.4c investigation (2026-12-14, baseline `4d95442`) reproduces all eleven
+crashes individually and the three mandatory observer identities with matched
+pre-Q3 commands/analyzer. These are existing failures newly exposed by real
+compilation contexts. A minimal compiler-valid fixture isolates the upstream
+UseConstraintsCheck null-TypeLoc defect. Observer diagnostics include a distinct
+unchecked iterator-offset conversion at cpp77, not just infinity at cpp32.
+[Evidence and proposed corrective design](B3_Q3_4C_INVESTIGATION.md) await maintainer
+approval. No implementation, suppression, exclusion, baseline or gate change;
+B2-F003 stays OPEN pending fresh full acceptance after approved correction.
+
 Historical B2 observation: `warnings.measure` and `tidy.measure` filter
 `--only` to `.cpp`, so a header is analysed as part of every selected unit that includes
 it. Measured on the B2 change: the scoped tidy run produced findings in **36** header

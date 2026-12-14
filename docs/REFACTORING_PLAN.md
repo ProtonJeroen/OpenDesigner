@@ -1924,3 +1924,22 @@ step is separately authorized correction/investigation of the pinned analyzer
 crash and mandatory observer findings, then fresh failed-check acceptance evidence.
 See [B3_Q3_4B_VALIDATION.md](B3_Q3_4B_VALIDATION.md) for exact commands, counts,
 platform limits, cleanup and task timing. No push, PR or merge.
+
+### B3-Q3.4c — Analyzer investigation and corrective proposal
+
+Documentation-only investigation of `4d95442` on 2026-12-14 reproduces all11
+Boost crashes individually and all3 mandatory observer identities. Matched archived
+pre-Q3 configuration has all417 normalized commands identical to current; its old
+adapter reproduces crashes and the same complete observer finding list. New
+compilation contexts exposed existing issues. A minimal valid C++ fixture and
+upstream fix identify a null-TypeLoc bug in modernize-use-constraints. Proposed
+correction retains dependency traversal and all enabled checks; upstream's separate
+system-header exclusion is not proposed. Observer findings require distinct
+allocation-free failure reporting, checked iterator offset, typed infinity and
+TLS initialization/publication hardening. No changes implemented or approved.
+
+See [investigation, exact reproductions and corrective design](B3_Q3_4C_INVESTIGATION.md).
+Twelve current real compiler syntax checks pass; analyzer failures still block.
+**B2-F003 remains OPEN.** Stop for maintainer approval before implementing the
+proposed corrections. Q3.4b's96+8 suite results remain historical; not re-run here.
+No code/configuration/baseline/policy edits, push, PR or Q4.
