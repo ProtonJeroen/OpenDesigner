@@ -1,24 +1,25 @@
 # OpenDesigner — Technical development handover
-**Snapshot:**2026-12-14 | **Baseline:**`2f579fa` | **Branch:**`refactor/v0.5.7-b3q3-header-analysis` | Codex CLI0.177.4, B3-Q3.4d.1.
+**Snapshot:**2026-12-14 | **Baseline:**`94ad93f` | **Branch:**`refactor/v0.5.7-b3q3-header-analysis` | Codex CLI0.177.4, B3-Q3.4d.2.
 
-**Null-guard-only analyzer backport validated; B2-F003 OPEN.** All11 Boost
-analyses now complete, exposing14 mandatory identities (real gate1, no analyzer
-failures). Observer retains3 mandatory identities; no C++ source repairs.
-The locked `opendesigner-clang-tidy-18.1.3-nullguard1` binary has identical hashes
-from independent builds and the reference image. Shared local/GitHub recipe retains
-all243 checks and dependency traversal; no upstream system-header exclusion.
-Actual28 validation cases and96 quality regressions pass. Stock crash still gates2;
-patched findings gate1. All baselines/policies preserved. GitHub execution/full
-route/ownership8/physical acceptance not run this session.
+**Observer hardening validated; B2-F003 OPEN.** Allocation-free status/catch paths,
+guarded TLS initialization, atomic publication/read, typed infinity and checked
+event offsets remove all3 mandatory observer identities. Final focused/model
+suite5/5 PASS (geometry, receipt/history/Undo, enabled/disabled observer),96 quality
+regressions PASS; real observer compiler/tidy gates0. Header selection retains4
+consumers/10 contexts, full150-TU inventory and explicit inactive Qt evidence.
+The14 experiment identities still gate1,23 M occurrences; sources unchanged and
+[each classification/proposal awaits approval](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md).
 
-See [results and new-finding table](B3_Q3_4D1_RESULTS.md),
-[binary provenance](B3_Q3_4D1_ANALYZER_PROVENANCE.json),
-[recipe](../ci/clang-tidy-backport/README.md), progress §51 and refactoring §22.
-Select validated image `opendesigner-ci-occt793-q34d:latest` explicitly or rebuild;
-old default images remain unchanged. Next: maintainer review, then authorized
-observer hardening and14-identity triage before complete acceptance. No push/PR/Q4.
-[Q3.4c](B3_Q3_4C_INVESTIGATION.md) retains controlled historical comparison;
-[Q3.4b](B3_Q3_4B_VALIDATION.md) retains earlier reference acceptance evidence.
+See [results/commands/limits](B3_Q3_4D2_RESULTS.md), progress §51 and refactoring §22.
+The [pinned analyzer](B3_Q3_4D1_RESULTS.md) is unchanged. Select image
+opendesigner-ci-occt793-q34d:latest explicitly or rebuild. Staging now copies the
+tracked analyzer C++ recipe sources while retaining private-file exclusions;
+--target builds require the coverage-attestation target. Run xvfb-run beneath a
+parent shell, not as container PID1. No baseline/policy weakening or outside
+finding fix. Next: maintainer approval, then targeted14 corrections and full
+reference acceptance. No push/PR/Q4.
+[Q3.4c design](B3_Q3_4C_INVESTIGATION.md) and
+[Q3.4b historical full validation](B3_Q3_4B_VALIDATION.md) remain available.
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 

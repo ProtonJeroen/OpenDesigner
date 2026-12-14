@@ -312,8 +312,29 @@ OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest ci/local-ci.sh quality
 ```
 
 This selects the locally validated image; no full quality PASS is claimed.
-The eleven Boost analyses now finish, exposing14 mandatory identities; the three
-observer identities also remain. Use [the shared build recipe](../ci/clang-tidy-backport/README.md)
+Q3.4d.1 restored eleven Boost analyses, exposing14 mandatory identities;
+its three observer identities are resolved by Q3.4d.2 below. Use [the shared build recipe](../ci/clang-tidy-backport/README.md)
 and [execution record](B3_Q3_4D1_RESULTS.md) for reproduction, exact locked binary,
 build costs and platform limits. Do not silently use stock clang-tidy if artifact
 verification fails. Old images are retained for controlled historical comparison.
+
+### Observer hardening and staged-corpus validation (B3-Q3.4d.2)
+
+[Observer results](B3_Q3_4D2_RESULTS.md) record final5/5 focused/model passes,
+96 quality regressions and clean observer warning/tidy gates. The14 remaining
+experiment identities are [classified separately](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md)
+and remain mandatory; no full-route PASS is claimed.
+
+The stage includes tracked ci/clang-tidy-backport C++ sources so the complete
+manifest remains valid. Private .odc exclusions still apply. After a targeted
+model build, explicitly build OpenDesignerQualityCoverage to refresh the DB-bound
+attestation; the ordinary ALL build already does so. Do not ignore stale evidence.
+For task-scoped GUI tests, keep a parent shell around xvfb-run; as PID1 it can
+wait indefinitely for Xvfb's readiness signal before any CTest starts:
+
+```bash
+OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest \
+ci/local-ci.sh container-action bash -c 'xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
+ ctest --test-dir /build -R "^(box-shadow-observer-failures|move-face-box-shadow-observation|move-face-preview-reuse|move-face-geometry|face-history-persistence)$" \
+ --output-on-failure -j2; test_status=$?; exit "$test_status"'
+```

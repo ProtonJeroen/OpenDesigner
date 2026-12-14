@@ -1321,20 +1321,21 @@ resolved to `dd0ef25`, and no selected file failed to analyse.
 
 **B2-F003 - OPEN: complete B3-Q3 reference acceptance remains blocked (2026-12-14).**
 Header-dependent selection/configured coverage is implemented. Historical
-[Q3.4b validation](B3_Q3_4B_VALIDATION.md) recorded96 quality/eight ownership
-passes but eleven Boost analyzer crashes and three mandatory observer identities.
-[Q3.4c](B3_Q3_4C_INVESTIGATION.md) proved existing failures exposed by new contexts.
+[Q3.4b](B3_Q3_4B_VALIDATION.md) and [Q3.4c](B3_Q3_4C_INVESTIGATION.md) record the
+full-route failure and controlled pre-Q3 comparison. The
+[Q3.4d.1 analyzer backport](B3_Q3_4D1_RESULTS.md) resolves all11 crashes without
+excluding system headers; all243 checks/baselines/policies remain intact.
 
-[Q3.4d.1 backport delivery](B3_Q3_4D1_RESULTS.md), baseline2f579fa, now completes
-all eleven analyses using an auditable LLVM18.1.3 null-guard-only correction.
-No system-header exclusion;243 checks/config/filters/baselines/gate policies intact.
-Independent builds/reference image have an identical locked binary. Current28
-analyzer validation cases and96 quality regressions pass; ownership/full route
-not rerun. Actual eleven-file gate exits1 on14 newly measurable mandatory identities,
-with0 analyzer failures; observer retains3 mandatory identities. Stock crash still
-returns2. These findings remain for separate triage/hardening; no source fix,
-suppression or baseline exception. B2-F003 cannot close before fresh complete
-reference acceptance. Actual hosted GitHub execution remains unverified.
+[Q3.4d.2 observer hardening](B3_Q3_4D2_RESULTS.md), baseline94ad93f, removes all3
+mandatory observer identities with allocation-free catch reporting, guarded TLS,
+atomic publication/read and checked offsets. Final focused/model tests5/5 PASS;
+96 quality regressions PASS; real observer warning/tidy gates0. Four header consumers
+and10 contexts remain covered, with explicit inactive Qt evidence. All14 experimental
+mandatory identities remain unchanged/blocking (fresh gate1,23 M occurrences,
+0 analyzer failures); [classification/proposals](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md)
+await approval. No outside finding fixed, suppressed or baselined. B2-F003 cannot
+close until approved corrections and fresh complete reference acceptance;
+full-route/ownership/physical/hosted GitHub acceptance not run this session.
 
 Historical B2 observation: `warnings.measure` and `tidy.measure` filter
 `--only` to `.cpp`, so a header is analysed as part of every selected unit that includes

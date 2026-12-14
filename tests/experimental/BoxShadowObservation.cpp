@@ -1,14 +1,41 @@
 #include "BoxShadowObservation.h"
+#include "BoxShadowObservationDetail.h"
 #include "BoxShadowValidator.h"
 #include <cstdlib>
+#include <cstring>
+#include <limits>
+#include <new>
+#include <type_traits>
+#include <utility>
 #include <iostream>
 #include <iomanip>
 namespace BoxShadowObservation {
 namespace E=ExperimentalBoxShadow;
 namespace {
-thread_local Record latest;
-thread_local unsigned completed=0;
-bool enabled() {const char* value=std::getenv("OPENDESIGNER_BOX_SHADOW");return value&&std::string(value)=="1";}
+constinit thread_local Status observerStatus{};
+static_assert(std::is_nothrow_swappable_v<Record>);
+bool fault(const char* expected) noexcept {
+    const char* value=std::getenv("OPENDESIGNER_BOX_SHADOW_TEST_FAULT");
+    return value&&std::strcmp(value,expected)==0;
+}
+void noteFailure(Failure failure) noexcept {
+    observerStatus.failures|=static_cast<unsigned>(failure);
+}
+void unavailable(Failure failure) noexcept {
+    noteFailure(failure);observerStatus.available=false;
+}
+Record* acquireRecord() noexcept {
+    try {
+        thread_local Record record=[] {
+            if(fault("storage"))throw std::bad_alloc();
+            return Record{};
+        }();
+        return &record;
+    } catch(...) {
+        unavailable(Failure::StorageInitialization);return nullptr;
+    }
+}
+bool enabled() noexcept {const char* value=std::getenv("OPENDESIGNER_BOX_SHADOW");return value&&std::strcmp(value,"1")==0;}
 // Only a cheap structural filter, not source validity or acceptance evidence.
 bool prefilter(const TopoDS_Shape& source,const TopoDS_Face& selected) {
     if(source.IsNull()||selected.IsNull()||!source.Location().IsIdentity())return false;
@@ -29,7 +56,7 @@ bool prefilter(const TopoDS_Shape& source,const TopoDS_Face& selected) {
     BRepAdaptor_Surface s(selected);auto n=s.Plane().Axis().Direction();
     if(selected.Orientation()==TopAbs_REVERSED)n.Reverse();
     if(n.Z()!=1.)return false;
-    double high=-INFINITY;for(int i=1;i<=faces.Extent();++i) {
+    double high=-std::numeric_limits<double>::infinity();for(int i=1;i<=faces.Extent();++i) {
         BRepAdaptor_Surface a(TopoDS::Face(faces(i)));if(std::abs(a.Plane().Axis().Direction().Z())==1.)high=std::max(high,a.Plane().Location().Z());
     }
     return s.Plane().Location().Z()==high;
@@ -37,11 +64,11 @@ bool prefilter(const TopoDS_Shape& source,const TopoDS_Face& selected) {
 double elapsed(BRepTiming::Clock::time_point start) {return std::chrono::duration<double,std::milli>(BRepTiming::Clock::now()-start).count();}
 }
 struct Trace::State {
-    bool previousEnabled=false,previousDetailed=false,owner=false;
+    bool previousEnabled=false,previousDetailed=false,owner=false,publishable=true,fallbackReady=false;
     BRepTiming::Clock::time_point start;
     std::map<std::string,BRepTiming::Stats> before,production;
     std::vector<BRepTiming::Detail> events;
-    Record record;std::string binding;TopoDS_Shape source;TopoDS_Face selected;
+    Record record,fallback;std::string binding;TopoDS_Shape source;TopoDS_Face selected;
     int sourceId=0,candidateId=0;size_t eventBegin=0;
     ~State() noexcept {
         BRepTiming::enabled=previousEnabled;BRepTiming::detailed=previousDetailed;
@@ -53,20 +80,29 @@ Trace::Trace(const TopoDS_Shape& source,const TopoDS_Face& selected,bool operati
         if(!operationScope||!enabled()||!prefilter(source,selected))return;
         auto prepared=std::make_unique<State>();
         prepared->previousEnabled=BRepTiming::enabled;prepared->previousDetailed=BRepTiming::detailed;
+        // Prepare error text before observation: catch paths only swap/scalar-update.
+        try {
+            if(fault("reporting"))throw std::bad_alloc();
+            prepared->fallback.shadow="Unresolved";
+            prepared->fallback.reason="observer exception; production result retained";
+            prepared->fallbackReady=true;
+        } catch(...) {unavailable(Failure::Reporting);return;}
         prepared->owner=!BRepTiming::enabled&&BRepTiming::stack.empty();
         prepared->start=started;
         if(prepared->owner)BRepTiming::reset();
         prepared->before=BRepTiming::stats;prepared->eventBegin=BRepTiming::details.size();prepared->binding=E::fingerprint(source);
         prepared->source=source;prepared->selected=selected;
         BRepTiming::enabled=true;BRepTiming::detailed=true;
+        if(fault("construction"))throw std::bad_alloc();
         prepared->sourceId=BRepTiming::shapeId(source);state=std::move(prepared);
-    } catch(...) {} // No observer failure may change command behavior.
+    } catch(...) {unavailable(Failure::Construction);} // Production behavior is unchanged.
 }
 void Trace::observe(const TopoDS_Shape& source,const TopoDS_Face& selected,double delta,
                    const TopoDS_Shape& result,bool sourceBindingCurrent) noexcept {
     if(!state)return;
     const auto start=BRepTiming::Clock::now();auto& s=*state;
     struct Finish {Record& record;BRepTiming::Clock::time_point start;~Finish(){record.observerMs=elapsed(start);}} finish{s.record,start};
+    s.record.productionAccepted=!result.IsNull();
     BRepTiming::Clock::time_point validateStart{};
     try {
         // Freeze production timings before any observer copies/validation.
@@ -74,10 +110,13 @@ void Trace::observe(const TopoDS_Shape& source,const TopoDS_Face& selected,doubl
             const auto before=s.before.find(name);const auto old=before==s.before.end()?BRepTiming::Stats{}:before->second;
             s.production[name]={value.calls-old.calls,value.inclusive-old.inclusive,value.self-old.self};
         }
-        s.events.assign(BRepTiming::details.begin()+s.eventBegin,BRepTiming::details.end());s.candidateId=BRepTiming::shapeId(result);
+        std::vector<BRepTiming::Detail>::difference_type offset{};
+        if(!detail::checkedEventOffset(s.eventBegin,detail::EventExtent{BRepTiming::details.size()},offset)) {
+            s.publishable=false;unavailable(Failure::InvalidOffset);return;
+        }
+        s.events.assign(BRepTiming::details.begin()+offset,BRepTiming::details.end());s.candidateId=BRepTiming::shapeId(result);
         auto geometry=s.production.find("MoveFaceGeometry.MoveFaceGeometry::move");
         if(geometry!=s.production.end())s.record.productionMs=geometry->second.inclusive;
-        s.record.productionAccepted=!result.IsNull();
         if(!sourceBindingCurrent||!source.IsEqual(s.source)||!selected.IsEqual(s.selected)||E::fingerprint(source)!=s.binding) {
             s.record.reason="source/selection/revision binding unavailable or changed";return;
         }
@@ -89,24 +128,37 @@ void Trace::observe(const TopoDS_Shape& source,const TopoDS_Face& selected,doubl
             s.record.reason="strict source eligibility: "+sourceCheck.reason;s.record.shadowMs=elapsed(validateStart);return;
         }
         s.record.eligible=true;
-        const char* inject=std::getenv("OPENDESIGNER_BOX_SHADOW_TEST_FAULT");
-        if(inject&&std::string(inject)=="throw")throw std::runtime_error("injected observer failure");
-        auto verdict=inject&&std::string(inject)=="unresolved"?E::unsure("injected Unresolved observer result"):
+        if(fault("throw")||fault("reporting"))throw std::runtime_error("injected observer failure");
+        auto verdict=fault("unresolved")?E::unsure("injected Unresolved observer result"):
             E::candidate(box,candidate,delta);
         s.record.shadowMs=elapsed(validateStart);s.record.shadow=E::name(verdict.verdict);s.record.reason=verdict.reason;
         s.record.disagreement=(verdict.verdict==E::Verdict::Certified)!=s.record.productionAccepted;
     } catch(...) {
-        try {s.record.shadow="Unresolved";s.record.reason="observer exception; production result retained";
-            s.record.disagreement=s.record.productionAccepted;
-            if(validateStart!=BRepTiming::Clock::time_point{})s.record.shadowMs=elapsed(validateStart);
-        } catch(...) {} // Even failure reporting cannot escape.
+        unavailable(Failure::Observation);s.publishable=false;
+        if(!s.fallbackReady){unavailable(Failure::Reporting);return;}
+        auto& fallback=s.fallback;
+        fallback.eligible=s.record.eligible;fallback.productionAccepted=s.record.productionAccepted;
+        fallback.disagreement=s.record.productionAccepted;
+        fallback.previewMs=s.record.previewMs;fallback.productionMs=s.record.productionMs;
+        fallback.shadowMs=validateStart!=BRepTiming::Clock::time_point{}?elapsed(validateStart):s.record.shadowMs;
+        fallback.observerMs=s.record.observerMs;
+        using std::swap;swap(s.record,fallback);s.fallbackReady=false;s.publishable=true;
     }
 }
 Trace::~Trace() noexcept {
     if(!state)return;
-    auto& s=*state;s.record.previewMs=elapsed(s.start);
+    auto& s=*state;
+    if(!s.publishable)return;
+    s.record.previewMs=elapsed(s.start);
+    auto* destination=acquireRecord();
+    if(!destination)return;
     try {
-        latest=s.record;++completed;
+        if(fault("publication"))throw std::bad_alloc();
+        Record prepared=s.record;
+        using std::swap;swap(*destination,prepared);
+        ++observerStatus.completed;observerStatus.available=true;
+    } catch(...) {unavailable(Failure::Publication);return;}
+    try {
         std::cerr<<std::setprecision(9)<<"BOX_SHADOW production="<<(s.record.productionAccepted?"Accepted":"Refused")
           <<" eligible="<<s.record.eligible<<" shadow="<<s.record.shadow<<" disagreement="<<s.record.disagreement
           <<" reason="<<s.record.reason<<" production_ms="<<s.record.productionMs<<" shadow_ms="<<s.record.shadowMs
@@ -131,8 +183,21 @@ Trace::~Trace() noexcept {
         }
         std::cerr<<"BOX_REPEATS exact_identity_volume="<<repeatedVolumes<<" exact_identity_area="<<repeatedAreas
           <<" note=identity-is-not-an-immutable-revision-proof\n";
-    } catch(...) {} // Logging is also strictly observational.
+        if(!std::cerr)noteFailure(Failure::Delivery);
+    } catch(...) {noteFailure(Failure::Delivery);} // Published data remains available.
 }
-Record last() {return latest;}
-unsigned count() noexcept {return completed;}
+Status status() noexcept {return observerStatus;}
+void clearFailures() noexcept {observerStatus.failures=0;}
+bool last(Record& output) noexcept {
+    if(!observerStatus.available)return false;
+    auto* record=acquireRecord();
+    if(!record)return false;
+    try {
+        if(fault("read"))throw std::bad_alloc();
+        Record prepared=*record;
+        using std::swap;swap(output,prepared);
+        return true;
+    } catch(...) {noteFailure(Failure::Read);return false;}
+}
+unsigned count() noexcept {return observerStatus.completed;}
 }

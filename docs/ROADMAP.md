@@ -2284,6 +2284,11 @@ tolerance, certification, persistence, selection or Undo/Redo behaviour changed.
   crashes and three mandatory observer finding identities. No baseline/policy waiver.
   See [the final reference validation](B3_Q3_4B_VALIDATION.md); acceptance is not inferred
   from the passing subset and no Qt 6.11 runtime/physical platform claim is made.
+  Follow-up [Q3.4d.1](B3_Q3_4D1_RESULTS.md) resolves the analyzer crashes;
+  [Q3.4d.2](B3_Q3_4D2_RESULTS.md) resolves observer identities with5 focused/model
+  and96 quality tests passing. The14 experimental M identities remain unchanged;
+  [classification/proposals](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md) await approval.
+  B2-F003 stays open until fresh complete reference acceptance; no baseline waiver.
 - **Cost of the contract, measured and not gated (B2-F004).** Host like-for-like corpus-wide:
   `ccn_gt_15_production` **85 -> 87**, with two new breach identities
   `src/MoveFace.cpp:startMoveFace` (16) and `src/SketchProfileExtrusionTools.cpp:finishProfileSweep`

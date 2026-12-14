@@ -63,6 +63,9 @@ stage_source() {
         --exclude 'dist/' --exclude 'ci/' \
         "${repo_root}/" "${stage_dir}/"
     cp "${ci_dir}/occt-dependency.sh" "${stage_dir}/ci-occt-dependency.sh"
+    # Tracked analyzer C++ fixtures remain part of the complete corpus manifest.
+    mkdir -p "${stage_dir}/ci/clang-tidy-backport"
+    rsync -a --delete --exclude __pycache__/ --exclude '.odc' --exclude '*.odc' "${ci_dir}/clang-tidy-backport/" "${stage_dir}/ci/clang-tidy-backport/"
     # Corpus manifest for the quality engine. The staged tree has no .git, so
     # `git ls-files` cannot define the corpus inside the container; the host's
     # tracked-file list is written out instead and passed to the engine through

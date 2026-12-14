@@ -1959,3 +1959,22 @@ no source repair, suppression, baseline/policy change. B2-F003 stays OPEN.
 [Execution, provenance, exact commands/costs and remaining work](B3_Q3_4D1_RESULTS.md).
 Full route/ownership/physical checks not rerun. Next: maintainer review, then
 separately authorized observer and experiment-finding corrections. No push/PR/Q4.
+
+### B3-Q3.4d.2 — Observer hardening; experiment findings classified
+
+2026-12-14, baseline94ad93f: approved observer corrections delivered locally.
+Failure status/catches do not allocate; Unresolved text is prepared in guarded
+construction. Block-local TLS initialization retries safely, publication/read
+commit by noexcept swap, infinity is typed double and iterator offsets checked.
+All3 observer M identities disappear; real compiler/tidy gates0. Final5 focused/
+geometry/receipt/history/Undo tests and96 quality regressions PASS. Header scope
+4 consumers/10 contexts; complete150-TU inventory and explicit inactive Qt retained.
+CI staging now includes the tracked analyzer recipe C++ sources with .odc exclusion,
+repairing corpus presence without dropping manifest entries or changing policies.
+
+The14 experimental identities/23 M occurrences remain unchanged (fresh gate1,
+0 analyzer failures), with [locations/severity/evidence/proposals](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md).
+[Execution, exact commands/costs and limits](B3_Q3_4D2_RESULTS.md). No source fix
+outside observer scope, baseline regeneration, tolerance/gate change, push/PR/Q4.
+B2-F003 OPEN. Stop for maintainer review before those separately proposed fixes
+or fresh complete reference acceptance.
