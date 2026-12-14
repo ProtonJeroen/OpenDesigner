@@ -1,23 +1,17 @@
 # OpenDesigner — Technical development handover
-**Snapshot:**2026-12-14 | **Baseline:**`94ad93f` | **Branch:**`refactor/v0.5.7-b3q3-header-analysis` | Codex CLI0.177.4, B3-Q3.4d.2.
+2026-12-14 · `refactor/v0.5.7-b3q3-header-analysis` · tested `9a6d89e` · Codex CLI 0.177.4
 
-**Observer hardening validated; B2-F003 OPEN.** Allocation-free status/catch paths,
-guarded TLS initialization, atomic publication/read, typed infinity and checked
-event offsets remove all3 mandatory observer identities. Final focused/model
-suite5/5 PASS (geometry, receipt/history/Undo, enabled/disabled observer),96 quality
-regressions PASS; real observer compiler/tidy gates0. Header selection retains4
-consumers/10 contexts, full150-TU inventory and explicit inactive Qt evidence.
-The14 experiment identities still gate1,23 M occurrences; sources unchanged and
-[each classification/proposal awaits approval](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md).
+**B3-Q3.4e reference acceptance failed. B2-F003 remains open.**
+[Acceptance evidence and exact commands](B3_Q3_4E_ACCEPTANCE.md) identify
+two test-tolerance line hashes changed by the [Section corrections](B3_Q3_4D4_RESULTS.md).
+The calls retain their original tolerances. The metrics gate still returns 1.
+No waiver or baseline edits. Review those identities before further work.
 
-See [results/commands/limits](B3_Q3_4D2_RESULTS.md), progress §51 and refactoring §22.
-The [pinned analyzer](B3_Q3_4D1_RESULTS.md) is unchanged. Select image
-opendesigner-ci-occt793-q34d:latest explicitly or rebuild. Staging now copies the
-tracked analyzer C++ recipe sources while retaining private-file exclusions;
---target builds require the coverage-attestation target. Run xvfb-run beneath a
-parent shell, not as container PID1. No baseline/policy weakening or outside
-finding fix. Next: maintainer approval, then targeted14 corrections and full
-reference acceptance. No push/PR/Q4.
+The [patched analyzer](B3_Q3_4D1_RESULTS.md) and [observer corrections](B3_Q3_4D2_RESULTS.md)
+remain in effect. Use image `opendesigner-ci-occt793-q34d:latest` explicitly,
+refresh OpenDesignerQualityCoverage after targeted builds and run Xvfb beneath
+a parent shell. Schedule the CAD suite apart from concurrent analyzer loads.
+See progress §51 and refactoring §22 for current evidence.
 [Q3.4c design](B3_Q3_4C_INVESTIGATION.md) and
 [Q3.4b historical full validation](B3_Q3_4B_VALIDATION.md) remain available.
 

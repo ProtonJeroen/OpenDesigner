@@ -1319,23 +1319,17 @@ because the host analyzer set differs from the container baseline, which is the 
 guard working as designed. Neither gate printed `not applicable`, the merge base
 resolved to `dd0ef25`, and no selected file failed to analyse.
 
-**B2-F003 - OPEN: complete B3-Q3 reference acceptance remains blocked (2026-12-14).**
-Header-dependent selection/configured coverage is implemented. Historical
-[Q3.4b](B3_Q3_4B_VALIDATION.md) and [Q3.4c](B3_Q3_4C_INVESTIGATION.md) record the
-full-route failure and controlled pre-Q3 comparison. The
-[Q3.4d.1 analyzer backport](B3_Q3_4D1_RESULTS.md) resolves all11 crashes without
-excluding system headers; all243 checks/baselines/policies remain intact.
-
-[Q3.4d.2 observer hardening](B3_Q3_4D2_RESULTS.md), baseline94ad93f, removes all3
-mandatory observer identities with allocation-free catch reporting, guarded TLS,
-atomic publication/read and checked offsets. Final focused/model tests5/5 PASS;
-96 quality regressions PASS; real observer warning/tidy gates0. Four header consumers
-and10 contexts remain covered, with explicit inactive Qt evidence. All14 experimental
-mandatory identities remain unchanged/blocking (fresh gate1,23 M occurrences,
-0 analyzer failures); [classification/proposals](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md)
-await approval. No outside finding fixed, suppressed or baselined. B2-F003 cannot
-close until approved corrections and fresh complete reference acceptance;
-full-route/ownership/physical/hosted GitHub acceptance not run this session.
+**B2-F003 — OPEN pending full reference acceptance (2026-12-14).**
+The [original validation](B3_Q3_4B_VALIDATION.md) and
+[controlled comparison](B3_Q3_4C_INVESTIGATION.md) traced the earlier failures
+to newly measurable contexts. The [analyzer backport](B3_Q3_4D1_RESULTS.md),
+[observer hardening](B3_Q3_4D2_RESULTS.md) and
+[experimental corrections](B3_Q3_4D4_RESULTS.md) addressed the crashes and
+classified diagnostics. The [Q3.4e acceptance run](B3_Q3_4E_ACCEPTANCE.md)
+at `9a6d89e` stopped at the metrics gate with exit 1. One mandatory
+`protected_path_removal` reports two changed test-tolerance line hashes.
+The existing face and edge tolerance arguments are intact. The policy requires
+resolution of both missing identities before closure. No waiver was applied.
 
 Historical B2 observation: `warnings.measure` and `tidy.measure` filter
 `--only` to `.cpp`, so a header is analysed as part of every selected unit that includes

@@ -1978,3 +1978,14 @@ The14 experimental identities/23 M occurrences remain unchanged (fresh gate1,
 outside observer scope, baseline regeneration, tolerance/gate change, push/PR/Q4.
 B2-F003 OPEN. Stop for maintainer review before those separately proposed fixes
 or fresh complete reference acceptance.
+
+### B3-Q3.4d.4 and B3-Q3.4e — Reference decision at 9a6d89e
+
+The [six approved packages](B3_Q3_4D4_RESULTS.md) resolved all 14 remaining
+mandatory tidy identities. [Reference acceptance](B3_Q3_4E_ACCEPTANCE.md)
+confirmed zero crashes and no new mandatory analyzer diagnostics across all
+configured contexts. The 96 quality regressions, eight ownership checks, header
+and fallback gates passed. CAD recorded 189 passes and one timeout, which passed
+alone under its unchanged budget. The official route stopped with exit 1 on a
+metrics finding covering two changed test-tolerance line hashes. **B2-F003 stays
+open** pending maintainer review and successful full acceptance.

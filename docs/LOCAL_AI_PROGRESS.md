@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §51 (B3-Q3.4d.4 experimental diagnostic corrections). Earlier entries record their session dates.
+Current snapshot in §51 (B3-Q3.4e reference acceptance). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6246,42 +6246,35 @@ the measured error-status probe as a passing header gate. Current task stops aft
 the local implementation commit, with no Q4 work.
 
 
-## 51. B3-Q3.4d.4 — Experimental diagnostic corrections
+## 51. B3-Q3.4e — Reference acceptance
 
-Snapshot 2026-12-14 UTC in `/home/jeroen/OpenDesigner-develop` on
-`refactor/v0.5.7-b3q3-header-analysis`. Clean start and pre-commit HEAD
-`5367987`. Local task commit contains only the eleven experimental Section
-translation units, SectionPrismVerifier.h, [results and exact commands](B3_Q3_4D4_RESULTS.md),
-this snapshot and the appended timing row. Use `git log -1` and `git status --short`
-for the resulting commit and tree. Verified in Codex CLI 0.177.4.
+2026-12-14 UTC, `/home/jeroen/OpenDesigner-develop`,
+`refactor/v0.5.7-b3q3-header-analysis`, clean start and pre-commit HEAD
+`9a6d89e`, Codex CLI 0.177.4. This local documentation commit updates
+the [execution report and commands](B3_Q3_4E_ACCEPTANCE.md), audit, roadmap,
+refactoring plan, handover index, this snapshot and append-only timing log.
+No implementation or baseline edits. Use `git log -1` and `git status --short`
+for the resulting commit and tree.
 
-The [backport](B3_Q3_4D1_RESULTS.md) exposed the [14 mandatory identities](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md).
-The [observer results](B3_Q3_4D2_RESULTS.md), [investigation](B3_Q3_4C_INVESTIGATION.md)
-and [previous full route](B3_Q3_4B_VALIDATION.md) preserve earlier findings.
-Use `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest` explicitly.
-The optional Git revision probe in the staged linked checkout can fail.
-Keep the complete manifest and refresh OpenDesignerQualityCoverage after targeted builds.
+**FAIL, B2-F003 OPEN.** Executed `ci/local-ci.sh quality` with
+`OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest`. Build passed.
+Metrics stopped the route at exit 1 on one protected_path_removal for two
+test_tolerance line hashes. Reproduced both changes from 5367987 to 9a6d89e.
+SectionFaceDomain.cpp:20 uses point.x and SectionPrismDomainsTest.cpp:94
+initializes two outputs. Both OCCT tolerance calls remain intact. Geometric
+and certification hashes, production code, policy and nine baseline JSONs match.
 
-All six approved packages implemented. Guarded test fixtures handle startup faults.
-NaN range sentinels keep missing evidence invalid. Role selection is immutable.
-Typed slots check bounds before multiplication. Iterator differences and one-based
-OCCT indices remove narrowing. Exact coordinates and distinct owner index types
-protect argument order. Independent geometric checks and refusal semantics remain.
+Verified 96/96 quality regressions and 8/8 ownership checks. Supplemental
+warnings/tidy/format exited 0. All 243 checks, zero analyzer crashes or new
+mandatory analyzer identities. Leaf, core, helper and 149-unit/362-context
+full fallback passed. Inactive Qt and unresolved coverage controls returned 2.
+Reference `ctest --test-dir /build -C Release --output-on-failure -j 2` under
+Xvfb had 189 passes and one timeout. After analysis, `-j 1 --rerun-failed`
+passed source-independence-revolutions in 7.87 s. Container inventory empty.
+Qt 6.11, physical KDE/Wayland/HiDPI, sanitizer and hosted CI unverified.
 
-Reference execution used `ci/local-ci.sh stage` and `container-action` with
-`cmake --build /build --target OpenDesignerSectionVerifierExperiment OpenDesignerQualityCoverage -j4`
-and `ctest --test-dir /build -R '^experimental-whole-section-lines$' --output-on-failure -j2`.
-Final 1/1 PASS, 36 metamorphic cases with zero disagreements, 2/2 startup controls
-returned expected exit 1. Maximum 66-face boundary certified, material unresolved.
-
-Both eleven-file gates passed with zero warnings, crashes or mandatory findings
-(14 identities / 23 occurrences removed). All 243 checks enabled. Header selection
-found four consumers with no errors or fallback. Qt 6.4.2 explicitly leaves the
-Qt 6.11 cross-screen unit inactive. See the report for the 57 informational
-identities, including the new enum-size advisory. JSON baselines byte-identical.
-Cleanup passed and container inventory was empty.
-
-Next recommended step after approval is full pinned reference acceptance,
-including quality regressions and ownership checks. B2-F003 remains open.
-No full CAD suite, sanitizer, physical GUI/KDE/Wayland/HiDPI, Qt 6.11 or hosted
-CI run in this task. No push, PR or Q4 work.
+Review both protected identities before any authorized correction and repeat
+full acceptance. Keep CAD isolated from analyzer load. Earlier evidence includes
+the [investigation](B3_Q3_4C_INVESTIGATION.md), [backport](B3_Q3_4D1_RESULTS.md),
+[observer results](B3_Q3_4D2_RESULTS.md) and [Section fixes](B3_Q3_4D4_RESULTS.md).
+No push, PR or Q4 work.
