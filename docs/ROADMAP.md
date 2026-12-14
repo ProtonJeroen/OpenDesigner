@@ -2276,9 +2276,14 @@ tolerance, certification, persistence, selection or Undo/Redo behaviour changed.
   container version guard working as designed. Neither gate printed `not applicable`, and
   no selected file failed to analyse. Changed-header coverage was measured: 36 header files
   produced findings, including both changed headers `src/CadViewport.h` (9) and
-  `src/MainWindow.h` (1). **B2-F003** records the residual gap: `--only` filters to `.cpp`,
-  so a changed header with no changed includer would receive no coverage; not exercised by
-  this change, and the narrow fix is a follow-up measurement-engine step.
+  `src/MainWindow.h` (1). **B2-F003** originally recorded the residual header-only gap:
+  the B2-era `--only` filtered to `.cpp`. B3-Q3 subsequently implements dependency expansion
+  and explicit inactive-Qt evidence (`e9d5039`). **The finding remains open** after final
+  B3-Q3.4b reference validation: 96 quality regressions/eight ownership checks and real
+  leaf/helper gates pass, but the full quality route exits 2 on eleven Boost clang-tidy
+  crashes and three mandatory observer finding identities. No baseline/policy waiver.
+  See [the final reference validation](B3_Q3_4B_VALIDATION.md); acceptance is not inferred
+  from the passing subset and no Qt 6.11 runtime/physical platform claim is made.
 - **Cost of the contract, measured and not gated (B2-F004).** Host like-for-like corpus-wide:
   `ccn_gt_15_production` **85 -> 87**, with two new breach identities
   `src/MoveFace.cpp:startMoveFace` (16) and `src/SketchProfileExtrusionTools.cpp:finishProfileSweep`

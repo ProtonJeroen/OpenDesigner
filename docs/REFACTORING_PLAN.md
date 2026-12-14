@@ -1897,3 +1897,30 @@ commands, measured timings and residual limitations: [B3_Q3_4A_RESULTS.md](B3_Q3
 No full no-scope analyzer sweep, CAD CTest, sanitizer or physical GUI acceptance
 is claimed. No push, PR or Q4. B3-Q3/B2-F003 implementation acceptance remains for
 maintainer review of this local corrective delivery.
+
+### B3-Q3.4b — Final reference-container acceptance blocked
+
+Validation of `e9d5039` on 2026-12-14 preserves the complete implementation,
+CMake/CI, baseline bytes and gate policies. The full pinned quality route executes
+and **fails exit 2** in 1,004.41 s: eleven new clang-tidy signal-11 failures on Boost
+experiment TUs, plus three mandatory BoxShadowObservation.cpp finding identities.
+The one-TU unchanged-check reproduction identifies `modernize-use-constraints`
+processing `boost::multiprecision::abs` in Boost 1.83. No checker was disabled.
+The legacy Qt missing command remains its one known inactive-platform failure;
+it does not waive the new crash strings.
+
+All **96 quality regressions and eight ownership checks pass**. Four real selection
+scenarios succeed with complete active configured scope: leaf 2 TUs/14 contexts,
+core 58/195, helper 5/5, full fallback 148/361. Each preserves the 149-TU inventory
+and explicitly reports the Qt<6.11 inactive TU. Leaf/helper real warning/tidy gates
+pass. Current Git/CLI header, mandatory, rename, delete and known-failure refusal
+workflows pass with expected exits 0/1/2. Expanded core/full analyzer results and
+actual per-scenario timings/resources are recorded in the validation report.
+
+**B2-F003 remains OPEN.** Passing functional header coverage does not override the
+failed full route or incomplete analyzer coverage. No source fix, policy relaxation,
+baseline regeneration or Q4 work belongs in this documentation-only task. The next
+step is separately authorized correction/investigation of the pinned analyzer
+crash and mandatory observer findings, then fresh failed-check acceptance evidence.
+See [B3_Q3_4B_VALIDATION.md](B3_Q3_4B_VALIDATION.md) for exact commands, counts,
+platform limits, cleanup and task timing. No push, PR or merge.

@@ -1319,8 +1319,18 @@ because the host analyzer set differs from the container baseline, which is the 
 guard working as designed. Neither gate printed `not applicable`, the merge base
 resolved to `dd0ef25`, and no selected file failed to analyse.
 
-**B2-F003 - changed headers are analysed only through changed translation units that
-include them (documented, not changed).** `warnings.measure` and `tidy.measure` filter
+**B2-F003 - OPEN: final B3-Q3 reference acceptance is blocked (2026-12-14).**
+Header-dependent selection and explicit configured scope are implemented at
+`e9d5039`. Current reference tests pass (96 quality regressions, eight ownership
+checks), and real leaf/helper warning/tidy gates pass. However, the full pinned
+quality route exits 2: clang-tidy 18.1.3 crashes on eleven Boost experiment TUs
+(`modernize-use-constraints` on Boost 1.83), and BoxShadowObservation.cpp reports
+three new mandatory finding identities. No baseline/checker exception was added.
+The finding is **not closed**; a passing subset cannot satisfy the full acceptance
+condition. See [B3-Q3.4b validation](B3_Q3_4B_VALIDATION.md) for exact evidence,
+expanded-context results, safe refusal and remaining platform limitations.
+
+Historical B2 observation: `warnings.measure` and `tidy.measure` filter
 `--only` to `.cpp`, so a header is analysed as part of every selected unit that includes
 it. Measured on the B2 change: the scoped tidy run produced findings in **36** header
 files, including both changed headers - `src/CadViewport.h` (9 findings) and
