@@ -1821,22 +1821,40 @@ No peak resource measurement was captured. Full reference-container `quality`
 validation, full analyzer corpus checks, CTest, sanitizer, GUI and physical
 Fedora KDE/Wayland/HiDPI checks were not run for this implementation task.
 
-### B3-Q3.4 reference-validation record
+### B3-Q3.4 resumed reference-validation record
 
-Validation at `3ffbdd0` on 2026-12-14 is **blocked**, not accepted. The migrated
-Kubuntu host's Podman cannot create `/run/user/1000/libpod` in this session's
-read-only runtime filesystem; the full reference quality route exits before
-configure/build. Supplemental host execution ran all 87 quality regressions:
-84 PASS, three worker-pool permission failures. All 19 real-tool selection cases
-and eight checkout runner cases pass. A clean header-only fixture also passes
-both real analyzer gates. Host evidence does not establish pinned-image acceptance.
+Resumed from `64e8444` on 2026-12-14 using approved Podman escalation on Kubuntu.
+The existing pinned reference image verifies Clang/tidy 18.1.3, CMake 3.28.3,
+Python 3.12.3, Qt 6.4.2 and OCCT 7.9.3. Initial reference build: 517/517 steps
+PASS in 322.23 s. The unchanged full `ci/local-ci.sh quality` route passes,
+exit 0, in 810.89 s. All **87 quality regressions PASS / 0 FAIL** (60 selftests,
+19 real-tool selection cases, eight runner cases). The runner's staging exclusion
+is handled with a byte-identical file through its existing test override. Container
+ownership/cleanup regressions: eight PASS. The prior blocked record remains
+historical; its timing CSV row is unchanged.
 
-The prior 27/16 report is reconciled structurally with 13 configuration-disabled
-measured TUs (two error messages and one fallback each), two unresolved inactive
-Box Shadow includes, and an invalid probe input. Correction: the earlier
-`tests/FaceSelectionTest.h` is absent, not a verified orphan header. The old
-manifest is unavailable, so exact historical strings remain unverified. Four
-real host selection scenarios and peak RSS are recorded separately from the
-unmeasured reference performance. Baseline bytes and implementation remain
-unchanged. See [the full validation record](B3_Q3_4_VALIDATION.md) for commands,
-counts, timings, migration observations, cleanup limits and unresolved defects.
+**B3-Q3 acceptance and B2-F003 remain open.** All four real-corpus selection
+probes refuse with exit 2: 149 selected units, 349 available contexts, 26 errors
+for 13 conditionally omitted units. Header scenarios have 15 fallback reasons;
+CMake input adds a sixteenth. Header active consumer counts are 2/58/5. Discovery
+is 56.746–57.737 s on warm inputs. The previous absent `FaceSelectionTest.h`
+input explains the additional historical error/reason structurally; the old
+manifest remains unavailable.
+
+Full metrics gate: zero new findings, no measurement/worker failures, 31 baseline
+unmeasured files. Direct diagnostics distinguish nine declaration-only headers,
+four Qt include-context failures and 18 Boost include failures. Warning gate:
+zero new findings; tidy: zero mandatory and two informational findings. Both
+carry 13 known analyzer failures, which do not exempt new selection coverage
+errors. Real clean-header gates also pass; all regression negative controls pass.
+The common 349-context manifest workload was analyzed once: warnings 215.224 s,
+tidy 1,589.252 s; both return exit 2 with coverage errors retained, no new analyzer
+failures. Warning identities and tidy identity/digest pairs match no-scope output.
+All four scenario units/context maps compare equal; no redundant analyzer sweep
+per equivalent scenario was made. Final task-container inventory is empty.
+
+The full [validation record](B3_Q3_4_VALIDATION.md) records exact commands,
+results, timings, resources and targeted correction proposals. Implementation,
+CMake, baselines, analyzer configuration and gate policies remain unchanged.
+No Q3.5, push or PR. Next step is maintainer review of the proposed real-context
+integration and diagnostic corrections in a separately authorized task.
