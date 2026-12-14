@@ -287,6 +287,9 @@ if(OPENDESIGNER_BUILD_TESTS)
         add_test(NAME command-panel-cross-screen COMMAND OpenDesignerCommandPanelCrossScreenTests)
         set_tests_properties(command-panel-cross-screen PROPERTIES TIMEOUT 60 ENVIRONMENT
             "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/command-panel-screens/screens.json;QT_QPA_OFFSCREEN_NO_GLX=1;QT_SCREEN_SCALE_FACTORS=s100=1\\;s125=1.25\\;s150=1.5\\;s200=2;QT_SCALE_FACTOR=1")
+    else()
+        # Only this actual target condition can attest intentional inactivity.
+        set(OPENDESIGNER_QUALITY_CROSS_SCREEN_INACTIVE TRUE)
     endif()
     add_executable(OpenDesignerSketchProjectionTests tests/SketchProjectionTest.cpp src/NativeDocument.cpp)
     target_link_libraries(OpenDesignerSketchProjectionTests PRIVATE OpenDesignerConstruction)
@@ -818,3 +821,8 @@ if(OPENDESIGNER_BUILD_TESTS)
             "multiplied by ${OPENDESIGNER_TEST_TIMEOUT_SCALE} (instrumented build)")
     endif()
 endif()
+
+option(OPENDESIGNER_REQUIRE_QUALITY_CONTEXTS "Require real contexts for quality analysis" OFF)
+# Build-generated configuration scope; no baseline or corpus exclusions.
+include(cmake/QualityCoverage.cmake)
+opendesigner_quality_coverage()

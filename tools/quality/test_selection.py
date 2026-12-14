@@ -76,9 +76,12 @@ class SelectionTests(unittest.TestCase):
                               changes=changes, **kw)
 
     def cli(self, *args):
+        output = io.StringIO()
         with patch.object(quality, 'repo_root', return_value=str(self.root)), \
-                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            return quality.main([*args, '--compile-db', str(self.db)])
+                redirect_stdout(output), redirect_stderr(io.StringIO()):
+            status = quality.main([*args, '--compile-db', str(self.db)])
+        self.last_stdout = output.getvalue()
+        return status
 
     def manifest(self, report):
         p = self.root / 'build/selection.json'
@@ -341,6 +344,179 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(p['errors'], [])
         self.files({'src/Unknown.cc': 'int x;\n'});self.track()
         self.assertTrue(self.plan(['src/Unknown.cc'])['errors'])
+
+    def configured_scope(self):
+        """Use the real CMake metadata producer on a tiny synthetic project."""
+        self.assertIsNotNone(shutil.which('cmake'))
+        self.files({'tests/CommandPanelCrossScreenTest.cpp': '#include "OnlyInactive.h"\n',
+                    'tests/OnlyInactive.h': '#pragma once\n',
+                    'build/qt/Qt6WidgetsConfig.cmake': '# fixture toolkit metadata\n',
+                    'build/qt/Qt6WidgetsConfigVersion.cmake': '# fixture version metadata\n'})
+        for name in ('QualityCoverage.cmake', 'WriteQualityCoverage.cmake'):
+            self.files({'cmake/' + name: (REPO / 'cmake' / name).read_text()})
+        self.files({'CMakeLists.txt': r'''cmake_minimum_required(VERSION 3.21)
+project(CoverageFixture LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(Qt6Widgets_VERSION 6.4.2)
+set(Qt6Widgets_DIR "${CMAKE_BINARY_DIR}/qt" CACHE PATH "Fixture toolkit")
+set(OPENDESIGNER_QUALITY_CROSS_SCREEN_INACTIVE TRUE)
+add_library(fixture OBJECT src/A.cpp src/B.cpp)
+include(cmake/QualityCoverage.cmake)
+opendesigner_quality_coverage()
+'''})
+        self.git('add', 'src', 'tests', 'cmake', 'CMakeLists.txt')
+        subprocess.run(['cmake', '-S', str(self.root), '-B', str(self.db.parent),
+                        '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON'], check=True,
+                       capture_output=True, text=True, timeout=30)
+        self.produce_scope()
+
+    def produce_scope(self):
+        proc = subprocess.run(['cmake', '--build', str(self.db.parent), '--target',
+                               'OpenDesignerQualityCoverage', '-j2'],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_r19_configured_inactive_clean_real_gates(self):
+        self.files({'src/A.h': '#pragma once\ninline int f(){return 7;}\n'})
+        self.configured_scope()
+        p = self.plan()
+        self.assertEqual(p['status'], 'selected')
+        self.assertEqual(p['errors'], [])
+        self.assertEqual(p['units'], ['src/A.cpp'])
+        self.assertEqual(len(p['corpus_units']), 3)
+        self.assertEqual([r['path'] for r in p['inactive_units']],
+                         ['tests/CommandPanelCrossScreenTest.cpp'])
+        self.assertIn('6.4.2', p['inactive_units'][0]['reason'])
+        empty = self.manifest(self.plan([]))
+        self.assertEqual(self.cli('warnings', '--selection', empty, '--gate'), 0)
+        path = self.manifest(p)
+        for command in ('warnings', 'tidy'):
+            self.assertEqual(self.cli(command, '--selection', path, '--gate'), 0)
+            self.assertIn('INACTIVE tests/CommandPanelCrossScreenTest.cpp', self.last_stdout)
+            self.assertIn('6.4.2', self.last_stdout)
+        p = self.plan(changes=[dict(status='M', old='CMakeLists.txt', path='CMakeLists.txt')])
+        self.assertEqual(p['status'], 'full-fallback')
+        self.assertEqual(p['units'], ['src/A.cpp', 'src/B.cpp'])
+        self.assertEqual(p['errors'], [])
+
+    def test_r20_absence_and_known_failure_never_attest(self):
+        self.configured_scope()
+        (self.db.parent / 'quality-coverage.json').unlink()
+        p = self.plan()
+        self.assertEqual(p['status'], 'error')
+        self.assertEqual(p['inactive_units'], [])
+        # Even a baseline-known analyzer failure cannot waive planner coverage.
+        self.files({'docs/quality-baseline/warnings.json': json.dumps({
+            'warnings': [], 'failures': [
+                'tests/CommandPanelCrossScreenTest.cpp: no compile-database entry']})})
+        self.assertEqual(self.cli('warnings', '--selection', self.manifest(p), '--gate'), 2)
+
+    def test_r21_stale_configuration_and_database(self):
+        self.configured_scope()
+        paths = ['CMakeLists.txt', 'cmake/QualityCoverage.cmake',
+                 'build/CMakeCache.txt', 'build/qt/Qt6WidgetsConfig.cmake',
+                 'build/quality-coverage-config.json', 'build/compile_commands.json']
+        for name in paths:
+            with self.subTest(input=name):
+                path = self.root / name
+                before = path.read_bytes()
+                manifest = self.manifest(self.plan())
+                path.write_bytes(before + b'\n ')
+                self.assertEqual(self.cli('tidy', '--selection', manifest), 2)
+                self.assertTrue(self.plan()['errors'])
+                path.write_bytes(before)
+        # Creation/removal of metadata also invalidates a saved manifest.
+        manifest = self.manifest(self.plan())
+        (self.db.parent / 'quality-coverage.json').unlink()
+        self.assertEqual(self.cli('warnings', '--selection', manifest), 2)
+
+    def test_r22_active_inactive_conflict(self):
+        self.configured_scope()
+        rows = json.loads(self.db.read_text())
+        duplicate = copy.deepcopy(rows[0])
+        duplicate['file'] = str(self.root / 'tests/CommandPanelCrossScreenTest.cpp')
+        rows.append(duplicate)
+        self.db.write_text(json.dumps(rows))
+        self.produce_scope()
+        self.assertTrue(any('conflicting' in e for e in self.plan()['errors']))
+
+    def test_r23_invalid_inactive_evidence(self):
+        self.configured_scope()
+        descriptor = self.db.parent / 'quality-coverage-config.json'
+        original = json.loads(descriptor.read_text())
+        valid = original['inactive_units'][0]
+        variants = [None, ['bad'], [dict(valid, condition='baseline-known')],
+                    [dict(valid, observed='6.11.0')], [dict(valid, reason='')],
+                    [dict(valid, path='src/B.cpp')], [valid, valid]]
+        for inactive in variants:
+            with self.subTest(inactive=inactive):
+                config = dict(original, inactive_units=inactive)
+                descriptor.write_text(json.dumps(config))
+                self.produce_scope()
+                self.assertTrue(self.plan()['errors'])
+        descriptor.write_text(json.dumps(original))
+        self.produce_scope()
+        for invalid in ('[]', '{', '{}'):
+            (self.db.parent / 'quality-coverage.json').write_text(invalid)
+            self.assertTrue(self.plan()['errors'])
+
+    def test_r24_inactive_changes_and_genuine_missing_context(self):
+        self.configured_scope()
+        for source in ('tests/CommandPanelCrossScreenTest.cpp', 'tests/OnlyInactive.h'):
+            p = self.plan([source])
+            self.assertEqual(p['status'], 'error')
+            self.assertTrue(p['inactive_units'])
+            for command in ('warnings', 'tidy'):
+                self.assertEqual(self.cli(command, '--selection', self.manifest(p), '--gate'), 2)
+        self.files({'src/Missing.cpp': 'int missing(){return 0;}\n'})
+        self.track()
+        p = self.plan()
+        self.assertEqual(p['status'], 'error')
+        missing = [e for e in p['errors'] if 'src/Missing.cpp' in e]
+        self.assertEqual(len(missing), 1)
+        self.assertTrue(p['inactive_units'])
+        self.assertEqual(self.cli('tidy', '--selection', self.manifest(p), '--gate'), 2)
+
+    def test_r25_nonexistent_header_preflight(self):
+        with patch.object(selection, 'scan') as scan:
+            p = self.plan(['tests/FaceSelectionTest.h'])
+            self.assertEqual(p['status'], 'error')
+            self.assertEqual(p['timings']['discovery_seconds'], 0)
+            self.assertTrue(any('does not exist' in e for e in p['errors']))
+            scan.assert_not_called()
+            self.assertEqual(self.cli('warnings', '--selection', self.manifest(p), '--gate'), 2)
+
+    def test_r26_supported_configuration_activates_target(self):
+        self.configured_scope()
+        original = self.root / 'CMakeLists.txt'
+        original.write_text(original.read_text().replace('6.4.2', '6.11.0').replace(
+            'set(OPENDESIGNER_QUALITY_CROSS_SCREEN_INACTIVE TRUE)',
+            'set(OPENDESIGNER_QUALITY_CROSS_SCREEN_INACTIVE FALSE)\n'
+            'add_library(platform_fixture OBJECT tests/CommandPanelCrossScreenTest.cpp)'))
+        subprocess.run(['cmake', '-S', str(self.root), '-B', str(self.db.parent)],
+                       check=True, capture_output=True, timeout=30)
+        self.produce_scope()
+        p = self.plan(['tests/OnlyInactive.h'])
+        self.assertEqual(p['status'], 'selected')
+        self.assertEqual(p['inactive_units'], [])
+        self.assertEqual(p['units'], ['tests/CommandPanelCrossScreenTest.cpp'])
+        for command in ('warnings', 'tidy'):
+            self.assertEqual(self.cli(command, '--selection', self.manifest(p), '--gate'), 0)
+
+    def test_r27_quality_context_prerequisites(self):
+        self.configured_scope()
+        for extra, message in [([], 'Boost.Multiprecision'),
+                (['-DOPENDESIGNER_EXPERIMENT_BOOST_INCLUDE_DIR=/nonexistent'], 'Boost.Multiprecision'),
+                (['-DOPENDESIGNER_ENABLE_BOX_SHADOW=OFF'], 'Box Shadow'),
+                (['-DCMAKE_EXPORT_COMPILE_COMMANDS=OFF'], 'compile-command')]:
+            with self.subTest(extra=extra):
+                proc = subprocess.run(['cmake', '-S', str(self.root), '-B', str(self.db.parent),
+                    '-DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON',
+                    '-DOPENDESIGNER_BUILD_TESTS=ON', '-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON',
+                    '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON', *extra],
+                    text=True, capture_output=True, timeout=30)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn(message, proc.stdout + proc.stderr)
 
     def test_additional_indirection_escaping_stale_generated(self):
         for extra in [ ['@response.rsp'], ['-Xclang', '-load'], ['-Wp,-MD,bad.d'] ]:

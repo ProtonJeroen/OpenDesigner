@@ -123,3 +123,35 @@ do not fail the gate. The approved policy is no new regressions, not a clean sla
 | `gate.py` | Incremental no-new-regressions comparison |
 | `selftest.py` | Synthetic proof that each detector fires |
 | `config/clang-format.yaml` | Project style, deliberately not a root `.clang-format` |
+
+## Configured header coverage (B3-Q3.4a)
+
+Header selection requires a genuine command for every active measured TU. The
+quality reference layer and workflow install `libboost-dev` and the quality build
+enables the existing Box Shadow target. Ordinary local runner routes default to
+Box Shadow OFF; `OPENDESIGNER_CI_BOX_SHADOW=ON` explicitly selects its supported
+configuration. The measured corpus and baseline-known-failure policies are unchanged.
+
+CMake's `OpenDesignerQualityCoverage` target, included in normal builds when
+compile-command export is enabled, writes `quality-coverage.json` next to the DB.
+It binds the DB, cache, source configuration, producer and Qt metadata by content
+hash. Configure **and build** before selecting; do not edit the generated sidecar.
+The selection manifest (schema 2) includes the complete `corpus_units` inventory
+and explicit `inactive_units` with observed toolkit versions and reasons.
+
+The only current inactive attestation is the real cross-screen target's Qt Widgets
+<6.11 branch. It does not claim that Qt 6.11 runtime assertions passed. Its TU is
+reported separately from configured analyzer targets. A changed inactive TU or a
+header with only inactive consumers still requires the supported configuration and
+returns exit 2. A header with compiler-proven active consumers can validate the
+current configuration while the inactive target remains disclosed. Missing Boost,
+missing commands, disabled tests, unknown inactive records and stale/malformed
+metadata never gain exemptions. No sidecar means the original strict complete-DB
+contract applies. Compiler/tidy diagnostics, mandatory policies, digest/version
+rules and infrastructure precedence are unchanged; formatting remains advisory.
+
+Quality configure also opts into `OPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON`.
+It refuses absent Boost headers (including a stale cached include directory),
+disabled tests/Box Shadow or disabled compile-command export before measurement.
+Ordinary builds retain optional-target behavior. The local equivalent for configure
+is `OPENDESIGNER_CI_BOX_SHADOW=ON OPENDESIGNER_CI_QUALITY_CONTEXTS=ON`.

@@ -280,3 +280,20 @@ cmake -S . -B /tmp/occt-rejection-probe -DCMAKE_BUILD_TYPE=Release \
 - **Tests fail only in the container** — compare the topology census lines the
   tests print (`STACKED …`, `CARRIER …`, `REVOLVE MOVE …`) against the native
   run; a kernel difference is a support question, not something to gate in code.
+
+### B3-Q3.4a configured header coverage
+
+The quality image layer needs `libboost-dev` for the eleven existing experimental
+TUs. The `quality` action configures the existing Box Shadow feature ON to obtain
+its real contexts and search paths; other runner routes explicitly default OFF,
+with `OPENDESIGNER_CI_BOX_SHADOW=ON` available for an intended feature build.
+A build now generates a content-bound `quality-coverage.json` next to exported
+compile commands. It explicitly records the Qt<6.11 cross-screen target as inactive;
+it does not exempt other missing commands. Configure without building leaves the
+sidecar absent/stale and cannot establish the platform exemption. Header-only gates
+still refuse orphan/inactive-only headers, genuinely missing contexts and stale
+metadata with exit 2. See [the corrective design](B3_Q3_4A_DESIGN.md).
+The quality configure also opts into `OPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON`
+(`OPENDESIGNER_CI_QUALITY_CONTEXTS=ON` for an explicit local configure), refusing
+missing prerequisites before measurement. The current execution record is
+[B3_Q3_4A_RESULTS.md](B3_Q3_4A_RESULTS.md).

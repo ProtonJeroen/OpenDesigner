@@ -214,6 +214,8 @@ def main(argv: list) -> int:
             if selection_report is not None:
                 print("selection: " + selection_report["status"] +
                       f", units={len(selection_report['units'])}")
+                for inactive in selection_report.get("inactive_units", []):
+                    print(f"  INACTIVE {inactive['path']}: {inactive['reason']}")
                 for error in selection_report["errors"]:
                     print("  COVERAGE ERROR " + error, file=sys.stderr)
                 if args.command == "select":

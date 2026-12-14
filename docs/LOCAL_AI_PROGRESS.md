@@ -6246,106 +6246,108 @@ the measured error-status probe as a passing header gate. Current task stops aft
 the local implementation commit, with no Q4 work.
 
 
-## 51. B3-Q3.4 — Resumed reference-container validation
+## 51. B3-Q3.4a — Resolve header coverage defects
 
 Snapshot 2026-12-14 UTC; worktree `/home/jeroen/OpenDesigner-develop`; branch
-`refactor/v0.5.7-b3q3-header-analysis`; starting/current validation HEAD
-`64e844477dd5bf959cdcd560f08f00159c0c8497`, initially clean. Codex CLI 0.177.4.
-This snapshot accompanies a local documentation-only commit; read its final SHA
-with `git log -1`. Working tree at snapshot: only validation, plan, navigation,
-progress and timing documentation changed. Claims below were verified by execution;
-the correction proposals are unimplemented. No push, PR or Q3.5.
+`refactor/v0.5.7-b3q3-header-analysis`; validation baseline/current pre-commit HEAD
+`abef375f7736e4e0ff87c3de9349e5c28273357e`. Working tree contains this task's
+CMake, quality/CI, Python regression and documentation changes only, pending the
+authorized local commit. Read final commit SHA with `git log -1`. Codex CLI 0.177.4.
+All results below were verified this session; no push, PR or Q4.
 
-Objective: complete the blocked reference quality route and all 87 regressions,
-investigate remaining coverage/fallbacks, propose corrections while preserving
-implementation, baselines and policies. **Validation executed successfully; B3-Q3
-delivery acceptance/B2-F003 remain open on actual corpus-context defects.**
-Full evidence and exact commands: [validation record](B3_Q3_4_VALIDATION.md).
+Objective **complete**: resolve Q3.4's 13 missing contexts, explicitly distinguish
+inactive toolkit coverage, retain genuine exit-2 refusals, test and document the
+correction without C++ production edits or gate/baseline policy changes. Design
+was persisted before implementation: [design](B3_Q3_4A_DESIGN.md). Exact complete
+commands/results/timing and known limits: [execution record](B3_Q3_4A_RESULTS.md).
+B3-Q3/B2-F003 delivery acceptance remains for maintainer review.
 
-Escalated Podman resolves the earlier runtime restriction. Existing image ID
-`6505451291ad5ebd0a3a98cc2b622c452aa3d863b3ae94495250dbca06e7d76d` verifies
-Clang/tidy/format 18.1.3, GCC 13.3.0, CMake 3.28.3, Python 3.12.3, Qt 6.4.2,
-OCCT 7.9.3 under `/opt/occt-7.9.3`. No image rebuild/install/runtime change.
+Root causes/decisions: 11 experiment TUs lacked Boost; Box observer lacked its
+supported enabled context; cross-screen target intentionally requires Qt>=6.11.
+Install the real Boost dependency and enable the existing Box observer only for
+quality builds (ordinary defaults OFF). CMake writes current inactive evidence
+bound to DB/cache/producer/source/Qt hashes. Only the actual known Qt branch is
+supported; no missing-command or baseline-failure inference. Planner schema 2
+keeps the full corpus and prints inactive paths/reasons in JSON and CLI, scans all
+active contexts, preflights missing headers and deduplicates absent-context prose.
+Direct inactive changes, inactive-only headers and unknown contexts still refuse.
 
-Actual host commands and results:
+Reference image `opendesigner-ci-occt793-q34a:latest`, ID
+`7b12644cf1c9cd74d96b252384e807ab975f160a9eb028915eec51304a1e28f2`, adds only
+Ubuntu Boost packages to the existing pinned image. Verified Clang/tidy/format
+18.1.3, GCC 13.3.0, CMake 3.28.3, Python 3.12.3, Qt 6.4.2, OCCT 7.9.3.
+No host/kernel/compiler/toolkit upgrade. Final inventory: **417 DB rows, 148/149
+measured TUs with real commands, 361 contexts, exactly one inactive Qt TU**.
 
-- `env OPENDESIGNER_CI_RUN_ID=b3-q34-resume ci/local-ci.sh versions`: configure
-  and versions PASS, 1.50 s. Existing build directory was empty; no clean.
-- `env OPENDESIGNER_CI_RUN_ID=b3-q34-resume ci/local-ci.sh build`: **517/517
-  steps PASS**, 322.23 s, maximum `-j4`.
-- `env OPENDESIGNER_CI_RUN_ID=b3-q34-resume OPENDESIGNER_CI_SANITIZER_LOGS=/tmp/b3-q34-resume-quality
-  ci/local-ci.sh quality`: **PASS exit 0**, 810.89 s. Reconfigure/incremental
-  build no work; 60 selftests PASS; metrics gate 0 mandatory/0 informational,
-  measurement and worker failures 0; warning gate 0 new findings; tidy gate
-  0 mandatory/2 informational; format errors 0, advisory. Both analyzers carry
-  the 13 baseline missing-context failures. This is not complete header coverage.
-- `env OPENDESIGNER_CI_RUN_ID=b3-q34-regressions ci/local-ci.sh container-action
-  bash -c 'export OPENDESIGNER_TEST_LOCAL_RUNNER=/build/b3-q34-resume/local-ci.sh;
-  python3 tools/quality/test_local_runner.py && python3 tools/quality/test_selection.py;
-  status=$?; exit ${status}'`: **8+19 PASS**, wall 7.00 s. Runner was copied
-  byte-identically through its existing override because staging excludes `ci/`.
-  All **87 quality regressions PASS / 0 FAIL**, including the three formerly
-  sandbox-blocked worker cases and real-tool header/negative-control cases.
-- `ci/test-container-cleanup.sh`: **8 PASS / 0 FAIL**, 74.52 s, including
-  timeout/TERM/KILL recovery and independent session/control preservation.
-- Four sequential `quality.py select --compile-db /build/compile_commands.json
-  --only <input> --out /build/b3-q34-resume/<scenario>.json` probes in the
-  reference image: leaf ProfileSweepSelection/core CadViewport/helper
-  CommandPanelTestHelpers/CMakeLists full fallback. All **exit 2**, same 149
-  selected units/349 available contexts; discovery 57.737/56.746/56.915/56.764 s;
-  active/conservative header consumers 2/58/5. Peak RSS 49,040–49,148 KiB,
-  child high-water observations, not summed container RAM. Warm filesystem,
-  no concurrent build/analyzer work during probes. Image lacks `/usr/bin/time`;
-  first timing-driver attempt failed before scanning, then Python monotonic and
-  child-resource capture collected the actual commands without changing image.
-- Diagnostic driver repeats the engine's existing metrics parse arguments:
-  **31 unmeasured = nine declaration-only headers + four Qt include failures +
-  18 Boost include failures**. Reference is BRepCertification.cpp, lacking the
-  needed Qt includes. These libclang diagnostics are not surfaced as failures
-  by the existing metric engine. Clean-header fixture: only unchanged A.cpp
-  selected; both real gates exit 0, 0.314 s.
-- `env OPENDESIGNER_CI_RUN_ID=b3-q34-selected ci/local-ci.sh container-action
-  python3 /build/b3-q34-resume/selected_analyzers.py` runs the common manifest
-  workload once (all four units/context maps compare equal). Exact inner commands
-  in the validation record: `warnings|tidy --workers 4 --selection ... --gate`.
-  Warnings **exit 2**, 215.224 s, peak child RSS 379,612 KiB, 242 occurrences/41
-  identities, no new findings. Tidy **exit 2**, 1,589.252 s, peak child RSS
-  793,024 KiB, 74,343 occurrences/859 signatures, 0 mandatory/2 informational.
-  Both retain 13 known failures and 26 selection errors; warning identities and
-  tidy identity/digest pairs equal no-scope results, asserted from artifacts.
-  Exit 2 correctly preserves incomplete coverage despite analyzer gate status 0.
-  No separate repeated analyzer pass per equivalent scenario was run.
-- Final `podman ps -a --filter name=opendesigner-ci-b3-q34 --format
-  '{{.Names}} {{.Status}}'`: exit 0, empty; no task container remains.
+Actual checks (all commands use the documented reference-image/run-id transport):
 
-Root causes: reference CMake omits 11 Boost experiment TUs, Qt>=6.11 cross-screen
-and disabled Box Shadow. There are 405 DB rows, 136/149 measured units represented,
-349 contexts, 32 units with multiple contexts. Planner emits two error strings
-per missing unit (26), plus 13 incomplete-discovery reasons and two unresolved
-inactive BoxShadowObservation includes (15); CMake input adds reason 16. The
-historical absent FaceSelectionTest.h explains Q3.3's extra error/reason
-structurally; old manifest remains unavailable. A complete default build alone
-cannot fix disabled contexts. Known analyzer baseline failures do not waive new
-selection infrastructure errors. Historical blocked/host 84-of-87 evidence and
-its unmeasured task-timing row remain historical, not retroactively made green.
+- Initial `env OPENDESIGNER_CI_RUN_ID=b3-q34a OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34a:latest
+  OPENDESIGNER_CI_BOX_SHADOW=ON ci/local-ci.sh versions`: PASS, 12.24 s.
+- Initial `... ci/local-ci.sh build`: **FAIL exit 127**, 277.34 s, after all
+  **405 compile/link steps completed**. Agent edited the live runner; shell file
+  offset shifted, attempting `zer_tests`. Recorded, not relabeled passing.
+- Final stable `... ci/local-ci.sh container-action cmake -S /work -B /build -G
+  Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DOPENDESIGNER_ENABLE_BOX_SHADOW=ON
+  -DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON`: **PASS**, 0.384 s. Then
+  `... container-action cmake --build /build -j4`: **PASS**, 0.437 s, metadata/
+  autogen refresh, no clean. The runner stayed frozen during validation.
+- Final `... container-action python3 /build/b3-q34a/regressions.py`: **96 PASS /
+  0 FAIL**, all 60 selftests, eight runner cases, 28 selection cases. Actual inner
+  commands are `python3 tools/quality/quality.py selftest --out
+  /build/b3-q34a/selftest.json`, `python3 tools/quality/test_local_runner.py`,
+  `python3 tools/quality/test_selection.py`: 0.984/2.758/7.136 s, total 10.877 s.
+  Runner override supplies an exact copy; nine focused CMake/real-gate regressions
+  supplement all original cases. Prior host 60+8+28 and pre-reporting reference
+  96 also passed; final repeated pass follows the relevant CLI disclosure change.
+- `quality.py select --only src/ProfileSweepSelection.h --out /build/b3-q34a/leaf.json
+  --compile-db /build/compile_commands.json --workers 4`: **PASS**, 59.041 s,
+  two dependent TUs/14 contexts, no errors or fallbacks. Shared-manifest
+  `warnings|tidy --selection ... --gate --out ... --compile-db ... --workers 4`:
+  **both PASS exit 0**, 21.767/141.371 s, no new findings/analyzer failures.
+  Tidy retains historical 70 M/4291 I occurrences; no baseline edits. These
+  project checks preceded only the final reporting-only loop; analyzer/selector/
+  gate behavior is identical, and final regressions verify the loop afterward.
+- Observer-header selection: **PASS**, three active/conservative consumers,
+  no errors/fallbacks, 58.803 s. Actual changed inactive project TU select:
+  **expected exit 2**, 0.311 s, prints Qt reason. Final R20/R24 tests verify
+  baseline-known missing failures, real unknown commands and inactive-only
+  headers cannot cleanly pass either analyzer.
+- `quality.py check --compile-db /build/compile_commands.json --workers 4 --out
+  /build/b3-q34a/metrics.json`: **PASS exit 0**, 105.821 s, gate 0 mandatory /
+  0 informational, measurement/worker failures 0. Unmeasured files 31 -> 13:
+  nine declaration-only headers and four existing Qt reference-context gaps.
+- `ci/test-container-cleanup.sh opendesigner-ci-occt793-q34a:latest`: **8 PASS /
+  0 FAIL**, 74.337 s. Final `podman ps -a --filter name=opendesigner-ci-b3-q34a
+  --format '{{.Names}} {{.Status}}'`: exit 0, empty, no task container remains.
+- `py_compile`, `bash -n`, `git diff --check`, all ten baseline file comparisons,
+  unchanged `src/`/C++ tests/gate.py/analyzer config, historical CSV prefix: PASS.
 
-Decisions/proposals: preserve strict exit 2 and corpus membership; obtain genuine
-supported Boost/Box Shadow/supplemental Qt contexts with provenance, investigate
-a real cross-screen analysis target without claiming unverified Qt compatibility,
-preflight nonexistent paths, deduplicate error presentation while retaining stages,
-and separately correct metrics header-context attribution. No fabricated flags,
-standalone coverage harness, baseline regeneration or policy changes. Do not start
-corrections until separately authorized; Q3.5 was not started.
+Two combined configure/version wrapper escalation reviews timed out before
+process creation, including the permitted retry. A narrower CMake-only owned
+container action was approved and succeeded; all subsequent concrete validations
+were reviewed/approved. No safety finding or remaining approval blocker; no bypass.
+The initial asynchronous approval question is superseded by completed safe actions.
 
-Files changed: `docs/B3_Q3_4_VALIDATION.md` (current evidence and proposals),
-`docs/REFACTORING_PLAN.md` (Q3.4 status), `docs/LOCAL_AI_HANDOVER.md` (navigation),
-this snapshot, append-only `docs/LOCAL_AI_TASK_TIMES.csv`. Preservation and final
-inventory are recorded in the validation report. No C++/tests/CMake/tooling/CI/
-analyzer-config/baseline edits; no tolerances/assertions/timeouts weakened.
-No CAD CTest, sanitizer, manual GUI, physical KDE/Wayland/HiDPI or mixed-DPI
-acceptance run; unsupported/uncertain cases keep existing explicit refusals.
+Changed files and reasons: `CMakeLists.txt`, `cmake/QualityCoverage.cmake` and
+`WriteQualityCoverage.cmake` (actual inactive branch/prerequisites/evidence);
+`ci/Containerfile`, `ci/local-ci.sh`, `.github/workflows/quality.yml` (real Boost/
+Box contexts and defaults); `tools/quality/{configuration,selection,quality,
+test_selection}.py` (strict scope reader/selection/reporting and regressions);
+`tools/quality/README.md`, `docs/LOCAL_CI.md`, design/results, refactoring plan,
+this progress/navigation handover and append-only timing CSV (usage/evidence).
+Baselines, production/test C++, gate policies, assertions, tolerances and budgets
+unchanged. No private documents touched or staged.
 
-Next recommended development step: maintainer review of the proposed real-context
-integration and diagnostic corrections in the validation record, then a separately
-authorized corrective task. Keep B3-Q3/B2-F003 open until real selection can prove
-complete coverage. Stop after the local documentation commit and report.
+Remaining limits: four Qt metric header-attribution gaps and legitimate zero-record
+headers; staged linked-worktree `.git` pointer emits an optional revision-probe
+message (manifest defines the corpus, revision absent; not a coverage waiver).
+No full no-scope warning/tidy sweep of newly configured experiment bodies, CAD
+CTest, sanitizer, real Qt>=6.11 cross-screen runtime, manual GUI, physical
+KDE/Wayland/HiDPI or mixed-DPI acceptance. All unsupported context/header cases
+retain explicit refusals; no all-platform or release acceptance claim.
+
+Next recommended step: maintainer review and acceptance of this corrective local
+commit and explicit configuration-scope contract. Any additional inactive category
+needs its own evidence/design/regressions; keep unrelated metrics attribution and
+staging hygiene work separate. Stop after local commit/report, no Q4.

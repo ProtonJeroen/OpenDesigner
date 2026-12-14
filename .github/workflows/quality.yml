@@ -67,7 +67,7 @@ jobs:
             cmake ninja-build g++ pkg-config curl ca-certificates procps \
             libfreetype-dev libtbb-dev libfontconfig1-dev libx11-dev libxext-dev \
             libxrender-dev libglvnd-dev libglew-dev tcl-dev tk-dev libarchive-dev \
-            qt6-base-dev clang clang-tidy clang-format python3-clang
+            qt6-base-dev clang clang-tidy clang-format python3-clang libboost-dev
           # No libocct-*-dev package anywhere: the pinned kernel is the only
           # supported geometry kernel and the CMake check rejects anything older.
           echo "system occt packages: $(dpkg -l 'libocct-*' 2>/dev/null | grep -c '^ii' || true)"
@@ -136,7 +136,7 @@ jobs:
         # CMAKE_EXPORT_COMPILE_COMMANDS is what the engine reads: every warning,
         # clang-tidy and formatting check resolves include paths and flags from
         # this database, so the analysis sees exactly what the build sees.
-        run: cmake -S . -B build-audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+        run: cmake -S . -B build-audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DOPENDESIGNER_ENABLE_BOX_SHADOW=ON -DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON
 
       - name: Build the audit tree
         # The compile database lists generated translation units (Qt AUTOGENTARGET

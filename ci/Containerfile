@@ -53,8 +53,9 @@ WORKDIR /work
 # `git ls-files`, so the measurement is only reproducible inside the container
 # when git is present (measured: without it, 11 of the 17 quality self-tests
 # fail with FileNotFoundError).
+# Boost supplies the existing experimental target's real compilation contexts.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        clang clang-tidy clang-format git python3 python3-clang \
+        clang clang-tidy clang-format git python3 python3-clang libboost-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # The `clang` package does not ship the sanitizer runtime: -fsanitize=address

@@ -18,8 +18,9 @@ import tempfile
 import time
 
 import corpus
+import configuration
 
-SCHEMA = 1
+SCHEMA = 2
 SCAN_TIMEOUT = 60.0
 DISCOVERY_TIMEOUT = 600.0
 INCLUDE_SUFFIXES = {'.h', '.hpp', '.hh', '.hxx', '.inc', '.inl', '.tpp'}
@@ -239,6 +240,7 @@ def fingerprint(root, db_path, dependencies=()):
     paths.update(str(Path(p).resolve()) for p in dependencies
                   if Path(p).resolve().is_relative_to(root))
     paths.add(str(Path(db_path).resolve()))
+    paths.update(str(p) for p in configuration.inputs(db_path))
     # Directory inventories catch new untracked/generated headers shadowing includes.
     inventories = {}
     for base in (root / 'src', root / 'tests', Path(db_path).resolve().parent):
@@ -268,7 +270,8 @@ def plan(corpus_obj, db_path, *, changes=None, only=None, workers=2,
                 p.startswith(('src/', 'tests/')) and Path(p).suffix in OTHER_CPP | {'.cpp'}}
     config = {p for p in all_names if p == 'CMakeLists.txt' or p.endswith('.cmake') or p.startswith(('ci/', 'tools/quality/', '.github/')) or p in {'.clang-tidy', 'CMakePresets.json'}}
     report = {'schema': SCHEMA, 'root': str(root), 'changes': changes, 'units': [], 'contexts': {},
-              'coverage': {}, 'fallback': [], 'errors': [], 'excluded': sorted(all_names - relevant - config),
+              'coverage': {}, 'inactive_units': [], 'corpus_units': units,
+              'fallback': [], 'errors': [], 'excluded': sorted(all_names - relevant - config),
               'format_files': sorted(p for p in changed if p in corpus_obj.measured and (root / p).is_file()),
               'dependencies': [], 'status': 'not-applicable'}
     if not relevant and not config:
@@ -278,6 +281,14 @@ def plan(corpus_obj, db_path, *, changes=None, only=None, workers=2,
         return report
     errors, fallback = report['errors'], report['fallback']
     headers = sorted(p for p in changed & relevant if Path(p).suffix in INCLUDE_SUFFIXES)
+    missing_headers = [p for p in headers if not (root / p).is_file()]
+    if missing_headers:
+        errors.extend(f'{p}: added/modified header does not exist' for p in missing_headers)
+        report['status'] = 'error'
+        report['fingerprint'] = fingerprint(root, db_path)
+        report['timings'] = {'discovery_seconds': 0, 'total_seconds': time.monotonic() - started}
+        report['integrity'] = integrity(report)
+        return report
     unsupported = sorted(p for p in relevant if Path(p).suffix in OTHER_CPP or (root / p).is_file() and p not in corpus_obj.measured and Path(p).suffix not in INCLUDE_SUFFIXES)
     if unsupported:
         errors.append(f'unsupported source scope: {unsupported}')
@@ -292,8 +303,14 @@ def plan(corpus_obj, db_path, *, changes=None, only=None, workers=2,
     contexts = {}
     try:
         contexts = read_contexts(db_path)
-    except (OSError, ValueError, TypeError) as exc:
-        errors.append(str(exc))
+        report['inactive_units'] = configuration.read(root, db_path, corpus_obj.measured, contexts)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        errors.append('configuration/compile coverage: ' + str(exc))
+    inactive = {row['path'] for row in report['inactive_units']}
+    units = [p for p in units if p not in inactive]
+    selected.difference_update(inactive)
+    errors.extend(f'{p}: changed translation unit is inactive; validate its supported configuration'
+                  for p in sorted(changed & inactive))
     dependencies, active_by_unit, lexical_by_unit = set(), {}, {}
     deadline = started + overall_timeout
     scan_start = time.monotonic()
@@ -303,7 +320,7 @@ def plan(corpus_obj, db_path, *, changes=None, only=None, workers=2,
         entries = contexts.get(absolute, [])
         active, possible, uncertain, failures = set(), set(), set(), []
         if not entries:
-            return unit, active, possible, uncertain, [f'{unit}: no compile-database entry; configure/build the reference tree']
+            return unit, active, possible, uncertain, [f'{unit}: missing compile-database context; configure/build the reference tree']
         for entry in entries:
             try:
                 remaining = deadline - time.monotonic()
@@ -351,7 +368,7 @@ def plan(corpus_obj, db_path, *, changes=None, only=None, workers=2,
     for unit in sorted(selected):
         entries = contexts.get(str(root / unit), [])
         if not entries:
-            errors.append(f'{unit}: missing compile-database context')
+            errors.append(f'{unit}: missing compile-database context; configure/build the reference tree')
             continue
         report['contexts'][unit] = []
         for entry in entries:
@@ -389,9 +406,15 @@ def load(path, corpus_obj, db_path):
         raise ValueError('selection manifest schema/root mismatch')
     if report.get('fingerprint') != fingerprint(root, db_path, report['dependencies']):
         raise ValueError('stale selection manifest; regenerate after configure/build or input change')
+    current = ([] if not report['units'] else
+               configuration.read(root, db_path, corpus_obj.measured, read_contexts(db_path)))
+    if report.get('inactive_units') != current:
+        raise ValueError('selection configuration scope mismatch; regenerate selection')
     units = report['units']
     if units != sorted(set(units)) or any(p not in corpus_obj.measured or not p.endswith('.cpp') for p in units):
         raise ValueError('invalid selected translation units')
+    if set(units) & {r['path'] for r in current}:
+        raise ValueError('inactive translation unit selected')
     if report['status'] not in {'selected', 'full-fallback', 'error', 'not-applicable'}:
         raise ValueError('invalid selection status')
     if not units and report['status'] != 'not-applicable' and not report['errors']:

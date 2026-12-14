@@ -1858,3 +1858,42 @@ results, timings, resources and targeted correction proposals. Implementation,
 CMake, baselines, analyzer configuration and gate policies remain unchanged.
 No Q3.5, push or PR. Next step is maintainer review of the proposed real-context
 integration and diagnostic corrections in a separately authorized task.
+
+### B3-Q3.4a — Corrective configured header coverage
+
+From `abef375`, the corrective design was persisted before implementation in
+[B3_Q3_4A_DESIGN.md](B3_Q3_4A_DESIGN.md). The user authorized distinguishing
+intentionally inactive platform/toolkit units from genuinely missing commands.
+The original strict gate/error semantics remain; only current-configuration scope
+is made explicit with build-generated proof. No baseline-known-failure waiver.
+
+The eleven experiment commands now come from the real Boost target and the Box
+observer command from its supported enabled target in quality builds. Quality
+configure requires the real prerequisites; ordinary runner routes remain OFF for
+Box Shadow. The actual Qt<6.11 cross-screen branch supplies a hash-bound inactive
+record. No other absent command can be inferred inactive. The schema-2 selection
+manifest preserves all 149 corpus TUs, discloses the one inactive TU in JSON and
+CLI output, and requires every configured active TU/context. Direct inactive
+changes and headers without active consumers still return exit 2.
+
+Reference configuration is now **417 DB rows, 148 active measured TUs, 361 distinct
+contexts, one explicitly inactive Qt 6.11 TU**, resolving the 13 Q3.4 findings as
+12 real commands plus one supported configuration distinction. Leaf header selects
+only two TUs/14 contexts with zero errors/fallbacks; real compiler/tidy gates both
+exit 0 with no new findings or analyzer failures. Observer header has three active
+consumers and zero uncertainty. A directly changed inactive project TU exits 2.
+
+Final reference regressions: **60 selftests + 8 runner + 28 selection = 96 PASS,
+0 FAIL**; the original 19 selection cases and nine focused correction cases all
+remain active. Ownership suite: **8 PASS / 0 FAIL**. Full metrics/architecture gate:
+exit 0, zero mandatory/informational findings and measurement/worker failures;
+13 unmeasured files remain (nine declarations, four Qt header-reference gaps).
+All baseline bytes, gate policies, C++ production/tests and budgets are unchanged.
+
+The initial live-wrapper-edit build command exited 127 after all 405 compile/link
+steps completed; a fresh stable configure/build passed. Two approval-review
+timeouts were resolved by approved narrower container actions. Full evidence,
+commands, measured timings and residual limitations: [B3_Q3_4A_RESULTS.md](B3_Q3_4A_RESULTS.md).
+No full no-scope analyzer sweep, CAD CTest, sanitizer or physical GUI acceptance
+is claimed. No push, PR or Q4. B3-Q3/B2-F003 implementation acceptance remains for
+maintainer review of this local corrective delivery.

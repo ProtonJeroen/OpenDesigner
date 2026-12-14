@@ -108,10 +108,13 @@ build_image() {
 configure() {
     # CMAKE_EXPORT_COMPILE_COMMANDS: the package B1 quality engine (clang-tidy,
     # compiler warnings) needs the real compilation database, and generating it
-    # here costs nothing for the native route.
+    # here costs nothing for the native route. Quality explicitly enables the
+    # existing Box observer to obtain its real contexts; ordinary routes keep OFF.
     container cmake -S /work -B /build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON \
-        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DOPENDESIGNER_ENABLE_BOX_SHADOW="${OPENDESIGNER_CI_BOX_SHADOW:-OFF}" \
+        -DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS="${OPENDESIGNER_CI_QUALITY_CONTEXTS:-OFF}"
 }
 
 compile() {
@@ -248,7 +251,7 @@ case "${action}" in
     build) stage_source; compile ;;
     test) stage_source; configure; compile; run_tests ;;
     versions) stage_source; configure; versions ;;
-    quality) stage_source; configure; compile; run_quality ;;
+    quality) stage_source; OPENDESIGNER_CI_BOX_SHADOW=ON OPENDESIGNER_CI_QUALITY_CONTEXTS=ON configure; compile; run_quality ;;
     sanitizer) stage_source; sanitizer_workspace; sanitizer_versions;
                configure_sanitizer; compile_sanitizer; run_sanitizer_tests;
                extra_mounts=(); classify_sanitizer ;;
