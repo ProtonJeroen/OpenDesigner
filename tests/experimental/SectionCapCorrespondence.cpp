@@ -22,6 +22,7 @@
 #include <TopoDS_Vertex.hxx>
 #include <chrono>
 #include <algorithm>
+#include <limits>
 #include <array>
 #include <set>
 #include <sstream>
@@ -92,7 +93,11 @@ CapExtraction extractCap(const CapInput& input) {
             size_t other=0;bool found=false;
             for(const auto& owner:owners){found|=owner.IsSame(input.face_);if(!owner.IsSame(input.face_)){other=faceIds.FindIndex(owner);TopLoc_Location l;need(!Handle(Geom_Plane)::DownCast(BRep_Tool::Surface(TopoDS::Face(owner),l)).IsNull(),"nonplanar adjacent Face outside initial prism scope");}}
             need(found&&other!=0,"edge-to-Face adjacency does not bind the cap");out.adjacentFaces.emplace_back(out.faceIndex,other);
-            double first,last,pfirst,plast;TopLoc_Location eloc;
+            double first = std::numeric_limits<double>::quiet_NaN();
+            double last = std::numeric_limits<double>::quiet_NaN();
+            double pfirst = std::numeric_limits<double>::quiet_NaN();
+            double plast = std::numeric_limits<double>::quiet_NaN();
+            TopLoc_Location eloc;
             const auto line=Handle(Geom_Line)::DownCast(BRep_Tool::Curve(edge,eloc,first,last));
             const auto pc=Handle(Geom2d_Line)::DownCast(BRep_Tool::CurveOnSurface(edge,input.face_,pfirst,plast));
             need(!line.IsNull()&&!pc.IsNull(),"only exact line carriers and line pcurves are supported");

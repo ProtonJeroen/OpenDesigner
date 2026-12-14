@@ -7,12 +7,18 @@
 #include <BRepTools_WireExplorer.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Builder.hxx>
+#include <Geom_Curve.hxx>
+#include <BRep_Tool.hxx>
+#include <limits>
 #include <TopoDS.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <TopExp_Explorer.hxx>
 #include <algorithm>
 #include <chrono>
 #include <iostream>
+#include <cstdlib>
+#include <new>
+#include <iterator>
 #include <set>
 #include <sstream>
 using namespace SectionExperiment;
@@ -20,8 +26,10 @@ namespace {
 void demand(bool b,const char* why){if(!b)throw std::runtime_error(why);}
 std::string stamp(const TopoDS_Shape& s){std::ostringstream out;BRepTools::Write(s,out);return out.str();}
 struct Shape {TopoDS_Wire wire;std::vector<TopoDS_Edge> uses;};
-const gp_Pln plane(gp_Pnt(),gp_Dir(0,0,1));
-const std::vector<gp_Pnt> base={{0,0,0},{6,0,0},{6,2,0},{2,2,0},{2,4,0},{0,4,0}};
+const gp_Pln& fixturePlane() {
+    static const gp_Pln value(gp_Pnt(0,0,0),gp_Dir(0,0,1));
+    return value;
+}
 Shape polygon(const std::vector<gp_Pnt>& p) {
     BRepBuilderAPI_MakePolygon maker;for(const auto& point:p)maker.Add(point);maker.Close();
     demand(maker.IsDone(),"fixture could not be constructed");Shape result{maker.Wire(),{}};
@@ -41,7 +49,7 @@ Shape occurrencePolygon(const std::vector<gp_Pnt>& points,bool shareJoints=true)
 const char* name(Outcome o){return o==Outcome::Certified?"Certified":o==Outcome::Rejected?"Rejected":"Unresolved";}
 struct Totals {unsigned cases=0;double producerMax=0,consumerMax=0;std::string producerCase,consumerCase;} totals;
 Evidence evaluate(const char* label,const Shape& shape,Outcome expected,bool fullPairs=true) {
-    const auto before=stamp(shape.wire);const Input input(shape.wire,shape.uses,plane);
+    const auto before=stamp(shape.wire);const Input input(shape.wire,shape.uses,fixturePlane());
     EvaluationTiming producerStages,consumerStages;
     const auto t0=std::chrono::steady_clock::now();const auto proof=verify(input,&producerStages);
     const auto t1=std::chrono::steady_clock::now();const auto result=consumeEvidence(input,proof,LinePolicyVersion,&consumerStages);
@@ -71,6 +79,9 @@ Evidence evaluate(const char* label,const Shape& shape,Outcome expected,bool ful
 }
 }
 void runSectionMetamorphicTests() {
+    const auto& plane=fixturePlane();
+    if(std::getenv("OPENDESIGNER_SECTION_TEST_FAIL_BASE"))throw std::bad_alloc();
+    const std::vector<gp_Pnt> base={{0,0,0},{6,0,0},{6,2,0},{2,2,0},{2,4,0},{0,4,0}};
     const auto original=polygon(base);const auto reference=evaluate("base",original,Outcome::Certified);
     auto transform=[&](double scale,double x,double y){auto p=base;for(auto& q:p)q=gp_Pnt(q.X()*scale+x,q.Y()*scale+y,0);return polygon(p);};
     for(const auto& move:std::vector<std::pair<double,double>>{{16,-8},{-32,64},{std::ldexp(1.,40),-std::ldexp(1.,40)}}) {
@@ -85,7 +96,8 @@ void runSectionMetamorphicTests() {
     Shape reversed{TopoDS::Wire(original.wire.Reversed()),{}};
     for(auto it=original.uses.rbegin();it!=original.uses.rend();++it)reversed.uses.push_back(TopoDS::Edge(it->Reversed()));
     const auto reverseProof=evaluate("whole-wire-reversal",reversed,Outcome::Rejected);demand(reverseProof.signedTwiceArea==-32,"whole reversal area wrong");
-    for(size_t offset=1;offset<original.uses.size();++offset) {
+    for(auto start=std::next(original.uses.cbegin());start!=original.uses.cend();++start) {
+        const auto offset=start-original.uses.cbegin();
         auto rotated=original;std::rotate(rotated.uses.begin(),rotated.uses.begin()+offset,rotated.uses.end());
         demand(evaluate("cyclic-start-rotation",rotated,Outcome::Certified).signedTwiceArea==reference.signedTwiceArea,"cyclic start changed region");
     }
@@ -102,6 +114,13 @@ void runSectionMetamorphicTests() {
     evaluate("nonadjacent-vertex-contact",occurrencePolygon({{0,0,0},{2,0,0},{2,2,0},{0,2,0},{0,0,0},{-2,0,0},{-2,-2,0},{0,-2,0}}),Outcome::Rejected);
     evaluate("collinear-overlap",polygon({{0,0,0},{6,0,0},{6,4,0},{2,4,0},{2,0,0},{4,0,0},{4,-2,0},{0,-2,0}}),Outcome::Rejected);
     auto duplicate=original;duplicate.uses.back()=duplicate.uses.front();evaluate("duplicate-use",duplicate,Outcome::Rejected,false);
+    auto missing=polygon(base);
+    const auto& edge=missing.uses.front();
+    b.UpdateEdge(edge,Handle(Geom_Curve)(),BRep_Tool::Tolerance(edge));
+    evaluate("missing-line-carrier",missing,Outcome::Unresolved,false);
+    auto invalid=polygon(base);
+    b.Range(invalid.uses.front(),0.,std::numeric_limits<double>::quiet_NaN());
+    evaluate("nonfinite-domain",invalid,Outcome::Unresolved,false);
     auto zero=polygon(base);b.Range(zero.uses[0],0.,0.);evaluate("zero-length-domain",zero,Outcome::Rejected,false);
     for(int exponent:{-20,-24,-40}) {
         const double gap=std::ldexp(1.,exponent);

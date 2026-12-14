@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §51 (B3-Q3.4d.2 observer hardening). Earlier entries record their session dates.
+Current snapshot in §51 (B3-Q3.4d.4 experimental diagnostic corrections). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6246,102 +6246,42 @@ the measured error-status probe as a passing header gate. Current task stops aft
 the local implementation commit, with no Q4 work.
 
 
-## 51. B3-Q3.4d.2 — Observer hardening and diagnostic classification
+## 51. B3-Q3.4d.4 — Experimental diagnostic corrections
 
-Snapshot2026-12-14 UTC; worktree `/home/jeroen/OpenDesigner-develop`; branch
-`refactor/v0.5.7-b3q3-header-analysis`; start/pre-commit HEAD `94ad93f`, initially
-clean. Codex CLI0.177.4. Final SHA/status: git log -1 /git status --short after
-local commit. Claims verified this session unless explicitly historical.
+Snapshot 2026-12-14 UTC in `/home/jeroen/OpenDesigner-develop` on
+`refactor/v0.5.7-b3q3-header-analysis`. Clean start and pre-commit HEAD
+`5367987`. Local task commit contains only the eleven experimental Section
+translation units, SectionPrismVerifier.h, [results and exact commands](B3_Q3_4D4_RESULTS.md),
+this snapshot and the appended timing row. Use `git log -1` and `git status --short`
+for the resulting commit and tree. Verified in Codex CLI 0.177.4.
 
-Approved observer corrections implemented; **final focused/model suite5/5 PASS,
-96 quality regressions PASS, real observer tidy/compiler gates0.** The14 experimental
-M identities remain unchanged/blocking (fresh gate1,23 occurrences), separately
-inventoried with severity/evidence/proposals. **B2-F003 OPEN; stop for maintainer
-approval.** [Results/commands/costs](B3_Q3_4D2_RESULTS.md),
-[14-identity classification](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md).
-Earlier [design/investigation](B3_Q3_4C_INVESTIGATION.md),
-[backport](B3_Q3_4D1_RESULTS.md) and [full-reference record](B3_Q3_4B_VALIDATION.md)
-preserve history; no previous-session tests substituted for current results.
+The [backport](B3_Q3_4D1_RESULTS.md) exposed the [14 mandatory identities](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md).
+The [observer results](B3_Q3_4D2_RESULTS.md), [investigation](B3_Q3_4C_INVESTIGATION.md)
+and [previous full route](B3_Q3_4B_VALIDATION.md) preserve earlier findings.
+Use `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest` explicitly.
+The optional Git revision probe in the staged linked checkout can fail.
+Keep the complete manifest and refresh OpenDesignerQualityCoverage after targeted builds.
 
-Root decisions: trivial constinit per-thread status, guarded function-local Record
-initialization with retry, explicit last(Record&) noexcept/atomic output, prepared
-publication plus statically proven noexcept swap/count commit, and allocation-free
-failure bits. Unresolved text is prepared during guarded construction; observation
-catches update scalars/swap without further allocation (actual allocation-denial
-test confirms one failed allocation only). Failed preparation or consumed failure
-reserve refuses diagnostic publication. Delivery failures preserve committed data.
-Typed double infinity and bounds/representability validation precede event iterator
-arithmetic. Timing RAII and actual owned/borrowed flag-restoration cases tested.
-No src/ geometry/modeling or certification/tolerance edits. Both existing GUI-test
-readers now require successful guarded reads; no production consumer of Record.
+All six approved packages implemented. Guarded test fixtures handle startup faults.
+NaN range sentinels keep missing evidence invalid. Role selection is immutable.
+Typed slots check bounds before multiplication. Iterator differences and one-based
+OCCT indices remove narrowing. Exact coordinates and distinct owner index types
+protect argument order. Independent geometric checks and refusal semantics remain.
 
-Reference image opendesigner-ci-occt793-q34d:latest ID4d711e1527b58464fd696d78e7c612b78c5568ad2c32c23721c12fcb95c0baf2;
-patched binary d4a4a76ecc8d666c389a120a077f78e1490e302719b91e733a1009a201527f51,
-full version banner/SHA freshly verified. All243 checks, filters, baselines and
-exit policies preserved. Explicit Qt6.4.2<6.11 inactive record remains visible.
-No image/analyzer/package rebuild; existing build retained.
+Reference execution used `ci/local-ci.sh stage` and `container-action` with
+`cmake --build /build --target OpenDesignerSectionVerifierExperiment OpenDesignerQualityCoverage -j4`
+and `ctest --test-dir /build -R '^experimental-whole-section-lines$' --output-on-failure -j2`.
+Final 1/1 PASS, 36 metamorphic cases with zero disagreements, 2/2 startup controls
+returned expected exit 1. Maximum 66-face boundary certified, material unresolved.
 
-Actual host commands use unique OPENDESIGNER_CI_RUN_ID and
-OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest before ci/local-ci.sh:
+Both eleven-file gates passed with zero warnings, crashes or mandatory findings
+(14 identities / 23 occurrences removed). All 243 checks enabled. Header selection
+found four consumers with no errors or fallback. Qt 6.4.2 explicitly leaves the
+Qt 6.11 cross-screen unit inactive. See the report for the 57 informational
+identities, including the new enum-size advisory. JSON baselines byte-identical.
+Cleanup passed and container inventory was empty.
 
-- stage + configure with OPENDESIGNER_CI_BOX_SHADOW=ON,
-  OPENDESIGNER_CI_QUALITY_CONTEXTS=ON:PASS11.77s. container-action cmake --build
-  /build --target OpenDesignerBoxShadowObservationTests OpenDesignerMoveFaceTests
-  OpenDesignerCylindricalMoveTests -j4:PASS17.61s, final substantive observer
-  refinement PASS3.85s; focused assertion rebuilds PASS1.95/1.99s. Explicit
-  --target OpenDesignerQualityCoverage -j4:PASS0.25s; targeted builds do not run ALL.
-- Final container-action bash -c 'xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX"
-  ctest --test-dir /build -R "^(box-shadow-observer-failures|move-face-box-shadow-observation|move-face-preview-reuse|move-face-geometry|face-history-persistence)$"
-  --output-on-failure -j2; test_status=$?; exit "$test_status"': **5/5 PASS**,
-  CTest45.67s /host45.98s. Covers allocation-denial reporting, copy/read atomicity,
-  offset boundaries/truncation, stream failures, TLS init/retry/isolation plus
-  existing geometry, receipts, Part identity, Undo/Redo/save and observer equivalence.
-  Earlier focused/four-model passes are iteration receipts only; final5 rerun after
-  actual observer implementation refinement. Initial direct xvfb-run PID1 startup
-  stalled; no CTest ran; stopped137 after178.94s. Keeping parent shell resolves it.
-- quality.py tidy --only tests/experimental/BoxShadowObservation.cpp
-  tests/experimental/BoxShadowObservationTest.cpp --workers 2 --gate, with /build/compile_commands.json and staged manifest: **0**,14.585s;
-  zero failures/new M, all3 original observer identities gone. Raw96 occurrences /
-  24 identities still include11 baseline-carried M occurrences /85 I,9 new I.
-  Real warnings same scope **0**,2.033s,zero warnings/failures. No header exclusion.
-- select --only observer .h /Detail.h: **0**,58.324s,4 consumers/10 contexts,
-  full150-TU inventory/1 explicit inactive Qt TU,zero errors/fallbacks; DB418 rows.
-  Nonexistent changed header NoSuchObserverHeader.h select **expected2**,0.104s.
-- Fresh eleven experimental TU real gate: **1**,106.228s;0 analyzer failures,
- 14 M/56 I identities,649 occurrences (23 M/626 I), exact M rows/digests equal94ad93f.
-  Classification distinguishes guarded outputs/exhaustive assignment/bounded index
-  arithmetic from API-order hazards and startup exception boundaries. Policy remains
-  M; no claim that14 diagnostics prove14 runtime defects; no outside finding fix.
-- quality selftest60/60 PASS0.956s; runner8/8 PASS2.858s; selection28/28 PASS7.299s.
-  After preserving private-file exclusions on the staging fix, current runner8/8
-  passes again (host3.01s). No repeated60/28 for observer-only edits. Fixture env
-  uses no full-tree manifest and a byte-identical copied runner override.
-- Shell syntax/diff checks, baseline/source preservation PASS. Final cleanup
-  env OPENDESIGNER_CI_RUN_ID=b3-q34d2 ci/local-ci.sh cleanup:0; final podman ps -a
-  inventory empty. Final identity/current-staged-manifest checks in execution logs.
-
-Necessary CI presence correction: stage excluded all ci/, but94ad93f added tracked
-C++ analyzer fixtures/main. Unmodified corpus discovery failed before analysis.
-Stage now copies that recipe subtree with the same .odc exclusions and keeps the
-complete manifest. No source entry/dependency removed. Stale attestation after
---target builds also caused a correctly refused/expanded partial tidy sweep,
-stopped137 without result; refreshing actual coverage target fixed it. Those
-invocation failures are documented separately from successful final analysis.
-
-Files changed: observer .cpp/.h, new offset helper/focused test, two MoveFaceTest
-read calls, CMake optional test target, local staging fix; execution/classification,
-CI/audit/refactoring/roadmap/navigation/progress docs and append-only timing CSV.
-All10 baseline files, src/, other experimental sources, quality engine/config,
-analyzer recipe and existing test budgets unchanged. No private .odc modified.
-
-Remaining:14 experimental identities await approval/correction; full reference
-route/ownership8/whole CAD CTest/sanitizer/physical KDE/Wayland/HiDPI/mixed-DPI/
-real Qt>=6.11/hosted GitHub not run. Headless UI5 tests are not physical desktop
-acceptance or proof of every allocator/kernel failure. Known metric declaration/
-Qt-header gaps remain historical and unchanged. Existing default images may still
-be stock; select recorded patched image. Staged linked-worktree optional Git
-revision probe can print a fatal message; corpus/selection are manifest/hash-bound.
-
-Next step: maintainer review of observer delivery and separately proposed14
-corrections, then only authorized implementation/fresh complete acceptance before
-B2-F003 closure. No push, PR, Q4 or further implementation after report.
+Next recommended step after approval is full pinned reference acceptance,
+including quality regressions and ownership checks. B2-F003 remains open.
+No full CAD suite, sanitizer, physical GUI/KDE/Wayland/HiDPI, Qt 6.11 or hosted
+CI run in this task. No push, PR or Q4 work.

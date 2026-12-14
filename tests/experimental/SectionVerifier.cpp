@@ -94,7 +94,9 @@ Evidence verify(const Input& input,EvaluationTiming* timing) {
             if(k==inventory.size()){r.closure=Check::Fail;return stop(Outcome::Rejected,"duplicate, missing or inconsistent oriented use");}consumed[k]=true;
             if(use.Orientation()!=TopAbs_FORWARD&&use.Orientation()!=TopAbs_REVERSED)return stop(Outcome::Unresolved,"unsupported use orientation");
             if(BRep_Tool::Degenerated(use)){r.regularity=Check::Fail;return stop(Outcome::Rejected,"degenerate edge");}
-            double first,last;TopLoc_Location location;const auto c=BRep_Tool::Curve(use,location,first,last);
+            double first = std::numeric_limits<double>::quiet_NaN();
+            double last = std::numeric_limits<double>::quiet_NaN();
+            TopLoc_Location location;const auto c=BRep_Tool::Curve(use,location,first,last);
             const auto line=Handle(Geom_Line)::DownCast(c);
             if(line.IsNull()||!location.IsIdentity())return stop(Outcome::Unresolved,"only identity-located Geom_Line carriers supported");
             if(!std::isfinite(first)||!std::isfinite(last))return stop(Outcome::Unresolved,"nonfinite domain");

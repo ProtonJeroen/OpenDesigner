@@ -50,6 +50,10 @@ void positive(const char* name,const Fixture& f,size_t faces,size_t cells) {
             corrupt("swapped-inward-outward",[](auto& x){auto& s=x.sides[x.boundary.bottom];std::swap(s.inward,s.outward);});
             corrupt("reversed-side-normal",[](auto& x){auto& s=x.sides[x.boundary.walls[0].face];for(auto& q:s.normal)q=-q;});
             corrupt("wrong-material-role",[](auto& x){x.sides[x.boundary.top].role=FaceRole::Wall;});
+            corrupt("wrong-bottom-role",[](auto& x){x.sides[x.boundary.bottom].role=FaceRole::Top;});
+            corrupt("wrong-wall-role",[](auto& x){x.sides[x.boundary.walls.front().face].role=FaceRole::Bottom;});
+            corrupt("unowned-wall",[](auto& x){x.boundary.walls.pop_back();});
+            corrupt("ambiguous-wall",[](auto& x){x.boundary.walls[0].face=x.boundary.walls[1].face;});
             corrupt("missing-side-witness",[](auto& x){x.sides.pop_back();});
             auto fake=e;fake.proposalOutcome=Outcome::Rejected;for(auto& d:fake.domains)d.proposalOutcome=Outcome::Rejected;
             const auto independent=consumePrismDomains(input,fake);require(independent.nominalDomains==Outcome::Certified&&independent.materialSides==Outcome::Certified,"producer domain flags trusted");
@@ -67,6 +71,19 @@ void positive(const char* name,const Fixture& f,size_t faces,size_t cells) {
 void runSectionPrismDomainTests() {
     const std::vector<gp_Pnt> rectangle={{0,0,0},{6,0,0},{6,4,0},{0,4,0}},polygon={{0,0,0},{6,0,0},{6,2,0},{2,2,0},{2,4,0},{0,4,0}};
     const auto box=prism(rectangle),nonconvex=prism(polygon);positive("rectangle",box,6,6);positive("nonconvex",nonconvex,8,10);
+    // A transposed centre (1,8) lies outside this 16 by 2 cap.
+    const auto wide=prism({{0,0,0},{16,0,0},{16,2,0},{0,2,0}});
+    const PrismInput wideInput(wide.solid,wide.top);
+    const auto wideEvidence=producePrismDomains(wideInput);
+    const auto wideResult=consumePrismDomains(wideInput,wideEvidence);
+    require(wideResult.nominalDomains==Outcome::Certified&&wideResult.materialSides==Outcome::Certified,
+            "asymmetric domain probes failed");
+    auto swapped=wideEvidence;
+    auto& cell=swapped.domains.at(swapped.boundary.top).cells.at(0);
+    std::swap(cell.left,cell.low);
+    std::swap(cell.right,cell.high);
+    require(consumePrismDomains(wideInput,swapped).nominalDomains!=Outcome::Certified,
+            "transposed domain accepted");
     gp_Trsf t;t.SetValues(1,0,0,16,0,0,-1,-8,0,1,0,32);TopLoc_Location l(t);positive("90-X-translated",{nonconvex.solid.Moved(l),TopoDS::Face(nonconvex.top.Moved(l))},8,10);
     unsigned negatives=0;
     const auto refuse=[&](const char* label,const Fixture& f){const auto before=stamp(f.solid);const PrismInput input(f.solid,f.top);const auto e=producePrismDomains(input);const auto r=consumePrismDomains(input,e);std::cout<<"DOMAIN_GEOMETRY_REFUSAL "<<label<<" outcome="<<int(r.outcome)<<" reason="<<r.reason<<'\n';require(r.outcome!=Outcome::Certified&&!(r.nominalDomains==Outcome::Certified&&r.materialSides==Outcome::Certified),"invalid/unsupported Face domain certified");require(stamp(f.solid)==before,"negative source mutated");++negatives;};
@@ -74,7 +91,7 @@ void runSectionPrismDomainTests() {
     auto cap=clone(box);auto sh=TopoDS::Shell(TopExp_Explorer(cap.solid,TopAbs_SHELL).Current());sh.Free(true);b.Remove(sh,cap.top);cap.top=TopoDS::Face(cap.top.Reversed());b.Add(sh,cap.top);refuse("reversed-cap",cap);
     auto side=clone(box);sh=TopoDS::Shell(TopExp_Explorer(side.solid,TopAbs_SHELL).Current());sh.Free(true);auto w=wall(side);b.Remove(sh,w);b.Add(sh,w.Reversed());refuse("reversed-sidewall",side);
     auto outer=clone(box);auto ow=TopoDS::Wire(TopExp_Explorer(outer.top,TopAbs_WIRE).Current());outer.top.Free(true);b.Remove(outer.top,ow);b.Add(outer.top,ow.Reversed());refuse("incorrect-outer-wire-orientation",outer);
-    auto pcurve=clone(box);auto e=TopoDS::Edge(TopExp_Explorer(pcurve.top,TopAbs_EDGE).Current());double first,last;auto line=Handle(Geom2d_Line)::DownCast(BRep_Tool::CurveOnSurface(e,pcurve.top,first,last));require(!line.IsNull(),"missing pcurve fixture");Handle(Geom2d_Line) reverse=new Geom2d_Line(line->Location(),line->Direction().Reversed());b.UpdateEdge(e,reverse,pcurve.top,BRep_Tool::Tolerance(e));refuse("inconsistent-pcurve-orientation",pcurve);
+    auto pcurve=clone(box);auto e=TopoDS::Edge(TopExp_Explorer(pcurve.top,TopAbs_EDGE).Current());double first{},last{};auto line=Handle(Geom2d_Line)::DownCast(BRep_Tool::CurveOnSurface(e,pcurve.top,first,last));require(!line.IsNull(),"missing pcurve fixture");Handle(Geom2d_Line) reverse=new Geom2d_Line(line->Location(),line->Direction().Reversed());b.UpdateEdge(e,reverse,pcurve.top,BRep_Tool::Tolerance(e));refuse("inconsistent-pcurve-orientation",pcurve);
     auto incomplete=clone(box);ow=TopoDS::Wire(TopExp_Explorer(incomplete.top,TopAbs_WIRE).Current());ow.Free(true);b.Remove(ow,TopExp_Explorer(incomplete.top,TopAbs_EDGE).Current());refuse("incomplete-Face-domain",incomplete);
     refuse("unintended-inner-wire",prism(rectangle,true));
     auto natural=clone(box);b.NaturalRestriction(natural.top,true);refuse("unproved-natural-domain",natural);
