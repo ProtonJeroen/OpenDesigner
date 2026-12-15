@@ -1,5 +1,8 @@
 # B3-Q3.4e — Reference acceptance
 
+The [protected-line follow-up](#protected-line-follow-up) restored the face hash.
+One fixture identity still needs maintainer review.
+
 The [fresh-build repeat](#fresh-build-repeat) on 2026-12-15 reproduced the
 mandatory metrics finding. B2-F003 remains open.
 
@@ -360,3 +363,94 @@ The timing row uses elapsed UTC including the interval between quality and CAD
 launches. Test seconds sum the 15 measured inner commands and the host walls for
 additional regressions, ownership, workflow controls and CAD, without counting
 the combined analyzer container again. Concurrent command walls overlap.
+
+## Protected-line follow-up
+
+B3-Q3.4e.1, 2026-12-15 UTC. Clean start at `cc93894` on
+`refactor/v0.5.7-b3q3-header-analysis`. **One of two hashes restored.**
+Metrics still exits 1. B2-F003 remains open.
+
+In SectionFaceDomain.cpp a local const reference binds `x` to `point.x`.
+The original classifier line now measures `bd8fca67acda` at line 21
+(baseline line 20, previously `da0b46ed06a3`). It passes the same forward
+face and `BRep_Tool::Tolerance(face)` to BRepTopAdaptor_FClass2d. The single
+ExactPoint interface, reversed-face Y adjustment, exact conversion and
+classification are intact.
+
+### One row proposed for approval
+
+The detector hashes the entire masked line. The following is the complete
+difference between the protected fixture lines in 5367987 and cc93894.
+SectionPrismDomainsTest.cpp remains byte-identical to cc93894.
+
+```diff
+--- 5367987/tests/experimental/SectionPrismDomainsTest.cpp
++++ cc93894/tests/experimental/SectionPrismDomainsTest.cpp
+@@ -77 +94 @@
+-    auto pcurve=clone(box);auto e=TopoDS::Edge(TopExp_Explorer(pcurve.top,TopAbs_EDGE).Current());double first,last;auto line=Handle(Geom2d_Line)::DownCast(BRep_Tool::CurveOnSurface(e,pcurve.top,first,last));require(!line.IsNull(),"missing pcurve fixture");Handle(Geom2d_Line) reverse=new Geom2d_Line(line->Location(),line->Direction().Reversed());b.UpdateEdge(e,reverse,pcurve.top,BRep_Tool::Tolerance(e));refuse("inconsistent-pcurve-orientation",pcurve);
++    auto pcurve=clone(box);auto e=TopoDS::Edge(TopExp_Explorer(pcurve.top,TopAbs_EDGE).Current());double first{},last{};auto line=Handle(Geom2d_Line)::DownCast(BRep_Tool::CurveOnSurface(e,pcurve.top,first,last));require(!line.IsNull(),"missing pcurve fixture");Handle(Geom2d_Line) reverse=new Geom2d_Line(line->Location(),line->Direction().Reversed());b.UpdateEdge(e,reverse,pcurve.top,BRep_Tool::Tolerance(e));refuse("inconsistent-pcurve-orientation",pcurve);
+```
+
+The two local doubles are range outputs, never read by the fixture. Their
+initializers cannot affect the reversed line, top face, edge, or the fourth
+argument `BRep_Tool::Tolerance(e)` to UpdateEdge. Moving the declaration to
+another line would also change the protected hash. Restoring it verbatim
+reintroduced both mandatory initialization warnings in a disposable copy.
+
+**Proposed migration only, no baseline writes.** Limit approval to replacing
+this one API row in `docs/quality-baseline/metrics.json` under
+`detail.protected_paths.test_tolerance`, using the sanctioned generation
+workflow with a one-row diff check. Keep its file, kind, layer and inventory
+count. Leave all other rows, including unrelated informational additions, alone.
+
+```diff
+      "file": "tests/experimental/SectionPrismDomainsTest.cpp",
+-     "hash": "ec87e8e89392",
++     "hash": "a823a7ed9cdf",
+      "kind": "api",
+      "layer": "test",
+-     "line": 77
++     "line": 94
+```
+
+### Focused execution
+
+```bash
+export OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest
+export OPENDESIGNER_CI_RUN_ID=b3-q34e1
+ci/local-ci.sh stage
+ci/local-ci.sh container-action cmake --build /build --target OpenDesignerSectionVerifierExperiment OpenDesignerQualityCoverage -j4
+ci/local-ci.sh container-action ctest --test-dir /build -R '^experimental-whole-section-lines$' --output-on-failure -j2
+ci/local-ci.sh container-action env OPENDESIGNER_QUALITY_CORPUS_MANIFEST=/work/quality-corpus-manifest.txt python3 tools/quality/quality.py tidy --only tests/experimental/SectionFaceDomain.cpp tests/experimental/SectionPrismDomainsTest.cpp --compile-db /build/compile_commands.json --workers 2 --gate --out /build/b3-q34e1-tidy.json
+ci/local-ci.sh container-action env OPENDESIGNER_QUALITY_CORPUS_MANIFEST=/work/quality-corpus-manifest.txt python3 tools/quality/quality.py check --compile-db /build/compile_commands.json --workers 4 --out /build/b3-q34e1-metrics.json
+```
+
+- Incremental build passed (4.273 s). Whole-section CTest passed 1/1
+  (3.65 s, host 3.893 s). Tidy passed both files with 243 checks, no mandatory
+  findings or failures, 17 informational identities (19.590 s).
+- Metrics failed (110.746 s) with exactly one removed row as above, three
+  informational groups and no worker or measurement failures. All other
+  protected categories matched by file/hash multiplicity. All nine baseline
+  JSONs and their README matched cc93894 byte for byte.
+- For runtime comparison, a temporary container driver used the two compilation
+  commands in /build/compile_commands.json and the link command from
+  `ninja -t commands OpenDesignerSectionVerifierExperiment`, substituting
+  temporary sources, objects and output executable. It held current fixtures
+  fixed and compared original expression/declaration forms, cc93894 and this
+  change. It recorded each tolerance once at the call site and passed that
+  value on. The three executions produced identical ordered hexadecimal
+  floating-point traces for 792 face probes and one edge update each.
+  All observed tolerances were 1e-7 in the fixtures' model length units
+  (millimetres), with no scaling or conversion. The planar probe coordinates,
+  classifier states, reversed pcurve origin and direction matched. Each
+  inconsistent orientation was rejected at source B-Rep validation. These are
+  fixture measurements, not hardcoded replacement thresholds.
+- A separate temporary copy restored only the uninitialized declaration.
+  `clang-tidy -quiet -config-file /work/.clang-tidy <copy> -- <database flags> -I/work/tests/experimental`
+  reported cppcoreguidelines-init-variables at 94:106 and 94:112. This was
+  a diagnostic control, not a gated repository change. Temporary builds and
+  executions used measured inner walls for the CSV, excluding wrapper overhead.
+  The control took 17.501 s. No task containers remained.
+- No detector, suppressions, production source, gate or baseline changes.
+  Full acceptance, unrelated suites, sanitizer, physical GUI, KDE/Wayland,
+  HiDPI and Qt 6.11 validation were outside this focused task.

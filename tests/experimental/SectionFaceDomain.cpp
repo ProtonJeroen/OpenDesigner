@@ -15,9 +15,10 @@ struct FaceDomainAccess {
     static Facts facts(const CapInput& i){Facts f{i.member_,false,int(i.face_.Orientation()),0,0,0};if(!i.member_)return f;f.natural=BRep_Tool::NaturalRestriction(i.face_);f.tolerance=BRep_Tool::Tolerance(i.face_);for(TopExp_Explorer w(i.face_,TopAbs_WIRE);w.More();w.Next()){++f.wires;f.wire=int(w.Current().Orientation());}return f;}
     static TopAbs_State classify(const CapInput& i,const ExactPoint& point) {
         const auto number=[](const Rational& r){double d=r.numerator().convert_to<double>()/r.denominator().convert_to<double>();if(!std::isfinite(d)||Arithmetic::exact(d)!=r)throw std::runtime_error("unrepresentable classifier point");return d;};
+        const auto& x=point.x;
         const Rational rawY=i.face_.Orientation()==TopAbs_REVERSED?-point.y:point.y;
         const auto face=TopoDS::Face(i.face_.Oriented(TopAbs_FORWARD));
-        return BRepTopAdaptor_FClass2d(face,BRep_Tool::Tolerance(face)).Perform(gp_Pnt2d(number(point.x),number(rawY)));
+        return BRepTopAdaptor_FClass2d(face,BRep_Tool::Tolerance(face)).Perform(gp_Pnt2d(number(x),number(rawY)));
     }
 };
 namespace {

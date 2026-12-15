@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §51 (B3-Q3.4e reference acceptance). Earlier entries record their session dates.
+Current snapshot in §51 (B3-Q3.4e.1 protected test lines). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6246,36 +6246,29 @@ the measured error-status probe as a passing header gate. Current task stops aft
 the local implementation commit, with no Q4 work.
 
 
-## 51. B3-Q3.4e — Reference acceptance
+## 51. B3-Q3.4e.1 — Protected test lines
 
-2026-12-15 UTC, `/home/jeroen/OpenDesigner-develop`,
-`refactor/v0.5.7-b3q3-header-analysis`, clean starting HEAD `fc92301`,
-documentation-only successor to `9a6d89e`. Codex CLI 0.177.4. This repeat updates
-the [execution report and commands](B3_Q3_4E_ACCEPTANCE.md#fresh-build-repeat),
-this snapshot and the append-only timing log. See `git log -1` and
-`git status --short` for the resulting local commit and tree.
+2026-12-15 UTC, `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b3q3-header-analysis`, clean starting HEAD `cc93894`.
+Codex CLI 0.177.4. This local commit contains only SectionFaceDomain.cpp,
+the [evidence and exact commands](B3_Q3_4E_ACCEPTANCE.md#protected-line-follow-up),
+this snapshot and the timing row. Use `git log -1` and `git status --short`
+for the resulting commit and tree.
 
-**FAIL, B2-F003 OPEN.** Executed `ci/local-ci.sh quality` with
-`OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest`. Build passed.
-Metrics stopped the route at exit 1 on one protected_path_removal for two
-test_tolerance line hashes. Reproduced both changes from 5367987 to 9a6d89e.
-SectionFaceDomain.cpp:20 uses point.x and SectionPrismDomainsTest.cpp:94
-initializes two outputs. Both OCCT tolerance calls remain intact. Geometric
-and certification hashes, production code, policy and nine baseline JSONs match.
+**Blocked on one identity. B2-F003 open.** A const reference to point.x
+restored bd8fca67acda without changing the ExactPoint interface. The old
+SectionPrismDomainsTest.cpp line contains two uninitialized outputs.
+Restoring it in a temporary control reproduced both mandatory warnings.
+Three comparison runs matched on 792 face probes and the edge update,
+all with 1e-7 model-unit tolerances and identical refusal behavior.
 
-Verified 96/96 quality regressions and 8/8 ownership checks. Supplemental
-warnings/tidy/format exited 0. All 243 checks, zero analyzer crashes or new
-mandatory analyzer identities. Leaf, core, helper and 149-unit/362-context
-full fallback passed. Inactive Qt and unresolved coverage controls returned 2.
-Reference `ctest --test-dir /build -C Release --output-on-failure -j 2` under
-Xvfb passed 190/190 on the first attempt, including the experimental tests.
-CAD ran before the supplemental analyzer jobs. The prior timeout in
-source-independence-revolutions did not recur (20.42 s, unchanged 60 s ceiling).
-Task cleanup passed with an empty container inventory.
-Qt 6.11, physical KDE/Wayland/HiDPI, sanitizer and hosted CI unverified.
+Executed the pinned incremental build, whole-section CTest (1/1 PASS),
+two-file tidy (PASS) and metrics (exit 1, one removed test_tolerance row).
+No baseline, detector or policy edits. No task containers remain.
+The [earlier complete run](B3_Q3_4E_ACCEPTANCE.md#fresh-build-repeat)
+records 190/190 CAD tests and 96/96 regressions. Those suites, sanitizer,
+physical GUI, KDE/Wayland, HiDPI and Qt 6.11 were not run here.
 
-Review both protected identities before any authorized correction and repeat
-full acceptance. Keep CAD isolated from analyzer load. Earlier evidence includes
-the [investigation](B3_Q3_4C_INVESTIGATION.md), [backport](B3_Q3_4D1_RESULTS.md),
-[observer results](B3_Q3_4D2_RESULTS.md) and [Section fixes](B3_Q3_4D4_RESULTS.md).
-No push, PR or Q4 work.
+Next decision is explicit approval of the single row ec87e8e89392 at 77
+to a823a7ed9cdf at 94. After authorized migration, validate the exact
+diff and repeat metrics and full acceptance. No push or PR.
