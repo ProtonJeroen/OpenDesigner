@@ -1,5 +1,10 @@
 # B3-Q3.4e — Reference acceptance
 
+The [fresh-build repeat](#fresh-build-repeat) on 2026-12-15 reproduced the
+mandatory metrics finding. B2-F003 remains open.
+
+## Initial run
+
 2026-12-14 UTC, Codex CLI 0.177.4, `/home/jeroen/OpenDesigner-develop`,
 `refactor/v0.5.7-b3q3-header-analysis` at
 `9a6d89e8c39e491291ca1dc95832f56ae44e259e`, clean start.
@@ -239,3 +244,119 @@ baseline-carried metric gaps remain visible.
 changes under the existing tolerance policy before authorizing any correction.
 Then rerun the complete reference route and schedule CAD separately from heavy
 analyzer jobs. Keep B2-F003 open until full acceptance. No push, PR or Q4 work.
+
+## Fresh-build repeat
+
+2026-12-15 UTC, Codex CLI 0.177.4, same branch and worktree. Clean starting
+HEAD `fc92301` adds seven documentation files or updates to `9a6d89e`.
+The tracked implementation, test, build and policy inputs are identical.
+This is a new timed run. The previous temporary build and results were absent.
+
+**FAIL, exit 1.** With the same pinned image ID and analyzer SHA as above,
+`ci/local-ci.sh quality` reproduced the mandatory removal group and the three
+informational findings in 443.951 s. The new build completed at the default
+four-job limit, with Box Shadow and required quality contexts ON. The route
+passed 60/60 self-tests. Metrics recorded no worker or measurement failures.
+The 13 baseline-carried unmeasured files remain. No standalone build-command
+wall was captured. The mixed route is timed separately from the test total.
+
+I compared the new metrics JSON against the committed inventory and reproduced
+both old and new hashes from the source revisions. The [line-level explanation](#mandatory-finding)
+applies unchanged. No other protected category gained or lost a file/hash pair.
+The staged and working copies of all nine JSONs and their README matched
+`aeb847d`, `9a6d89e` and `fc92301` byte for byte. `git diff --exit-code aeb847d
+-- .clang-tidy src tools/quality/gate.py tools/quality/boundaries.py` was clean.
+The pinned binary again listed 243 checks and the measured versions matched.
+
+### Commands and controls
+
+The commands above use the same flags in the repeat, with `b3-q34e2` in
+place of `b3-q34e` for run IDs and artifact paths. The original timing wrapper
+was unavailable. A temporary Python driver timed each analyzer and selector
+invocation with time.monotonic and resource.getrusage(RUSAGE_CHILDREN),
+saving the argument vector, exit, wall and child peak RSS in
+`/build/b3-q34e2/*.time`. No project script was edited.
+
+- `python3 tools/quality/test_local_runner.py` passed 8/8 in 3.152 s and
+  `python3 tools/quality/test_selection.py` passed 28/28 in 8.708 s under the
+  same fixture setup above. Including toolchain checks, command wall was
+  12.448 s. Total quality regressions passed **96/96**.
+- `ci/test-container-cleanup.sh opendesigner-ci-occt793-q34d:latest` passed
+  **8/8** in 74.436 s.
+- A temporary driver used SelectionTests and the same six Git fixture sequences
+  above. All 24 CLI exit codes matched the table. Both analyzers attributed
+  the mandatory fixture to A.h. A missing command listed in both fixture
+  baselines still returned 2. Both direct project probes returned 2, including
+  the explicit Qt Widgets 6.4.2 below 6.11 explanation. Combined workflow and
+  probe wall was 2.982 s.
+
+### Isolated reference CAD suite
+
+The previous full run had timed out on one test. This time the full CAD command
+ran after the quality route exited and before the supplemental analyzer jobs.
+The same image, stage, build and registered budgets were used throughout.
+
+```bash
+OPENDESIGNER_CI_RUN_ID=b3-q34e2-cad ci/local-ci.sh container-action bash -c \
+  'xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir /build -C Release --output-on-failure -j 2; status=$?; echo "ctest exit status: $status"; exit "$status"'
+```
+
+**190/190 passed in one run**, 766.14 s (host 766.583 s), exit 0.
+The previous timeout, source-independence-revolutions, passed in 20.42 s with
+its original 60 s ceiling. The HiDPI case passed in 35.07 s. These results
+support running the two workloads separately. They do not prove the cause
+of the previous timeout.
+
+| Experimental test | PASS, seconds |
+| --- | ---: |
+| experimental-whole-section-lines | 3.61 |
+| box-shadow-observer-failures | 0.04 |
+| experimental-box-move-shadow-validation | 5.39 |
+| move-face-box-shadow-observation | 2.84 |
+| experimental-box-provisional-preview | 3.51 |
+| surface-intersection-experiment | 11.87 |
+
+### Fresh analyzer results
+
+The four scenario commands used the inputs and job counts in the initial table,
+reusing one manifest per scenario. The analyzer jobs overlapped each other
+after CAD finished. All 15 selector, analyzer and format commands exited 0.
+The combined analyzer container wall was 2514.024 s. The database had 418 rows.
+
+| Scope | Units / contexts | Discovery s | Planner s | Select wall s | Warnings s | Tidy s | Peak child KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leaf | 2 / 14 | 80.793 | 80.902 | 80.969 | 36.994 | 260.046 | 619276 |
+| Core | 58 / 195 | 89.109 | 89.225 | 89.291 | 256.128 | 1451.954 | 786228 |
+| Helper | 5 / 5 | 111.777 | 111.977 | 112.082 | 15.984 | 122.036 | 649208 |
+| Full fallback | 149 / 362 | 89.387 | 89.493 | 89.562 | 392.129 | 2031.989 | 785828 |
+
+The active and conservative header lists agreed. Both consumers used the
+original manifest integrity value in every case. The CMake input selected
+every active unit and explicitly reported the one inactive Qt unit. No
+selection errors, hidden exclusions, analyzer crashes or new mandatory analyzer
+findings occurred. Every tidy report confirmed 243 enabled checks. The core
+gate had five new informational identities and fallback had 70.
+
+The three stages skipped by the official route were measured separately.
+Unscoped warnings and tidy passed in 125.475 and 1120.476 s. Each retained
+only the known missing cross-screen command under failures. The full and
+fallback identity sets were identical (41 compiler warnings and 925 tidy
+signatures). The unscoped tidy gate reported 70 new informational identities.
+Advisory format completed in 10.471 s, 218 of 219 files deviating, zero errors.
+No diagnostic corrections or formatting were applied.
+
+### Repeat decision
+
+The original metrics blocker remains the only mandatory finding. Keep B2-F003
+open pending review of the two protected identities and a passing full route.
+No tolerance waiver, policy edit or baseline regeneration. No physical desktop,
+mixed-DPI, optional framebuffer, Qt 6.11 runtime, sanitizer or hosted CI run.
+The optional Git revision probe in the staged checkout still emits the known
+lookup error. The actual change fixtures use working Git repositories.
+
+`env OPENDESIGNER_CI_RUN_ID=b3-q34e2 ci/local-ci.sh cleanup` exited 0.
+`podman ps -a --format '{{.Names}} {{.Status}}'` returned no containers.
+The timing row uses elapsed UTC including the interval between quality and CAD
+launches. Test seconds sum the 15 measured inner commands and the host walls for
+additional regressions, ownership, workflow controls and CAD, without counting
+the combined analyzer container again. Concurrent command walls overlap.

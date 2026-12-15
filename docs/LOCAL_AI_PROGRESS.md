@@ -6248,13 +6248,12 @@ the local implementation commit, with no Q4 work.
 
 ## 51. B3-Q3.4e — Reference acceptance
 
-2026-12-14 UTC, `/home/jeroen/OpenDesigner-develop`,
-`refactor/v0.5.7-b3q3-header-analysis`, clean start and pre-commit HEAD
-`9a6d89e`, Codex CLI 0.177.4. This local documentation commit updates
-the [execution report and commands](B3_Q3_4E_ACCEPTANCE.md), audit, roadmap,
-refactoring plan, handover index, this snapshot and append-only timing log.
-No implementation or baseline edits. Use `git log -1` and `git status --short`
-for the resulting commit and tree.
+2026-12-15 UTC, `/home/jeroen/OpenDesigner-develop`,
+`refactor/v0.5.7-b3q3-header-analysis`, clean starting HEAD `fc92301`,
+documentation-only successor to `9a6d89e`. Codex CLI 0.177.4. This repeat updates
+the [execution report and commands](B3_Q3_4E_ACCEPTANCE.md#fresh-build-repeat),
+this snapshot and the append-only timing log. See `git log -1` and
+`git status --short` for the resulting local commit and tree.
 
 **FAIL, B2-F003 OPEN.** Executed `ci/local-ci.sh quality` with
 `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest`. Build passed.
@@ -6269,8 +6268,10 @@ warnings/tidy/format exited 0. All 243 checks, zero analyzer crashes or new
 mandatory analyzer identities. Leaf, core, helper and 149-unit/362-context
 full fallback passed. Inactive Qt and unresolved coverage controls returned 2.
 Reference `ctest --test-dir /build -C Release --output-on-failure -j 2` under
-Xvfb had 189 passes and one timeout. After analysis, `-j 1 --rerun-failed`
-passed source-independence-revolutions in 7.87 s. Container inventory empty.
+Xvfb passed 190/190 on the first attempt, including the experimental tests.
+CAD ran before the supplemental analyzer jobs. The prior timeout in
+source-independence-revolutions did not recur (20.42 s, unchanged 60 s ceiling).
+Task cleanup passed with an empty container inventory.
 Qt 6.11, physical KDE/Wayland/HiDPI, sanitizer and hosted CI unverified.
 
 Review both protected identities before any authorized correction and repeat
