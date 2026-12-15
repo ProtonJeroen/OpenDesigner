@@ -1,10 +1,8 @@
 # B3-Q3.4e — Reference acceptance
 
-The [protected-line follow-up](#protected-line-follow-up) restored the face hash.
-One fixture identity still needs maintainer review.
-
-The [fresh-build repeat](#fresh-build-repeat) on 2026-12-15 reproduced the
-mandatory metrics finding. B2-F003 remains open.
+**B2-F003 closed on 2026-12-15.** The [approved migration and final acceptance](#approved-migration-and-final-acceptance)
+passed the complete pinned quality route. Earlier sections preserve the failed
+runs and their diagnostic evidence.
 
 ## Initial run
 
@@ -454,3 +452,105 @@ ci/local-ci.sh container-action env OPENDESIGNER_QUALITY_CORPUS_MANIFEST=/work/q
 - No detector, suppressions, production source, gate or baseline changes.
   Full acceptance, unrelated suites, sanitizer, physical GUI, KDE/Wayland,
   HiDPI and Qt 6.11 validation were outside this focused task.
+
+## Approved migration and final acceptance
+
+B3-Q3.4e.2, 2026-12-15 UTC. Clean start at `432916a` on
+`refactor/v0.5.7-b3q3-header-analysis` in `/home/jeroen/OpenDesigner-develop`.
+Codex CLI 0.177.4.
+
+### Maintainer decision and verification
+
+The maintainer explicitly approved only the preceding one-row migration
+in `docs/quality-baseline/metrics.json`. This was a task-specific exception
+to the usual generation workflow. No baseline was regenerated.
+
+| File in detail.protected_paths.test_tolerance | Before | After |
+| --- | --- | --- |
+| tests/experimental/SectionPrismDomainsTest.cpp | ec87e8e89392 at 77 | a823a7ed9cdf at 94 |
+
+The measured masked code at line 94 gave the approved hash. The baseline
+still contains 844 test-tolerance rows. I compared the parsed file against
+the starting JSON with only that row replaced, and its raw bytes against
+the original with only the hash and line tokens substituted. Both comparisons
+passed. The other eight baseline JSONs and README matched the starting Git
+blobs byte for byte. All ten staged copies matched the worktree.
+
+I also evaluated the same new measurement with the unchanged protected-path
+gate against both baselines. The old row produced the one expected mandatory
+removal. The approved row left zero removals. All 408 geometric tolerances,
+88 certification gates, 11 atomic refusals, nine kernel safety entries,
+29 validity requirements and 50 tolerance prose entries matched by file,
+hash and multiplicity. The two additional test API uses in the cap and
+metamorphic fixtures remain visible as informational additions. No source,
+detector, threshold, filter, checker configuration or exit policy changed.
+
+### Commands and evidence
+
+```bash
+export OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest
+export OPENDESIGNER_CI_RUN_ID=b3-q34e12
+export OPENDESIGNER_CI_SANITIZER_LOGS=/tmp/b3-q34e12-quality
+podman image inspect "$OPENDESIGNER_CI_IMAGE" --format '{{.Id}}'
+ci/local-ci.sh quality >/tmp/b3-q34e12-quality.log 2>&1
+cmp ci/local-ci.sh /tmp/opendesigner-ci-build/b3-q34e2/local-ci.sh
+OPENDESIGNER_CI_RUN_ID=b3-q34e12-reg ci/local-ci.sh container-action \
+  env OPENDESIGNER_TEST_LOCAL_RUNNER=/build/b3-q34e2/local-ci.sh \
+  bash -c 'set -e; sha256sum "$(command -v clang-tidy)"; clang-tidy --list-checks|grep -c "^    "; python3 tools/quality/test_local_runner.py && python3 tools/quality/test_selection.py'
+ci/test-container-cleanup.sh "$OPENDESIGNER_CI_IMAGE"
+```
+
+The same pinned image and nullguard1 analyzer SHA recorded above were verified.
+The installed configuration listed 243 checks. The route used its existing
+Release build with required quality contexts and Box Shadow enabled.
+`cmake --build /build -j 4` refreshed the coverage attestation. The 60 route
+self-tests, eight runner tests (3.165 s) and 28 selection tests (8.601 s)
+passed, **96/96** overall. The fixture command including analyzer identity
+checks took 12.211 s. The separate ownership suite passed **8/8** in 74.534 s.
+
+### Scope of retained evidence
+
+The [isolated CAD run](#isolated-reference-cad-suite) at `fc92301` passed
+**190/190** on the first attempt under Xvfb with normal registered budgets.
+I verified the retained log contained 190 distinct passing test numbers and
+exit 0. That run covered the `9a6d89e` implementation, including the
+experimental whole-section and Box Shadow tests. The only subsequent
+non-documentation change through `432916a` was the local coordinate reference
+in SectionFaceDomain.cpp. The [focused follow-up](#protected-line-follow-up)
+built and tested that change, including the 1/1 whole-section pass, two-file
+tidy and matching numerical traces. This baseline-only task did not rerun CAD.
+
+I checked the retained header manifests and matching analyzer receipts from
+the fresh-build repeat. Leaf, core and helper selected 2/14, 58/195 and 5/5
+units/contexts. Full fallback selected 149/362, with one explicitly inactive
+Qt unit. The workflow controls above demonstrated mandatory detection, rename
+and deletion handling and unresolved coverage exit 2. These real project
+measurements are historical. The permanent selection regressions ran again
+during this task.
+
+### Decision
+
+**PASS. B2-F003 closed on 2026-12-15.** The official route completed all
+stages and returned 0 in 909.378 s. This supersedes the earlier blocked
+decisions. Both the shared-manifest selection checks and the unscoped route
+retain the existing failure and severity policies.
+
+| Official stage | Result |
+| --- | --- |
+| Metrics | Zero mandatory, three informational groups, no measurement or worker failures. The same 13 files lack metric records. |
+| Compiler | Zero new findings, 123 occurrences across 41 identities |
+| Clang-tidy | 243 checks, zero new mandatory findings, 70 new informational identities. The 25,493 raw occurrences include 1,077 mandatory-tier occurrences already covered by policy. |
+| Advisory formatting | 219 files, 218 deviating, zero errors. No formatting applied. |
+
+Both unscoped analyzers recorded 150 units and zero crashes. Their sole failure
+entry was the known missing compile command for CommandPanelCrossScreenTest.cpp.
+The pinned Qt 6.4.2 environment cannot exercise this Qt 6.11 target. Tool
+versions matched the metrics baseline. Physical Kubuntu/Fedora KDE/Wayland,
+mixed-DPI and optional framebuffer validation, sanitizer and hosted GitHub
+execution remain outside the scope of this acceptance.
+
+`ci/local-ci.sh cleanup` exited 0 for run IDs `b3-q34e12` and
+`b3-q34e12-reg`. The final `podman ps -a --format '{{.Names}} {{.Status}}'`
+inventory was empty. The timing row counts the combined quality command once
+alongside the two additional validation commands. No separate build wall was
+captured. The quality runner's logs directory name does not imply a sanitizer run.

@@ -1,11 +1,11 @@
 # OpenDesigner — Technical development handover
-2026-12-14 · `refactor/v0.5.7-b3q3-header-analysis` · tested `9a6d89e` · Codex CLI 0.177.4
+2026-12-15 · `refactor/v0.5.7-b3q3-header-analysis` · start `432916a` · Codex CLI 0.177.4
 
-**B3-Q3.4e reference acceptance failed. B2-F003 remains open.**
-[Acceptance evidence and exact commands](B3_Q3_4E_ACCEPTANCE.md) identify
-two test-tolerance line hashes changed by the [Section corrections](B3_Q3_4D4_RESULTS.md).
-The calls retain their original tolerances. The metrics gate still returns 1.
-No waiver or baseline edits. Review those identities before further work.
+**B2-F003 closed.** [Final reference acceptance](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance)
+records the approved one-row migration, full quality exit 0, 96 quality
+regressions and eight ownership checks. The earlier isolated 190/190 CAD
+result predates the focused classifier change in `432916a`. See the report
+for its separate whole-section and numerical verification.
 
 The [patched analyzer](B3_Q3_4D1_RESULTS.md) and [observer corrections](B3_Q3_4D2_RESULTS.md)
 remain in effect. Use image `opendesigner-ci-occt793-q34d:latest` explicitly,

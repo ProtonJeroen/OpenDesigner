@@ -1989,3 +1989,14 @@ and fallback gates passed. CAD recorded 189 passes and one timeout, which passed
 alone under its unchanged budget. The official route stopped with exit 1 on a
 metrics finding covering two changed test-tolerance line hashes. **B2-F003 stays
 open** pending maintainer review and successful full acceptance.
+
+### B3-Q3.4e.1–2 — Final acceptance and B2-F003 closure
+
+On 2026-12-15 the maintainer approved exactly the SectionPrismDomainsTest.cpp
+test-tolerance row migration after the classifier hash was restored in
+`432916a`. The [pinned quality route](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance)
+passed with exit 0. The complete header selection evidence, 96/96 quality
+regressions, 8/8 ownership checks and unchanged policies satisfy the B3-Q3
+acceptance criteria. **B2-F003 closed.** The 190/190 CAD result applies to
+the isolated earlier build, with subsequent classifier coverage documented
+in the focused follow-up.

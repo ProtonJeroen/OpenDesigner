@@ -321,9 +321,10 @@ verification fails. Old images are retained for controlled historical comparison
 ### Observer hardening and staged-corpus validation (B3-Q3.4d.2)
 
 [Observer results](B3_Q3_4D2_RESULTS.md) record final5/5 focused/model passes,
-96 quality regressions and clean observer warning/tidy gates. The14 remaining
-experiment identities are [classified separately](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md)
-and remain mandatory; no full-route PASS is claimed.
+96 quality regressions and clean observer warning/tidy gates. The 14 experimental
+identities were [resolved in Q3.4d.4](B3_Q3_4D4_RESULTS.md). The
+[final pinned route](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance)
+passed after the approved single-row metrics migration.
 
 The stage includes tracked ci/clang-tidy-backport C++ sources so the complete
 manifest remains valid. Private .odc exclusions still apply. After a targeted

@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §51 (B3-Q3.4e.1 protected test lines). Earlier entries record their session dates.
+Current snapshot in §51 (B3-Q3.4e.2 final acceptance). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6246,29 +6246,31 @@ the measured error-status probe as a passing header gate. Current task stops aft
 the local implementation commit, with no Q4 work.
 
 
-## 51. B3-Q3.4e.1 — Protected test lines
+## 51. B3-Q3.4e.2 — Final reference acceptance
 
 2026-12-15 UTC, `/home/jeroen/OpenDesigner-develop`, branch
-`refactor/v0.5.7-b3q3-header-analysis`, clean starting HEAD `cc93894`.
-Codex CLI 0.177.4. This local commit contains only SectionFaceDomain.cpp,
-the [evidence and exact commands](B3_Q3_4E_ACCEPTANCE.md#protected-line-follow-up),
-this snapshot and the timing row. Use `git log -1` and `git status --short`
-for the resulting commit and tree.
+`refactor/v0.5.7-b3q3-header-analysis`, clean starting HEAD `432916a`,
+Codex CLI 0.177.4. Local commit includes the one approved metrics.json row,
+[acceptance record and commands](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance),
+audit, roadmap, refactoring plan, local CI and handover status, this snapshot
+and the append-only time log. See `git log -1` and `git status --short` for the
+resulting commit and tree.
 
-**Blocked on one identity. B2-F003 open.** A const reference to point.x
-restored bd8fca67acda without changing the ExactPoint interface. The old
-SectionPrismDomainsTest.cpp line contains two uninitialized outputs.
-Restoring it in a temporary control reproduced both mandatory warnings.
-Three comparison runs matched on 792 face probes and the edge update,
-all with 1e-7 model-unit tolerances and identical refusal behavior.
+**PASS. B2-F003 closed.** The protected line hash included adjacent output
+initializers even though the tolerance call was unchanged. The maintainer
+approved only SectionPrismDomainsTest.cpp ec87e8e89392 at 77 to a823a7ed9cdf
+at 94. Compared all baseline bytes to the expected two substitutions.
+The face hash was already restored. No regeneration or policy changes.
 
-Executed the pinned incremental build, whole-section CTest (1/1 PASS),
-two-file tidy (PASS) and metrics (exit 1, one removed test_tolerance row).
-No baseline, detector or policy edits. No task containers remain.
-The [earlier complete run](B3_Q3_4E_ACCEPTANCE.md#fresh-build-repeat)
-records 190/190 CAD tests and 96/96 regressions. Those suites, sanitizer,
-physical GUI, KDE/Wayland, HiDPI and Qt 6.11 were not run here.
+Executed `ci/local-ci.sh quality` with image
+`opendesigner-ci-occt793-q34d:latest` (exit 0, 60 self-tests) and verified
+the additional runner and selection suites (8 and 28) and ownership checks
+(8/8). All 243 checks enabled. Zero crashes or new mandatory findings.
+Cleanup verified empty. Qt 6.11 cross-screen remains inactive on Qt 6.4.2.
+The earlier isolated 190/190 CAD result at fc92301 and the focused 1/1
+whole-section follow-up at the classifier change are historical. No CAD,
+physical desktop, HiDPI, sanitizer or hosted CI rerun here.
 
-Next decision is explicit approval of the single row ec87e8e89392 at 77
-to a823a7ed9cdf at 94. After authorized migration, validate the exact
-diff and repeat metrics and full acceptance. No push or PR.
+No further B2-F003 correction is pending. Retain the pinned analyzer and
+the explicit inactive-context controls. Await maintainer direction before
+further work. No push or PR.
