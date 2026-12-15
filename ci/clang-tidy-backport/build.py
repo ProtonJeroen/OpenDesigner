@@ -109,10 +109,13 @@ def main():
         print('verified cached analyzer:', binary, digest(binary))
         return
 
+    # Hosted runners also install newer GCC versions. Use the same libstdc++
+    # headers and link inputs as the Ubuntu 24.04 reference container.
+    driver = ['clang++-18', '--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13']
     flags = shlex.split(output(['llvm-config-18', '--cxxflags']))
     flags += ['-O2', '-DNDEBUG', '-ffile-prefix-map=' + str(work) + '=/usr/src/opendesigner-clang-tidy']
     obj = work / 'UseConstraintsCheck.cpp.o'
-    run(['clang++-18', *flags, '-I' + str(header.parent), '-c', source, '-o', obj])
+    run([*driver, *flags, '-I' + str(header.parent), '-c', source, '-o', obj])
     local_archive = work / modernize.name
     shutil.copyfile(modernize, local_archive)
     members = output(['ar', 't', modernize]).splitlines()
@@ -126,10 +129,10 @@ def main():
             continue
         assert subprocess.check_output(['ar', 'p', modernize, member]) == subprocess.check_output(['ar', 'p', local_archive, member]), member
     main_obj = work / 'main.o'
-    run(['clang++-18', *flags, '-c', HERE / 'main.cpp', '-o', main_obj])
+    run([*driver, *flags, '-c', HERE / 'main.cpp', '-o', main_obj])
     linked = work / 'clang-tidy'
     replaced = [local_archive if x == modernize else x for x in modules]
-    run(['clang++-18', main_obj, '-o', linked, '-Wl,--start-group',
+    run([*driver, main_obj, '-o', linked, '-Wl,--start-group',
          '-Wl,--whole-archive', *replaced, '-Wl,--no-whole-archive',
          *[x for x in libraries if x not in modules], '-Wl,--end-group'])
     stock = output(['/usr/bin/clang-tidy-18', '-checks=*', '-list-checks'])

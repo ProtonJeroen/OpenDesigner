@@ -1,6 +1,6 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §51 (B3-Q3.4e.2 final acceptance). Earlier entries record their session dates.
+Current snapshot in §51 (B3-Q3.5a analyzer toolchain). Earlier entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6246,31 +6246,80 @@ the measured error-status probe as a passing header gate. Current task stops aft
 the local implementation commit, with no Q4 work.
 
 
-## 51. B3-Q3.4e.2 — Final reference acceptance
+## 51. B3-Q3.5–5a — PR delivery and analyzer toolchain
 
-2026-12-15 UTC, `/home/jeroen/OpenDesigner-develop`, branch
-`refactor/v0.5.7-b3q3-header-analysis`, clean starting HEAD `432916a`,
-Codex CLI 0.177.4. Local commit includes the one approved metrics.json row,
-[acceptance record and commands](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance),
-audit, roadmap, refactoring plan, local CI and handover status, this snapshot
-and the append-only time log. See `git log -1` and `git status --short` for the
-resulting commit and tree.
+2026-12-15 UTC, Codex CLI 0.177.4, `/home/jeroen/OpenDesigner-develop`,
+`refactor/v0.5.7-b3q3-header-analysis` at initial PR head `3ad04f6`.
+The approved follow-up started there with only the delivery handover and
+timing row pending. This commit includes both, the local fix timing and
+the two analyzer files below. See `git log -1` and `git status -sb` for current
+head and tree. Verified by execution. No merge or Q4.
 
-**PASS. B2-F003 closed.** The protected line hash included adjacent output
-initializers even though the tolerance call was unchanged. The maintainer
-approved only SectionPrismDomainsTest.cpp ec87e8e89392 at 77 to a823a7ed9cdf
-at 94. Compared all baseline bytes to the expected two substitutions.
-The face hash was already restored. No regeneration or policy changes.
+**Original run at 3ad04f6.** After `git fetch origin develop`, reviewed
+`git diff origin/develop...HEAD` (15 commits, 58 files, +5740/-210).
+`git push -u origin refactor/v0.5.7-b3q3-header-analysis` succeeded.
+[PR #100](https://github.com/ProtonJeroen/OpenDesigner/pull/100) targets
+develop. Both workflows tested GitHub's merge preview c2ecaa7 against aeb847d.
 
-Executed `ci/local-ci.sh quality` with image
-`opendesigner-ci-occt793-q34d:latest` (exit 0, 60 self-tests) and verified
-the additional runner and selection suites (8 and 28) and ownership checks
-(8/8). All 243 checks enabled. Zero crashes or new mandatory findings.
-Cleanup verified empty. Qt 6.11 cross-screen remains inactive on Qt 6.4.2.
-The earlier isolated 190/190 CAD result at fc92301 and the focused 1/1
-whole-section follow-up at the classifier change are historical. No CAD,
-physical desktop, HiDPI, sanitizer or hosted CI rerun here.
+- Verified all baseline bytes against develop allowing only the approved
+  SectionPrismDomainsTest.cpp protected row ec87e8e89392 at 77 to a823a7ed9cdf
+  at 94. Recomputed the latter from source. Production, detector and policies
+  unchanged. [Reference acceptance](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance)
+  closed B2-F003. The local 96 quality and eight ownership checks, 190/190
+  CAD at fc92301 and focused classifier follow-up are prior evidence.
+- Compared upstream LLVM c13b7485b87909fcf739f62cfa382b55407433c0 with
+  ba3447601c435bb2b24ad9e3c8d146c578f00568. Only the null guard is carried.
+  Source, header, patch, patched source and builder hashes matched the lock
+  and provenance. `patch --batch --fuzz=0` applied cleanly. The only
+  `git diff --check` warning is the required blank context prefix at
+  null-typeloc.patch line 10.
+- [Build](https://github.com/ProtonJeroen/OpenDesigner/actions/runs/49649742842)
+  passed 187/187, zero failures, Linux artifact uploaded. Hosted commands
+  were `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON`,
+  `cmake --build build -j4` (678 s per Actions) and
+  `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build -C Release --output-on-failure -j2`
+  (1754.54 s per CTest).
+- [Quality](https://github.com/ProtonJeroen/OpenDesigner/actions/runs/49649742799/job/152918946302)
+  failed at `python3 ci/clang-tidy-backport/build.py --prefix /opt/opendesigner-clang-tidy-18.1.3-nullguard1 --build-dir /tmp/clang-tidy-backport-build`.
+  Source and available checker comparisons passed. Binary SHA-256 differed
+  and the builder exited 1 before writing provenance. Missing artifacts
+  followed. Hosted controls, regressions and gates did not run.
 
-No further B2-F003 correction is pending. Retain the pinned analyzer and
-the explicit inactive-context controls. Await maintainer direction before
-further work. No push or PR.
+**Reproduction and next step.** The [runner image](https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md)
+provides GCC 12/13/14. Local image opendesigner-ci-occt793-q34d:latest
+has GCC 13 only. In a disposable Podman container from that image, ran
+`apt-get update -qq` and `apt-get install --no-install-recommends -y -qq libstdc++-14-dev`.
+`clang++-18 -v -E -x c++ /dev/null` selected 14. From
+`/opt/clang-tidy-backport-recipe`, `python3 build.py --prefix /tmp/default --build-dir /tmp/clang-tidy-backport-build`
+failed the same check with 9e6bc1d6cea3fc1f006e303bceac5a6d4d122acc4b591f96459139355f941cbd.
+`PATH=/tmp/gcc13:$PATH python3 build.py --prefix /tmp/explicit --build-dir /tmp/clang-tidy-backport-build`
+passed with d4a4a76ecc8d666c389a120a077f78e1490e302719b91e733a1009a201527f51.
+The temporary wrapper added only `--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13`
+to clang++-18. Hosted selection and rejected digest were not printed.
+`podman ps -a` empty. No local CAD, quality, sanitizer, physical KDE/Wayland,
+mixed-DPI or framebuffer reruns. Qt 6.4.2 cannot exercise Qt 6.11 cross-screen.
+
+**Approved fix and local verification.** In `ci/clang-tidy-backport/`,
+`build.py` now passes the GCC 13 option above to both compilations and
+the link. `README.md` records the prerequisite. No package or policy change.
+The prior provenance JSON remains the record of its original build.
+
+In a disposable copy of the same image with libstdc++-14-dev installed,
+mounted the updated recipe, .clang-tidy and tools/quality read-only under
+/repo. An initial explicit apt request for g++-13 upgraded the GCC packages
+to 13.3.0-6ubuntu2~24.04.2 and failed the binary check in 7.557 s. Dropped
+that installer edit. The unchanged installer kept 13.3.0-6ubuntu2~24.04.1.
+Clang's automatic selection was 14. From /repo ran
+
+```bash
+bash ci/clang-tidy-backport/install-deps.sh
+python3 ci/clang-tidy-backport/build.py --prefix /tmp/pinned --build-dir /tmp/clang-tidy-backport-build
+sha256sum /tmp/pinned/bin/clang-tidy
+python3 ci/clang-tidy-backport/validate.py --controls-only --analyzer /tmp/pinned/bin/clang-tidy --repo /repo --out /tmp/controls
+```
+
+Build passed in 7.248 s with the original d4a4a76e… pin. Controls passed
+6/6 in 1.060 s, 243 configured checks and equal full inventories. Container
+inventory empty. No local project retest. Check the new PR head's Build and
+Quality runs, especially the digest, controls and actual gate executable.
+The implementation timing ends at local validation, before push and hosted CI.

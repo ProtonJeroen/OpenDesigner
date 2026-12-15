@@ -39,6 +39,13 @@ its 243 enabled checks, filters, compile commands and gate policies stay unchang
 
 ## Reproduce
 
+Use the reference image's installed GCC 13 toolchain. Both Clang 18 compilations and the link use
+`--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13`. With GCC 14 also
+installed, Clang's automatic selection changed the binary digest in the
+reference image. Selecting GCC 13 restored the original locked SHA-256.
+This option applies only to building the analyzer. The project compile
+database and the compiler used to analyze each translation unit are unchanged.
+
 On Ubuntu24.04 amd64, using the repository at its intended task commit:
 
 ```bash
