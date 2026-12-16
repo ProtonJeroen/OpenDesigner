@@ -8,6 +8,7 @@
 #include <BRepTools.hxx>
 #include <BRep_Tool.hxx>
 #include <BRep_Builder.hxx>
+#include <Geom2d_Circle.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Vertex.hxx>
@@ -86,6 +87,13 @@ void runSectionCapTests() {
     require(extractCap(absent).outcome!=Outcome::Certified,"actual omitted cap edge accepted");++rejected;
     auto duplicateActual=copied(nonconvex);outer=TopoDS::Wire(TopExp_Explorer(duplicateActual.cap,TopAbs_WIRE).Current());outer.Free(true);edit.Add(outer,edge(duplicateActual.cap));
     const CapInput repeated(duplicateActual.solid,duplicateActual.cap);require(extractCap(repeated).outcome!=Outcome::Certified,"actual duplicate cap edge accepted");++rejected;
+    auto unsupportedCurve=copied(nonconvex);
+    const auto capEdge=edge(unsupportedCurve.cap);
+    Handle(Geom2d_Circle) circle=new Geom2d_Circle(gp_Ax2d(gp_Pnt2d(),gp_Dir2d(1,0)),1);
+    edit.UpdateEdge(capEdge,circle,unsupportedCurve.cap,BRep_Tool::Tolerance(capEdge));
+    require(extractCap(CapInput(unsupportedCurve.solid,unsupportedCurve.cap)).outcome!=Outcome::Certified,
+            "unsupported cap pcurve accepted");
+    ++rejected;
     auto trimmed=copied(nonconvex);BRep_Builder builder;builder.Range(edge(trimmed.cap),0.,1.);
     const CapInput wrongTrim(trimmed.solid,trimmed.cap);const auto trim=extractCap(wrongTrim);
     require(trim.outcome!=Outcome::Certified,"incorrect actual trim accepted");++rejected;std::cout<<"CAP_REFUSAL actual-trim reason="<<trim.reason<<'\n';

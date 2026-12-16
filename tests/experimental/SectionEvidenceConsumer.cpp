@@ -11,6 +11,7 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <algorithm>
+#include <limits>
 #include <set>
 namespace SectionExperiment {
 namespace {
@@ -73,7 +74,9 @@ Consumption consumeEvidence(const Input& input,const Evidence& proof,unsigned ve
             if(at==n)return rejected("actual oriented use missing/duplicated");seen[at]=true;
             if(edge.Orientation()!=TopAbs_FORWARD&&edge.Orientation()!=TopAbs_REVERSED)return unresolved("unsupported edge orientation");
             if(BRep_Tool::Degenerated(edge))return rejected("actual degenerate edge");
-            double first,last;TopLoc_Location loc;const auto curve=BRep_Tool::Curve(edge,loc,first,last);
+            double first = std::numeric_limits<double>::quiet_NaN();
+            double last = std::numeric_limits<double>::quiet_NaN();
+            TopLoc_Location loc;const auto curve=BRep_Tool::Curve(edge,loc,first,last);
             const auto line=Handle(Geom_Line)::DownCast(curve);
             if(line.IsNull()||!loc.IsIdentity())return unresolved("unsupported carrier/location");
             if(!std::isfinite(first)||!std::isfinite(last))return unresolved("nonfinite parameter domain");

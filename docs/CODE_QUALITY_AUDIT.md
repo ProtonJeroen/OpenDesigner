@@ -1319,8 +1319,18 @@ because the host analyzer set differs from the container baseline, which is the 
 guard working as designed. Neither gate printed `not applicable`, the merge base
 resolved to `dd0ef25`, and no selected file failed to analyse.
 
-**B2-F003 - changed headers are analysed only through changed translation units that
-include them (documented, not changed).** `warnings.measure` and `tidy.measure` filter
+**B2-F003 — CLOSED (2026-12-15).** Changed headers now select their
+dependent compilation contexts for both mandatory analyzers. The
+[final reference route](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance)
+passed with exit 0, 96/96 quality regressions, 8/8 ownership checks and
+no analyzer crashes or new mandatory findings. The
+[real selection evidence](B3_Q3_4E_ACCEPTANCE.md#fresh-analyzer-results)
+covers leaf, core and transitive helper headers and full fallback. Unresolved
+coverage remains exit 2. The only approved baseline change was the protected
+fixture row for SectionPrismDomainsTest.cpp. The face identity was restored
+in source. No detector, tolerance or gate policy changed.
+
+Historical B2 observation: `warnings.measure` and `tidy.measure` filter
 `--only` to `.cpp`, so a header is analysed as part of every selected unit that includes
 it. Measured on the B2 change: the scoped tidy run produced findings in **36** header
 files, including both changed headers - `src/CadViewport.h` (9 findings) and

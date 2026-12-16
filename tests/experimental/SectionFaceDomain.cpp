@@ -13,9 +13,10 @@ namespace SectionExperiment {
 struct FaceDomainAccess {
     struct Facts {bool member,natural;int face,wire;double tolerance;size_t wires;};
     static Facts facts(const CapInput& i){Facts f{i.member_,false,int(i.face_.Orientation()),0,0,0};if(!i.member_)return f;f.natural=BRep_Tool::NaturalRestriction(i.face_);f.tolerance=BRep_Tool::Tolerance(i.face_);for(TopExp_Explorer w(i.face_,TopAbs_WIRE);w.More();w.Next()){++f.wires;f.wire=int(w.Current().Orientation());}return f;}
-    static TopAbs_State classify(const CapInput& i,const Rational& x,const Rational& y) {
+    static TopAbs_State classify(const CapInput& i,const ExactPoint& point) {
         const auto number=[](const Rational& r){double d=r.numerator().convert_to<double>()/r.denominator().convert_to<double>();if(!std::isfinite(d)||Arithmetic::exact(d)!=r)throw std::runtime_error("unrepresentable classifier point");return d;};
-        const Rational rawY=i.face_.Orientation()==TopAbs_REVERSED?-y:y;
+        const auto& x=point.x;
+        const Rational rawY=i.face_.Orientation()==TopAbs_REVERSED?-point.y:point.y;
         const auto face=TopoDS::Face(i.face_.Oriented(TopAbs_FORWARD));
         return BRepTopAdaptor_FClass2d(face,BRep_Tool::Tolerance(face)).Perform(gp_Pnt2d(number(x),number(rawY)));
     }
@@ -26,7 +27,9 @@ struct Refusal{Outcome outcome;std::string reason;};
 void need(bool x,const std::string& why,Outcome o=Outcome::Unresolved){if(!x)throw Refusal{o,why};}
 std::vector<Rational> xs(const std::vector<EdgeEvidence>& edges){std::set<Rational> s;for(const auto& e:edges){s.insert(e.start.x);s.insert(e.end.x);}return {s.begin(),s.end()};}
 bool rectilinear(const EdgeEvidence& e){return (e.start.x==e.end.x)!=(e.start.y==e.end.y);}
-int winding(const std::vector<EdgeEvidence>& edges,const Rational& x,const Rational& y) {
+int winding(const std::vector<EdgeEvidence>& edges,const ExactPoint& point) {
+    const auto& x=point.x;
+    const auto& y=point.y;
     int degree=0;
     // Independent consumer: horizontal ray crossing vertical edges, half-open Y.
     for(const auto& e:edges)if(e.start.x==e.end.x&&e.start.x>x){if(e.start.y<=y&&y<e.end.y)++degree;else if(e.end.y<=y&&y<e.start.y)--degree;}
@@ -72,9 +75,11 @@ FaceDomainVerdict consumeFaceDomain(const CapInput& input,const CapClaim& claim,
             const Rational a=breaks[i],b=breaks[i+1],mid=(a+b)/2;std::set<Rational> heights;
             for(const auto& edge:edges)if(edge.start.y==edge.end.y&&std::min(edge.start.x,edge.end.x)<mid&&mid<std::max(edge.start.x,edge.end.x))heights.insert(edge.start.y);
             need(heights.size()>=2,"incomplete slab boundary");
-            need(winding(edges,mid,*heights.begin()-1)==0&&winding(edges,mid,*heights.rbegin()+1)==0,"unbounded domain",Outcome::Rejected);
+            need(winding(edges,{.x=mid,.y=*heights.begin()-1,.z=0})==0&&
+                 winding(edges,{.x=mid,.y=*heights.rbegin()+1,.z=0})==0,
+                 "unbounded domain",Outcome::Rejected);
             for(auto y=heights.begin();std::next(y)!=heights.end();++y) {
-                const auto next=std::next(y);const int w=winding(edges,mid,(*y+*next)/2);
+                const auto next=std::next(y);const int w=winding(edges,{.x=mid,.y=(*y+*next)/2,.z=0});
                 need(w==0||w==1,"invalid interior winding",Outcome::Rejected);
                 // All line endpoints are X breaks; each horizontal/vertical
                 // event is constant over this whole open slab, not just at mid.
@@ -82,9 +87,19 @@ FaceDomainVerdict consumeFaceDomain(const CapInput& input,const CapClaim& claim,
             }
         }
         need(expected==e.cells&&!expected.empty()&&area==e.area&&area*2==claim.proof.signedTwiceArea,"domain cover/area witness differs from exact winding cells");
-        for(const auto& c:expected){need(c.left<c.right&&c.low<c.high,"invalid cell");const Rational clearance=std::min(c.right-c.left,c.high-c.low)/2;need(clearance>Arithmetic::exact(f.tolerance),"domain cell not resolvable at recorded Face tolerance");need(FaceDomainAccess::classify(input,(c.left+c.right)/2,(c.low+c.high)/2)==TopAbs_IN,"OCCT domain interior consistency is inconclusive");++r.kernelChecks;}
-        const Rational x=breaks.back()+1;Rational maxY=expected.front().high;for(const auto& c:expected)maxY=std::max(maxY,c.high);
-        need(FaceDomainAccess::classify(input,x,maxY+1)==TopAbs_OUT,"OCCT domain exterior consistency is inconclusive");++r.kernelChecks;
+        for(const auto& c:expected) {
+            need(c.left<c.right&&c.low<c.high,"invalid cell");
+            const Rational clearance=std::min(c.right-c.left,c.high-c.low)/2;
+            need(clearance>Arithmetic::exact(f.tolerance),"domain cell not resolvable at recorded Face tolerance");
+            const ExactPoint centre{.x=(c.left+c.right)/2,.y=(c.low+c.high)/2,.z=0};
+            need(FaceDomainAccess::classify(input,centre)==TopAbs_IN,"OCCT domain interior consistency is inconclusive");
+            ++r.kernelChecks;
+        }
+        Rational maxY=expected.front().high;
+        for(const auto& c:expected)maxY=std::max(maxY,c.high);
+        const ExactPoint exterior{.x=breaks.back()+1,.y=maxY+1,.z=0};
+        need(FaceDomainAccess::classify(input,exterior)==TopAbs_OUT,"OCCT domain exterior consistency is inconclusive");
+        ++r.kernelChecks;
         r.cells=expected.size();
         return finish(Outcome::Certified,"exact nominal oriented trim domain covered; kernel consistency probes are not all-point semantics proof");
     }catch(const Refusal& x){return finish(x.outcome,x.reason);}

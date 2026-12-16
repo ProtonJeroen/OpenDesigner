@@ -188,14 +188,19 @@ reference container**, because that is the toolchain GitHub Actions runs (clang
 to produce the compilation database, then runs `selftest`, `check`, `warnings
 --gate`, `tidy --gate` and advisory `format` in one container, writing the four JSON
 files to `/tmp/opendesigner-ci-san-logs/`. Tidy retains full-corpus scope from the
-staged manifest, unlike GitHub's PR changed-file selection. Its existing gate
+staged manifest. GitHub PR warning and tidy gates resolve changed translation
+units from a shared selection manifest, including direct and transitive dependents
+of changed headers. Missing compilation contexts and unresolved header coverage
+are reported as infrastructure errors rather than clean selections. Rename,
+delete, configuration changes and uncertain dependency graphs expand to the full
+current corpus while retaining any coverage errors. Its existing gate
 compares against the committed baseline: new Tier M findings exit 1 on matching
 analyzers, informational or version-sensitive findings exit 0, and new analysis
 failures exit 2 even alongside mandatory debt. Exact baseline-known failures stay
 visible without blocking. Tidy writes its JSON before gating; a nonzero result
 stops the chain and skips formatting without losing that status. Formatting
-deviations remain advisory and never rewrite source files. Header-only dependency
-resolution is deferred to B3-Q3.
+deviations remain advisory and never rewrite source files. The PR selection does
+not alter this full-corpus local route.
 
 Focused runner regressions require neither a CAD build nor Podman:
 
@@ -213,7 +218,9 @@ integration tests run separately on the checkout; existing engine selftests stil
 run inside the container. The GitHub `Quality` workflow runs all eight as the
 unconditional `Local quality runner regressions` step on PRs, pushes to `develop`
 and manual runs, regardless of changed-file scope (B3-Q2.5 delivery correction).
-`OPENDESIGNER_TEST_LOCAL_RUNNER` can point at a temporary
+The permanent header selection suite adds 18 designed cases plus an escaping,
+stale-manifest and generated-input regression. It runs in the pinned container
+where clang tooling is available. `OPENDESIGNER_TEST_LOCAL_RUNNER` can point at a temporary
 copy of the runner with tidy's `--gate` removed: the focused suite must fail.
 
 The quality action does not update committed baselines. Copy generated reports
@@ -273,3 +280,62 @@ cmake -S . -B /tmp/occt-rejection-probe -DCMAKE_BUILD_TYPE=Release \
 - **Tests fail only in the container** — compare the topology census lines the
   tests print (`STACKED …`, `CARRIER …`, `REVOLVE MOVE …`) against the native
   run; a kernel difference is a support question, not something to gate in code.
+
+### B3-Q3.4a configured header coverage
+
+The quality image layer needs `libboost-dev` for the eleven existing experimental
+TUs. The `quality` action configures the existing Box Shadow feature ON to obtain
+its real contexts and search paths; other runner routes explicitly default OFF,
+with `OPENDESIGNER_CI_BOX_SHADOW=ON` available for an intended feature build.
+A build now generates a content-bound `quality-coverage.json` next to exported
+compile commands. It explicitly records the Qt<6.11 cross-screen target as inactive;
+it does not exempt other missing commands. Configure without building leaves the
+sidecar absent/stale and cannot establish the platform exemption. Header-only gates
+still refuse orphan/inactive-only headers, genuinely missing contexts and stale
+metadata with exit 2. See [the corrective design](B3_Q3_4A_DESIGN.md).
+The quality configure also opts into `OPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON`
+(`OPENDESIGNER_CI_QUALITY_CONTEXTS=ON` for an explicit local configure), refusing
+missing prerequisites before measurement. The current execution record is
+[B3_Q3_4A_RESULTS.md](B3_Q3_4A_RESULTS.md).
+
+### LLVM18.1.3 analyzer null-guard backport (B3-Q3.4d.1)
+
+New reference images built from ci/Containerfile install
+`opendesigner-clang-tidy-18.1.3-nullguard1` first on PATH. The GitHub Quality
+workflow uses the same pinned package/source/patch/binary recipe and verifies its
+cache. Full banner, SHA and provenance identify the backport; the application
+compiler, enabled checks, filters, baselines and exit policies are unchanged.
+Existing images must be rebuilt or an explicitly validated image selected:
+
+```bash
+OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest ci/local-ci.sh quality
+```
+
+This selects the locally validated image; no full quality PASS is claimed.
+Q3.4d.1 restored eleven Boost analyses, exposing14 mandatory identities;
+its three observer identities are resolved by Q3.4d.2 below. Use [the shared build recipe](../ci/clang-tidy-backport/README.md)
+and [execution record](B3_Q3_4D1_RESULTS.md) for reproduction, exact locked binary,
+build costs and platform limits. Do not silently use stock clang-tidy if artifact
+verification fails. Old images are retained for controlled historical comparison.
+
+### Observer hardening and staged-corpus validation (B3-Q3.4d.2)
+
+[Observer results](B3_Q3_4D2_RESULTS.md) record final5/5 focused/model passes,
+96 quality regressions and clean observer warning/tidy gates. The 14 experimental
+identities were [resolved in Q3.4d.4](B3_Q3_4D4_RESULTS.md). The
+[final pinned route](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance)
+passed after the approved single-row metrics migration.
+
+The stage includes tracked ci/clang-tidy-backport C++ sources so the complete
+manifest remains valid. Private .odc exclusions still apply. After a targeted
+model build, explicitly build OpenDesignerQualityCoverage to refresh the DB-bound
+attestation; the ordinary ALL build already does so. Do not ignore stale evidence.
+For task-scoped GUI tests, keep a parent shell around xvfb-run; as PID1 it can
+wait indefinitely for Xvfb's readiness signal before any CTest starts:
+
+```bash
+OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest \
+ci/local-ci.sh container-action bash -c 'xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" \
+ ctest --test-dir /build -R "^(box-shadow-observer-failures|move-face-box-shadow-observation|move-face-preview-reuse|move-face-geometry|face-history-persistence)$" \
+ --output-on-failure -j2; test_status=$?; exit "$test_status"'
+```

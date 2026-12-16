@@ -15,6 +15,7 @@
 #include <chrono>
 #include <set>
 #include <sstream>
+#include <type_traits>
 namespace SectionExperiment {
 namespace {
 using Vec=std::array<Rational,3>;using Clock=std::chrono::steady_clock;
@@ -26,8 +27,12 @@ Vec scale(Vec a,const Rational& s){for(auto& x:a)x*=s;return a;}
 Vec sub(const Vec& a,const Vec& b){return add(a,scale(b,-1));}
 Rational dot(const Vec& a,const Vec& b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 Vec cross(const Vec& a,const Vec& b){return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};}
-Vec frame(const CapClaim& c,int i){need(c.frame.size()==12,"missing Face frame");return {c.frame[i*3],c.frame[i*3+1],c.frame[i*3+2]};}
-Vec lift(const CapClaim& c,const ExactPoint& p){return add(frame(c,0),add(scale(frame(c,1),p.x),scale(frame(c,2),p.y)));}
+Vec frame(const CapClaim& c,FrameSlot slot) {
+    need(c.frame.size()==12,"missing Face frame");
+    const auto offset=frameOffset(slot);
+    return {c.frame[offset],c.frame[offset+1],c.frame[offset+2]};
+}
+Vec lift(const CapClaim& c,const ExactPoint& p){return add(frame(c,FrameSlot::Origin),add(scale(frame(c,FrameSlot::U),p.x),scale(frame(c,FrameSlot::V),p.y)));}
 Vec vertex(const TopoDS_Vertex& v) {
     auto local=v;local.Location(TopLoc_Location());const auto p=BRep_Tool::Pnt(local);const auto t=v.Location().Transformation();
     const Vec q={Arithmetic::exact(p.X()),Arithmetic::exact(p.Y()),Arithmetic::exact(p.Z())};Vec r{};
@@ -40,6 +45,8 @@ struct Topology {
     std::vector<std::vector<size_t>> owners;
     size_t useCount=0;
 };
+constexpr bool withinFaceBudget(size_t count) {return count>=5&&count<=66;}
+static_assert(!withinFaceBudget(4)&&withinFaceBudget(5)&&withinFaceBudget(66)&&!withinFaceBudget(67));
 void sourceGate(const TopoDS_Shape& source) {
     need(source.ShapeType()==TopAbs_SOLID,"source must be exactly one solid",Outcome::Rejected);
     size_t shells=0;for(TopoDS_Iterator it(source);it.More();it.Next()){need(it.Value().ShapeType()==TopAbs_SHELL,"loose source topology",Outcome::Rejected);++shells;}
@@ -48,7 +55,7 @@ void sourceGate(const TopoDS_Shape& source) {
     size_t occurrences=0;for(TopExp_Explorer it(source,TopAbs_FACE);it.More();it.Next())++occurrences;
     TopTools_IndexedMapOfShape unique;TopExp::MapShapes(source,TopAbs_FACE,unique);
     need(occurrences==size_t(unique.Extent()),"duplicated source Face occurrence",Outcome::Rejected);
-    need(occurrences>=5&&occurrences<=66,"bounded polygon-prism face budget");
+    need(withinFaceBudget(occurrences),"bounded polygon-prism face budget");
     need(BRepCheck_Analyzer(source).IsValid(),"source B-Rep validity failed",Outcome::Rejected);
 }
 Topology topology(const TopoDS_Shape& source,const std::vector<CapClaim>& claims) {
@@ -56,8 +63,9 @@ Topology topology(const TopoDS_Shape& source,const std::vector<CapClaim>& claims
     need(claims.size()==size_t(t.faces.Extent()),"missing or additional Face claims");
     t.uses.resize(claims.size());t.owners.resize(t.edges.Extent());
     std::set<size_t> ownedVertices;
-    for(size_t i=0;i<claims.size();++i) {
-        const auto face=TopoDS::Face(t.faces(i+1));std::vector<TopoDS_Wire> wires;
+    for(Standard_Integer id=1;id<=t.faces.Extent();++id) {
+        const auto i=static_cast<size_t>(id-1);
+        const auto face=TopoDS::Face(t.faces(id));std::vector<TopoDS_Wire> wires;
         for(TopExp_Explorer w(face,TopAbs_WIRE);w.More();w.Next())wires.push_back(TopoDS::Wire(w.Current()));
         need(wires.size()==1,"Face has missing/additional wires");
         size_t j=0;
@@ -90,11 +98,18 @@ Topology topology(const TopoDS_Shape& source,const std::vector<CapClaim>& claims
     return t;
 }
 size_t opposite(const std::vector<CapClaim>& faces,size_t top) {
-    const Vec d=frame(faces.at(top),3);size_t bottom=faces.size();
-    for(size_t i=0;i<faces.size();++i)if(i!=top){const auto n=frame(faces[i],3);if(n==scale(d,-1)){need(bottom==faces.size(),"more than one opposite cap");bottom=i;}else need(dot(n,d)==0,"unexpected nonparallel/transition Face");}
+    const Vec d=frame(faces.at(top),FrameSlot::Normal);size_t bottom=faces.size();
+    for(size_t i=0;i<faces.size();++i)if(i!=top){const auto n=frame(faces[i],FrameSlot::Normal);if(n==scale(d,-1)){need(bottom==faces.size(),"more than one opposite cap");bottom=i;}else need(dot(n,d)==0,"unexpected nonparallel/transition Face");}
     need(bottom<faces.size(),"opposite cap not established");return bottom;
 }
-size_t other(const Topology& t,size_t e,size_t f){const auto& o=t.owners.at(e-1);need(o[0]==f||o[1]==f,"edge owner inconsistent");return o[0]==f?o[1]:o[0];}
+struct EdgeIndex {size_t oneBased;};
+struct FaceIndex {size_t zeroBased;};
+size_t other(const Topology& t,EdgeIndex edge,FaceIndex face) {
+    const auto& owners=t.owners.at(edge.oneBased-1);
+    need(owners[0]==face.zeroBased||owners[1]==face.zeroBased,"edge owner inconsistent");
+    return owners[0]==face.zeroBased ? owners[1] : owners[0];
+}
+static_assert(!std::is_invocable_v<decltype(other),const Topology&,FaceIndex,EdgeIndex>);
 }
 PrismInput::PrismInput(const TopoDS_Shape& source,const TopoDS_Face& top,Rational height):requestedHeight_(height) {
     bool found=false;for(TopExp_Explorer f(source,TopAbs_FACE);f.More();f.Next())found|=f.Current().IsEqual(top);
@@ -120,13 +135,13 @@ PrismEvidence producePrism(const PrismInput& input) {
             if(i==e.top||i==e.bottom){e.times.capExtractionMs+=extracted[i];e.times.capCertificationMs+=certified[i];}
             else {e.times.wallExtractionMs+=extracted[i];e.times.wallCorrespondenceMs+=certified[i];}
         }
-        const auto t=Clock::now();const auto graph=topology(input.source_,e.faces);const auto d=frame(e.faces[e.top],3);
-        e.height=dot(sub(frame(e.faces[e.top],0),frame(e.faces[e.bottom],0)),d);
+        const auto t=Clock::now();const auto graph=topology(input.source_,e.faces);const auto d=frame(e.faces[e.top],FrameSlot::Normal);
+        e.height=dot(sub(frame(e.faces[e.top],FrameSlot::Origin),frame(e.faces[e.bottom],FrameSlot::Origin)),d);
         const auto& top=graph.uses[e.top];const auto& bottom=graph.uses[e.bottom];
         for(const auto& a:top) {
             size_t index=bottom.size();for(size_t j=0;j<bottom.size();++j)if(bottom[j].a==sub(a.b,scale(d,e.height))&&bottom[j].b==sub(a.a,scale(d,e.height))){need(index==bottom.size(),"ambiguous opposite edge");index=j;}
             need(index<bottom.size(),"top/bottom boundary mismatch");e.bottomByTop.push_back(index);
-            const auto wall=other(graph,a.edge,e.top);std::vector<size_t> lateral;
+            const auto wall=other(graph,EdgeIndex{a.edge},FaceIndex{e.top});std::vector<size_t> lateral;
             for(const auto& u:graph.uses[wall])if(u.edge!=a.edge&&u.edge!=bottom[index].edge)lateral.push_back(u.edge);
             need(lateral.size()==2,"wall lacks exactly two lateral edges");std::sort(lateral.begin(),lateral.end());
             e.walls.push_back({wall,a.edge,bottom[index].edge,{lateral[0],lateral[1]}});
@@ -149,7 +164,7 @@ PrismVerdict consumePrism(const PrismInput& input,const PrismEvidence& e) {
         // proposalOutcome or producer success flags.
         for(size_t i=0;i<e.faces.size();++i){const auto c=consumeCap(*input.faceInputs_[i],e.faces[i]);need(c.outcome==Outcome::Certified,"independent Face consumption: "+c.reason,c.outcome);}
         const auto graph=topology(input.source_,e.faces);const auto bottom=opposite(e.faces,e.top);need(e.bottom==bottom,"opposite cap correspondence is wrong");
-        const auto d=frame(e.faces[e.top],3);const Rational h=dot(sub(frame(e.faces[e.top],0),frame(e.faces[bottom],0)),d);
+        const auto d=frame(e.faces[e.top],FrameSlot::Normal);const Rational h=dot(sub(frame(e.faces[e.top],FrameSlot::Origin),frame(e.faces[bottom],FrameSlot::Origin)),d);
         need(h>0&&h==input.requestedHeight_&&e.height==h,"positive cap height differs from requested certificate");
         const auto& top=graph.uses[e.top];const auto& lower=graph.uses[bottom];const size_t n=top.size();
         need(lower.size()==n&&e.bottomByTop.size()==n&&e.walls.size()==n&&e.faces.size()==n+2,"complete cap/wall census differs");
@@ -159,12 +174,12 @@ PrismVerdict consumePrism(const PrismInput& input,const PrismEvidence& e) {
             need(b.a==sub(a.b,scale(d,h))&&b.b==sub(a.a,scale(d,h)),"top/bottom edges are not the same translated section");
             topVertices.insert(a.va);bottomVertices.insert(b.vb);
             const auto& w=e.walls[i];need(w.face<e.faces.size()&&w.face!=e.top&&w.face!=bottom&&wallsUsed.insert(w.face).second,"duplicate/unexpected/missing wall Face");
-            need(w.topEdge==a.edge&&w.bottomEdge==b.edge&&other(graph,a.edge,e.top)==w.face&&other(graph,b.edge,bottom)==w.face,"sidewall connects incorrect cap edges");
+            need(w.topEdge==a.edge&&w.bottomEdge==b.edge&&other(graph,EdgeIndex{a.edge},FaceIndex{e.top})==w.face&&other(graph,EdgeIndex{b.edge},FaceIndex{bottom})==w.face,"sidewall connects incorrect cap edges");
             const auto& uses=graph.uses[w.face];need(uses.size()==4,"sidewall is not one complete quadrilateral");
             std::set<Vec> actualCorners,expectedCorners={a.a,a.b,b.a,b.b};std::vector<size_t> actualLateral;
             for(const auto& u:uses){actualCorners.insert(u.a);actualCorners.insert(u.b);if(u.edge!=a.edge&&u.edge!=b.edge){actualLateral.push_back(u.edge);need((u.a==a.a&&u.b==b.b)||(u.b==a.a&&u.a==b.b)||(u.a==a.b&&u.b==b.a)||(u.b==a.b&&u.a==b.a),"incorrect longitudinal wall geometry/connection");laterals.insert(u.edge);}}
             std::sort(actualLateral.begin(),actualLateral.end());need(actualLateral.size()==2&&w.lateralEdges==std::array<size_t,2>{actualLateral[0],actualLateral[1]}&&actualCorners==expectedCorners,"wall trim/corner/lateral accounting differs");
-            const auto outward=cross(sub(a.b,a.a),d),normal=frame(e.faces[w.face],3);
+            const auto outward=cross(sub(a.b,a.a),d),normal=frame(e.faces[w.face],FrameSlot::Normal);
             need(cross(outward,normal)==Vec{}&&dot(outward,normal)>0,"sidewall material-side orientation is reversed");
         }
         need(wallsUsed.size()==n&&laterals.size()==n&&topVertices.size()==n&&bottomVertices.size()==n,"product vertex/lateral coverage incomplete");

@@ -2276,9 +2276,14 @@ tolerance, certification, persistence, selection or Undo/Redo behaviour changed.
   container version guard working as designed. Neither gate printed `not applicable`, and
   no selected file failed to analyse. Changed-header coverage was measured: 36 header files
   produced findings, including both changed headers `src/CadViewport.h` (9) and
-  `src/MainWindow.h` (1). **B2-F003** records the residual gap: `--only` filters to `.cpp`,
-  so a changed header with no changed includer would receive no coverage; not exercised by
-  this change, and the narrow fix is a follow-up measurement-engine step.
+  `src/MainWindow.h` (1). **B2-F003** originally recorded the residual header-only gap:
+  the B2-era `--only` filtered to `.cpp`. B3-Q3 subsequently implements dependency expansion
+  and explicit inactive-Qt evidence (`e9d5039`). **Closed 2026-12-15.**
+  [B3-Q3.4e.2 acceptance](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance)
+  passed the pinned quality route after the approved one-row metrics migration.
+  All 96 quality regressions and eight ownership checks passed. The report
+  distinguishes prior CAD evidence from this quality run and records the
+  remaining platform limits.
 - **Cost of the contract, measured and not gated (B2-F004).** Host like-for-like corpus-wide:
   `ccn_gt_15_production` **85 -> 87**, with two new breach identities
   `src/MoveFace.cpp:startMoveFace` (16) and `src/SketchProfileExtrusionTools.cpp:finishProfileSweep`

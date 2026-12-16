@@ -471,7 +471,7 @@ struct MoveFaceTest {
         for(double d:{15.,-5.}) for(int trial=0;trial<3;++trial) {
             start();require(evaluate(d,false),"disabled Box preview");auto baseline=v.commandSession_->candidate;
             // Both measurements are the first nonzero preview of a fresh command.
-            start();require(evaluate(d,true),"observed Box preview");auto candidate=v.commandSession_->candidate;auto record=BoxShadowObservation::last();
+            start();require(evaluate(d,true),"observed Box preview");auto candidate=v.commandSession_->candidate;BoxShadowObservation::Record record;require(BoxShadowObservation::last(record),"shadow record unavailable");
             require(record.eligible&&record.productionAccepted&&record.shadow=="Certified"&&!record.disagreement,"shadow normal verdict");
             require(BRepCertification::equivalent(baseline,candidate),"observer changed candidate material");
             require(brep(baseline)==brep(candidate),"observer changed exact Box geometry");
@@ -492,7 +492,7 @@ struct MoveFaceTest {
         require(!evaluate(-25,true),"invalid height accepted");require(!v.commandSession_->valid,"failed preview committable");
         for(const char* fault:{"throw","unresolved"}) {
             start();qputenv("OPENDESIGNER_BOX_SHADOW_TEST_FAULT",fault);require(evaluate(15,true),"shadow failure blocked production");
-            auto record=BoxShadowObservation::last();require(record.shadow=="Unresolved"&&record.productionAccepted,"injected failure not observed");
+            BoxShadowObservation::Record record;require(BoxShadowObservation::last(record),"shadow record unavailable");require(record.shadow=="Unresolved"&&record.productionAccepted,"injected failure not observed");
             auto candidate=v.commandSession_->candidate;parameter(15);v.confirmCommandSession();
             require(!v.commandSession_&&v.boxes_[0].shape.IsSame(candidate),"shadow failure blocked confirmation");v.undoPull();
         }

@@ -38,7 +38,7 @@ CORRECTNESS_MARKERS = (
 )
 
 _DIAGNOSTIC = re.compile(
-    r"^(?P<file>[^\s:]+):(?P<line>\d+):(?P<col>\d+):\s*"
+    r"^(?P<file>[^:]+):(?P<line>\d+):(?P<col>\d+):\s*"
     r"(?P<severity>warning|error):\s*(?P<message>.*?)"
     r"(?:\s*\[(?P<flag>[^\]]+)\])?\s*$")
 
@@ -87,16 +87,28 @@ def measure(corpus_obj, db: dict, workers: int = 4, only: tuple = ()) -> dict:
 
     def run_one(relative: str):
         absolute = os.path.join(corpus_obj.repo_root, relative)
-        args = _args_for(db, absolute)
-        if not args:
+        entries = db.get(absolute)
+        if not entries:
             return (relative, None, [], "no compile-database entry")
-        command = [compiler, "-fsyntax-only", *WARNING_FLAGS, *args, absolute]
-        try:
-            proc = subprocess.run(command, capture_output=True, text=True, check=False,
-                                  timeout=FILE_TIMEOUT)
-        except subprocess.TimeoutExpired:
-            return (relative, None, [], f"compiler exceeded {FILE_TIMEOUT} s")
-        return (relative, proc.returncode, proc.stderr.splitlines(), "")
+        if not isinstance(entries, list):
+            entries = [entries]
+        lines, failures = [], []
+        for context, entry in enumerate(entries, 1):
+            args = _args_for({absolute: entry}, absolute)
+            if not args:
+                failures.append(f"context {context}: no usable compile flags")
+                continue
+            command = [compiler, "-fsyntax-only", *WARNING_FLAGS, *args, absolute]
+            try:
+                proc = subprocess.run(command, capture_output=True, text=True, check=False,
+                                      timeout=FILE_TIMEOUT, cwd=entry.get("directory") or None)
+            except subprocess.TimeoutExpired:
+                failures.append(f"context {context}: compiler exceeded {FILE_TIMEOUT} s")
+                continue
+            lines.extend(proc.stderr.splitlines())
+            if proc.returncode:
+                failures.append(f"context {context}: compiler exit {proc.returncode}")
+        return (relative, 1 if failures else 0, lines, "; ".join(failures))
 
     if workers > 1:
         from concurrent.futures import ThreadPoolExecutor
@@ -108,8 +120,7 @@ def measure(corpus_obj, db: dict, workers: int = 4, only: tuple = ()) -> dict:
     for relative, returncode, lines, error in results:
         if error:
             failed.append(f"{relative}: {error}")
-            continue
-        if returncode != 0:
+        elif returncode != 0:
             failed.append(f"{relative}: compiler exit {returncode}")
         root_prefix = os.path.abspath(corpus_obj.repo_root) + "/"
         for line in lines:
@@ -117,7 +128,10 @@ def measure(corpus_obj, db: dict, workers: int = 4, only: tuple = ()) -> dict:
             if not match:
                 continue
             path = match["file"]
-            absolute_path = path if os.path.isabs(path) else os.path.join(match["file"], "")
+            entry = db[os.path.join(corpus_obj.repo_root, relative)]
+            if isinstance(entry, list):
+                entry = entry[0]
+            absolute_path = path if os.path.isabs(path) else os.path.abspath(os.path.join(entry.get("directory") or corpus_obj.repo_root, path))
             if not absolute_path.startswith(root_prefix):
                 third_party[os.path.basename(path) or "<inline>"] += 1
                 continue

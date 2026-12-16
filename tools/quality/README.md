@@ -28,33 +28,43 @@ exit code 2, never an empty clean report.
 # 1. What did my change introduce? (the gate; run from the repository root)
 python3 tools/quality/quality.py check --changed-from origin/develop
 
-# 2. Compiler warnings for the files I touched only
+# 2. Compiler warnings for one directly selected translation unit
 python3 tools/quality/quality.py warnings --only src/MoveFaceGeometry.cpp
 
-# 3. clang-tidy for the files I touched only
+# 3. clang-tidy for one directly selected translation unit
 python3 tools/quality/quality.py tidy --only src/MoveFaceGeometry.cpp
 
-# 4. Architecture: cycles, layer violations, protected geometry paths
+# 4. Changed-file CI selection, including dependent translation units of headers
+python3 tools/quality/quality.py select --changed-from origin/develop \
+  --compile-db build-audit/compile_commands.json --out /tmp/quality-selection.json
+python3 tools/quality/quality.py warnings --selection /tmp/quality-selection.json --gate
+python3 tools/quality/quality.py tidy --selection /tmp/quality-selection.json --gate
+
+# 5. Architecture: cycles, layer violations, protected geometry paths
 python3 tools/quality/quality.py check --changed-from origin/develop   # includes this
 python3 tools/quality/quality.py measure --out /tmp/architecture.json  # full detail
 
-# 5. One module, without paying for the whole corpus
+# 6. One module, without paying for the whole corpus
 python3 tools/quality/quality.py module --path src/BRep
 python3 tools/quality/quality.py module --path tests/move-face
 
-# 6. Formatting of a changed region (advisory; -n previews, -i writes)
+# 7. Formatting of a changed region (advisory; -n previews, -i writes)
 python3 tools/quality/quality.py format --only src/MoveFaceGeometry.cpp
 clang-format --style=file:tools/quality/config/clang-format.yaml \
   --lines=120:160 -n src/MoveFaceGeometry.cpp   # preview one region
 clang-format --style=file:tools/quality/config/clang-format.yaml \
   --lines=120:160 -i src/MoveFaceGeometry.cpp   # format only those lines
 
-# 7. Does the infrastructure still detect what it claims?
+# 8. Does the infrastructure still detect what it claims?
 python3 tools/quality/quality.py selftest
 ```
 
-Full measurement of the corpus takes about 90 s; `warnings` and `tidy` scale with
-the number of files passed to `--only`. Default `--workers 4` keeps memory under
+Full measurement of the corpus takes about 90 s. Changed-header selection scans
+each configured translation-unit context for dependencies before running both
+analyzers; it can cost more than source-only selection and can approach a full
+corpus pass for widely used headers. The manifest is shared by warnings and tidy.
+Missing contexts or unresolved coverage are infrastructure errors (exit 2), even
+when selection falls back to the full corpus. Default `--workers 4` keeps memory under
 about 1.5 GB; use `--workers 2` on a loaded machine.
 
 ## Reading the output
@@ -113,3 +123,35 @@ do not fail the gate. The approved policy is no new regressions, not a clean sla
 | `gate.py` | Incremental no-new-regressions comparison |
 | `selftest.py` | Synthetic proof that each detector fires |
 | `config/clang-format.yaml` | Project style, deliberately not a root `.clang-format` |
+
+## Configured header coverage (B3-Q3.4a)
+
+Header selection requires a genuine command for every active measured TU. The
+quality reference layer and workflow install `libboost-dev` and the quality build
+enables the existing Box Shadow target. Ordinary local runner routes default to
+Box Shadow OFF; `OPENDESIGNER_CI_BOX_SHADOW=ON` explicitly selects its supported
+configuration. The measured corpus and baseline-known-failure policies are unchanged.
+
+CMake's `OpenDesignerQualityCoverage` target, included in normal builds when
+compile-command export is enabled, writes `quality-coverage.json` next to the DB.
+It binds the DB, cache, source configuration, producer and Qt metadata by content
+hash. Configure **and build** before selecting; do not edit the generated sidecar.
+The selection manifest (schema 2) includes the complete `corpus_units` inventory
+and explicit `inactive_units` with observed toolkit versions and reasons.
+
+The only current inactive attestation is the real cross-screen target's Qt Widgets
+<6.11 branch. It does not claim that Qt 6.11 runtime assertions passed. Its TU is
+reported separately from configured analyzer targets. A changed inactive TU or a
+header with only inactive consumers still requires the supported configuration and
+returns exit 2. A header with compiler-proven active consumers can validate the
+current configuration while the inactive target remains disclosed. Missing Boost,
+missing commands, disabled tests, unknown inactive records and stale/malformed
+metadata never gain exemptions. No sidecar means the original strict complete-DB
+contract applies. Compiler/tidy diagnostics, mandatory policies, digest/version
+rules and infrastructure precedence are unchanged; formatting remains advisory.
+
+Quality configure also opts into `OPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON`.
+It refuses absent Boost headers (including a stale cached include directory),
+disabled tests/Box Shadow or disabled compile-command export before measurement.
+Ordinary builds retain optional-target behavior. The local equivalent for configure
+is `OPENDESIGNER_CI_BOX_SHADOW=ON OPENDESIGNER_CI_QUALITY_CONTEXTS=ON`.

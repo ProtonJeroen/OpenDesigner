@@ -5,6 +5,7 @@
 #include <BRep_Builder.hxx>
 #include <TopoDS.hxx>
 #include <iostream>
+#include <cstdlib>
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -22,7 +23,11 @@ Fixture fixture(const std::vector<gp_Pnt>& points) {
     for(BRepTools_WireExplorer it(f.wire);it.More();it.Next())f.uses.push_back(it.Current());
     return f;
 }
-const gp_Pln plane(gp_Pnt(0,0,0),gp_Dir(0,0,1));
+const gp_Pln& fixturePlane() {
+    const bool invalid=std::getenv("OPENDESIGNER_SECTION_TEST_INVALID_AXIS")!=nullptr;
+    static const gp_Pln value(gp_Pnt(0,0,0),gp_Dir(0,0,invalid?0:1));
+    return value;
+}
 void show(const char* name,const Evidence& e) {
     std::cout<<name<<" outcome="<<int(e.outcome)<<" uses="<<e.edgeUses<<" pairs="<<e.requiredPairs
       <<" assessed="<<e.assessedPairs<<" verified="<<e.verifiedPairs<<" closure="<<int(e.closure)
@@ -31,7 +36,7 @@ void show(const char* name,const Evidence& e) {
     for(const auto& p:e.pairs)if(p.outcome!=Check::Pass)std::cout<<" pair "<<p.first<<","<<p.second<<": "<<p.reason<<'\n';
 }
 Evidence exercise(const char* name,const Fixture& f,Outcome expected) {
-    const auto before=stamp(f.wire);const Input input(f.wire,f.uses,plane);
+    const auto before=stamp(f.wire);const Input input(f.wire,f.uses,fixturePlane());
     const auto e=verify(input);show(name,e);require(e.outcome==expected,"fixture classification");
     require(e==verify(input)&&checkEvidence(input,e),"nonrepeatable/evidence mismatch");
     const auto verdict=consumeEvidence(input,e);
@@ -60,6 +65,7 @@ void runSectionPrismTests();
 void runSectionPrismDomainTests();
 int main() {
  try {
+    const auto& plane=fixturePlane();
     const std::vector<gp_Pnt> points={{0,0,0},{6,0,0},{6,2,0},{2,2,0},{2,4,0},{0,4,0}};
     auto a=fixture(points);auto e=exercise("A-nonconvex",a,Outcome::Certified);
     require(e.requiredPairs==15&&e.verifiedPairs==15,"A accounting");

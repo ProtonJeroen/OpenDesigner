@@ -63,6 +63,9 @@ stage_source() {
         --exclude 'dist/' --exclude 'ci/' \
         "${repo_root}/" "${stage_dir}/"
     cp "${ci_dir}/occt-dependency.sh" "${stage_dir}/ci-occt-dependency.sh"
+    # Tracked analyzer C++ fixtures remain part of the complete corpus manifest.
+    mkdir -p "${stage_dir}/ci/clang-tidy-backport"
+    rsync -a --delete --exclude __pycache__/ --exclude '.odc' --exclude '*.odc' "${ci_dir}/clang-tidy-backport/" "${stage_dir}/ci/clang-tidy-backport/"
     # Corpus manifest for the quality engine. The staged tree has no .git, so
     # `git ls-files` cannot define the corpus inside the container; the host's
     # tracked-file list is written out instead and passed to the engine through
@@ -99,6 +102,8 @@ build_image() {
     # ci/occt-dependency.sh checks its pinned sha256 either way.
     mkdir -p "${context_dir}/occt-cache"
     cp "${ci_dir}/Containerfile" "${ci_dir}/occt-dependency.sh" "${context_dir}/"
+    mkdir -p "${context_dir}/clang-tidy-backport"
+    rsync -a --delete --exclude __pycache__/ "${ci_dir}/clang-tidy-backport/" "${context_dir}/clang-tidy-backport/"
     if [ -s "${occt_archive}" ]; then
         cp "${occt_archive}" "${context_dir}/occt-cache/occt-7.9.3.tar.gz"
     fi
@@ -108,10 +113,13 @@ build_image() {
 configure() {
     # CMAKE_EXPORT_COMPILE_COMMANDS: the package B1 quality engine (clang-tidy,
     # compiler warnings) needs the real compilation database, and generating it
-    # here costs nothing for the native route.
+    # here costs nothing for the native route. Quality explicitly enables the
+    # existing Box observer to obtain its real contexts; ordinary routes keep OFF.
     container cmake -S /work -B /build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON \
-        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DOPENDESIGNER_ENABLE_BOX_SHADOW="${OPENDESIGNER_CI_BOX_SHADOW:-OFF}" \
+        -DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS="${OPENDESIGNER_CI_QUALITY_CONTEXTS:-OFF}"
 }
 
 compile() {
@@ -248,7 +256,7 @@ case "${action}" in
     build) stage_source; compile ;;
     test) stage_source; configure; compile; run_tests ;;
     versions) stage_source; configure; versions ;;
-    quality) stage_source; configure; compile; run_quality ;;
+    quality) stage_source; OPENDESIGNER_CI_BOX_SHADOW=ON OPENDESIGNER_CI_QUALITY_CONTEXTS=ON configure; compile; run_quality ;;
     sanitizer) stage_source; sanitizer_workspace; sanitizer_versions;
                configure_sanitizer; compile_sanitizer; run_sanitizer_tests;
                extra_mounts=(); classify_sanitizer ;;

@@ -1,5 +1,19 @@
 # OpenDesigner — Technical development handover
-**Snapshot:** 2026-12-12 | **Base:** `develop` at `23e69e5` | **Branch:** `refactor/v0.5.7-b3q2-local-tidy-gate` | **Validated source:** `25776b9` (B3-Q2.4) | v0.5.7 unreleased; local branch unmerged.
+2026-12-15 · `refactor/v0.5.7-b3q3-header-analysis` · start `432916a` · Codex CLI 0.177.4
+
+**B2-F003 closed.** [Final reference acceptance](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance)
+records the approved one-row migration, full quality exit 0, 96 quality
+regressions and eight ownership checks. The earlier isolated 190/190 CAD
+result predates the focused classifier change in `432916a`. See the report
+for its separate whole-section and numerical verification.
+
+The [patched analyzer](B3_Q3_4D1_RESULTS.md) and [observer corrections](B3_Q3_4D2_RESULTS.md)
+remain in effect. Use image `opendesigner-ci-occt793-q34d:latest` explicitly,
+refresh OpenDesignerQualityCoverage after targeted builds and run Xvfb beneath
+a parent shell. Schedule the CAD suite apart from concurrent analyzer loads.
+See progress §51 and refactoring §22 for current evidence.
+[Q3.4c design](B3_Q3_4C_INVESTIGATION.md) and
+[Q3.4b historical full validation](B3_Q3_4B_VALIDATION.md) remain available.
 
 > This is a navigation and engineering handover, **not** a replacement for source inspection. The code and tests on the checked-out commit are authoritative. Historical conversations and older milestone names are not proof of current behavior. Never silently mark planned features implemented.
 
@@ -225,6 +239,18 @@ Intended offline workflow: Lenovo Legion RTX 3070 8 GB VRAM, 48 GB RAM, Fedora K
 10. At handoff, leave a clean or precisely described working tree, with no unsupported success claims.
 
 ## 12. Immediate next investigation
+
+**Current task handoff (2026-12-13):** B3-Q3.3 header-aware selection is
+implemented on `refactor/v0.5.7-b3q3-header-analysis` at `64e5015`; see the latest snapshot
+in `docs/LOCAL_AI_PROGRESS.md` §50 and design/implementation record in
+`docs/REFACTORING_PLAN.md` §22. The pinned container passed 60 quality selftests
+and 19 selection regressions; checkout runner tests passed 8/8. A measured
+149-unit leaf-header probe took 57.418 s and correctly returned an error due to
+27 missing compilation/coverage entries and 16 fallback reasons. Do not treat
+that probe as a passing gate. Next, review compile-database coverage against the
+full CI build before Q3.4 delivery validation. No Q4 work has started.
+
+The following package-B3 material is retained as historical engineering context.
 
 **As of 2026-12-10 package B3 — `finishLocal` request interface — is implemented,
 validated, delivered for review and accepted by the maintainer's physical round** on

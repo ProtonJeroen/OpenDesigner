@@ -1595,3 +1595,408 @@ tests and reviewing the diagnostics and unchanged predicates, MATRIX verdicts,
 timeouts and scheduling. No readiness changes, retries, production edits, gate
 changes or baseline regeneration. The investigation remains open until failure
 evidence identifies a cause. Header-only analysis remains deferred to B3-Q3.
+
+## 22. B3-Q3 — Changed-header analysis (approved and implemented)
+
+### Investigation and scope
+
+Codex CLI reviewed `corpus.py`, `include_graph.py`, `quality.py`,
+`compiler_warnings.py`, `tidy.py`, `gate.py`, `.clang-tidy` and the GitHub Quality
+workflow on `develop` at `aeb847d`. B2-F003 remains open. This section proposes
+implementation work. The approved implementation and its validation limits are
+recorded below.
+
+The corpus contains tracked `.cpp` and `.h` files in src/tests. Both analyzers
+intersect a nonempty `--only` list with corpus `.cpp` paths. Headers never expand
+to includers. A header-only list gives warnings zero targets (CLI exit 2) and
+makes tidy raise a no-target error. A header plus an unrelated changed `.cpp`
+can succeed without analyzing any includer of that header. This is a coverage
+blind spot even though a header-only change does not currently return a clean
+zero-target success. Existing selected units can report header diagnostics.
+`.clang-tidy` already enables a src/tests header filter.
+
+`quality.py --changed-from` currently supplies changed paths to the metrics gate,
+not warnings/tidy target selection. The workflow instead passes a newline-based
+`git diff --name-only` list to all three changed-file commands. Rename status and
+old names are lost. Deleted paths cannot be analyzed in HEAD. An empty `--only`
+is currently indistinguishable from an omitted scope and expands to full corpus.
+
+The architecture graph scans literal includes, including inactive branches, and
+resolves using local/src/tests paths plus a unique-basename heuristic. It ignores
+read failures and has no compiler search-path, macro or generated-header model.
+Its unresolved entries become aggregate external counts. It must not be used as
+proof that a changed header has no dependent translation units. Preserve its
+architecture measurement semantics and baseline representation.
+
+Read-only probe using build_corpus and include_graph.measure on this checkout
+found 217 measured files, 68 headers, 149 translation units and 519 edges.
+Reverse transitive traversal found 58 units for src/CadViewport.h and 5 for
+tests/CommandPanelTestHelpers.h, versus zero targets for either current header-only
+selection. All 68 headers have at least one lexical dependent unit. These are
+lexical observations, not compiler-verified coverage or performance measurements.
+
+### Proposed selection contract
+
+1. Introduce one shared selection planner for warnings and tidy. Keep corpus
+   membership and gate identities unchanged. Explicit selection must distinguish
+   omitted scope, empty scope, changed-source selection, fallback and error.
+   No-scope local commands continue to measure the full corpus exactly as today.
+   Keep direct `.cpp` selection supported. A header passed explicitly must receive
+   the same dependency expansion and coverage checks as a changed header.
+2. Produce a versioned selection manifest once after configure/build in Quality.
+   Read `git diff --name-status -z --find-renames <merge-base> HEAD` with checked
+   subprocess status and a NUL-safe parser. Record base/head IDs and both names of
+   renames. Inspect all changed paths before filtering so build configuration,
+   analyzer configuration and dependency inputs can trigger conservative fallback.
+   A shallow/missing revision or failed diff is an error, never an empty change.
+3. Normalize compile database file paths against each entry's directory. Preserve
+   argument vectors and working directories. Retain all distinct commands for a
+   unit instead of silently overwriting duplicates. Canonicalize aliases without
+   escaping the repository or confusing duplicate basenames. Conflicting commands
+   require analysis of each distinct context, or an actionable unsupported-context
+   error until that support exists. Missing/invalid entries must remain visible.
+   Do not invent flags, guess a nearby unit, or compile headers as standalone units.
+4. Discover current dependencies with the configured compiler and each relevant
+   compile command, using dependency-only output directed to temporary files.
+   Remove compile/output/dependency side-effect flags while retaining language,
+   defines, include directories, forced includes and working directory. Do not
+   execute the command through a shell. Response files and wrappers must be
+   resolved explicitly or reported unsupported. Include generated and system-marked
+   project headers in discovery. Generated nodes can connect a tracked header to a
+   corpus unit without becoming new measured corpus members. Discover every corpus
+   unit/context to establish a complete reverse dependency map for this build.
+5. Combine compiler dependencies with conservative literal-include reachability
+   to account for inactive conditional includes. Use a separate resolver carrying
+   provenance and uncertainty, not the architecture graph's basename heuristic.
+   Recognize quoted and angle includes with actual search paths and forced includes.
+   A successfully resolved unique include contributes an edge. Cycles use a visited
+   set. Macro includes, ambiguous resolution, unreadable files, generated inputs or
+   unsupported constructs must mark uncertainty rather than disappear. Compiler
+   dependencies establish active coverage, while lexical edges conservatively
+   broaden selection. Neither proves all preprocessor configurations are tested.
+6. Select the union of directly changed surviving `.cpp` units and every transitive
+   dependent corpus unit of changed surviving headers, across all configured
+   contexts. Sort and deduplicate contexts deterministically. Keep project header
+   findings from selected units, including unchanged files. Do not filter the
+   findings back to the original changed list. Preserve current identity, digest,
+   tier, analyzer-version and known-failure rules unchanged.
+
+### Change types, fallback and failures
+
+| Condition | Required behavior |
+| --- | --- |
+| Added/modified header | Resolve HEAD dependents and require active coverage in at least one supported compile context. Select all conservative dependents, not a representative unit. |
+| Renamed header | Record old/new paths and select the entire current TU corpus. This avoids claiming HEAD can reconstruct old reverse edges. Check new-path coverage and report the removed identity. |
+| Deleted header | Select the entire current TU corpus. Never invoke an analyzer or formatter on the removed path. Successful current analysis can validate removal when no dependency still requires it. A remaining unresolved include is an error. |
+| Deleted source | Record deletion, do not analyze absent source. Conservatively select the current corpus when deletion affects dependency interpretation. |
+| Include/build/config changes or uncertain graph | Select the entire current corpus with a recorded reason. No arbitrary fan-in cap or truncation. |
+| Missing selected compile entry / malformed database | Report selection coverage failure and exit 2. A full fallback cannot repair missing compilation context. List paths and configure/build remedy. |
+| Dependency scanner fails | Attempt full current-corpus analysis where valid commands exist and preserve diagnostics. Do not claim complete changed-header coverage unless usable dependency evidence is recovered. Otherwise exit 2. |
+| Added/modified header has no active includer, even after fallback | Exit 2 with an explicit unvalidated-header report. Require a real project/test TU or supported configuration that consumes it. No fabricated standalone harness or silent exemption. This stricter coverage contract is proposed for approval. |
+| Only inactive conditional coverage | Analyze conservative dependents, report inactive coverage, then exit 2 if no supported context actively includes the changed header. Testing every possible define combination remains outside scope. |
+| No relevant changes | Emit a verified not-applicable selection with reason. Skip changed-file warning/tidy invocation explicitly. Full metrics and selftests still run. |
+| Relevant changes yield zero targets | Full fallback where possible, otherwise exit 2. An empty selection must never silently become success or full scope through Python truthiness. |
+| External/unsupported file types | Report exclusions explicitly. Keep `.cpp`/`.h` corpus policy. A changed include-like file consumed by a corpus unit (e.g. `.inc`) triggers full fallback and coverage checking. Unrecognized C++ extensions require explicit unsupported-scope reporting, not a clean header-coverage claim. |
+
+Full fallback is conservative target selection, not permission to hide unresolved
+coverage. New selection failures are infrastructure errors outside historical
+analyzer-failure matching and are not baseline-regenerated away. Analyzer failures
+from actual warning/tidy runs retain their current known/new matching rules.
+Precedence remains infrastructure/measurement error 2, mandatory regression 1,
+otherwise 0. Reports distinguish selection completeness from analyzer success.
+
+The manifest records input revisions, corpus/database/config fingerprints, changed
+statuses, selected contexts, header-to-unit reasons, unresolved inputs, fallbacks,
+coverage status and timings. Consumers reject mismatched/stale manifests. Initially
+reuse only within the same job, with no cross-run cache. Dependency scans must not
+write build objects or overwrite compiler-generated dependency files.
+
+### CLI, workflow and policy boundaries
+
+Proposed CLI additions are `quality.py select --changed-from <base> --out <manifest>`
+and `warnings|tidy --selection <manifest>`. Exact option names remain an
+implementation detail. Reject ambiguous combinations with `--only`. Explicit
+`--only` headers use the same planner without needing a Git change list. Local
+no-scope calls require neither Git history nor a selection manifest, preserving
+the staged-manifest full-corpus route and its existing known analyzer failures.
+
+Quality creates and validates one selection manifest after its existing build,
+then shares it across both mandatory analyzers. Keep `--gate` on both commands.
+Keep full metrics measurement, architecture gates and unconditional selftests and
+eight runner regressions. Publish the selection report and available analyzer
+reports even on failure, while preserving the original failure exit status.
+
+Formatting remains advisory and uses only existing changed source/header files,
+never the expanded TU set. Deletions are reported and skipped. A verified empty
+format selection prints not-applicable and never triggers whole-repository format.
+Do not change `.clang-tidy`, gate policy, timeouts, worker limits or baseline JSONs.
+Selection validation adds explicit coverage errors, subject to approval, without
+reclassifying existing findings. B2-F003 closes only after implementation acceptance.
+
+### Proposed permanent regression coverage
+
+Each case must assert selected contexts, coverage reasons and exit status. Use
+synthetic fixtures, then real compiler/clang-tidy integration in the pinned image.
+
+| Case | Expected evidence |
+| --- | --- |
+| Q3.R1 Direct header-only change | Unchanged includer selected by both analyzers. New mandatory header finding exits 1. |
+| Q3.R2 Transitive chain and cycle | All reachable units selected once per context, termination guaranteed. |
+| Q3.R3 Mixed unrelated source/header changes | Union includes header dependents and changed source. No lost header coverage. |
+| Q3.R4 Added header with/without consumer | Consumer analyzed, orphan explicitly exits 2. |
+| Q3.R5 Rename, with and without Git rename detection | Old/new identity handled, full fallback, no removed path invocation. |
+| Q3.R6 Deleted header | Full fallback passes valid removal, unresolved surviving include exits 2. |
+| Q3.R7 Deleted/renamed TU | No absent-file invocation, correct surviving corpus/context selection. |
+| Q3.R8 Missing/empty/malformed compile DB | Actionable exit 2, no success or arbitrary borrowed flags. |
+| Q3.R9 Multiple commands, relative paths and spaces | Correct working directories, all contexts retained, NUL-safe names. |
+| Q3.R10 Duplicate basenames/search-order ambiguity | Exact compiler resolution or recorded full fallback, no guessed unique identity. |
+| Q3.R11 Angle, forced, macro and generated includes | Active dependencies found, unsupported discovery cannot yield false clean coverage. |
+| Q3.R12 Conditional include and inactive-only header | Conservative selection, active/inactive distinction, unsupported coverage exits 2. |
+| Q3.R13 Empty changes vs empty relevant selection | Verified not-applicable versus full fallback/error, omitted scope still full corpus. |
+| Q3.R14 Scanner timeout/read error/stale manifest | Bounded failure, artifacts retained, exit 2 unless coverage is recovered. |
+| Q3.R15 Existing baseline semantics | Historical digest subsets/line shifts pass, new digest/tier M blocks, tier I and version rules preserved, new/known analysis failures retain precedence. |
+| Q3.R16 Formatting and local route | Only changed existing files formatted advisory, full-corpus local warning/tidy gate sequence unchanged, existing eight runner cases pass. |
+| Q3.R17 Workflow integration and negative control | Header-only PR fixture reaches both real analyzer commands. Disabling expansion loses the expected header finding and makes the regression fail. |
+| Q3.R18 Configuration and extension changes | Full fallback for changed include/build inputs, unsupported source types visible, no silently excluded dependency. |
+
+Register these tests in permanent Quality validation, with tool absence an explicit
+failure in the pinned integration environment. Retain all 60 existing selftests
+and eight runner cases. Do not claim isolated planner mocks establish analyzer
+header coverage. Verify mandatory fixture diagnostics in the header itself and
+unchanged project header-filter configuration. New/known failure tests must avoid
+silently broadening baseline exemptions.
+
+### Performance and acceptance criteria
+
+Reverse traversal is O(V+E) after discovery. Compiler discovery visits all configured
+corpus contexts, so a header-only change can cost more than today's source-only
+selection. A core header can select most of the corpus. Renames/deletions and
+uncertainty deliberately trade speed for full analysis. Retain bounded worker pools
+and existing per-file analyzer limits. Dependency discovery needs explicit bounded
+per-command and overall budgets, chosen from measurements during implementation,
+with timeout reported as failure rather than success. No timing figures are
+estimated here.
+
+Measure discovery, selection and analyzer wall times separately for a leaf header,
+CadViewport.h, a transitive test helper and full fallback on the pinned image.
+Record counts, peak resource observations and cold/warm conditions. Share the
+manifest between analyzers and scan unchanged dependency inputs only once per job.
+Any later persistent cache requires content/config/toolchain fingerprints and
+invalidation tests. Do not change CI budgets to conceal a performance regression.
+
+Acceptance requires all regression cases above plus existing 60+8 suites passing,
+negative-control failure, real header-only mandatory diagnostic detection, complete
+reasoned manifests, equivalent full-versus-selected findings for selected header
+fixtures, and unchanged baseline bytes and gate identities. Validate rename/delete,
+missing context and unresolved coverage outcomes in the actual workflow sequence.
+Record performance before delivery. No production/CMake behavior change, baseline
+regeneration or advisory-formatting change belongs in this package.
+
+### B3-Q3.3 implementation record
+
+`tools/quality/selection.py` supplies the shared compiler- and lexical-dependency
+planner and integrity-checked selection manifest. Warnings and tidy consume every
+retained command context, deduplicate findings, and retain their existing gate
+semantics. GitHub Quality runs the permanent selection regressions and shares the
+manifest across warning/tidy gates. Formatting remains advisory and scopes only
+to changed existing files. The local no-scope route remains full corpus. No C++
+production files or baseline JSON changed.
+
+Verified in the pinned reference container: 60/60 quality selftests and 19/19
+header-selection tests passed; the selection suite uses real g++, clang-tidy and
+clang-format and its negative control fails when dependency expansion is removed.
+The eight runner tests passed on the checkout (2.831 s); attempting those tests
+inside the pinned staged container failed because staging intentionally omits
+`ci/local-ci.sh`, which the tests inspect. No claim is made for an in-container
+runner result. Focused selection regression suite time was 2.657 s in the
+container. One leaf-header discovery probe scanned the 149-unit corpus in 57.418
+s (57.522 s total), selecting all 149 units but returning `error` with 27 missing
+context/coverage errors and 16 fallback reasons. This is a conservative refusal,
+not an accepted clean gate result; missing compilation entries and the orphan
+`tests/FaceSelectionTest.h` prevent complete coverage in this staged compile DB.
+The production workflow therefore requires a complete supported compilation
+database for changed-header validation. Only the leaf-header scenario was timed;
+CadViewport, helper-header and full-fallback performance scenarios were not run.
+No peak resource measurement was captured. Full reference-container `quality`
+validation, full analyzer corpus checks, CTest, sanitizer, GUI and physical
+Fedora KDE/Wayland/HiDPI checks were not run for this implementation task.
+
+### B3-Q3.4 resumed reference-validation record
+
+Resumed from `64e8444` on 2026-12-14 using approved Podman escalation on Kubuntu.
+The existing pinned reference image verifies Clang/tidy 18.1.3, CMake 3.28.3,
+Python 3.12.3, Qt 6.4.2 and OCCT 7.9.3. Initial reference build: 517/517 steps
+PASS in 322.23 s. The unchanged full `ci/local-ci.sh quality` route passes,
+exit 0, in 810.89 s. All **87 quality regressions PASS / 0 FAIL** (60 selftests,
+19 real-tool selection cases, eight runner cases). The runner's staging exclusion
+is handled with a byte-identical file through its existing test override. Container
+ownership/cleanup regressions: eight PASS. The prior blocked record remains
+historical; its timing CSV row is unchanged.
+
+**B3-Q3 acceptance and B2-F003 remain open.** All four real-corpus selection
+probes refuse with exit 2: 149 selected units, 349 available contexts, 26 errors
+for 13 conditionally omitted units. Header scenarios have 15 fallback reasons;
+CMake input adds a sixteenth. Header active consumer counts are 2/58/5. Discovery
+is 56.746–57.737 s on warm inputs. The previous absent `FaceSelectionTest.h`
+input explains the additional historical error/reason structurally; the old
+manifest remains unavailable.
+
+Full metrics gate: zero new findings, no measurement/worker failures, 31 baseline
+unmeasured files. Direct diagnostics distinguish nine declaration-only headers,
+four Qt include-context failures and 18 Boost include failures. Warning gate:
+zero new findings; tidy: zero mandatory and two informational findings. Both
+carry 13 known analyzer failures, which do not exempt new selection coverage
+errors. Real clean-header gates also pass; all regression negative controls pass.
+The common 349-context manifest workload was analyzed once: warnings 215.224 s,
+tidy 1,589.252 s; both return exit 2 with coverage errors retained, no new analyzer
+failures. Warning identities and tidy identity/digest pairs match no-scope output.
+All four scenario units/context maps compare equal; no redundant analyzer sweep
+per equivalent scenario was made. Final task-container inventory is empty.
+
+The full [validation record](B3_Q3_4_VALIDATION.md) records exact commands,
+results, timings, resources and targeted correction proposals. Implementation,
+CMake, baselines, analyzer configuration and gate policies remain unchanged.
+No Q3.5, push or PR. Next step is maintainer review of the proposed real-context
+integration and diagnostic corrections in a separately authorized task.
+
+### B3-Q3.4a — Corrective configured header coverage
+
+From `abef375`, the corrective design was persisted before implementation in
+[B3_Q3_4A_DESIGN.md](B3_Q3_4A_DESIGN.md). The user authorized distinguishing
+intentionally inactive platform/toolkit units from genuinely missing commands.
+The original strict gate/error semantics remain; only current-configuration scope
+is made explicit with build-generated proof. No baseline-known-failure waiver.
+
+The eleven experiment commands now come from the real Boost target and the Box
+observer command from its supported enabled target in quality builds. Quality
+configure requires the real prerequisites; ordinary runner routes remain OFF for
+Box Shadow. The actual Qt<6.11 cross-screen branch supplies a hash-bound inactive
+record. No other absent command can be inferred inactive. The schema-2 selection
+manifest preserves all 149 corpus TUs, discloses the one inactive TU in JSON and
+CLI output, and requires every configured active TU/context. Direct inactive
+changes and headers without active consumers still return exit 2.
+
+Reference configuration is now **417 DB rows, 148 active measured TUs, 361 distinct
+contexts, one explicitly inactive Qt 6.11 TU**, resolving the 13 Q3.4 findings as
+12 real commands plus one supported configuration distinction. Leaf header selects
+only two TUs/14 contexts with zero errors/fallbacks; real compiler/tidy gates both
+exit 0 with no new findings or analyzer failures. Observer header has three active
+consumers and zero uncertainty. A directly changed inactive project TU exits 2.
+
+Final reference regressions: **60 selftests + 8 runner + 28 selection = 96 PASS,
+0 FAIL**; the original 19 selection cases and nine focused correction cases all
+remain active. Ownership suite: **8 PASS / 0 FAIL**. Full metrics/architecture gate:
+exit 0, zero mandatory/informational findings and measurement/worker failures;
+13 unmeasured files remain (nine declarations, four Qt header-reference gaps).
+All baseline bytes, gate policies, C++ production/tests and budgets are unchanged.
+
+The initial live-wrapper-edit build command exited 127 after all 405 compile/link
+steps completed; a fresh stable configure/build passed. Two approval-review
+timeouts were resolved by approved narrower container actions. Full evidence,
+commands, measured timings and residual limitations: [B3_Q3_4A_RESULTS.md](B3_Q3_4A_RESULTS.md).
+No full no-scope analyzer sweep, CAD CTest, sanitizer or physical GUI acceptance
+is claimed. No push, PR or Q4. B3-Q3/B2-F003 implementation acceptance remains for
+maintainer review of this local corrective delivery.
+
+### B3-Q3.4b — Final reference-container acceptance blocked
+
+Validation of `e9d5039` on 2026-12-14 preserves the complete implementation,
+CMake/CI, baseline bytes and gate policies. The full pinned quality route executes
+and **fails exit 2** in 1,004.41 s: eleven new clang-tidy signal-11 failures on Boost
+experiment TUs, plus three mandatory BoxShadowObservation.cpp finding identities.
+The one-TU unchanged-check reproduction identifies `modernize-use-constraints`
+processing `boost::multiprecision::abs` in Boost 1.83. No checker was disabled.
+The legacy Qt missing command remains its one known inactive-platform failure;
+it does not waive the new crash strings.
+
+All **96 quality regressions and eight ownership checks pass**. Four real selection
+scenarios succeed with complete active configured scope: leaf 2 TUs/14 contexts,
+core 58/195, helper 5/5, full fallback 148/361. Each preserves the 149-TU inventory
+and explicitly reports the Qt<6.11 inactive TU. Leaf/helper real warning/tidy gates
+pass. Current Git/CLI header, mandatory, rename, delete and known-failure refusal
+workflows pass with expected exits 0/1/2. Expanded core/full analyzer results and
+actual per-scenario timings/resources are recorded in the validation report.
+
+**B2-F003 remains OPEN.** Passing functional header coverage does not override the
+failed full route or incomplete analyzer coverage. No source fix, policy relaxation,
+baseline regeneration or Q4 work belongs in this documentation-only task. The next
+step is separately authorized correction/investigation of the pinned analyzer
+crash and mandatory observer findings, then fresh failed-check acceptance evidence.
+See [B3_Q3_4B_VALIDATION.md](B3_Q3_4B_VALIDATION.md) for exact commands, counts,
+platform limits, cleanup and task timing. No push, PR or merge.
+
+### B3-Q3.4c — Analyzer investigation and corrective proposal
+
+Documentation-only investigation of `4d95442` on 2026-12-14 reproduces all11
+Boost crashes individually and all3 mandatory observer identities. Matched archived
+pre-Q3 configuration has all417 normalized commands identical to current; its old
+adapter reproduces crashes and the same complete observer finding list. New
+compilation contexts exposed existing issues. A minimal valid C++ fixture and
+upstream fix identify a null-TypeLoc bug in modernize-use-constraints. Proposed
+correction retains dependency traversal and all enabled checks; upstream's separate
+system-header exclusion is not proposed. Observer findings require distinct
+allocation-free failure reporting, checked iterator offset, typed infinity and
+TLS initialization/publication hardening. No changes implemented or approved.
+
+See [investigation, exact reproductions and corrective design](B3_Q3_4C_INVESTIGATION.md).
+Twelve current real compiler syntax checks pass; analyzer failures still block.
+**B2-F003 remains OPEN.** Stop for maintainer approval before implementing the
+proposed corrections. Q3.4b's96+8 suite results remain historical; not re-run here.
+No code/configuration/baseline/policy edits, push, PR or Q4.
+
+### B3-Q3.4d.1 — Pinned analyzer null-guard backport delivered locally
+
+2026-12-14, baseline2f579fa: shared local/GitHub recipe applies only the PR92019
+null-TypeLoc guard to LLVM18.1.3's checker. Rebuild one object and relink all stock
+checker modules; preserve243 configured/537 available checks and system-header
+traversal. Source/patch/packages/final binary are locked; independent builds and
+reference image yield the same SHA. GitHub wiring validated locally, not remotely.
+
+All11 real compiler/tidy calls complete;28 controls PASS,96 quality regressions
+PASS. Real stock crash gates2. Patched11-file gate now exits1 with14 newly measurable
+M/56 I identities and zero analyzer failures. Observer retains3 M identities/gate1;
+no source repair, suppression, baseline/policy change. B2-F003 stays OPEN.
+[Execution, provenance, exact commands/costs and remaining work](B3_Q3_4D1_RESULTS.md).
+Full route/ownership/physical checks not rerun. Next: maintainer review, then
+separately authorized observer and experiment-finding corrections. No push/PR/Q4.
+
+### B3-Q3.4d.2 — Observer hardening; experiment findings classified
+
+2026-12-14, baseline94ad93f: approved observer corrections delivered locally.
+Failure status/catches do not allocate; Unresolved text is prepared in guarded
+construction. Block-local TLS initialization retries safely, publication/read
+commit by noexcept swap, infinity is typed double and iterator offsets checked.
+All3 observer M identities disappear; real compiler/tidy gates0. Final5 focused/
+geometry/receipt/history/Undo tests and96 quality regressions PASS. Header scope
+4 consumers/10 contexts; complete150-TU inventory and explicit inactive Qt retained.
+CI staging now includes the tracked analyzer recipe C++ sources with .odc exclusion,
+repairing corpus presence without dropping manifest entries or changing policies.
+
+The14 experimental identities/23 M occurrences remain unchanged (fresh gate1,
+0 analyzer failures), with [locations/severity/evidence/proposals](B3_Q3_4D2_DIAGNOSTIC_CLASSIFICATION.md).
+[Execution, exact commands/costs and limits](B3_Q3_4D2_RESULTS.md). No source fix
+outside observer scope, baseline regeneration, tolerance/gate change, push/PR/Q4.
+B2-F003 OPEN. Stop for maintainer review before those separately proposed fixes
+or fresh complete reference acceptance.
+
+### B3-Q3.4d.4 and B3-Q3.4e — Reference decision at 9a6d89e
+
+The [six approved packages](B3_Q3_4D4_RESULTS.md) resolved all 14 remaining
+mandatory tidy identities. [Reference acceptance](B3_Q3_4E_ACCEPTANCE.md)
+confirmed zero crashes and no new mandatory analyzer diagnostics across all
+configured contexts. The 96 quality regressions, eight ownership checks, header
+and fallback gates passed. CAD recorded 189 passes and one timeout, which passed
+alone under its unchanged budget. The official route stopped with exit 1 on a
+metrics finding covering two changed test-tolerance line hashes. **B2-F003 stays
+open** pending maintainer review and successful full acceptance.
+
+### B3-Q3.4e.1–2 — Final acceptance and B2-F003 closure
+
+On 2026-12-15 the maintainer approved exactly the SectionPrismDomainsTest.cpp
+test-tolerance row migration after the classifier hash was restored in
+`432916a`. The [pinned quality route](B3_Q3_4E_ACCEPTANCE.md#approved-migration-and-final-acceptance)
+passed with exit 0. The complete header selection evidence, 96/96 quality
+regressions, 8/8 ownership checks and unchanged policies satisfy the B3-Q3
+acceptance criteria. **B2-F003 closed.** The 190/190 CAD result applies to
+the isolated earlier build, with subsequent classifier coverage documented
+in the focused follow-up.

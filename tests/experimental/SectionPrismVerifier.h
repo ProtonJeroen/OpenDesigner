@@ -1,7 +1,17 @@
 #pragma once
 #include "SectionCapCorrespondence.h"
 #include <array>
+#include <stdexcept>
 namespace SectionExperiment {
+// Only the coefficient layout is shared. Each reader validates its own evidence.
+// Keep the scoped enum's full int range so invalid signed slots cannot wrap before validation.
+enum class FrameSlot { Origin, U, V, Normal };
+constexpr size_t frameOffset(FrameSlot slot) {
+    const auto index=static_cast<int>(slot);
+    if(index<0||index>3)throw std::out_of_range("invalid Face frame slot");
+    return static_cast<size_t>(index)*3;
+}
+
 struct PrismTimes {double capExtractionMs=0,capCertificationMs=0,wallExtractionMs=0,wallCorrespondenceMs=0,verificationMs=0;};
 struct WallEvidence {
     size_t face=0,topEdge=0,bottomEdge=0;

@@ -15,6 +15,7 @@
 #include <TopoDS_Shell.hxx>
 #include <algorithm>
 #include <iostream>
+#include <limits>
 #include <sstream>
 using namespace SectionExperiment;
 namespace {
@@ -30,6 +31,35 @@ Fixture clone(const Fixture& f){BRepBuilderAPI_Copy c(f.solid,true,false);auto t
 TopoDS_Shell shell(const Fixture& f){return TopoDS::Shell(TopExp_Explorer(f.solid,TopAbs_SHELL).Current());}
 TopoDS_Face wall(const Fixture& f){for(TopExp_Explorer it(f.solid,TopAbs_FACE);it.More();it.Next()){const auto face=TopoDS::Face(it.Current());if(face.IsSame(f.top))continue;TopLoc_Location l;const auto p=Handle(Geom_Plane)::DownCast(BRep_Tool::Surface(face,l));if(!p.IsNull()&&std::abs(p->Axis().Direction().Z())<.5)return face;}throw std::runtime_error("wall fixture not found");}
 double median(std::vector<double> x){std::sort(x.begin(),x.end());return x[x.size()/2];}
+void checkFaceBudget() {
+    // Five faces pass the count gate. The triangle's diagonal remains unsupported.
+    const auto triangle=prism({{0,0,0},{6,0,0},{0,4,0}});
+    const PrismInput minimum(triangle.solid,triangle.top);
+    const auto low=producePrism(minimum);
+    require(low.proposalOutcome==Outcome::Unresolved&&low.reason.starts_with("Face extraction: "),
+            "five-face prism did not reach carrier checks");
+    require(consumePrism(minimum,low).boundary!=Outcome::Certified,"unsupported triangle certified");
+
+    // Split each side into sixteen uses to traverse all 66 one-based map entries.
+    std::vector<gp_Pnt> points;
+    for(int i=0;i<16;++i)points.emplace_back(i,0,0);
+    for(int i=0;i<16;++i)points.emplace_back(16,i,0);
+    for(int i=0;i<16;++i)points.emplace_back(16-i,16,0);
+    for(int i=0;i<16;++i)points.emplace_back(0,16-i,0);
+    const auto segmented=prism(points);
+    const PrismInput maximum(segmented.solid,segmented.top);
+    const auto high=producePrism(maximum);
+    const auto verified=consumePrism(maximum,high);
+    require(high.faces.size()==66&&verified.boundary==Outcome::Certified&&verified.walls==64&&
+            verified.material==Outcome::Unresolved,"66-face boundary verification failed");
+
+    points.emplace_back(0,0.5,0);
+    const auto oversized=prism(points);
+    const PrismInput excess(oversized.solid,oversized.top);
+    const auto over=producePrism(excess);
+    require(over.proposalOutcome==Outcome::Unresolved&&over.reason=="bounded polygon-prism face budget"&&
+            consumePrism(excess,over).reason==over.reason,"67-face budget refusal lost");
+}
 void accepted(const char* name,const Fixture& f,size_t n) {
     const auto before=stamp(f.solid);const PrismInput input(f.solid,f.top);std::vector<PrismTimes> times;
     for(int trial=0;trial<3;++trial) {
@@ -45,6 +75,12 @@ void accepted(const char* name,const Fixture& f,size_t n) {
         fake=e;fake.walls[0].face=fake.walls[1].face;require(consumePrism(input,fake).boundary!=Outcome::Certified,"wrong wall claim accepted");
         fake=e;std::swap(fake.walls[0].bottomEdge,fake.walls[1].bottomEdge);require(consumePrism(input,fake).boundary!=Outcome::Certified,"wrong cap-edge wall connection accepted");
         fake=e;fake.walls[0].lateralEdges[0]=fake.walls[0].topEdge;require(consumePrism(input,fake).boundary!=Outcome::Certified,"wrong lateral geometry evidence accepted");
+        fake=e;fake.faces.pop_back();
+        require(consumePrism(input,fake).boundary!=Outcome::Certified,"missing Face claim accepted");
+        fake=e;fake.faces[e.top].frame.pop_back();
+        require(consumePrism(input,fake).boundary!=Outcome::Certified,"short frame accepted");
+        fake=e;fake.faces[e.bottom].frame.emplace_back(0);
+        require(consumePrism(input,fake).boundary!=Outcome::Certified,"oversized frame accepted");
         fake=e;fake.faces.push_back(fake.faces.front());require(consumePrism(input,fake).boundary!=Outcome::Certified,"extra Face claim accepted");
         fake=e;fake.binding+="changed";require(consumePrism(input,fake).boundary!=Outcome::Certified,"source binding corruption accepted");
         fake=e;++fake.edgeUses;require(consumePrism(input,fake).boundary!=Outcome::Certified,"false full coverage counter accepted");
@@ -61,6 +97,15 @@ void accepted(const char* name,const Fixture& f,size_t n) {
 }
 }
 void runSectionPrismTests() {
+    checkFaceBudget();
+    static_assert(frameOffset(FrameSlot::Origin)==0&&frameOffset(FrameSlot::U)==3&&
+                  frameOffset(FrameSlot::V)==6&&frameOffset(FrameSlot::Normal)==9);
+    for(const int slot:{std::numeric_limits<int>::min(),-1,4,std::numeric_limits<int>::max()}) {
+        try {
+            (void)frameOffset(static_cast<FrameSlot>(slot));
+        }catch(const std::out_of_range&) {continue;}
+        throw std::runtime_error("invalid frame slot accepted");
+    }
     const std::vector<gp_Pnt> rectangle={{0,0,0},{6,0,0},{6,4,0},{0,4,0}};
     const std::vector<gp_Pnt> polygon={{0,0,0},{6,0,0},{6,2,0},{2,2,0},{2,4,0},{0,4,0}};
     const auto box=prism(rectangle),nonconvex=prism(polygon);
@@ -86,7 +131,7 @@ void runSectionPrismTests() {
     require(!xcap.IsNull()&&sloping,"nonparallel opposite-cap fixture missing");refusal("valid-nonparallel-opposite-cap",{wedge,xcap});
     refusal("wrong-height-21",prism(rectangle,21));
     auto trim=clone(box);b.Range(TopoDS::Edge(TopExp_Explorer(trim.top,TopAbs_EDGE).Current()),0.,1.);refusal("invalid-trim",trim);
-    auto pcurve=clone(box);const auto pe=TopoDS::Edge(TopExp_Explorer(pcurve.top,TopAbs_EDGE).Current());double a,z;const auto pc=Handle(Geom2d_Line)::DownCast(BRep_Tool::CurveOnSurface(pe,pcurve.top,a,z));require(!pc.IsNull(),"pcurve fixture not line");
+    auto pcurve=clone(box);const auto pe=TopoDS::Edge(TopExp_Explorer(pcurve.top,TopAbs_EDGE).Current());double a{},z{};const auto pc=Handle(Geom2d_Line)::DownCast(BRep_Tool::CurveOnSurface(pe,pcurve.top,a,z));require(!pc.IsNull(),"pcurve fixture not line");
     Handle(Geom2d_Line) changed=new Geom2d_Line(pc->Location().Translated(gp_Vec2d(1,0)),pc->Direction());b.UpdateEdge(pe,changed,pcurve.top,1.e-7);refusal("invalid-pcurve",pcurve);
     auto disconnected=clone(box);auto other=prism(rectangle);gp_Trsf shift;shift.SetTranslation(gp_Vec(50,0,0));const auto otherShell=TopoDS::Shell(shell(other).Moved(TopLoc_Location(shift)));disconnected.solid.Free(true);b.Add(disconnected.solid,otherShell);refusal("additional-disconnected-shell",disconnected);
     std::cout<<"PRISM_SUMMARY adverse_refusals="<<refused<<" positive_fixtures=3 trials_each=3 material_certificate=Unresolved\n";

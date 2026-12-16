@@ -11,8 +11,16 @@ struct Record {
     std::string shadow="Bypassed",reason;
     double previewMs=0,productionMs=0,shadowMs=0,observerMs=0;
 };
-// Metrics only, no retained B-Rep or revision cache. Used by the focused test.
-Record last();
+// Failures are sticky until explicitly cleared; status access never allocates.
+enum class Failure : unsigned {
+    StorageInitialization=1U, Construction=2U, Observation=4U, Reporting=8U,
+    InvalidOffset=16U, Publication=32U, Delivery=64U, Read=128U
+};
+struct Status { unsigned failures=0,completed=0; bool available=false; };
+Status status() noexcept;
+void clearFailures() noexcept;
+// A failed read leaves output untouched. No retained B-Rep or revision cache.
+bool last(Record& output) noexcept;
 unsigned count() noexcept;
 class Trace {
     struct State;std::unique_ptr<State> state;
