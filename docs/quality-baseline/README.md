@@ -202,16 +202,31 @@ row from one toolchain therefore cannot be matched against a measurement from
 the other, which is the reason the two sets are kept in separate directories
 and the reason `gate._version_mismatch` exists.
 
-Corpus coverage differs as well. The container compile database has no entry
-for the experimental test group gated out of its CMake configuration, and four
-headers fail include resolution under container Qt 6.4.2, so **31 corpus files
-produce no function or class record in the container** against **9 on the host**.
-`metrics.json` now lists them under `unmeasured_files`, `quality.py check` prints
-`unmeasured corpus files: N (carried from the baseline: M)`, and the gate reports
-a file that newly stops producing records as informational
-`unmeasured_corpus_file`. The 22-file gap against the host stays open as a
-coverage limitation; the recommended fix is to give those headers a reference
-flag so their includes resolve (see B1-F006 in
+Corpus coverage differs as well, and it depends on the image the route runs in. The
+container compile database has no entry for the experimental test group gated out of
+its CMake configuration, and four headers fail include resolution under container Qt
+6.4.2, so **31 corpus files produce no function or class record in the container**
+against **9 on the host**. `metrics.json` now lists them under `unmeasured_files`,
+`quality.py check` prints `unmeasured corpus files: N (carried from the baseline: M)`,
+and the gate reports a file that newly stops producing records as informational
+`unmeasured_corpus_file`. The header half of the fix is implemented in B3-Q4
+(`docs/B3_Q4_METRICS_COVERAGE.md`): a header is parsed with the flags of a
+translation unit that includes it, the context is reported per header under
+`header_contexts`, and a header that defines nothing is listed under
+`declaration_only_files` with its libclang evidence under `parse_diagnostics`
+instead of being counted as unmeasured. Measured in B3-Q4.3: `ci/local-ci.sh quality`
+configures with `OPENDESIGNER_CI_BOX_SHADOW=ON OPENDESIGNER_CI_QUALITY_CONTEXTS=ON`
+(`ci/local-ci.sh:259`), and `cmake/QualityCoverage.cmake` refuses that configuration
+without Boost.Multiprecision headers, so the quality route runs in an image built from
+the current `ci/Containerfile` (which installs `libboost-dev`, making the
+`tests/experimental/Section*` target configure and supply real contexts). That route
+measures **0 unmeasured files, 69/69 header contexts, 9 declaration-only files and 1
+parse diagnostic**; a `REQUIRE_QUALITY_CONTEXTS=OFF` configure in an image without
+Boost headers still measures **18 unmeasured** `tests/experimental/Section*` files and
+**2 parse diagnostics**. The committed `metrics.json` still lists 31 `unmeasured_files`
+because it predates the change; `gate.py` never compares the new keys, so that is
+informational carry-over and no migration is required - a refresh is a separate
+authorized action with the commands below (see B1-F006 in
 `docs/CODE_QUALITY_AUDIT.md`).
 
 Because of this, `quality.py check --gate` and `quality.py warnings --gate` /

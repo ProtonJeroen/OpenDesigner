@@ -750,9 +750,10 @@ analyzer dependency. The libclang binding is recorded as a
 exposes no `__version__`. Self-test leg
 `toolchain mismatch downgrades cross-version findings` proves both directions.
 
-**B1-F006 — the reference container cannot measure the whole corpus (open, documented;
-made visible in B1.1).** 22 corpus files produce neither a function nor a class record
-in the container while the Fedora host measures records for all of them: the 18
+**B1-F006 — the reference container cannot measure the whole corpus (header half closed
+in B3-Q4.3; dependency-policy half open; made visible in B1.1).** 22 corpus files produce
+neither a function nor a class record in the container while the Fedora host measures
+records for all of them: the 18
 `tests/experimental/Section*.{cpp,h}` files, which have no compile-database entry there
 because the group is gated out of the CI image for Boost.Multiprecision header reasons
 (a dependency-policy decision outside B1), plus `src/MainWindow.h`,
@@ -773,8 +774,29 @@ measure|check|module` prints them, the committed baseline carries them, and the 
 reports `unmeasured corpus files: 31 (carried from the baseline: 31)` in the reference
 container against `9` on the host. Self-test leg
 `zero-record corpus file is reported` proves both the new-file and the carried case.
-The underlying cause stays open: the experimental group's dependency policy, and the
-header reference-flag selection, which is the recommended next corrective step.
+The underlying cause stays open for the experimental group's dependency policy. The
+header reference-flag selection was implemented in B3-Q4 (`docs/B3_Q4_METRICS_COVERAGE.md`):
+each header is parsed with the flags of a translation unit that actually includes
+it, the chosen context is reported per header under `header_contexts`, and a header
+that defines nothing is classified `declaration_only_files` rather than counted as
+a hole, with `parse_diagnostics` carrying the libclang evidence behind every
+remaining zero-record file. Host-verified: `unmeasured_files` 9 -> 0 with every
+metric identical, so no baseline value moved. **B3-Q4.3 closed the header half by
+running the full container quality route** (`docs/B3_Q4_METRICS_COVERAGE.md`): with
+`OPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON` the route resolves **69/69 header contexts**,
+reports `unmeasured_files []`, 9 `declaration_only_files` and 1 `parse_diagnostic`, and
+exits 0 against the unchanged committed baseline; a `REQUIRE_QUALITY_CONTEXTS=OFF`
+configure in the base image still reports 18 unmeasured files and 2 parse diagnostics,
+which is the dependency-policy half staying open. The stale 31 `unmeasured_files` in
+`docs/quality-baseline/metrics.json` are informational carry-over only - `gate.py`
+compares that list, `duplicate_blocks`, corpus counts and complexity breaches, and
+never the new keys - so no baseline migration is required for B3-Q4; a refresh is a
+separate authorized action. The one container parse diagnostic that is not a coverage
+gap, `tests/CommandPanelCrossScreenTest.cpp: 'QApplication' file not found`, is a
+compile-configuration artifact: the leg is gated on Qt >= 6.11, the pinned image has
+Qt 6.4.2, so the file has no compile-database entry and is parsed with the fallback
+reference context; its records are intact and it is already baselined as one of the
+13 `failed_files`.
 Consequence: the container is authoritative for **build and regression acceptance**
 (pinned OCCT 7.9.3, Ubuntu reference toolchain) and, since B1.1, for the **committed
 quality baseline**; the host stays a cross-check and the more complete local measurement.

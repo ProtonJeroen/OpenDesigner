@@ -28,7 +28,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from corpus import parse_args_for
 
@@ -446,8 +446,64 @@ def parse_unit(index, path: str, args: list[str], directory: str):
             os.chdir(previous)
 
 
+HEADER_MAIN_FILE_ARTIFACTS = frozenset({"#pragma once in main file"})
+
+
+def _parse_diagnostics(tu, source_absolute: str) -> list[str]:
+    """libclang diagnostics located in the file that was parsed.
+
+    A failed include does not make :func:`parse_unit` raise: the parse returns
+    a translation unit whose subtree for that file is simply empty. That is
+    how B1-F006 stayed invisible - headers parsed with flags that could not
+    resolve their own includes produced no records and were reported as
+    unmeasured with no explanation. The diagnostics are collected so a
+    measurement hole can be told apart from a file that legitimately declares
+    nothing.
+
+    Only diagnostics located in the parsed file itself are kept: a diagnostic
+    inside a third-party or system header is that header's problem, not
+    evidence about this file. Notes and ignored diagnostics are dropped, and
+    the messages are deduplicated and sorted so the report is stable across
+    runs and worker counts. The entries in :data:`HEADER_MAIN_FILE_ARTIFACTS`
+    are dropped as well: they are produced by the measurement method itself
+    (a header parsed as the main translation unit) rather than by the file's
+    content, and they appear for every such header, so they would make the
+    hole classification fire on the whole header corpus.
+    """
+    try:
+        diagnostics = list(getattr(tu, "diagnostics", None)
+                           or tu.get_all_diagnostics())
+    except Exception:
+        return []
+    found: set[str] = set()
+    for diagnostic in diagnostics:
+        try:
+            severity = int(diagnostic.severity)
+        except Exception:
+            continue
+        if severity < 2:
+            continue
+        name = _location_file(diagnostic)
+        if not name or name != source_absolute:
+            continue
+        try:
+            message = str(diagnostic.spelling)
+        except Exception:
+            message = ""
+        if message in HEADER_MAIN_FILE_ARTIFACTS:
+            continue
+        found.add(f"severity={severity}: {message or '<no message>'}")
+    return sorted(found)
+
+
 def _measure_one(payload: tuple):
-    """Worker body: parse one corpus file and return its records."""
+    """Worker body: parse one corpus file and return its records and diagnostics.
+
+    The result is a 5-tuple ``(relative, functions, classes, error,
+    diagnostics)``. Diagnostics travel with the records because a parse that
+    resolves nothing does not raise (B1-F006): the driver needs them to tell a
+    measurement hole from a declaration-only file.
+    """
     (repo_root, relative, absolute, args, directory) = payload
     from clang import cindex
 
@@ -455,14 +511,15 @@ def _measure_one(payload: tuple):
     try:
         tu = parse_unit(index, absolute, args, directory)
     except Exception as exc:
-        return (relative, [], [], f"parse failed: {exc}")
+        return (relative, [], [], f"parse failed: {exc}", [])
+    diagnostics = _parse_diagnostics(tu, absolute)
     functions: list[FunctionRecord] = []
     classes: list[ClassRecord] = []
     try:
         measure_translation_unit(tu, repo_root, relative, {}, functions, classes)
     except Exception as exc:
-        return (relative, [], [], f"walk failed: {exc}")
-    return (relative, functions, classes, "")
+        return (relative, [], [], f"walk failed: {exc}", diagnostics)
+    return (relative, functions, classes, "", diagnostics)
 
 
 def _assert_safe_worker_entrypoint() -> None:
@@ -610,7 +667,7 @@ def _call_measure(measure_fn, payload: tuple):
     try:
         return measure_fn(payload)
     except Exception as exc:
-        return (payload[1], [], [], f"worker failed: {exc}")
+        return (payload[1], [], [], f"worker failed: {exc}", [])
 
 
 def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 4,
@@ -622,6 +679,14 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
     produced no records at all. A file that cannot be parsed is reported, never
     silently dropped, and a worker that fails degrades to serial measurement
     rather than aborting or looping.
+
+    Three keys carry the B1-F006 header-coverage evidence: ``header_contexts``
+    names the translation unit whose flags parsed each header,
+    ``declaration_only_files`` lists headers that were parsed through such a
+    context and legitimately contain no function or class definition, and
+    ``parse_diagnostics`` details the libclang diagnostics behind every
+    remaining zero-record file. ``unmeasured_files`` keeps its meaning: every
+    file that produced no records without a proven declaration-only status.
     """
     repo_root = corpus_obj.repo_root
     root = str(repo_root).rstrip("/") + "/"
@@ -636,7 +701,15 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
         raise RuntimeError(
             "no compile-database entry for any selected file: pass --compile-db for this build "
             "tree or select a module that is compiled")
-    header_args, header_dir = reference_args_for_header(db, root + reference)
+    fallback_args, fallback_dir = reference_args_for_header(db, root + reference)
+
+    # B1-F006: a header is parsed with the flags of a translation unit that
+    # actually includes it, not with the flags of an arbitrary production unit.
+    # The context is resolved once per header and reported, so a reviewer can
+    # see which unit supplied the include directories for each header metric.
+    includes = header_inclusion_map(corpus_obj)
+    contexts = header_reference_contexts(corpus_obj, db, includes)
+    context_args: dict[str, tuple[list[str], str]] = {}
 
     payloads = []
     for relative in corpus_obj.measured:
@@ -646,8 +719,14 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
             args = parse_args_for(entry, absolute)
             directory = str(entry["directory"])
         else:
-            args = list(header_args)
-            directory = header_dir
+            context = contexts.get(relative, {}).get("context")
+            if context and context not in context_args:
+                context_args[context] = reference_args_for_header(
+                    db, os.path.join(repo_root, context))
+            if context:
+                args, directory = context_args[context]
+            else:
+                args, directory = list(fallback_args), fallback_dir
             if relative.endswith(".cpp"):
                 args = [value for value in args if value != "-x" and value != "c++"]
         payloads.append((repo_root, relative, absolute, args, directory))
@@ -663,20 +742,51 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
         worker_failures = []
 
     # A file that parses without an error yet yields neither a function nor a
-    # class is a hole in the measurement rather than a clean result: libclang
-    # can fail to resolve a file's includes without raising, which happens for
-    # headers parsed with reference flags and for files with no compile-database
-    # entry. Declaration-only files legitimately produce no records, so these
-    # files are reported separately from `failures` and never counted as parse
-    # failures.
-    unmeasured = sorted(relative for relative, file_functions, file_classes, error in results
-                        if not error and not file_functions and not file_classes)
-
-    for relative, file_functions, file_classes, error in results:
+    # class is either a hole in the measurement or a file that legitimately
+    # declares nothing, and the two must not be merged: a hole read as clean
+    # is how B1-F006 survived. libclang reports an unresolved include as a
+    # diagnostic rather than an exception, so the diagnostics decide the
+    # classification:
+    #   * diagnostics located in the file  -> measurement hole, listed in
+    #     ``unmeasured_files`` and detailed in ``parse_diagnostics``;
+    #   * no diagnostics, a header parsed with a context that really includes
+    #     it -> ``declaration_only_files``: the file was measured and contains
+    #     no function or class definition;
+    #   * anything else -> ``unmeasured_files``, because nothing proves the
+    #     file was measured. Translation units always stay in this list when
+    #     they produce no records, so no file is hidden.
+    # Diagnostics are collected for every file that carries them, including
+    # files that still produced records: a header can parse its own declarations
+    # and still fail to resolve a base class, and that must stay visible.
+    # ``HEADER_MAIN_FILE_ARTIFACTS`` entries are excluded from this evidence by
+    # :func:`_parse_diagnostics`, because parsing a header as the main file
+    # makes clang report its include guard: that signal is about the method,
+    # not the file, and it would otherwise read as a hole for every header.
+    unmeasured: list[str] = []
+    declaration_only: list[str] = []
+    diagnostics_detail: list[dict] = []
+    for relative, file_functions, file_classes, error, file_diagnostics in results:
         if error:
             failures.append(f"{relative}: {error}")
+            continue
         functions.extend(file_functions)
         classes.extend(file_classes)
+        if file_diagnostics:
+            diagnostics_detail.append({
+                "file": relative,
+                "errors": len(file_diagnostics),
+                "first": file_diagnostics[0],
+            })
+        if file_functions or file_classes:
+            continue
+        if (not file_diagnostics and relative.endswith(".h")
+                and contexts.get(relative, {}).get("context")):
+            declaration_only.append(relative)
+        else:
+            unmeasured.append(relative)
+    unmeasured.sort()
+    declaration_only.sort()
+    diagnostics_detail.sort(key=lambda row: row["file"])
 
     functions.sort(key=lambda record: (record.file, record.start_line, record.qualified))
     classes.sort(key=lambda record: (record.file, record.start_line, record.name))
@@ -684,19 +794,133 @@ def measure_corpus(corpus_obj, db: dict[str, dict[str, object]], workers: int = 
         record.identity = f"{record.file}:{record.qualified}:{_signature_hash(record.signature)}"
     for record in classes:
         record.identity = f"{record.file}:{record.name}:{_signature_hash(record.name)}"
+    header_context_report = [{"file": row["file"], "context": row["context"], "via": row["via"]}
+                             for row in sorted(contexts.values(),
+                                               key=lambda row: row["file"])]
     return {"functions": functions, "classes": classes, "failures": failures,
-            "worker_failures": worker_failures, "unmeasured_files": unmeasured}
+            "worker_failures": worker_failures, "unmeasured_files": unmeasured,
+            "declaration_only_files": declaration_only,
+            "parse_diagnostics": diagnostics_detail,
+            "header_contexts": header_context_report}
+
+
+def header_inclusion_map(corpus_obj) -> dict[str, list[str]]:
+    """Which corpus files name each corpus header in a quoted include directive.
+
+    A header has no compile-database entry, so its measurement depends on the
+    flags of a translation unit that includes it (B1-F006). The map is built
+    lexically from the corpus sources rather than from a preprocessed include
+    chain: quoted includes are the project's convention for project headers,
+    and angle-bracket includes name system or third-party headers that are
+    outside the corpus by construction, so the lexical scan covers exactly the
+    edges that can supply a consuming context.
+
+    An include literal resolves to corpus paths by exact corpus-relative match
+    first and by basename second, which mirrors how the compiler resolves
+    ``#include "X.h"`` against the including file's directory and the include
+    directories. A basename that matches several corpus files yields all of
+    them as candidates: the search below is deterministic, and refusing to
+    guess keeps a wrong context from being attributed to a header.
+    """
+    import re
+
+    include_directive = re.compile(r'^[ \t]*#[ \t]*include[ \t]+"([^"]+)"', re.MULTILINE)
+    by_name: dict[str, list[str]] = {}
+    for relative in corpus_obj.measured:
+        by_name.setdefault(PurePosixPath(relative).name, []).append(relative)
+    includes: dict[str, list[str]] = {}
+    for includer in corpus_obj.measured:
+        try:
+            text = Path(os.path.join(corpus_obj.repo_root, includer)).read_text(
+                encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for literal in include_directive.findall(text):
+            literal = literal.strip().replace("\\", "/")
+            candidates = by_name.get(PurePosixPath(literal).name, [])
+            resolved = [relative for relative in candidates
+                        if relative == literal or relative.endswith("/" + literal)]
+            if not resolved:
+                resolved = candidates
+            for header in resolved:
+                if header == includer:
+                    continue
+                includes.setdefault(header, []).append(includer)
+    return {header: sorted(set(consumers)) for header, consumers in includes.items()}
+
+
+def header_reference_contexts(corpus_obj, db: dict[str, dict[str, object]],
+                              includes: dict[str, list[str]]) -> dict[str, dict]:
+    """The translation unit whose compile flags are used for each header.
+
+    The old rule took the first production file that had a compile-database
+    entry, which is only a proxy for "includes this header": it happened to
+    work for same-named translation units and silently failed for the four Qt
+    headers of B1-F006, whose includes are only satisfiable from a consumer's
+    context. The consumer is now searched for directly. A direct includer with
+    a compile-database entry is used as is; a header included only by other
+    headers is resolved through the shortest inclusion chain to such a
+    translation unit. The search is breadth-first over a sorted frontier and
+    stops at the first unit with an entry, so the shallowest includer wins and,
+    within one depth, the first name in sorted order: the choice is reproducible
+    across runs and worker counts, and the chain is reported so a reviewer can
+    see which context supplied the flags.
+
+    A header with no consumer in the corpus keeps ``context: None`` and falls
+    back to the corpus-wide reference exactly as before. Nothing is hidden: if
+    it still produces no records it stays in ``unmeasured_files``.
+    """
+    repo_root = str(corpus_obj.repo_root).rstrip("/") + "/"
+
+    def has_entry(relative: str) -> bool:
+        return db.get(os.path.join(corpus_obj.repo_root, relative)) is not None
+
+    contexts: dict[str, dict] = {}
+    for header in sorted(relative for relative in corpus_obj.measured
+                         if relative.endswith(".h")):
+        frontier = [header]
+        seen = {header}
+        parent: dict[str, str] = {header: ""}
+        found: str | None = None
+        while frontier and found is None:
+            nxt: list[str] = []
+            for current in sorted(frontier):
+                for consumer in sorted(includes.get(current, [])):
+                    if consumer in seen:
+                        continue
+                    seen.add(consumer)
+                    parent[consumer] = current
+                    if consumer.endswith(".cpp") and has_entry(consumer):
+                        found = consumer
+                        break
+                    nxt.append(consumer)
+                if found is not None:
+                    break
+            frontier = nxt
+        if found is None:
+            contexts[header] = {"file": header, "context": None, "via": []}
+            continue
+        via: list[str] = []
+        node = found
+        while node != header:
+            via.append(node)
+            node = parent[node]
+        contexts[header] = {"file": header, "context": found,
+                            "via": list(reversed(via)), "reference": repo_root + found}
+    return contexts
 
 
 def reference_args_for_header(
     db: dict[str, dict[str, object]], preferred_absolute: str
 ) -> tuple[list[str], str]:
-    """Arguments used to parse a header standalone.
+    """Arguments used to parse a file that has no compile-database entry.
 
-    A header is parsed as C++ with the include directories of one chosen
-    production translation unit, so the header metrics do not depend on which
-    unit happened to include it first. ``preferred_absolute`` is supplied by the
-    driver from the corpus, which keeps the choice deterministic.
+    The file is parsed as C++ with the flags of ``preferred_absolute``, which
+    the driver now supplies as a translation unit that actually includes the
+    header (see :func:`header_reference_contexts`), falling back to the first
+    production unit with an entry when the corpus contains no consumer. The
+    fallback keeps the previous behaviour for orphan headers rather than
+    silently dropping them.
     """
     absolute = preferred_absolute
     entry = db.get(absolute)

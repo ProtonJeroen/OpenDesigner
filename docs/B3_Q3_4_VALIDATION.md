@@ -267,6 +267,11 @@ B1 coverage behavior, not a newly clean parse. No current policy was changed.
    from legitimate declaration-only zero records. This is a separate metrics
    coverage correction, not permission to change metrics identities or baselines in
    this validation task. Reconcile attribution and gate effects before implementation.
+   Implemented as B3-Q4 (`docs/B3_Q4_METRICS_COVERAGE.md`, 2026-12-19): per-header
+   consuming contexts with reported attribution, diagnostics separated from
+   declaration-only zero records, host-verified with `unmeasured_files` 9 -> 0 and
+   every metric identical. That work is uncommitted and unreviewed at this record;
+   the container re-measurement and baseline regeneration stay open.
 6. Existing runner-test override suffices for reference validation despite `ci/`
    staging exclusion. If made a permanent integration route, supply its required
    runner file explicitly without including private files or changing the corpus.
@@ -316,3 +321,22 @@ Historical session at `3ffbdd0`: Podman was blocked creating
 permission failures. That prior CSV row remains unchanged. This session resolves
 the execution blocker through approved escalation and does not retroactively label
 those historical tests as passing.
+
+## Superseded by B3-Q4.3 (2026-12-19)
+
+This record's open item - "the real corpus still lacks 13 supported compilation
+contexts" - is closed for the header half by B3-Q4 and accepted in B3-Q4.3. Measured
+in the pinned reference container, `ci/local-ci.sh quality` in the
+`opendesigner-ci-occt793-q34d:latest` image (the `quality` action configures
+`OPENDESIGNER_CI_BOX_SHADOW=ON OPENDESIGNER_CI_QUALITY_CONTEXTS=ON`, which
+`cmake/QualityCoverage.cmake` refuses without Boost.Multiprecision headers):
+self-tests **64 passed / 0 failed**, `check` gate **0 mandatory / 3 informational**,
+`unmeasured_files []`, **69/69 header contexts**, 9 `declaration_only_files`, 1
+`parse_diagnostic`, `quality exit status: 0`. The same code measured in the older
+`opendesigner-ci-occt793:latest` image with `REQUIRE_QUALITY_CONTEXTS=OFF` still
+reports 18 unmeasured `tests/experimental/Section*` files and 2 parse diagnostics,
+which is the dependency-policy half of B1-F006 staying open. Full evidence, commands
+and timings are in `docs/B3_Q4_METRICS_COVERAGE.md`; the numbers above were executed
+in the B3-Q4.3 session and are read back from `/tmp/b3q4/quality-route.log` and
+`/tmp/b3q4/quality-route-logs/metrics.json`, whereas the 87 regressions listed above
+remain historical.
