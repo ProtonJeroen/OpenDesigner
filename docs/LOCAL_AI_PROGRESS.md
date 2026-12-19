@@ -6611,3 +6611,71 @@ authorizes it. After merge, regenerate `docs/quality-baseline/*.json` inside the
 pinned quality image with the README commands as its own approved task, and treat
 the `tests/experimental/Section*` dependency policy as a separate decision - that
 is the only change that would close the last container coverage gap.
+
+## 55. B3-Q4.4 - PR delivery and GitHub CI monitoring (2026-12-19)
+
+**Snapshot.** 2026-12-19 | **Worktree:** `/home/jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b3q4-metrics-coverage` @ `eb2624f7e75082b3a15b2e58d35a9ac651cb1e92`
+(two commits on baseline `4a8223a6196963fc79a6538ad064781ab53cd3f5` = `origin/develop`, PR #100) |
+**Audience:** Mistral Vibe | **Verified by execution in this session:** everything below.
+
+**Objective and status.** Final `git diff` review, verification that production
+sources, baselines, tolerances, certification and gate policies are unchanged,
+commit, push, PR against `develop`, then GitHub CI monitoring. **Status: pass.**
+PR #101 is open and both PR checks are green; the PR is deliberately not merged.
+
+**Decisions.** Two commits rather than one: `c061c0a6a3e3a499b5ccd58856d1545cbbc4dd83`
+carries the `tools/quality/` implementation plus its four regression legs,
+`eb2624f7e75082b3a15b2e58d35a9ac651cb1e92` carries the documentation. No implementation
+file changed in this round; the two records in this section and the CSV row below are
+committed as a third commit on the same branch after CI returned, and pushed as a
+normal (non-force) update to the PR branch.
+
+**Invariance verification (executed).**
+
+| check | result |
+| --- | --- |
+| `git diff --check` | clean, rc 0 |
+| `git status --porcelain docs/quality-baseline/` | only `README.md`; every baseline JSON byte-identical |
+| `git diff --name-only -- tools/quality/{gate,corpus,selection,configuration}.py ci/ .clang-tidy CMakeLists.txt cmake/ src/ tests/` | empty, so no gate, policy, CI, CMake or production change |
+| `git diff -- docs/quality-baseline/README.md` | prose only; enabled checks, exclusions and regeneration commands unchanged |
+| `python3 tools/quality/quality.py check --changed-from origin/develop --compile-db build-b3q4/compile_commands.json` | 0 mandatory, 3 informational, exit 0, 145.3 s |
+
+**CI results (monitored to completion).**
+
+| check | result |
+| --- | --- |
+| Build / `linux`, run `50474700952` | **success**, job wall 33m10s; `100% tests passed, 0 tests failed out of 187`, `Total Test time (real) = 1430.00 sec` |
+| Quality / `quality`, run `50474700934` | **success**; self-tests **64 passed, 0 failed**; `test_local_runner.py` 8 tests OK (2.417 s); `test_selection.py` 28 tests OK (5.138 s); measurement gate **0 mandatory, 3 informational**; warnings **0 mandatory, 0 new findings against warnings.json** over 149 units; tidy **0 mandatory, 70 new findings against tidy.json** over 149 units (75080 findings, 925 unique signatures); `format: no applicable files` |
+| `sanitizer.yml` | not a PR check by design: `workflow_dispatch` plus weekly `cron: '17 3 * * 1'` |
+
+**CI measurement artifact** (`gh run download 50474700934 -R ProtonJeroen/OpenDesigner --name quality-reports`): `unmeasured_files: 0`, `declaration_only_files: 9`, `parse_diagnostics: 1` (`tests/CommandPanelCrossScreenTest.cpp: 'QApplication' file not found`), `detail.header_contexts` 69 entries, all 69 with a context. The run's `tool_versions` equal the committed baseline's (clang++ and clang-format 18.1.3, clang-tidy LLVM 18.1.3, libclang `cursor-kinds=209`, Python 3.12.3), which is why the CI gate prints no version-mismatch header while the Fedora host run prints five.
+
+**Key findings for a fresh session.**
+1. GitHub Actions is the environment whose analyzer versions match the committed
+   baseline exactly, so CI is the cleanest gate evidence available. The host run's
+   three informational findings (`new_test_tolerance added=2 removed=62`, corpus
+   counts 109/107 and 4/1) are baseline-vs-develop carry-over, not caused by this
+   PR: each prints `in_changed_set=None` and the PR touches no `src/` or `tests/`
+   file.
+2. Because the PR changes no C++ translation unit, both changed-file gates fall
+   back to the whole corpus (`selection: full-fallback, units=149`), and the clang-tidy
+   leg then runs 10:29:06 -> 11:15:47, about 46 min, inside the 90-minute job budget.
+   A C++-changing PR would analyse fewer files; the fallback is not a defect.
+3. `quality.py` prints the `UNMEASURED FILES` block only when the list is non-empty,
+   so a clean run shows no such line in the log: the zero count has to be read from
+   the uploaded artifact, not from the step output.
+4. Inactive-unit visibility is confirmed in CI logs: `INACTIVE tests/CommandPanelCrossScreenTest.cpp: Qt Widgets 6.4.2 is below 6.11 (cross-screen target intentionally inactive)`.
+
+**Not run / limitations.** No local C++ build or test suite in this round (only
+documentation changed), so `build_seconds` and `test_seconds` are `not measured`;
+the 187-test CTest leg and the quality gates above are GitHub's runs, not local
+re-runs. The PR is unmerged and B1-F006 stays **partially closed**: the
+`tests/experimental/Section*` group remains gated out of the CI image. Baseline
+JSONs deliberately unchanged. Host GUI/HiDPI/Fedora KDE manual checks and the
+sanitizer route were not run.
+
+**Exact next step.** Maintainer review of PR #101. On merge, the two authorized
+follow-ups are a baseline regeneration inside the pinned quality image using the
+README commands, and the `tests/experimental/Section*` dependency-policy decision.
+B4 must not start before that review.
