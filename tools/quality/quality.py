@@ -78,6 +78,8 @@ def measure(root: str, compile_db: str, workers: int, worker_timeout: float = 60
         "measurement_failures": measured["failures"],
         "worker_failures": measured["worker_failures"],
         "unmeasured_files": measured["unmeasured_files"],
+        "declaration_only_files": measured["declaration_only_files"],
+        "parse_diagnostics": measured["parse_diagnostics"],
         "detail": {
             "functions_over_threshold": metrics.over_threshold(measured["functions"]),
             "per_file": metrics.per_file(measured["functions"]),
@@ -90,6 +92,7 @@ def measure(root: str, compile_db: str, workers: int, worker_timeout: float = 60
             "protected_path_detector": bounds["protected_path_detector"],
             "duplicate_blocks": dup["spans"],
             "headers": foot["headers"],
+            "header_contexts": measured["header_contexts"],
         },
     }
 
@@ -124,6 +127,16 @@ def print_summary(report: dict) -> None:
               "produced no function or class record")
         for relative in report["unmeasured_files"][:10]:
             print(f"    {relative}")
+    if report.get("declaration_only_files"):
+        print(f"  DECLARATION-ONLY FILES: {len(report['declaration_only_files'])} headers "
+              "parsed through a consuming context with no function or class definition")
+        for relative in report["declaration_only_files"][:10]:
+            print(f"    {relative}")
+    if report.get("parse_diagnostics"):
+        print(f"  PARSE DIAGNOSTICS: {len(report['parse_diagnostics'])} files "
+              "carry libclang diagnostics located in the file itself")
+        for row in report["parse_diagnostics"][:10]:
+            print(f"    {row['file']}: {row['errors']} ({row['first']})")
 
 
 def changed_files(root: str, revision: str) -> set:
@@ -321,6 +334,11 @@ def main(argv: list) -> int:
         if measured["unmeasured_files"]:
             print(f"  UNMEASURED: {len(measured['unmeasured_files'])} files produced no records")
             for relative in measured["unmeasured_files"][:10]:
+                print(f"    {relative}")
+        if measured["declaration_only_files"]:
+            print(f"  DECLARATION-ONLY: {len(measured['declaration_only_files'])} headers "
+                  "measured through a consuming context, no function or class defined")
+            for relative in measured["declaration_only_files"][:10]:
                 print(f"    {relative}")
         if measured["failures"]:
             print(f"  MEASUREMENT FAILURES: {len(measured['failures'])}", file=sys.stderr)

@@ -1006,6 +1006,199 @@ def t_header_footprint_measured() -> tuple:
                 f"largest={payload['headers'][0]['file']}")
 
 
+def compile_db_with_includes(root: str, entries: tuple) -> str:
+    """Compile database with per-translation-unit include directories.
+
+    :func:`compile_db` gives every unit the same command line, which cannot
+    reproduce B1-F006: the defect is that a header's own includes resolve only
+    from a consumer's context, so the fixture needs one unit with the include
+    directory and one without it.
+    """
+    directory = os.path.join(root, "build-audit")
+    os.makedirs(directory, exist_ok=True)
+    rows = []
+    for relative, flags in entries:
+        absolute = os.path.join(root, relative)
+        joined = " ".join(flags)
+        rows.append({"directory": root, "file": absolute,
+                     "command": f"{CLANG} -std=c++20 {joined} -c {absolute} -o {absolute}.o"})
+    path = os.path.join(directory, "compile_commands.json")
+    Path(path).write_text(json.dumps(rows), encoding="utf-8")
+    return path
+
+
+def t_header_measured_through_consuming_context() -> tuple:
+    """B1-F006: a header is parsed with the flags of a unit that includes it.
+
+    ``src/QtLike.h`` includes ``Support.h``, which only the consumer's include
+    path can find. The old rule parsed every header with the flags of the first
+    production unit that had a compile-database entry, so this header resolved
+    nothing, produced no records and was reported as unmeasured with no
+    explanation. The context is now searched for: a direct includer with an
+    entry is used, and a header included only by headers is resolved through
+    the inclusion chain, which is reported so the choice is auditable.
+
+    ``src/Orphan.h`` has no consumer in the corpus and must stay in
+    ``unmeasured_files``: the fix explains coverage, it never hides a file.
+    """
+    root = temp_repo({
+        "src/APlain.cpp": "int plainValue() { return 1; }\n",
+        "src/BConsumer.cpp": '#include "QtLike.h"\nint consumerValue() { return supportValue(); }\n',
+        "src/QtLike.h": '#include "Support.h"\nclass QtLike { public: int value() const '
+                        "{ return supportValue(); } };\n",
+        "src/qtstub/Support.h": "int supportValue();\n",
+        "src/Orphan.h": "int orphanValue();\n",
+    })
+    db_path = compile_db_with_includes(
+        root, (("src/APlain.cpp", ()),
+               ("src/BConsumer.cpp", (f"-I {os.path.join(root, 'src/qtstub')}",))))
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(db_path)
+    measured = metrics.measure_corpus(corpus_obj, db, workers=1)
+    contexts = {row["file"]: row for row in measured["header_contexts"]}
+    classes = sorted(record.identity for record in measured["classes"])
+    direct = contexts.get("src/QtLike.h", {})
+    transitive = contexts.get("src/qtstub/Support.h", {})
+    ok = (direct.get("context") == "src/BConsumer.cpp"
+          and direct.get("via") == ["src/BConsumer.cpp"]
+          and transitive.get("context") == "src/BConsumer.cpp"
+          and transitive.get("via") == ["src/QtLike.h", "src/BConsumer.cpp"]
+          and any("src/QtLike.h" in identity and "QtLike" in identity
+                  for identity in classes)
+          and measured["declaration_only_files"] == ["src/qtstub/Support.h"]
+          and measured["unmeasured_files"] == ["src/Orphan.h"]
+          and measured["parse_diagnostics"] == []
+          and measured["failures"] == [])
+    return ok, (f"direct={direct.get('context')} via={transitive.get('via')} "
+                f"classes={len(classes)} declaration_only={measured['declaration_only_files']} "
+                f"unmeasured={measured['unmeasured_files']}")
+
+
+def t_header_without_context_reports_diagnostics() -> tuple:
+    """Negative control for the fix above: the gap is real and it is reported.
+
+    With the consumer removed from the corpus, ``src/QtLike.h`` has no context
+    that can resolve its includes, so the parse emits a diagnostic. libclang
+    still recovers enough to record the class, which is exactly why the old
+    engine could not see the hole from the record counts alone: the diagnostic
+    is the evidence, and it must be reported. ``src/qtstub/Support.h`` is the
+    other half of the control - it parses cleanly, produces no records and has
+    no consumer, so it must stay in ``unmeasured_files`` rather than be excused
+    as declaration-only. Otherwise the new classification would be a way to
+    hide measurement holes instead of a way to explain them.
+    """
+    root = temp_repo({
+        "src/APlain.cpp": "int plainValue() { return 1; }\n",
+        "src/BConsumer.cpp": '#include "QtLike.h"\nint consumerValue() { return supportValue(); }\n',
+        "src/QtLike.h": '#include "Support.h"\nclass QtLike { public: int value() const '
+                        "{ return supportValue(); } };\n",
+        "src/qtstub/Support.h": "int supportValue();\n",
+    })
+    manifest = os.path.join(root, "corpus-manifest.txt")
+    Path(manifest).write_text("src/APlain.cpp\nsrc/QtLike.h\nsrc/qtstub/Support.h\n",
+                              encoding="utf-8")
+    db_path = compile_db_with_includes(
+        root, (("src/APlain.cpp", ()),
+               ("src/BConsumer.cpp", (f"-I {os.path.join(root, 'src/qtstub')}",))))
+    os.environ[corpus.CORPUS_MANIFEST_ENV] = manifest
+    try:
+        corpus_obj = corpus.build_corpus(root)
+        db = corpus.read_compile_db(db_path)
+        measured = metrics.measure_corpus(corpus_obj, db, workers=1)
+    finally:
+        os.environ.pop(corpus.CORPUS_MANIFEST_ENV, None)
+    contexts = {row["file"]: row for row in measured["header_contexts"]}
+    diagnostics = {row["file"]: row for row in measured["parse_diagnostics"]}
+    ok = (contexts.get("src/QtLike.h", {}).get("context") is None
+          and contexts.get("src/qtstub/Support.h", {}).get("context") is None
+          and measured["declaration_only_files"] == []
+          and measured["unmeasured_files"] == ["src/qtstub/Support.h"]
+          and "file not found" in diagnostics.get("src/QtLike.h", {}).get("first", "")
+          and diagnostics["src/QtLike.h"]["errors"] >= 1)
+    return ok, (f"unmeasured={measured['unmeasured_files']} "
+                f"declaration_only={measured['declaration_only_files']} "
+                f"diagnostics={diagnostics.get('src/QtLike.h', {}).get('first', 'none')[:72]}")
+
+
+def t_header_main_file_artifact_is_not_a_measurement_hole() -> tuple:
+    """The include-guard diagnostic must not read as a measurement hole.
+
+    A header is measured by parsing it as the main translation unit with the
+    flags of a unit that includes it. clang reports ``#pragma once in main
+    file`` for every such header: the signal comes from the measurement method,
+    not from the file, so treating it as evidence of a hole would put the
+    whole header corpus back into ``unmeasured_files`` - the exact failure
+    mode B1-F006 was. ``src/Guarded.h`` declares one function and defines
+    nothing, so with a real consuming context it must land in
+    ``declaration_only_files`` with no ``parse_diagnostics`` row. Remove the
+    artifact rule and this leg fails on both counts.
+    """
+    root = temp_repo({
+        "src/APlain.cpp": "int plainValue() { return 1; }\n",
+        "src/BConsumer.cpp": '#include "Guarded.h"\nint consumerValue() { return 1; }\n',
+        "src/Guarded.h": '#pragma once\nint guardedValue();\n',
+    })
+    db_path = compile_db_with_includes(
+        root, (("src/APlain.cpp", ()),
+               ("src/BConsumer.cpp", ())))
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(db_path)
+    measured = metrics.measure_corpus(corpus_obj, db, workers=1)
+    contexts = {row["file"]: row for row in measured["header_contexts"]}
+    ok = ("#pragma once" in Path(os.path.join(root, "src/Guarded.h")).read_text(encoding="utf-8")
+          and contexts.get("src/Guarded.h", {}).get("context") == "src/BConsumer.cpp"
+          and measured["declaration_only_files"] == ["src/Guarded.h"]
+          and measured["parse_diagnostics"] == []
+          and measured["unmeasured_files"] == [])
+    return ok, (f"declaration_only={measured['declaration_only_files']} "
+                f"unmeasured={measured['unmeasured_files']} "
+                f"diagnostics={measured['parse_diagnostics']}")
+
+
+def t_header_reference_context_prefers_first_includer() -> tuple:
+    """B1-F006 follow-up: the context search stops at the first includer.
+
+    ``src/Shared.h`` is included by two headers, each pulled in by a unit with
+    a compile-database entry, and only the alphabetically first unit defines
+    ``OD_ENABLE_API``, the guard around the header's only class. The search
+    used to keep scanning a level after finding a match, so the last unit in
+    sorted order won and the header was parsed with flags that hid its
+    declaration: the class vanished from the metrics and the header was filed
+    under ``declaration_only_files``, which is how a measurement hole gets
+    excused rather than seen. Two intermediate headers are needed because the
+    overwrite happens between frontier nodes at the same depth, not between
+    the consumers of one file. The search now stops at the first match, so
+    ``src/AA.cpp`` supplies the flags and the class is measured.
+    """
+    root = temp_repo({
+        "src/AA.cpp": '#include "MidA.h"\nint aValue() { return 1; }\n',
+        "src/ZB.cpp": '#include "MidZ.h"\nint zValue() { return 2; }\n',
+        "src/MidA.h": '#include "Shared.h"\n',
+        "src/MidZ.h": '#include "Shared.h"\n',
+        "src/Shared.h": '#ifdef OD_ENABLE_API\nclass Shared { public: int value() const '
+                        '{ return 1; } };\n#endif\n',
+    })
+    db_path = compile_db_with_includes(
+        root, (("src/AA.cpp", ("-D OD_ENABLE_API",)),
+               ("src/ZB.cpp", ())))
+    corpus_obj = corpus.build_corpus(root)
+    db = corpus.read_compile_db(db_path)
+    measured = metrics.measure_corpus(corpus_obj, db, workers=1)
+    contexts = {row["file"]: row for row in measured["header_contexts"]}
+    classes = sorted(record.identity for record in measured["classes"])
+    direct = contexts.get("src/Shared.h", {})
+    ok = (direct.get("context") == "src/AA.cpp"
+          and direct.get("via") == ["src/MidA.h", "src/AA.cpp"]
+          and any("src/Shared.h" in identity and "Shared" in identity
+                  for identity in classes)
+          and measured["declaration_only_files"] == ["src/MidA.h", "src/MidZ.h"]
+          and measured["unmeasured_files"] == []
+          and measured["parse_diagnostics"] == [])
+    return ok, (f"context={direct.get('context')} via={direct.get('via')} "
+                f"classes={len(classes)} declaration_only={measured['declaration_only_files']} "
+                f"unmeasured={measured['unmeasured_files']}")
+
+
 def _failing_measure(payload):
     """Module-level worker body for :func:`t_worker_failure_falls_back`.
 
@@ -1367,6 +1560,14 @@ TESTS = (
     ("cross-file duplication detected", t_duplication_detected),
     ("formatting deviation measured", t_formatting_deviation),
     ("header context footprint measured", t_header_footprint_measured),
+    ("header measured through its consuming context",
+     t_header_measured_through_consuming_context),
+    ("header without a context reports its diagnostics",
+     t_header_without_context_reports_diagnostics),
+    ("include-guard artifact is not a measurement hole",
+     t_header_main_file_artifact_is_not_a_measurement_hole),
+    ("header context search stops at the first includer",
+     t_header_reference_context_prefers_first_includer),
     ("certification index is idempotent", t_certify_index_idempotent),
     ("corpus manifest defines the corpus", t_corpus_manifest),
     ("unguarded multiprocessing entry point fails fast", t_worker_entrypoint_guard),
