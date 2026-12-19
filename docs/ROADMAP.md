@@ -2127,7 +2127,16 @@ opt-in legs are not registered in that tree. `ctest --timeout` does not override
 
 **Open and documented limits.** B1-F006: the reference container cannot measure the whole
 corpus (no compile database for headers it does not build), so the container quality stage
-runs a manifest-defined corpus. B1-F009: a raw `ctest` on the developer's desktop fails 15
+runs a manifest-defined corpus. The header half was closed in B3-Q4.3: `metrics.py` now
+parses each header with the flags of a translation unit that actually includes it, reports
+the chosen context per header under `header_contexts`, and classifies definition-less
+headers under `declaration_only_files` with libclang evidence under `parse_diagnostics`.
+The pinned-container quality route therefore measures `unmeasured_files []` with 69/69
+header contexts and exits 0 against the unchanged baseline, while an
+`OPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=OFF` configure still leaves the 18
+`tests/experimental/Section*` files unmeasured - the remaining half of B1-F006 is that
+group's dependency policy, tracked open. B1-F009: a raw `ctest` on the developer's desktop
+fails 15
 GUI legs against the live compositor and is not a valid native result. B1-F010: apt's clang
 18.1.3 in the reference image rejects valid `std::optional` + NSDMI `emplace()` code, so
 the container and CI sanitizer driver is `g++` (`OPENDESIGNER_CI_SANITIZER_CC`), with Clang

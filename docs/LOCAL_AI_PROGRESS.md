@@ -1,6 +1,8 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §51 (B3-Q3.5a analyzer toolchain). Earlier entries record their session dates.
+Current snapshot in §54 (B3-Q4.3 final acceptance and B1-F006 closure); §53 records
+the B3-Q4.1 review round and §52 the B3-Q4 implementation it validated. Earlier
+entries record their session dates.
 
 **Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
 
@@ -6323,3 +6325,289 @@ Build passed in 7.248 s with the original d4a4a76e… pin. Controls passed
 inventory empty. No local project retest. Check the new PR head's Build and
 Quality runs, especially the digest, controls and actual gate executable.
 The implementation timing ends at local validation, before push and hosted CI.
+
+
+## 52. B3-Q4 — header reference compilation contexts (B1-F006 header half)
+
+2026-12-19 UTC, Mistral Vibe, `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b3q4-metrics-coverage` @ baseline `4a8223a6196963fc79a6538ad064781ab53cd3f5`
+(= `origin/develop` after a fast-forward-only sync), initially clean. **All claims
+below were executed in this session.** No commit, no push, no PR: the work is
+uncommitted in the worktree and awaits maintainer review.
+
+**Objective and status.** Resolve the header half of B1-F006: headers were measured
+with the flags of an arbitrary production unit, and a zero-record header could not
+be told apart from a measurement hole. **Complete on the host**, with the container
+re-measurement and baseline regeneration deliberately out of scope.
+
+**Root cause.** `metrics.measure_corpus` gave every file without a compile-database
+entry — every header — the flags of the *first* selected file that had one. Qt
+include resolution then depended on which unit happened to be first, which is the
+four-header gap under the container's Qt 6.4.2 layout. `index.parse` never raises
+for a failed include: it returns a translation unit whose subtree for that file is
+empty, so the engine had no evidence to classify the nine host zero-record headers.
+Three facts established by execution: the inclusion scan needed `re.MULTILINE`
+(it silently matched nothing until fixed); parsing a header as the main file makes
+clang emit `#pragma once in main file` for **every** such header, so treating it
+as hole evidence re-classified 69/69 headers and is excluded by name in
+`metrics.HEADER_MAIN_FILE_ARTIFACTS`; and libclang recovers enough to record
+declarations across a missing include, so record counts alone cannot prove coverage
+— the negative control therefore asserts on diagnostics and classification.
+
+**Decisions.** Context is resolved per header by a deterministic breadth-first
+search over a sorted frontier of corpus includers to the first one with a
+compile-database entry, and the `via` chain is reported under
+`detail.header_contexts` so the choice is auditable. The old fallback TU is kept
+for headers with no consumer, so nothing is hidden. Classification is
+diagnostics-in-file → `unmeasured_files` + `parse_diagnostics`; clean header with a
+resolved context → `declaration_only_files`; anything else → `unmeasured_files`.
+`gate.py`, corpus selection, boundaries, tidy, warnings and every committed baseline
+are untouched; the header is parsed as the main file with the consumer's flags, not
+inside the consumer's own parse.
+
+**Files changed (uncommitted).** `tools/quality/metrics.py` (+272/−26: inclusion
+map, context search, diagnostics extraction, 5-tuple worker results, three-way
+classification, three new report keys), `tools/quality/quality.py` (+18: payload
+keys, `DECLARATION-ONLY FILES` and `PARSE DIAGNOSTICS` summary blocks, module
+block), `tools/quality/selftest.py` (+155: `compile_db_with_includes` helper and
+three legs). Docs: `docs/B3_Q4_METRICS_COVERAGE.md` (new evidence record),
+B1-F006 paragraph in `docs/CODE_QUALITY_AUDIT.md`, coverage paragraph in
+`docs/quality-baseline/README.md`, item 5 of `docs/B3_Q3_4_VALIDATION.md`.
+
+**Measured evidence.** Compile database `build-b3q4/compile_commands.json`
+(configure-only tree, `-DOpenCASCADE_DIR=/opt/occt-7.9.3/lib/cmake/opencascade
+-DQt6_DIR=/usr/lib/x86_64-linux-gnu/cmake/Qt6`); the stale `build/` tree was not
+used. Before: `quality.py check --compile-db … --out /tmp/b3q4/before-metrics.json`
+exit 0 in 366.3 s, 9 `unmeasured_files`. After: same command, exit 0 in 183.1 s,
+`0 mandatory, 3 informational` (unchanged pre-existing host findings),
+`unmeasured_files` 0, `declaration_only_files` 9, `parse_diagnostics` 0 rows,
+`header_contexts` 69 (61 direct, 7 transitive, 1 orphan:
+`tests/experimental/BoxShadowObservationDetail.h`). A key-by-key diff of the two
+report JSONs excluding the three new keys shows **only** `unmeasured_files` 9 → 0:
+every metric is identical (functions 970/1233/2203, classes 162/276, ccn 127,
+length 47, nesting 25, params 27, cycles 0, edges 523), so no baseline value moved.
+Focused suites in one block, 85.032 s, all exit 0: `selftest` **63 passed, 0
+failed** (60 at baseline, +3 legs), `test_selection.py` **28 tests OK** (6.895 s),
+`test_local_runner.py` **8 tests OK** (2.721 s), `ci/test-container-cleanup.sh`
+**8 passed, 0 failed**. `quality.py module --only src/FilletGeometry` prints the
+`DECLARATION-ONLY:` block.
+
+**Not run / limitations.** Full CTest, GUI, HiDPI, Fedora KDE/Wayland, sanitizers,
+the container quality and sanitizer routes, and baseline regeneration. No C++ or
+test registration changed, so those legs are unaffected. Container behaviour after
+this change is **predicted, not measured**: the four Qt headers should resolve
+through their own consumers, leaving the 18 `tests/experimental/Section*` files
+unmeasured because they have no compile-database entry there at all — that half of
+B1-F006 is a dependency-policy decision outside this task. `quality.py check
+--changed-from` defaults to `build-audit/compile_commands.json`, which does not
+exist in this worktree, so `--compile-db` must be passed explicitly (pre-existing).
+
+**Next step.** Regenerate `docs/quality-baseline/metrics.json` and companions inside
+the pinned reference container with the README commands, record the new container
+`unmeasured_files` count (expected 18), then treat the experimental group's
+dependency policy as its own task. Before that: maintainer review of the three
+uncommitted `tools/quality/` files.
+
+---
+
+## 53. B3-Q4.1 — review of the header-context implementation and pinned-container validation (2026-12-19)
+
+2026-12-19 UTC, Mistral Vibe, `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b3q4-metrics-coverage` @ baseline `4a8223a6196963fc79a6538ad064781ab53cd3f5`
+(= `origin/develop`). **All claims below were executed in this session.** No commit,
+no push, no PR; the §52 work is still uncommitted in the worktree and awaits
+maintainer review.
+
+**Objective and status.** Review the uncommitted B3-Q4 implementation against
+`AGENTS.md`, validate it inside the pinned reference containers, verify the four Qt
+header gaps individually and reconcile the historical 31 / 13 / 18 counts. **Complete:
+no implementation defect was demonstrated, so no source file was changed in this
+round.**
+
+**Review verdict, question by question.**
+
+* *Per-header context selection* is correct: `header_inclusion_map` →
+  `header_reference_contexts` → `reference_args_for_header` supply the flags of a TU
+  that really includes the header, and the `via` chain is reported.
+* *Multiple consumers and transitive includes* are measurement-neutral: the four
+  most-consumed headers (`src/CadViewport.h` 58, `src/BRepReconstruction.h` 35,
+  `src/MainWindow.h` 34, `src/BRepCertification.h` 24) were measured through three
+  distinct consumer contexts each (30.3 s) with identical function and class sets and
+  zero diagnostics; 0 of 69 headers differ from the first sorted direct includer, and
+  the 7 transitive chains are single-node per level.
+* *Declaration-only classification* is honest: a census with the engine's own traversal
+  (113.2 s over 69 headers) shows the nine `declaration_only_files` contain only
+  `FUNCTION_DECL` prototypes, namespaces, parameters, type refs, using-declarations
+  and, in two cases, enums — zero `fn_definition`, zero `record_definition`. No header
+  produced zero located declarations, so none is silently empty.
+* *Measurement-failure visibility* is preserved: `measure_corpus` routes a parse error
+  to `failures` **before** the classification branch, so an unparsable file can never
+  be declared declaration-only, and `quality.py` still exits 2 on
+  `measurement_failures`. Both container runs report 0 measurement and 0 worker failures.
+* *Negative controls detect regressions*: four mutants of the changed code
+  (`/tmp/b3q4/mutation.py`) are each caught by at least one of the three new self-test
+  legs — no-context-selection (legs 1+3), `HEADER_MAIN_FILE_ARTIFACTS = frozenset()`
+  (leg 3), declaration-only waiver by dropping the context guard (legs 1+2),
+  `diagnostics = []` in `_measure_one` (leg 2).
+
+**Container validation (metrics-only, configure-only, no compile, no gate, no
+baseline access).** `ci/local-ci.sh stage` → `container-action cmake …
+-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` → `container-action bash -c "python3 /work/tools/quality/quality.py
+measure --compile-db /build/compile_commands.json --workers 4 --out /build/metrics.json"`,
+`OPENDESIGNER_QUALITY_CORPUS_MANIFEST=/work/quality-corpus-manifest.txt`,
+`OPENDESIGNER_CI_RUN_ID=b3q4-review`. Run A on `opendesigner-ci-occt793:latest`
+(`-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON -DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=OFF`):
+exit 0, **18** `unmeasured_files` (all `tests/experimental/Section*`: 11 `.cpp` + 7 `.h`),
+9 declaration-only, 2 parse diagnostics, 69 header contexts of which 62 have one,
+functions 970/1124/2094, classes 162/234. Run B on `opendesigner-ci-occt793-q34d:latest`
+with `-DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON`: exit 0, **0** unmeasured, the same
+9 declaration-only, 1 parse diagnostic, 69 contexts all resolved, functions
+970/1234/2204, classes 162/276. Measure legs from artifact mtimes: A 225.0 s, B 169.0 s.
+Container toolchain: clang 18.1.3, cmake 3.28.3, g++ 13.3.0, Python 3.12.3,
+`libclang-python=cursor-kinds=209`.
+
+**31 / 13 / 18 reconciled with measured evidence.** The committed
+`docs/quality-baseline/metrics.json` `unmeasured_files` count is **31 = 13 headers +
+18 `tests/experimental/Section*` files**. Post-change container A = **18**, because that
+image's configure reports `Boost.Multiprecision headers not found: experimental-whole-section-lines
+is not built`, so those files have no compile-database entry there at all. Post-change
+container B, whose image has the Boost headers, = **0**. The separate `13` in
+`docs/quality-baseline/tidy.json` is `summary.failed_files: 13` (149 files analysed,
+24 760 findings, tier I 23 696 / M 1 064) — files with no compile-database entry in the
+CI image, numerically coincident with the 13-header count and not the same quantity.
+
+**The four Qt gaps, individually, host and container.** Identical field for field in
+both environments: `src/MainWindow.h` (34 consumers) → `src/MainWindow.cpp`, 1 fn + 2
+cls; `src/NativeDocument.h` (18) → `src/MainWindow.cpp` (no `NativeDocument.cpp` exists),
+0 fn + 4 cls; `src/SketchProjectionPanel.h` (2) → `src/SketchProjectionPanel.cpp`, 0 fn +
+1 cls; `tests/MainWindowTestHelpers.h` (2) → `tests/ConstructionSessionTest.cpp`, 7 fn +
+2 cls; zero diagnostics in both. All four are absent from the baseline's
+`detail.per_file`, which is the historical gap. Host probe 9.429 s, container probe
+6.649 s.
+
+**Focused suites re-run.** `quality.py selftest` 63 passed / 0 failed (1.2 s);
+`test_selection.py` 28 tests OK (7.253 s); `test_local_runner.py` 8 tests OK (2.969 s);
+`bash ci/test-container-cleanup.sh` 8 passed / 0 failed (74.2 s). 99 quality regressions
+plus 8 ownership checks, all exit 0. `podman ps -a` is empty afterwards and the
+run-id cleanup exits 0 with nothing to remove.
+
+**Latent clarity issue, deliberately not changed.** In `header_reference_contexts` the
+BFS loop keeps scanning a level after a match, so the winner is the last match in
+sorted order rather than the first. Deterministic either way, and measured neutral on
+this corpus (0 of 69 differ). A one-line `break` is the candidate micro-fix if the
+maintainer wants strict first-match semantics.
+
+**Not run / limitations.** The full container quality route (`ci/local-ci.sh quality`),
+baseline regeneration, full CTest, GUI/HiDPI/Fedora KDE legs and sanitizers. Host
+test-function count is 1233 where container B measured 1234: the environments differ in
+libclang build (`cursor-kinds` 289 vs 209), Qt version and compiler, and the committed
+baseline is container-built, so the gate compares like-for-like; not investigated,
+outside the approved scope. `QPrivateSignal` as a class record is a pre-existing Qt
+macro artifact of parsing a header as the main file.
+
+**Next step.** Maintainer review of the three uncommitted `tools/quality/` files, then
+baseline regeneration inside the pinned container with the README commands, recording
+the measured container counts (18 in the base image, 0 with Boost headers), then the
+experimental group's dependency policy as its own task.
+
+## 54. B3-Q4.3 — final acceptance and B1-F006 closure (2026-12-19)
+
+**Snapshot.** 2026-12-19 | **Worktree:** `/home/jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b3q4-metrics-coverage` @ baseline `4a8223a6196963fc79a6538ad064781ab53cd3f5`
+(= `origin/develop` tip, PR #100) | **Audience:** Mistral Vibe | **Verified by execution
+in this session:** everything below except where marked historical.
+
+**Objective and status.** Six-part acceptance round for B3-Q4: fix the documented
+BFS first-match/last-match inconsistency with a guard, assess the one remaining
+container parse diagnostic without suppressing it, re-verify declaration-only and
+inactive-context visibility, run the full pinned reference-container quality route
+plus the quality regressions and ownership checks, decide whether a baseline
+migration is required, and record the evidence. **Status: pass.** B1-F006's header
+half is closed; its dependency-policy half stays open by design.
+
+**Root cause and decisions.** `header_reference_contexts` broke out of the inner
+include scan but not the outer `for current in sorted(frontier)` loop, so within a
+BFS level the winner was the last includer in sorted order while the docstring
+promised the first. One statement added (`if found is not None: break`) plus a
+tightened docstring; no other `metrics.py` change. A discriminating fixture needs
+**two frontier nodes at the same depth** - a single-includer fixture passes under
+either semantics, which is why the first attempt at this leg proved nothing.
+The fix is measurement-neutral: over 335 leaf keys the only difference is
+`detail/header_contexts` for `src/SketchProfileSweep.h`, which moves to the
+shallower/first includer (`src/SketchProfileExtrusion.cpp` via
+`['src/SketchProfileExtrusion.h','src/SketchProfileExtrusion.cpp']`).
+
+**Files changed and why.** `tools/quality/metrics.py` (outer `break` + docstring);
+`tools/quality/selftest.py` (leg `t_header_reference_context_prefers_first_includer`
++ `TESTS` entry `header context search stops at the first includer`); docs
+`B3_Q4_METRICS_COVERAGE.md` (new B3-Q4.3 section, corrected latent-clarity and
+baseline bullets), `CODE_QUALITY_AUDIT.md` (B1-F006 header half closed, container
+route evidence, cross-screen diagnostic), `ROADMAP.md` (B1-F006 limits paragraph),
+`quality-baseline/README.md` (corrected container coverage paragraph),
+`B3_Q3_4_VALIDATION.md` (superseded-by note), `LOCAL_AI_PROGRESS.md` and
+`LOCAL_AI_TASK_TIMES.csv`. No production C++, no test registration, no tolerance,
+certification, coverage or gate-policy change; **no baseline JSON regenerated**;
+no commit, push or PR.
+
+**Executed commands and results.**
+
+| command | result |
+| --- | --- |
+| `python3 tools/quality/quality.py check --compile-db build-b3q4/compile_commands.json --out /tmp/b3q4/after-fix-metrics.json` | 0 mandatory, 3 informational; 1 of 335 leaf keys differs |
+| `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest OPENDESIGNER_CI_SANITIZER_LOGS=/tmp/b3q4/quality-route-logs ci/local-ci.sh quality` | self-tests **64/0**, `check` **0 mandatory / 3 informational**, warnings 0 mandatory / 0 new (+1 pre-existing failure), tidy 0 mandatory / 70 new tier-I findings (+1 pre-existing failure), formatting advisory (218 files / 37 502 lines), **`quality exit status: 0`**, route wall time 1551.0 s |
+| `ci/local-ci.sh stage` + configure + `quality.py measure` in `opendesigner-ci-occt793:latest` with `REQUIRE_QUALITY_CONTEXTS=OFF` | exit 0, 18 unmeasured, 9 declaration-only, 2 parse diagnostics, 62/69 contexts, 102.7 s |
+| `python3 tools/quality/quality.py selftest` | 64 passed, 0 failed (host 1.27 s; container 64/0, clang 18.1.3) |
+| `python3 tools/quality/test_selection.py` | 28 tests OK (7.98 s) |
+| `python3 tools/quality/test_local_runner.py` | 8 tests OK (3.15 s) |
+| `bash ci/test-container-cleanup.sh` | 8 passed, 0 failed (74.9 s) |
+| `/tmp/b3q4/negctl-b3q4.3.py` against mutant `mutant-last-match-in-level` | new leg FAILS (`context=src/ZB.cpp via=['src/MidZ.h','src/ZB.cpp'] classes=0 declaration_only=[...,'src/Shared.h']`), three earlier B1-F006 legs pass |
+
+**Key findings for a fresh session.**
+1. `ci/local-ci.sh:259` configures the `quality` action with
+   `OPENDESIGNER_CI_BOX_SHADOW=ON OPENDESIGNER_CI_QUALITY_CONTEXTS=ON`, and
+   `cmake/QualityCoverage.cmake` FATAL_ERRORs without Boost.Multiprecision
+   headers. The current `ci/Containerfile` installs `libboost-dev`, so the
+   `tests/experimental/Section*` target configures and supplies real contexts -
+   that, not the flag alone, is why the route measures 0 unmeasured files. An
+   image built before that Containerfile change (`opendesigner-ci-occt793:latest`)
+   measures 18 unmeasured + 2 parse diagnostics with the same code.
+2. The container's single remaining `parse_diagnostic`,
+   `tests/CommandPanelCrossScreenTest.cpp: 'QApplication' file not found`, is a
+   compile-configuration artifact: `CMakeLists.txt:285-287` gates that target on
+   Qt ≥ 6.11, the pinned image has 6.4.2, so the file has no compile-DB entry and
+   is parsed with the fallback reference context (`src/BRepCertification.cpp`,
+   no Qt include dirs). Its `detail.per_file` row is intact and identical in both
+   containers, it is not in `unmeasured_files`, and it is already baselined as one
+   of the 13 `failed_files` in `docs/quality-baseline/warnings.json`. Do not
+   suppress it.
+3. **No baseline migration is required**: `tools/quality/gate.py` compares
+   `unmeasured_files`, `detail.duplicate_blocks`, corpus counts and complexity
+   breaches only; `declaration_only_files`, `parse_diagnostics` and
+   `detail.header_contexts` are never compared. The stale 31 `unmeasured_files`
+   in the committed baseline are informational carry-over.
+4. Inactive units are reported through a different path than metrics:
+   `build/quality-coverage-config.json` → `tools/quality/configuration.py` →
+   `selection.py` → `quality.py` prints `INACTIVE <path>: <reason>`. Both container
+   build trees carry the cross-screen record (observed Qt 6.4.2 < 6.11); the host
+   descriptor is empty because host Qt ≥ 6.11. A container `select` leg cannot run:
+   the staged tree's git metadata lives outside the container
+   (`fatal: not a git repository: /home/jeroen/OpenDesigner/.git/worktrees/...`),
+   so it returns `selection: not-applicable, units=0`.
+5. Tooling traps unchanged: `python3 tools/quality/selftest.py` prints nothing
+   (no `__main__` guard) - use `quality.py selftest`; `ci/test-container-cleanup.sh`
+   needs `bash`; `check --changed-from` needs an explicit `--compile-db`; the host
+   compile DB is `build-b3q4/compile_commands.json` (stale `build/` unusable).
+
+**Not run / limitations.** No C++ build in this round (no C++ changed), so
+`build_seconds` is `not measured`; the route's container compile leg was not
+isolated from its 1551.0 s wall time. Full CTest, GUI/HiDPI/Fedora KDE legs and
+sanitizers were not run - this round changed no C++ and no test registration.
+`docs/quality-baseline/*.json` deliberately unchanged. Host test-function count
+1233 vs container 1234 remains an unexplained toolchain difference outside scope.
+
+**Exact next step.** Commit the `tools/quality/` change set and the documentation
+above on this branch, then open the PR targeting `develop` when the maintainer
+authorizes it. After merge, regenerate `docs/quality-baseline/*.json` inside the
+pinned quality image with the README commands as its own approved task, and treat
+the `tests/experimental/Section*` dependency policy as a separate decision - that
+is the only change that would close the last container coverage gap.
