@@ -1,0 +1,11 @@
+--- a/UseConstraintsCheck.cpp
++++ b/UseConstraintsCheck.cpp
+@@ -57,6 +57,8 @@
+       return std::nullopt;
+     }
+     TheType = Dep.getQualifierLoc().getTypeLoc();
++    if (TheType.isNull())
++      return std::nullopt;
+   }
+ 
+   if (const auto SpecializationLoc =
