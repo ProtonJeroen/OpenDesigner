@@ -1,24 +1,12 @@
 {
  "failures": [
-  "tests/CommandPanelCrossScreenTest.cpp: no compile-database entry",
-  "tests/experimental/BoxShadowObservation.cpp: no compile-database entry",
-  "tests/experimental/SectionCapCorrespondence.cpp: no compile-database entry",
-  "tests/experimental/SectionCapCorrespondenceTest.cpp: no compile-database entry",
-  "tests/experimental/SectionEvidenceConsumer.cpp: no compile-database entry",
-  "tests/experimental/SectionFaceDomain.cpp: no compile-database entry",
-  "tests/experimental/SectionMetamorphicTest.cpp: no compile-database entry",
-  "tests/experimental/SectionPrismDomains.cpp: no compile-database entry",
-  "tests/experimental/SectionPrismDomainsTest.cpp: no compile-database entry",
-  "tests/experimental/SectionPrismVerifier.cpp: no compile-database entry",
-  "tests/experimental/SectionPrismVerifierTest.cpp: no compile-database entry",
-  "tests/experimental/SectionVerifier.cpp: no compile-database entry",
-  "tests/experimental/SectionVerifierTest.cpp: no compile-database entry"
+  "tests/CommandPanelCrossScreenTest.cpp: no compile-database entry"
  ],
  "summary": {
   "compiler": "/usr/bin/clang++",
   "correctness_class": 0,
-  "failed_files": 13,
-  "files_analysed": 149,
+  "failed_files": 1,
+  "files_analysed": 150,
   "open_designer_warnings": 123,
   "style_class": 41,
   "third_party_diagnostics": 0,
@@ -457,7 +445,7 @@
    "flag": "-Wunused-parameter",
    "identity": "tests/SourceIndependenceTest.cpp:-Wunused-parameter:unused parameter 'source'",
    "lines": [
-    438
+    439
    ],
    "message": "unused parameter 'source'"
   },

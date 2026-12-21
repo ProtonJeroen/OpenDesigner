@@ -1,15 +1,15 @@
 {
  "architecture": {
   "cycles": 0,
-  "edges": 518,
+  "edges": 523,
   "external_includes": {
-   "occt": 1404,
-   "other": 1045,
-   "qt": 861
+   "occt": 1412,
+   "other": 1070,
+   "qt": 863
   },
   "max_fan_in": 58,
   "max_fan_out": 19,
-  "nodes": 217,
+  "nodes": 219,
   "top_fan_in": [
    {
     "fan_in": 58,
@@ -29,11 +29,11 @@
    },
    {
     "fan_in": 21,
-    "file": "src/MoveFaceGeometry.h"
+    "file": "src/BRepTiming.h"
    },
    {
-    "fan_in": 20,
-    "file": "src/BRepTiming.h"
+    "fan_in": 21,
+    "file": "src/MoveFaceGeometry.h"
    },
    {
     "fan_in": 19,
@@ -72,7 +72,7 @@
    "certification_gate": 88,
    "geometric_tolerance": 408,
    "kernel_safety": 9,
-   "test_tolerance": 844,
+   "test_tolerance": 851,
    "tolerance_prose": 50,
    "validity_requirement": 29
   },
@@ -85,6 +85,17 @@
    "L4->L5": 22
   }
  },
+ "declaration_only_files": [
+  "src/ChamferGeometry.h",
+  "src/DeleteFaceGeometry.h",
+  "src/FaceTransformGeometry.h",
+  "src/FilletGeometry.h",
+  "src/ModelingOperation.h",
+  "src/MoveFaceGeometry.h",
+  "src/PlanarFaceDeletion.h",
+  "src/SketchProfileExtrusion.h",
+  "src/SketchProfileRevolution.h"
+ ],
  "detail": {
   "boundary_findings": [
    {
@@ -1975,6 +1986,10 @@
    ],
    [
     "tests/SketchProjectionSessionTest.cpp",
+    "src/CommandPanelPositioner.h"
+   ],
+   [
+    "tests/SketchProjectionSessionTest.cpp",
     "src/MainWindow.h"
    ],
    [
@@ -2247,7 +2262,23 @@
    ],
    [
     "tests/experimental/BoxShadowObservation.cpp",
+    "tests/experimental/BoxShadowObservationDetail.h"
+   ],
+   [
+    "tests/experimental/BoxShadowObservation.cpp",
     "tests/experimental/BoxShadowValidator.h"
+   ],
+   [
+    "tests/experimental/BoxShadowObservationTest.cpp",
+    "src/BRepTiming.h"
+   ],
+   [
+    "tests/experimental/BoxShadowObservationTest.cpp",
+    "tests/experimental/BoxShadowObservation.h"
+   ],
+   [
+    "tests/experimental/BoxShadowObservationTest.cpp",
+    "tests/experimental/BoxShadowObservationDetail.h"
    ],
    [
     "tests/experimental/BoxShadowValidation.cpp",
@@ -2425,7 +2456,7 @@
    "src/BRepReconstruction.h": 35,
    "src/BRepSweepClearance.h": 2,
    "src/BRepSweepConstruction.h": 3,
-   "src/BRepTiming.h": 20,
+   "src/BRepTiming.h": 21,
    "src/BRepTopology.cpp": 0,
    "src/BRepTopology.h": 7,
    "src/BooleanGeometry.h": 19,
@@ -2435,7 +2466,7 @@
    "src/ChamferGeometry.cpp": 0,
    "src/ChamferGeometry.h": 6,
    "src/CommandPanelPositioner.cpp": 0,
-   "src/CommandPanelPositioner.h": 6,
+   "src/CommandPanelPositioner.h": 7,
    "src/ConstructionGeometry.cpp": 0,
    "src/ConstructionGeometry.h": 6,
    "src/ConstructionPanel.cpp": 0,
@@ -2605,7 +2636,9 @@
    "tests/experimental/BoxProvisionalPreview.h": 2,
    "tests/experimental/BoxProvisionalSession.h": 1,
    "tests/experimental/BoxShadowObservation.cpp": 0,
-   "tests/experimental/BoxShadowObservation.h": 3,
+   "tests/experimental/BoxShadowObservation.h": 4,
+   "tests/experimental/BoxShadowObservationDetail.h": 2,
+   "tests/experimental/BoxShadowObservationTest.cpp": 0,
    "tests/experimental/BoxShadowValidation.cpp": 0,
    "tests/experimental/BoxShadowValidator.h": 3,
    "tests/experimental/PlanarSweepClearance.h": 1,
@@ -2701,16 +2734,6 @@
     "start_line": 133
    },
    {
-    "cyclomatic": 55,
-    "file": "src/BRepReconstruction.cpp",
-    "identity": "src/BRepReconstruction.cpp:canonicalizeCylindricalCarriers:14f0a364f454",
-    "nesting": 4,
-    "params": 2,
-    "physical_lines": 169,
-    "qualified": "canonicalizeCylindricalCarriers",
-    "start_line": 360
-   },
-   {
     "cyclomatic": 1,
     "file": "src/BRepReconstruction.cpp",
     "identity": "src/BRepReconstruction.cpp:finish:ffe65e879c5f",
@@ -2718,7 +2741,7 @@
     "params": 6,
     "physical_lines": 4,
     "qualified": "finish",
-    "start_line": 1040
+    "start_line": 1088
    },
    {
     "cyclomatic": 19,
@@ -2728,7 +2751,7 @@
     "params": 7,
     "physical_lines": 46,
     "qualified": "finishImpl",
-    "start_line": 990
+    "start_line": 1038
    },
    {
     "cyclomatic": 21,
@@ -2748,7 +2771,7 @@
     "params": 6,
     "physical_lines": 115,
     "qualified": "movePlanarLocal",
-    "start_line": 593
+    "start_line": 641
    },
    {
     "cyclomatic": 14,
@@ -2758,7 +2781,7 @@
     "params": 5,
     "physical_lines": 69,
     "qualified": "normalize",
-    "start_line": 758
+    "start_line": 806
    },
    {
     "cyclomatic": 9,
@@ -2768,7 +2791,7 @@
     "params": 6,
     "physical_lines": 33,
     "qualified": "planPlanarSweep",
-    "start_line": 536
+    "start_line": 584
    },
    {
     "cyclomatic": 65,
@@ -2778,7 +2801,7 @@
     "params": 5,
     "physical_lines": 160,
     "qualified": "rebuildPlanar",
-    "start_line": 1044
+    "start_line": 1092
    },
    {
     "cyclomatic": 16,
@@ -2798,7 +2821,7 @@
     "params": 2,
     "physical_lines": 39,
     "qualified": "stackedCylinderSeams",
-    "start_line": 718
+    "start_line": 766
    },
    {
     "cyclomatic": 16,
@@ -3091,6 +3114,16 @@
     "start_line": 238
    },
    {
+    "cyclomatic": 19,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:applyPlanarRimEdit:e5b3a8268154",
+    "nesting": 2,
+    "params": 9,
+    "physical_lines": 45,
+    "qualified": "applyPlanarRimEdit",
+    "start_line": 938
+   },
+   {
     "cyclomatic": 59,
     "file": "src/CylindricalMoveGeometry.cpp",
     "identity": "src/CylindricalMoveGeometry.cpp:moveBoundaryBoss:ba625c21de5d",
@@ -3098,7 +3131,7 @@
     "params": 7,
     "physical_lines": 117,
     "qualified": "moveBoundaryBoss",
-    "start_line": 1197
+    "start_line": 1283
    },
    {
     "cyclomatic": 35,
@@ -3108,7 +3141,7 @@
     "params": 3,
     "physical_lines": 92,
     "qualified": "moveClippedBossPlane",
-    "start_line": 1441
+    "start_line": 1527
    },
    {
     "cyclomatic": 113,
@@ -3128,7 +3161,7 @@
     "params": 5,
     "physical_lines": 122,
     "qualified": "moveLocalBoss",
-    "start_line": 1315
+    "start_line": 1401
    },
    {
     "cyclomatic": 40,
@@ -3148,7 +3181,7 @@
     "params": 5,
     "physical_lines": 150,
     "qualified": "moveLocalNotch",
-    "start_line": 1043
+    "start_line": 1129
    },
    {
     "cyclomatic": 68,
@@ -3171,14 +3204,14 @@
     "start_line": 569
    },
    {
-    "cyclomatic": 77,
+    "cyclomatic": 40,
     "file": "src/CylindricalMoveGeometry.cpp",
-    "identity": "src/CylindricalMoveGeometry.cpp:reconstructPlanarRimHole:6cf2ff791f02",
+    "identity": "src/CylindricalMoveGeometry.cpp:reconstructPlanarRimHole:b7fe6c632466",
     "nesting": 4,
-    "params": 8,
-    "physical_lines": 167,
+    "params": 6,
+    "physical_lines": 88,
     "qualified": "reconstructPlanarRimHole",
-    "start_line": 823
+    "start_line": 987
    },
    {
     "cyclomatic": 56,
@@ -3188,7 +3221,17 @@
     "params": 3,
     "physical_lines": 116,
     "qualified": "resizeRadiusCertified",
-    "start_line": 1565
+    "start_line": 1651
+   },
+   {
+    "cyclomatic": 7,
+    "file": "src/CylindricalMoveGeometry.cpp",
+    "identity": "src/CylindricalMoveGeometry.cpp:rimBoundedVoid:ea0f567658f6",
+    "nesting": 2,
+    "params": 7,
+    "physical_lines": 22,
+    "qualified": "rimBoundedVoid",
+    "start_line": 889
    },
    {
     "cyclomatic": 24,
@@ -3371,7 +3414,7 @@
     "start_line": 184
    },
    {
-    "cyclomatic": 45,
+    "cyclomatic": 46,
     "file": "src/MoveFace.cpp",
     "identity": "src/MoveFace.cpp:previewMoveFace:3a979ea6971b",
     "nesting": 6,
@@ -4101,6 +4144,499 @@
     "start_line": 50
    }
   ],
+  "header_contexts": [
+   {
+    "context": "src/BRepCertification.cpp",
+    "file": "src/BRepCertification.h",
+    "via": [
+     "src/BRepCertification.cpp"
+    ]
+   },
+   {
+    "context": "src/BRepCertification.cpp",
+    "file": "src/BRepMeasurement.h",
+    "via": [
+     "src/BRepCertification.cpp"
+    ]
+   },
+   {
+    "context": "src/BRepCertification.cpp",
+    "file": "src/BRepMeasurementPrivate.h",
+    "via": [
+     "src/BRepCertification.cpp"
+    ]
+   },
+   {
+    "context": "src/MoveFace.cpp",
+    "file": "src/BRepProvisional.h",
+    "via": [
+     "src/BRepProvisionalNegotiation.h",
+     "src/BRepProvisionalProviders.h",
+     "src/MoveFace.cpp"
+    ]
+   },
+   {
+    "context": "src/MoveFace.cpp",
+    "file": "src/BRepProvisionalNegotiation.h",
+    "via": [
+     "src/BRepProvisionalProviders.h",
+     "src/MoveFace.cpp"
+    ]
+   },
+   {
+    "context": "src/MoveFace.cpp",
+    "file": "src/BRepProvisionalProviders.h",
+    "via": [
+     "src/MoveFace.cpp"
+    ]
+   },
+   {
+    "context": "src/BRepInvariantExtrusion.cpp",
+    "file": "src/BRepReconstruction.h",
+    "via": [
+     "src/BRepInvariantExtrusion.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "file": "src/BRepSweepClearance.h",
+    "via": [
+     "tests/experimental/PlanarSweepClearance.h",
+     "tests/experimental/PlanarSweepClearanceExperiment.cpp"
+    ]
+   },
+   {
+    "context": "src/BRepReconstruction.cpp",
+    "file": "src/BRepSweepConstruction.h",
+    "via": [
+     "src/BRepReconstruction.cpp"
+    ]
+   },
+   {
+    "context": "src/BRepCertification.cpp",
+    "file": "src/BRepTiming.h",
+    "via": [
+     "src/BRepCertification.cpp"
+    ]
+   },
+   {
+    "context": "src/BRepInvariantSupport.cpp",
+    "file": "src/BRepTopology.h",
+    "via": [
+     "src/BRepInvariantSupport.cpp"
+    ]
+   },
+   {
+    "context": "src/BRepInvariantExtrusion.cpp",
+    "file": "src/BooleanGeometry.h",
+    "via": [
+     "src/BRepInvariantExtrusion.cpp"
+    ]
+   },
+   {
+    "context": "src/BooleanOperations.cpp",
+    "file": "src/CadViewport.h",
+    "via": [
+     "src/BooleanOperations.cpp"
+    ]
+   },
+   {
+    "context": "src/ChamferGeometry.cpp",
+    "file": "src/ChamferGeometry.h",
+    "via": [
+     "src/ChamferGeometry.cpp"
+    ]
+   },
+   {
+    "context": "src/CadViewport.cpp",
+    "file": "src/CommandPanelPositioner.h",
+    "via": [
+     "src/CadViewport.cpp"
+    ]
+   },
+   {
+    "context": "src/ConstructionGeometry.cpp",
+    "file": "src/ConstructionGeometry.h",
+    "via": [
+     "src/ConstructionGeometry.cpp"
+    ]
+   },
+   {
+    "context": "src/CadViewport.cpp",
+    "file": "src/ConstructionPanel.h",
+    "via": [
+     "src/CadViewport.cpp"
+    ]
+   },
+   {
+    "context": "src/CadViewport.cpp",
+    "file": "src/CylindricalMoveGeometry.h",
+    "via": [
+     "src/CadViewport.cpp"
+    ]
+   },
+   {
+    "context": "src/DebugExport.cpp",
+    "file": "src/DebugModel.h",
+    "via": [
+     "src/DebugExport.cpp"
+    ]
+   },
+   {
+    "context": "src/DeleteFace.cpp",
+    "file": "src/DeleteFaceGeometry.h",
+    "via": [
+     "src/DeleteFace.cpp"
+    ]
+   },
+   {
+    "context": "src/EdgeBlendFeatures.cpp",
+    "file": "src/EdgeBlendFeatures.h",
+    "via": [
+     "src/EdgeBlendFeatures.cpp"
+    ]
+   },
+   {
+    "context": "src/ChamferGeometry.cpp",
+    "file": "src/EdgeBlendValidation.h",
+    "via": [
+     "src/ChamferGeometry.cpp"
+    ]
+   },
+   {
+    "context": "src/EdgeBlendFeatures.cpp",
+    "file": "src/FaceTransformGeometry.h",
+    "via": [
+     "src/EdgeBlendFeatures.cpp"
+    ]
+   },
+   {
+    "context": "src/EdgeBlendFeatures.cpp",
+    "file": "src/FilletGeometry.h",
+    "via": [
+     "src/EdgeBlendFeatures.cpp"
+    ]
+   },
+   {
+    "context": "src/MainWindow.cpp",
+    "file": "src/MainWindow.h",
+    "via": [
+     "src/MainWindow.cpp"
+    ]
+   },
+   {
+    "context": "src/BooleanOperations.cpp",
+    "file": "src/ModelingOperation.h",
+    "via": [
+     "src/CadViewport.h",
+     "src/BooleanOperations.cpp"
+    ]
+   },
+   {
+    "context": "src/CylindricalMoveGeometry.cpp",
+    "file": "src/MoveFaceGeometry.h",
+    "via": [
+     "src/CylindricalMoveGeometry.cpp"
+    ]
+   },
+   {
+    "context": "src/MainWindow.cpp",
+    "file": "src/NativeDocument.h",
+    "via": [
+     "src/MainWindow.cpp"
+    ]
+   },
+   {
+    "context": "src/BooleanOperations.cpp",
+    "file": "src/PartPresentation.h",
+    "via": [
+     "src/BooleanOperations.cpp"
+    ]
+   },
+   {
+    "context": "src/DeleteFaceGeometry.cpp",
+    "file": "src/PlanarFaceDeletion.h",
+    "via": [
+     "src/DeleteFaceGeometry.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchProfileExtrusionTools.cpp",
+    "file": "src/ProfileSweepSelection.h",
+    "via": [
+     "src/SketchProfileExtrusionTools.cpp"
+    ]
+   },
+   {
+    "context": "src/MoveFace.cpp",
+    "file": "src/ProvisionalBoxPreview.h",
+    "via": [
+     "src/BRepProvisionalProviders.h",
+     "src/MoveFace.cpp"
+    ]
+   },
+   {
+    "context": "src/MoveFace.cpp",
+    "file": "src/ProvisionalPlanarClearance.h",
+    "via": [
+     "src/BRepProvisionalProviders.h",
+     "src/MoveFace.cpp"
+    ]
+   },
+   {
+    "context": "src/ReferenceGeometry.cpp",
+    "file": "src/ReferenceGeometry.h",
+    "via": [
+     "src/ReferenceGeometry.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchConstruction.cpp",
+    "file": "src/SketchConstruction.h",
+    "via": [
+     "src/SketchConstruction.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchConstructionPanel.cpp",
+    "file": "src/SketchConstructionPanel.h",
+    "via": [
+     "src/SketchConstructionPanel.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchCurveOperations.cpp",
+    "file": "src/SketchCurveOperations.h",
+    "via": [
+     "src/SketchCurveOperations.cpp"
+    ]
+   },
+   {
+    "context": "src/ReferencePicking.cpp",
+    "file": "src/SketchDisplayBounds.h",
+    "via": [
+     "src/ReferencePicking.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchDrawingPanel.cpp",
+    "file": "src/SketchDrawingPanel.h",
+    "via": [
+     "src/SketchDrawingPanel.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchGeometry.cpp",
+    "file": "src/SketchGeometry.h",
+    "via": [
+     "src/SketchGeometry.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchOverdraw.cpp",
+    "file": "src/SketchOverdraw.h",
+    "via": [
+     "src/SketchOverdraw.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchOverdrawPanel.cpp",
+    "file": "src/SketchOverdrawPanel.h",
+    "via": [
+     "src/SketchOverdrawPanel.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchProfileBuilder.cpp",
+    "file": "src/SketchProfileBuilder.h",
+    "via": [
+     "src/SketchProfileBuilder.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchProfileExtrusion.cpp",
+    "file": "src/SketchProfileExtrusion.h",
+    "via": [
+     "src/SketchProfileExtrusion.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchProfileExtrusionTools.cpp",
+    "file": "src/SketchProfileRevolution.h",
+    "via": [
+     "src/SketchProfileExtrusionTools.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchProfileExtrusion.cpp",
+    "file": "src/SketchProfileSweep.h",
+    "via": [
+     "src/SketchProfileExtrusion.h",
+     "src/SketchProfileExtrusion.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchExtendTools.cpp",
+    "file": "src/SketchProfileValidation.h",
+    "via": [
+     "src/SketchExtendTools.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchProjection.cpp",
+    "file": "src/SketchProjection.h",
+    "via": [
+     "src/SketchProjection.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchProjectionPanel.cpp",
+    "file": "src/SketchProjectionPanel.h",
+    "via": [
+     "src/SketchProjectionPanel.cpp"
+    ]
+   },
+   {
+    "context": "src/SketchCurveOperations.cpp",
+    "file": "src/SketchSnapping.h",
+    "via": [
+     "src/SketchCurveOperations.cpp"
+    ]
+   },
+   {
+    "context": "tests/CommandPanelPositionerTest.cpp",
+    "file": "tests/CommandPanelTestHelpers.h",
+    "via": [
+     "tests/CommandPanelPositionerTest.cpp"
+    ]
+   },
+   {
+    "context": "tests/EllipticalMoveFaceTest.cpp",
+    "file": "tests/EllipticalExtrusionFixture.h",
+    "via": [
+     "tests/EllipticalMoveFaceTest.cpp"
+    ]
+   },
+   {
+    "context": "tests/ConstructionSessionTest.cpp",
+    "file": "tests/MainWindowTestHelpers.h",
+    "via": [
+     "tests/ConstructionSessionTest.cpp"
+    ]
+   },
+   {
+    "context": "tests/MoveFaceTest.cpp",
+    "file": "tests/ObroundExtrusionFixture.h",
+    "via": [
+     "tests/MoveFaceTest.cpp"
+    ]
+   },
+   {
+    "context": "tests/FaceTransformTest.cpp",
+    "file": "tests/RotateMoveFixture.h",
+    "via": [
+     "tests/FaceTransformTest.cpp"
+    ]
+   },
+   {
+    "context": "tests/BRepCertificationTest.cpp",
+    "file": "tests/SplineExtrusionFixture.h",
+    "via": [
+     "tests/BRepCertificationTest.cpp"
+    ]
+   },
+   {
+    "context": "tests/MoveFaceTest.cpp",
+    "file": "tests/experimental/BoxProvisionalPreview.h",
+    "via": [
+     "tests/MoveFaceTest.cpp"
+    ]
+   },
+   {
+    "context": "tests/MoveFaceTest.cpp",
+    "file": "tests/experimental/BoxProvisionalSession.h",
+    "via": [
+     "tests/MoveFaceTest.cpp"
+    ]
+   },
+   {
+    "context": "src/MoveFace.cpp",
+    "file": "tests/experimental/BoxShadowObservation.h",
+    "via": [
+     "src/MoveFace.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/BoxShadowObservation.cpp",
+    "file": "tests/experimental/BoxShadowObservationDetail.h",
+    "via": [
+     "tests/experimental/BoxShadowObservation.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/BoxShadowObservation.cpp",
+    "file": "tests/experimental/BoxShadowValidator.h",
+    "via": [
+     "tests/experimental/BoxShadowObservation.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/PlanarSweepClearanceExperiment.cpp",
+    "file": "tests/experimental/PlanarSweepClearance.h",
+    "via": [
+     "tests/experimental/PlanarSweepClearanceExperiment.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/SectionCapCorrespondence.cpp",
+    "file": "tests/experimental/SectionCapCorrespondence.h",
+    "via": [
+     "tests/experimental/SectionCapCorrespondence.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/SectionCapCorrespondence.cpp",
+    "file": "tests/experimental/SectionExact.h",
+    "via": [
+     "tests/experimental/SectionCapCorrespondence.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/SectionFaceDomain.cpp",
+    "file": "tests/experimental/SectionFaceDomain.h",
+    "via": [
+     "tests/experimental/SectionFaceDomain.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/SectionPrismDomains.cpp",
+    "file": "tests/experimental/SectionPrismDomains.h",
+    "via": [
+     "tests/experimental/SectionPrismDomains.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/SectionPrismVerifier.cpp",
+    "file": "tests/experimental/SectionPrismVerifier.h",
+    "via": [
+     "tests/experimental/SectionPrismVerifier.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/SectionEvidenceConsumer.cpp",
+    "file": "tests/experimental/SectionTiming.h",
+    "via": [
+     "tests/experimental/SectionEvidenceConsumer.cpp"
+    ]
+   },
+   {
+    "context": "tests/experimental/SectionEvidenceConsumer.cpp",
+    "file": "tests/experimental/SectionVerifier.h",
+    "via": [
+     "tests/experimental/SectionEvidenceConsumer.cpp"
+    ]
+   }
+  ],
   "headers": [
    {
     "estimated_tokens": 12293,
@@ -4428,12 +4964,12 @@
    },
    {
     "file": "src/BRepReconstruction.cpp",
-    "functions": 37,
+    "functions": 49,
     "max_cyclomatic": 65,
-    "max_lines": 169,
+    "max_lines": 160,
     "max_nesting": 7,
-    "mean_cyclomatic": 10.03,
-    "total_cyclomatic": 371
+    "mean_cyclomatic": 7.86,
+    "total_cyclomatic": 385
    },
    {
     "file": "src/BRepReconstruction.h",
@@ -4522,8 +5058,8 @@
     "max_cyclomatic": 2,
     "max_lines": 5,
     "max_nesting": 1,
-    "mean_cyclomatic": 1.11,
-    "total_cyclomatic": 30
+    "mean_cyclomatic": 1.15,
+    "total_cyclomatic": 31
    },
    {
     "file": "src/ChamferGeometry.cpp",
@@ -4572,12 +5108,12 @@
    },
    {
     "file": "src/CylindricalMoveGeometry.cpp",
-    "functions": 26,
+    "functions": 32,
     "max_cyclomatic": 113,
     "max_lines": 291,
     "max_nesting": 6,
-    "mean_cyclomatic": 27.35,
-    "total_cyclomatic": 711
+    "mean_cyclomatic": 22.5,
+    "total_cyclomatic": 720
    },
    {
     "file": "src/DebugExport.cpp",
@@ -4679,6 +5215,15 @@
     "total_cyclomatic": 168
    },
    {
+    "file": "src/MainWindow.h",
+    "functions": 1,
+    "max_cyclomatic": 1,
+    "max_lines": 1,
+    "max_nesting": 0,
+    "mean_cyclomatic": 1.0,
+    "total_cyclomatic": 1
+   },
+   {
     "file": "src/ModelingErrors.cpp",
     "functions": 1,
     "max_cyclomatic": 3,
@@ -4690,11 +5235,11 @@
    {
     "file": "src/MoveFace.cpp",
     "functions": 19,
-    "max_cyclomatic": 45,
+    "max_cyclomatic": 46,
     "max_lines": 174,
     "max_nesting": 6,
-    "mean_cyclomatic": 9.21,
-    "total_cyclomatic": 175
+    "mean_cyclomatic": 9.26,
+    "total_cyclomatic": 176
    },
    {
     "file": "src/MoveFaceGeometry.cpp",
@@ -5131,11 +5676,11 @@
    {
     "file": "tests/CommandPanelTestHelpers.h",
     "functions": 1,
-    "max_cyclomatic": 4,
+    "max_cyclomatic": 7,
     "max_lines": 33,
     "max_nesting": 2,
-    "mean_cyclomatic": 4.0,
-    "total_cyclomatic": 4
+    "mean_cyclomatic": 7.0,
+    "total_cyclomatic": 7
    },
    {
     "file": "tests/CommandSessionInvariantTest.cpp",
@@ -5184,12 +5729,12 @@
    },
    {
     "file": "tests/CylindricalMoveGeometryTest.cpp",
-    "functions": 26,
+    "functions": 30,
     "max_cyclomatic": 33,
-    "max_lines": 143,
+    "max_lines": 158,
     "max_nesting": 10,
-    "mean_cyclomatic": 9.0,
-    "total_cyclomatic": 234
+    "mean_cyclomatic": 8.47,
+    "total_cyclomatic": 254
    },
    {
     "file": "tests/DebugModelTest.cpp",
@@ -5282,13 +5827,22 @@
     "total_cyclomatic": 32
    },
    {
+    "file": "tests/MainWindowTestHelpers.h",
+    "functions": 7,
+    "max_cyclomatic": 5,
+    "max_lines": 24,
+    "max_nesting": 2,
+    "mean_cyclomatic": 2.71,
+    "total_cyclomatic": 19
+   },
+   {
     "file": "tests/MoveFaceTest.cpp",
-    "functions": 51,
+    "functions": 52,
     "max_cyclomatic": 43,
     "max_lines": 343,
-    "max_nesting": 32,
-    "mean_cyclomatic": 8.24,
-    "total_cyclomatic": 420
+    "max_nesting": 33,
+    "mean_cyclomatic": 8.19,
+    "total_cyclomatic": 426
    },
    {
     "file": "tests/NativeDocumentSessionTest.cpp",
@@ -5375,7 +5929,7 @@
     "file": "tests/SelectionContextTest.cpp",
     "functions": 15,
     "max_cyclomatic": 59,
-    "max_lines": 175,
+    "max_lines": 177,
     "max_nesting": 57,
     "mean_cyclomatic": 7.87,
     "total_cyclomatic": 118
@@ -5636,10 +6190,10 @@
     "file": "tests/SketchProjectionSessionTest.cpp",
     "functions": 26,
     "max_cyclomatic": 9,
-    "max_lines": 51,
+    "max_lines": 69,
     "max_nesting": 3,
-    "mean_cyclomatic": 2.77,
-    "total_cyclomatic": 72
+    "mean_cyclomatic": 2.92,
+    "total_cyclomatic": 76
    },
    {
     "file": "tests/SketchProjectionTest.cpp",
@@ -5707,11 +6261,11 @@
    {
     "file": "tests/SourceIndependenceTest.cpp",
     "functions": 59,
-    "max_cyclomatic": 13,
-    "max_lines": 210,
+    "max_cyclomatic": 14,
+    "max_lines": 231,
     "max_nesting": 4,
-    "mean_cyclomatic": 2.75,
-    "total_cyclomatic": 162
+    "mean_cyclomatic": 2.76,
+    "total_cyclomatic": 163
    },
    {
     "file": "tests/SplineExtrusionFixture.h",
@@ -5796,12 +6350,30 @@
    },
    {
     "file": "tests/experimental/BoxShadowObservation.cpp",
-    "functions": 9,
-    "max_cyclomatic": 15,
-    "max_lines": 40,
+    "functions": 15,
+    "max_cyclomatic": 20,
+    "max_lines": 48,
     "max_nesting": 4,
-    "mean_cyclomatic": 5.89,
-    "total_cyclomatic": 53
+    "mean_cyclomatic": 4.93,
+    "total_cyclomatic": 74
+   },
+   {
+    "file": "tests/experimental/BoxShadowObservationDetail.h",
+    "functions": 1,
+    "max_cyclomatic": 2,
+    "max_lines": 6,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 2
+   },
+   {
+    "file": "tests/experimental/BoxShadowObservationTest.cpp",
+    "functions": 15,
+    "max_cyclomatic": 8,
+    "max_lines": 140,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 30
    },
    {
     "file": "tests/experimental/BoxShadowValidation.cpp",
@@ -5838,6 +6410,132 @@
     "max_nesting": 5,
     "mean_cyclomatic": 9.5,
     "total_cyclomatic": 95
+   },
+   {
+    "file": "tests/experimental/SectionCapCorrespondence.cpp",
+    "functions": 13,
+    "max_cyclomatic": 23,
+    "max_lines": 86,
+    "max_nesting": 4,
+    "mean_cyclomatic": 4.15,
+    "total_cyclomatic": 54
+   },
+   {
+    "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
+    "functions": 9,
+    "max_cyclomatic": 8,
+    "max_lines": 69,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.33,
+    "total_cyclomatic": 21
+   },
+   {
+    "file": "tests/experimental/SectionEvidenceConsumer.cpp",
+    "functions": 5,
+    "max_cyclomatic": 51,
+    "max_lines": 87,
+    "max_nesting": 4,
+    "mean_cyclomatic": 13.2,
+    "total_cyclomatic": 66
+   },
+   {
+    "file": "tests/experimental/SectionExact.h",
+    "functions": 1,
+    "max_cyclomatic": 6,
+    "max_lines": 11,
+    "max_nesting": 1,
+    "mean_cyclomatic": 6.0,
+    "total_cyclomatic": 6
+   },
+   {
+    "file": "tests/experimental/SectionFaceDomain.cpp",
+    "functions": 8,
+    "max_cyclomatic": 13,
+    "max_lines": 48,
+    "max_nesting": 4,
+    "mean_cyclomatic": 5.0,
+    "total_cyclomatic": 40
+   },
+   {
+    "file": "tests/experimental/SectionMetamorphicTest.cpp",
+    "functions": 8,
+    "max_cyclomatic": 19,
+    "max_lines": 82,
+    "max_nesting": 1,
+    "mean_cyclomatic": 5.12,
+    "total_cyclomatic": 41
+   },
+   {
+    "file": "tests/experimental/SectionPrismDomains.cpp",
+    "functions": 8,
+    "max_cyclomatic": 17,
+    "max_lines": 48,
+    "max_nesting": 7,
+    "mean_cyclomatic": 4.38,
+    "total_cyclomatic": 35
+   },
+   {
+    "file": "tests/experimental/SectionPrismDomainsTest.cpp",
+    "functions": 9,
+    "max_cyclomatic": 8,
+    "max_lines": 39,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.33,
+    "total_cyclomatic": 21
+   },
+   {
+    "file": "tests/experimental/SectionPrismVerifier.cpp",
+    "functions": 18,
+    "max_cyclomatic": 17,
+    "max_lines": 39,
+    "max_nesting": 5,
+    "mean_cyclomatic": 3.67,
+    "total_cyclomatic": 66
+   },
+   {
+    "file": "tests/experimental/SectionPrismVerifier.h",
+    "functions": 1,
+    "max_cyclomatic": 2,
+    "max_lines": 5,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.0,
+    "total_cyclomatic": 2
+   },
+   {
+    "file": "tests/experimental/SectionPrismVerifierTest.cpp",
+    "functions": 10,
+    "max_cyclomatic": 6,
+    "max_lines": 40,
+    "max_nesting": 3,
+    "mean_cyclomatic": 2.7,
+    "total_cyclomatic": 27
+   },
+   {
+    "file": "tests/experimental/SectionTiming.h",
+    "functions": 3,
+    "max_cyclomatic": 3,
+    "max_lines": 6,
+    "max_nesting": 1,
+    "mean_cyclomatic": 2.33,
+    "total_cyclomatic": 7
+   },
+   {
+    "file": "tests/experimental/SectionVerifier.cpp",
+    "functions": 10,
+    "max_cyclomatic": 36,
+    "max_lines": 71,
+    "max_nesting": 5,
+    "mean_cyclomatic": 6.3,
+    "total_cyclomatic": 63
+   },
+   {
+    "file": "tests/experimental/SectionVerifierTest.cpp",
+    "functions": 7,
+    "max_cyclomatic": 12,
+    "max_lines": 83,
+    "max_nesting": 3,
+    "mean_cyclomatic": 3.57,
+    "total_cyclomatic": 25
    }
   ],
   "protected_path_detector": 2,
@@ -6118,67 +6816,67 @@
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "44dd94020e5a",
-     "line": 520
+     "line": 568
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "96e84280e1e7",
-     "line": 521
+     "line": 569
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "d263a229c8fe",
-     "line": 523
+     "line": 571
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "38e37e4fc368",
-     "line": 524
+     "line": 572
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "744b682f4d88",
-     "line": 525
+     "line": 573
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "50dccb340890",
-     "line": 534
+     "line": 582
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "11fcd1281fb7",
-     "line": 613
-    },
-    {
-     "file": "src/BRepReconstruction.cpp",
-     "hash": "f57f9b3e8eb4",
-     "line": 660
-    },
-    {
-     "file": "src/BRepReconstruction.cpp",
-     "hash": "1e8a6f130765",
      "line": 661
     },
     {
      "file": "src/BRepReconstruction.cpp",
+     "hash": "f57f9b3e8eb4",
+     "line": 708
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "1e8a6f130765",
+     "line": 709
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
      "hash": "5e068413593d",
-     "line": 687
+     "line": 735
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "89234e9cc29b",
-     "line": 688
+     "line": 736
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "968d452df995",
-     "line": 733
+     "line": 781
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "c60db88b708b",
-     "line": 1038
+     "line": 1086
     },
     {
      "file": "src/BRepReconstruction.h",
@@ -6900,357 +7598,357 @@
      "hash": "ca675cdc04c4",
      "kind": "literal",
      "layer": "L2",
-     "line": 382
+     "line": 365
     },
     {
      "file": "src/BRepReconstruction.cpp",
-     "hash": "4813ee755716",
+     "hash": "7e4be8d5e6ea",
      "kind": "literal",
      "layer": "L2",
-     "line": 383
+     "line": 366
     },
     {
      "file": "src/BRepReconstruction.cpp",
-     "hash": "ffba74b64768",
+     "hash": "56b16714b8c0",
      "kind": "literal",
      "layer": "L2",
-     "line": 384
+     "line": 367
     },
     {
      "file": "src/BRepReconstruction.cpp",
-     "hash": "b71da181cee6",
-     "kind": "literal",
-     "layer": "L2",
-     "line": 442
-    },
-    {
-     "file": "src/BRepReconstruction.cpp",
-     "hash": "97ea4de22b02",
+     "hash": "4e9a60828f7a",
      "kind": "literal",
      "layer": "L2",
      "line": 443
     },
     {
      "file": "src/BRepReconstruction.cpp",
-     "hash": "30fff2601dff",
+     "hash": "97ea4de22b02",
      "kind": "literal",
      "layer": "L2",
      "line": 444
     },
     {
      "file": "src/BRepReconstruction.cpp",
-     "hash": "f06f9a34cef8",
+     "hash": "30fff2601dff",
      "kind": "literal",
      "layer": "L2",
      "line": 445
     },
     {
      "file": "src/BRepReconstruction.cpp",
-     "hash": "09593bb03dc2",
+     "hash": "5277beda5ef5",
      "kind": "literal",
      "layer": "L2",
-     "line": 452
-    },
-    {
-     "file": "src/BRepReconstruction.cpp",
-     "hash": "732370998b3b",
-     "kind": "literal",
-     "layer": "L2",
-     "line": 453
+     "line": 446
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "04110a4a2102",
      "kind": "literal",
      "layer": "L2",
-     "line": 469
+     "line": 465
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "0b31f2fee19a",
      "kind": "literal",
      "layer": "L2",
-     "line": 470
+     "line": 466
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "52e40e571d36",
      "kind": "literal",
      "layer": "L2",
-     "line": 471
+     "line": 467
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "2f0f78767e4d",
+     "kind": "literal",
+     "layer": "L2",
+     "line": 485
+    },
+    {
+     "file": "src/BRepReconstruction.cpp",
+     "hash": "a210c912d9b6",
+     "kind": "literal",
+     "layer": "L2",
+     "line": 486
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "8507ab933e4d",
      "kind": "literal",
      "layer": "L2",
-     "line": 491
+     "line": 509
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "f5725d4402cc",
      "kind": "literal",
      "layer": "L2",
-     "line": 504
+     "line": 529
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "96e84280e1e7",
      "kind": "literal",
      "layer": "L2",
-     "line": 521
+     "line": 569
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "d263a229c8fe",
      "kind": "literal",
      "layer": "L2",
-     "line": 523
+     "line": 571
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "38e37e4fc368",
      "kind": "literal",
      "layer": "L2",
-     "line": 524
+     "line": 572
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "6c81db97fea6",
      "kind": "literal",
      "layer": "L2",
-     "line": 563
+     "line": 611
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "025e90319c48",
      "kind": "literal",
      "layer": "L2",
-     "line": 564
+     "line": 612
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "7c08ef4c4339",
      "kind": "literal",
      "layer": "L2",
-     "line": 599
+     "line": 647
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "53f9fae5c965",
      "kind": "literal",
      "layer": "L2",
-     "line": 609
+     "line": 657
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "a568b3d9b0d7",
      "kind": "literal",
      "layer": "L2",
-     "line": 618
+     "line": 666
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "6c93e530675a",
      "kind": "literal",
      "layer": "L2",
-     "line": 638
+     "line": 686
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "9284de679b6e",
      "kind": "literal",
      "layer": "L2",
-     "line": 684
+     "line": 732
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "5e068413593d",
      "kind": "literal",
      "layer": "L2",
-     "line": 687
+     "line": 735
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "89234e9cc29b",
      "kind": "literal",
      "layer": "L2",
-     "line": 688
+     "line": 736
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "e3db0b1968d6",
      "kind": "literal",
      "layer": "L2",
-     "line": 694
+     "line": 742
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "9ec7a481fdd8",
      "kind": "literal",
      "layer": "L2",
-     "line": 741
+     "line": 789
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "b4bf7498b9d5",
      "kind": "literal",
      "layer": "L2",
-     "line": 742
+     "line": 790
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "cb141571e4db",
      "kind": "literal",
      "layer": "L2",
-     "line": 747
+     "line": 795
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "88bdd52dbfdb",
      "kind": "literal",
      "layer": "L2",
-     "line": 749
+     "line": 797
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "b18721e992c7",
      "kind": "literal",
      "layer": "L2",
-     "line": 751
+     "line": 799
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "56ec697cca40",
      "kind": "literal",
      "layer": "L2",
-     "line": 851
+     "line": 899
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "d280a8fbbd23",
      "kind": "literal",
      "layer": "L2",
-     "line": 910
+     "line": 958
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "5d6c713314f4",
      "kind": "literal",
      "layer": "L2",
-     "line": 911
+     "line": 959
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "a2578d2a65a3",
      "kind": "literal",
      "layer": "L2",
-     "line": 921
+     "line": 969
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "2fb345468535",
      "kind": "literal",
      "layer": "L2",
-     "line": 923
+     "line": 971
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "2f81479e397b",
      "kind": "literal",
      "layer": "L2",
-     "line": 932
+     "line": 980
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "3ea631733f97",
      "kind": "literal",
      "layer": "L2",
-     "line": 935
+     "line": 983
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "b1cd3d4fa34b",
      "kind": "literal",
      "layer": "L2",
-     "line": 964
+     "line": 1012
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "98dfd05ca00a",
      "kind": "literal",
      "layer": "L2",
-     "line": 985
+     "line": 1033
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "0bd5f0091289",
      "kind": "literal",
      "layer": "L2",
-     "line": 1052
+     "line": 1100
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "88e01f43f304",
      "kind": "literal",
      "layer": "L2",
-     "line": 1101
+     "line": 1149
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "6c62f27a61d6",
      "kind": "literal",
      "layer": "L2",
-     "line": 1122
+     "line": 1170
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "5c65938c3d83",
      "kind": "literal",
      "layer": "L2",
-     "line": 1145
+     "line": 1193
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "bd74a621a387",
      "kind": "literal",
      "layer": "L2",
-     "line": 1156
+     "line": 1204
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "5474dea1a215",
      "kind": "literal",
      "layer": "L2",
-     "line": 1157
+     "line": 1205
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "df9f85b1fcd0",
      "kind": "literal",
      "layer": "L2",
-     "line": 1173
+     "line": 1221
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "9f39d33730e2",
      "kind": "literal",
      "layer": "L2",
-     "line": 1179
+     "line": 1227
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "55bb40c99dd0",
      "kind": "literal",
      "layer": "L2",
-     "line": 1190
+     "line": 1238
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "a3b46a0c4a46",
      "kind": "literal",
      "layer": "L2",
-     "line": 1195
+     "line": 1243
     },
     {
      "file": "src/BRepSweepClearance.h",
@@ -7849,227 +8547,227 @@
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
+     "hash": "018ff8d0933a",
+     "kind": "literal",
+     "layer": "L1",
+     "line": 922
+    },
+    {
+     "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "1771d7076f11",
      "kind": "api",
      "layer": "L1",
-     "line": 835
+     "line": 1000
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "83a367028fd8",
      "kind": "literal",
      "layer": "L1",
-     "line": 881
+     "line": 1013
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "72cc6875d761",
      "kind": "literal",
      "layer": "L1",
-     "line": 886
+     "line": 1018
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "8b57d832629f",
      "kind": "literal",
      "layer": "L1",
-     "line": 888
-    },
-    {
-     "file": "src/CylindricalMoveGeometry.cpp",
-     "hash": "018ff8d0933a",
-     "kind": "literal",
-     "layer": "L1",
-     "line": 901
+     "line": 1020
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "f007f132d74e",
      "kind": "api",
      "layer": "L1",
-     "line": 1001
+     "line": 1087
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "3552e4a7b8ba",
      "kind": "literal",
      "layer": "L1",
-     "line": 1030
+     "line": 1116
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "73e6ec0e147d",
      "kind": "api",
      "layer": "L1",
-     "line": 1051
+     "line": 1137
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "21ea57edf966",
      "kind": "literal",
      "layer": "L1",
-     "line": 1062
+     "line": 1148
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "fc8deb44128c",
      "kind": "literal",
      "layer": "L1",
-     "line": 1099
+     "line": 1185
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "83a367028fd8",
      "kind": "literal",
      "layer": "L1",
-     "line": 1109
+     "line": 1195
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "018ff8d0933a",
      "kind": "literal",
      "layer": "L1",
-     "line": 1129
+     "line": 1215
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "cc994c2ae642",
      "kind": "literal",
      "layer": "L1",
-     "line": 1135
+     "line": 1221
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "c6ca74794149",
      "kind": "literal",
      "layer": "L1",
-     "line": 1163
+     "line": 1249
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "3d4cbd09c49c",
      "kind": "api",
      "layer": "L1",
-     "line": 1207
+     "line": 1293
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "e6864a836a99",
      "kind": "literal",
      "layer": "L1",
-     "line": 1239
+     "line": 1325
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "10fb999476b1",
      "kind": "literal",
      "layer": "L1",
-     "line": 1255
+     "line": 1341
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "c5e5cecb03bb",
      "kind": "literal",
      "layer": "L1",
-     "line": 1265
+     "line": 1351
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "af7389fb23a1",
      "kind": "api",
      "layer": "L1",
-     "line": 1323
+     "line": 1409
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "968ed66b71bb",
      "kind": "literal",
      "layer": "L1",
-     "line": 1362
+     "line": 1448
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "348733cfee30",
      "kind": "literal",
      "layer": "L1",
-     "line": 1392
+     "line": 1478
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "f5d47186f39e",
      "kind": "literal",
      "layer": "L1",
-     "line": 1426
+     "line": 1512
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "0b818251db1f",
      "kind": "api",
      "layer": "L1",
-     "line": 1443
+     "line": 1529
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "362b90f34dcd",
      "kind": "api",
      "layer": "L1",
-     "line": 1460
+     "line": 1546
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "3039fb634076",
      "kind": "api",
      "layer": "L1",
-     "line": 1578
+     "line": 1664
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "ac659d7cc22e",
      "kind": "literal",
      "layer": "L1",
-     "line": 1620
+     "line": 1706
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "b0912168e290",
      "kind": "literal",
      "layer": "L1",
-     "line": 1625
+     "line": 1711
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "19b5150fa8fb",
      "kind": "literal",
      "layer": "L1",
-     "line": 1638
+     "line": 1724
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "19b5150fa8fb",
      "kind": "literal",
      "layer": "L1",
-     "line": 1651
+     "line": 1737
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "c824349e194b",
      "kind": "literal",
      "layer": "L1",
-     "line": 1712
+     "line": 1798
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "28d64d0059e6",
      "kind": "literal",
      "layer": "L1",
-     "line": 1715
+     "line": 1801
     },
     {
      "file": "src/CylindricalMoveGeometry.cpp",
      "hash": "040609b18460",
      "kind": "api",
      "layer": "L1",
-     "line": 1726
+     "line": 1812
     },
     {
      "file": "src/DebugExport.cpp",
@@ -9208,17 +9906,17 @@
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "4116eafda097",
-     "line": 802
+     "line": 850
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "4116eafda097",
-     "line": 838
+     "line": 886
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "bfe742edaee8",
-     "line": 1103
+     "line": 1151
     },
     {
      "file": "src/BooleanGeometry.h",
@@ -10296,6 +10994,41 @@
      "kind": "literal",
      "layer": "test",
      "line": 780
+    },
+    {
+     "file": "tests/CylindricalMoveGeometryTest.cpp",
+     "hash": "3d5f9afe2c68",
+     "kind": "literal",
+     "layer": "test",
+     "line": 834
+    },
+    {
+     "file": "tests/CylindricalMoveGeometryTest.cpp",
+     "hash": "50032cbafd35",
+     "kind": "literal",
+     "layer": "test",
+     "line": 844
+    },
+    {
+     "file": "tests/CylindricalMoveGeometryTest.cpp",
+     "hash": "e40bd53f7d31",
+     "kind": "literal",
+     "layer": "test",
+     "line": 846
+    },
+    {
+     "file": "tests/CylindricalMoveGeometryTest.cpp",
+     "hash": "4df7e959fdbe",
+     "kind": "literal",
+     "layer": "test",
+     "line": 909
+    },
+    {
+     "file": "tests/CylindricalMoveGeometryTest.cpp",
+     "hash": "5fc032db46ab",
+     "kind": "literal",
+     "layer": "test",
+     "line": 912
     },
     {
      "file": "tests/DebugModelTest.cpp",
@@ -12290,14 +13023,14 @@
      "hash": "80774f9a14c9",
      "kind": "literal",
      "layer": "test",
-     "line": 361
+     "line": 363
     },
     {
      "file": "tests/SelectionContextTest.cpp",
      "hash": "1492ac69d4fe",
      "kind": "literal",
      "layer": "test",
-     "line": 467
+     "line": 469
     },
     {
      "file": "tests/SketchAdvancedCurveSessionTest.cpp",
@@ -13550,28 +14283,28 @@
      "hash": "910c84aacdff",
      "kind": "literal",
      "layer": "test",
-     "line": 175
+     "line": 177
     },
     {
      "file": "tests/SketchProjectionSessionTest.cpp",
      "hash": "bcc85f07eb9c",
      "kind": "literal",
      "layer": "test",
-     "line": 232
+     "line": 234
     },
     {
      "file": "tests/SketchProjectionSessionTest.cpp",
      "hash": "8d3a30b584c1",
      "kind": "literal",
      "layer": "test",
-     "line": 253
+     "line": 255
     },
     {
      "file": "tests/SketchProjectionSessionTest.cpp",
      "hash": "d180fc129f8e",
      "kind": "literal",
      "layer": "test",
-     "line": 355
+     "line": 357
     },
     {
      "file": "tests/SketchProjectionTest.cpp",
@@ -13914,298 +14647,291 @@
      "hash": "05a970fd4ef3",
      "kind": "literal",
      "layer": "test",
-     "line": 152
+     "line": 153
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "fa0b1c6eea58",
      "kind": "literal",
      "layer": "test",
-     "line": 192
+     "line": 193
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "113d5feb7699",
      "kind": "literal",
      "layer": "test",
-     "line": 204
+     "line": 205
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "df6d104a0a18",
      "kind": "literal",
      "layer": "test",
-     "line": 206
+     "line": 207
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "b4742c57a83c",
      "kind": "literal",
      "layer": "test",
-     "line": 207
+     "line": 208
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "f667773ed3d4",
      "kind": "literal",
      "layer": "test",
-     "line": 220
+     "line": 221
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "759893a7dd55",
      "kind": "literal",
      "layer": "test",
-     "line": 235
+     "line": 236
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "76f559b58fb0",
      "kind": "literal",
      "layer": "test",
-     "line": 369
+     "line": 370
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "1b38a7498079",
      "kind": "literal",
      "layer": "test",
-     "line": 425
+     "line": 426
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "f46d0500f2e1",
      "kind": "literal",
      "layer": "test",
-     "line": 445
+     "line": 446
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "c20bd5a02f09",
      "kind": "literal",
      "layer": "test",
-     "line": 457
+     "line": 458
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "6dcafe4324ee",
-     "kind": "literal",
-     "layer": "test",
-     "line": 460
-    },
-    {
-     "file": "tests/SourceIndependenceTest.cpp",
-     "hash": "2645e1c935e5",
      "kind": "literal",
      "layer": "test",
      "line": 461
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
+     "hash": "2645e1c935e5",
+     "kind": "literal",
+     "layer": "test",
+     "line": 462
+    },
+    {
+     "file": "tests/SourceIndependenceTest.cpp",
      "hash": "c20bd5a02f09",
      "kind": "literal",
      "layer": "test",
-     "line": 480
+     "line": 481
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "6dcafe4324ee",
      "kind": "literal",
      "layer": "test",
-     "line": 483
+     "line": 484
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "2645e1c935e5",
      "kind": "literal",
      "layer": "test",
-     "line": 484
+     "line": 485
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "830dc6699ed5",
      "kind": "literal",
      "layer": "test",
-     "line": 539
+     "line": 540
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "8ba1c88c5bdf",
      "kind": "literal",
      "layer": "test",
-     "line": 540
+     "line": 541
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "a63e95cabb19",
      "kind": "literal",
      "layer": "test",
-     "line": 556
+     "line": 557
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "1140e44e64e9",
      "kind": "literal",
      "layer": "test",
-     "line": 588
+     "line": 589
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "915298006574",
      "kind": "literal",
      "layer": "test",
-     "line": 637
+     "line": 638
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "0876dab9863a",
      "kind": "literal",
      "layer": "test",
-     "line": 662
+     "line": 663
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "168884cda918",
      "kind": "literal",
      "layer": "test",
-     "line": 672
+     "line": 673
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "ef385a60e8ac",
      "kind": "literal",
      "layer": "test",
-     "line": 681
+     "line": 682
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "1fbf114967ac",
      "kind": "literal",
      "layer": "test",
-     "line": 721
+     "line": 722
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "3a17155c0b08",
      "kind": "literal",
      "layer": "test",
-     "line": 757
+     "line": 758
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "9324c01e7be4",
      "kind": "literal",
      "layer": "test",
-     "line": 826
+     "line": 827
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "3dff6d629c17",
      "kind": "literal",
      "layer": "test",
-     "line": 876
+     "line": 877
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "413bcfbfcb1b",
      "kind": "literal",
      "layer": "test",
-     "line": 946
+     "line": 947
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "413bcfbfcb1b",
      "kind": "literal",
      "layer": "test",
-     "line": 1035
+     "line": 1036
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "d776ce815fa9",
      "kind": "literal",
      "layer": "test",
-     "line": 1050
+     "line": 1051
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "4ba621847257",
      "kind": "literal",
      "layer": "test",
-     "line": 1126
+     "line": 1141
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "dcb3508a1c61",
      "kind": "literal",
      "layer": "test",
-     "line": 1162
+     "line": 1180
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "ef74d617673e",
      "kind": "literal",
      "layer": "test",
-     "line": 1246
+     "line": 1265
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "d42e867c684c",
      "kind": "literal",
      "layer": "test",
-     "line": 1513
+     "line": 1535
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "d363737fa7d1",
      "kind": "literal",
      "layer": "test",
-     "line": 1569
+     "line": 1591
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "bce8d4fdd677",
      "kind": "literal",
      "layer": "test",
-     "line": 1570
+     "line": 1592
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "915298006574",
      "kind": "literal",
      "layer": "test",
-     "line": 1588
+     "line": 1610
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "915298006574",
      "kind": "literal",
      "layer": "test",
-     "line": 1612
+     "line": 1634
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "915298006574",
      "kind": "literal",
      "layer": "test",
-     "line": 1617
+     "line": 1639
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "0d24815844a8",
      "kind": "literal",
      "layer": "test",
-     "line": 1633
+     "line": 1655
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "413bcfbfcb1b",
-     "kind": "literal",
-     "layer": "test",
-     "line": 1665
-    },
-    {
-     "file": "tests/SourceIndependenceTest.cpp",
-     "hash": "915298006574",
      "kind": "literal",
      "layer": "test",
      "line": 1687
@@ -14215,14 +14941,21 @@
      "hash": "915298006574",
      "kind": "literal",
      "layer": "test",
-     "line": 1696
+     "line": 1709
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "915298006574",
      "kind": "literal",
      "layer": "test",
-     "line": 1706
+     "line": 1718
+    },
+    {
+     "file": "tests/SourceIndependenceTest.cpp",
+     "hash": "915298006574",
+     "kind": "literal",
+     "layer": "test",
+     "line": 1728
     },
     {
      "file": "tests/SplineExtrusionFixture.h",
@@ -15069,42 +15802,49 @@
      "hash": "5301d28a9424",
      "kind": "api",
      "layer": "test",
-     "line": 112
+     "line": 117
     },
     {
      "file": "tests/experimental/SectionCapCorrespondence.cpp",
      "hash": "d9f8969ee9fd",
      "kind": "literal",
      "layer": "test",
-     "line": 113
+     "line": 118
     },
     {
      "file": "tests/experimental/SectionCapCorrespondence.cpp",
      "hash": "cf13ea981c77",
      "kind": "api",
      "layer": "test",
-     "line": 131
+     "line": 136
+    },
+    {
+     "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
+     "hash": "f9ef67da6ea5",
+     "kind": "api",
+     "layer": "test",
+     "line": 93
     },
     {
      "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
      "hash": "8255315ece48",
      "kind": "literal",
      "layer": "test",
-     "line": 101
+     "line": 109
     },
     {
      "file": "tests/experimental/SectionEvidenceConsumer.cpp",
      "hash": "f1efcaff3bb1",
      "kind": "api",
      "layer": "test",
-     "line": 89
+     "line": 92
     },
     {
      "file": "tests/experimental/SectionEvidenceConsumer.cpp",
      "hash": "3209c8ad93f0",
      "kind": "literal",
      "layer": "test",
-     "line": 90
+     "line": 93
     },
     {
      "file": "tests/experimental/SectionFaceDomain.cpp",
@@ -15118,14 +15858,21 @@
      "hash": "bd8fca67acda",
      "kind": "api",
      "layer": "test",
-     "line": 20
+     "line": 21
+    },
+    {
+     "file": "tests/experimental/SectionMetamorphicTest.cpp",
+     "hash": "0ae6b9675585",
+     "kind": "api",
+     "layer": "test",
+     "line": 119
     },
     {
      "file": "tests/experimental/SectionMetamorphicTest.cpp",
      "hash": "23deba9daab4",
      "kind": "literal",
      "layer": "test",
-     "line": 113
+     "line": 132
     },
     {
      "file": "tests/experimental/SectionPrismDomainsTest.cpp",
@@ -15139,21 +15886,21 @@
      "hash": "772546ee6abb",
      "kind": "literal",
      "layer": "test",
-     "line": 90
+     "line": 135
     },
     {
      "file": "tests/experimental/SectionVerifier.cpp",
      "hash": "be563810ccf9",
      "kind": "api",
      "layer": "test",
-     "line": 110
+     "line": 112
     },
     {
      "file": "tests/experimental/SectionVerifier.cpp",
      "hash": "535a9e634a51",
      "kind": "literal",
      "layer": "test",
-     "line": 111
+     "line": 113
     }
    ],
    "tolerance_prose": [
@@ -15194,17 +15941,17 @@
     },
     {
      "file": "src/BRepReconstruction.cpp",
-     "hash": "ca80f5d84f0f",
+     "hash": "c3d0caabea2b",
      "kind": "prose",
      "layer": "L2",
-     "line": 458
+     "line": 453
     },
     {
      "file": "src/BRepReconstruction.cpp",
      "hash": "95f69f4dd59d",
      "kind": "prose",
      "layer": "L2",
-     "line": 779
+     "line": 827
     },
     {
      "file": "src/BRepReconstruction.h",
@@ -15372,56 +16119,56 @@
      "hash": "3495eaa772c7",
      "kind": "prose",
      "layer": "test",
-     "line": 370
+     "line": 371
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "58f7be8964b0",
      "kind": "prose",
      "layer": "test",
-     "line": 462
+     "line": 463
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "1b610e4d5a84",
      "kind": "prose",
      "layer": "test",
-     "line": 470
+     "line": 471
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "a5034b1585df",
      "kind": "prose",
      "layer": "test",
-     "line": 489
+     "line": 490
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "3ac8f550079a",
      "kind": "prose",
      "layer": "test",
-     "line": 490
+     "line": 491
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "ad5b8914b7ce",
      "kind": "prose",
      "layer": "test",
-     "line": 539
+     "line": 540
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "c97e417103ae",
      "kind": "prose",
      "layer": "test",
-     "line": 862
+     "line": 863
     },
     {
      "file": "tests/SourceIndependenceTest.cpp",
      "hash": "1e1fca170b99",
      "kind": "prose",
      "layer": "test",
-     "line": 886
+     "line": 887
     },
     {
      "file": "tests/experimental/PlanarSweepClearanceExperiment.cpp",
@@ -15975,7 +16722,7 @@
   "cross_file_spans": 8,
   "cross_file_windows": 8,
   "duplicated_lines": 192,
-  "files": 217,
+  "files": 219,
   "files_involved": 2,
   "shared_line_pairs": 8,
   "sweep": {
@@ -16012,8 +16759,8 @@
  "measurement_failures": [],
  "metrics": {
   "classes": {
-   "production": 155,
-   "total": 220
+   "production": 168,
+   "total": 282
   },
   "classes_size": {
    "max_methods_production": 381,
@@ -16021,42 +16768,42 @@
   },
   "complexity": {
    "ccn_gt_15_production": 127,
-   "ccn_gt_15_test": 47,
+   "ccn_gt_15_test": 54,
    "max_production": 127,
-   "mean_production": 7.86
+   "mean_production": 7.74
   },
   "files": {
    "corpus_source": "manifest:/work/quality-corpus-manifest.txt",
    "lines": {
     "by_class": {
      "production": {
-      "code": 23154,
+      "code": 23245,
       "files": 110,
-      "physical": 25104
+      "physical": 25238
      },
      "test": {
-      "code": 26737,
-      "files": 107,
-      "physical": 28646
+      "code": 27368,
+      "files": 109,
+      "physical": 29341
      }
     },
     "totals": {
-     "code": 49891,
-     "physical": 53750
+     "code": 50613,
+     "physical": 54579
     }
    },
    "production": 110,
-   "test": 107,
-   "tooling": 1
+   "test": 109,
+   "tooling": 4
   },
   "functions": {
-   "production": 969,
-   "test": 1094,
-   "total": 2063
+   "production": 988,
+   "test": 1238,
+   "total": 2226
   },
   "length": {
-   "gt_80_production": 47,
-   "gt_80_test": 85,
+   "gt_80_production": 46,
+   "gt_80_test": 91,
    "max_production": 542
   },
   "nesting": {
@@ -16065,10 +16812,17 @@
    "mean_production": 1.71
   },
   "parameters": {
-   "gt_5_production": 27,
+   "gt_5_production": 29,
    "max_production": 10
   }
  },
+ "parse_diagnostics": [
+  {
+   "errors": 1,
+   "file": "tests/CommandPanelCrossScreenTest.cpp",
+   "first": "severity=4: 'QApplication' file not found"
+  }
+ ],
  "tool_versions": {
   "clang++": "Ubuntu clang version 18.1.3 (1ubuntu1)",
   "clang-format": "Ubuntu clang-format version 18.1.3 (1ubuntu1)",
@@ -16079,38 +16833,6 @@
   "python": "Python 3.12.3",
   "python-executable": "/usr/bin/python3"
  },
- "unmeasured_files": [
-  "src/ChamferGeometry.h",
-  "src/DeleteFaceGeometry.h",
-  "src/FaceTransformGeometry.h",
-  "src/FilletGeometry.h",
-  "src/MainWindow.h",
-  "src/ModelingOperation.h",
-  "src/MoveFaceGeometry.h",
-  "src/NativeDocument.h",
-  "src/PlanarFaceDeletion.h",
-  "src/SketchProfileExtrusion.h",
-  "src/SketchProfileRevolution.h",
-  "src/SketchProjectionPanel.h",
-  "tests/MainWindowTestHelpers.h",
-  "tests/experimental/SectionCapCorrespondence.cpp",
-  "tests/experimental/SectionCapCorrespondence.h",
-  "tests/experimental/SectionCapCorrespondenceTest.cpp",
-  "tests/experimental/SectionEvidenceConsumer.cpp",
-  "tests/experimental/SectionExact.h",
-  "tests/experimental/SectionFaceDomain.cpp",
-  "tests/experimental/SectionFaceDomain.h",
-  "tests/experimental/SectionMetamorphicTest.cpp",
-  "tests/experimental/SectionPrismDomains.cpp",
-  "tests/experimental/SectionPrismDomains.h",
-  "tests/experimental/SectionPrismDomainsTest.cpp",
-  "tests/experimental/SectionPrismVerifier.cpp",
-  "tests/experimental/SectionPrismVerifier.h",
-  "tests/experimental/SectionPrismVerifierTest.cpp",
-  "tests/experimental/SectionTiming.h",
-  "tests/experimental/SectionVerifier.cpp",
-  "tests/experimental/SectionVerifier.h",
-  "tests/experimental/SectionVerifierTest.cpp"
- ],
+ "unmeasured_files": [],
  "worker_failures": []
 }

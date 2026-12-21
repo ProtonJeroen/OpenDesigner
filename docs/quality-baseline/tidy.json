@@ -1,18 +1,6 @@
 {
  "failures": [
-  "tests/CommandPanelCrossScreenTest.cpp: no compile-database entry",
-  "tests/experimental/BoxShadowObservation.cpp: no compile-database entry",
-  "tests/experimental/SectionCapCorrespondence.cpp: no compile-database entry",
-  "tests/experimental/SectionCapCorrespondenceTest.cpp: no compile-database entry",
-  "tests/experimental/SectionEvidenceConsumer.cpp: no compile-database entry",
-  "tests/experimental/SectionFaceDomain.cpp: no compile-database entry",
-  "tests/experimental/SectionMetamorphicTest.cpp: no compile-database entry",
-  "tests/experimental/SectionPrismDomains.cpp: no compile-database entry",
-  "tests/experimental/SectionPrismDomainsTest.cpp: no compile-database entry",
-  "tests/experimental/SectionPrismVerifier.cpp: no compile-database entry",
-  "tests/experimental/SectionPrismVerifierTest.cpp: no compile-database entry",
-  "tests/experimental/SectionVerifier.cpp: no compile-database entry",
-  "tests/experimental/SectionVerifierTest.cpp: no compile-database entry"
+  "tests/CommandPanelCrossScreenTest.cpp: no compile-database entry"
  ],
  "findings": [
   {
@@ -133,7 +121,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 30,
+   "count": 31,
    "file": "src/BRepCertification.h",
    "identity": "src/BRepCertification.h:performance-enum-size",
    "lines": [
@@ -619,18 +607,21 @@
   },
   {
    "check": "bugprone-easily-swappable-parameters",
-   "count": 2,
+   "count": 4,
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:bugprone-easily-swappable-parameters",
    "lines": [
-    975,
-    990
+    455,
+    526,
+    1023
    ],
    "message_digests": [
     "24805d08bb5f",
-    "595f145adae7"
+    "595f145adae7",
+    "8e24f756acfd",
+    "fe3de6730acc"
    ],
-   "sample_message": "2 adjacent parameters of 'sharedTarget' of similar type ('const TopoDS_Shape &') are easily swapped by mistake",
+   "sample_message": "2 adjacent parameters of 'abutmentIsSharedCircle' of similar type ('const CylindricalBand &') are easily swapped by mist",
    "tier": "M"
   },
   {
@@ -639,7 +630,7 @@
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:bugprone-narrowing-conversions",
    "lines": [
-    1107
+    1155
    ],
    "message_digests": [
     "17032150b4ce"
@@ -653,9 +644,9 @@
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    370,
-    370,
-    370
+    380,
+    380,
+    380
    ],
    "message_digests": [
     "8c4d60f744ad",
@@ -726,7 +717,7 @@
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:modernize-use-emplace",
    "lines": [
-    449
+    482
    ],
    "message_digests": [
     "6ba449433529"
@@ -736,11 +727,13 @@
   },
   {
    "check": "performance-inefficient-vector-operation",
-   "count": 1,
+   "count": 3,
    "file": "src/BRepReconstruction.cpp",
    "identity": "src/BRepReconstruction.cpp:performance-inefficient-vector-operation",
    "lines": [
-    656
+    412,
+    482,
+    704
    ],
    "message_digests": [
     "950ad15560cc"
@@ -782,7 +775,7 @@
     "6c7658608929",
     "a0f352642288",
     "ac776093064a",
-    "b34dd1fa8d49",
+    "cba8ac3be072",
     "ea13f92346f5"
    ],
    "sample_message": "",
@@ -800,6 +793,20 @@
    ],
    "message_digests": [
     "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-use-anyofallof",
+   "count": 1,
+   "file": "src/BRepReconstruction.cpp",
+   "identity": "src/BRepReconstruction.cpp:readability-use-anyofallof",
+   "lines": [
+    441
+   ],
+   "message_digests": [
+    "a68b3ae114e6"
    ],
    "sample_message": "",
    "tier": "I"
@@ -996,7 +1003,7 @@
   },
   {
    "check": "bugprone-easily-swappable-parameters",
-   "count": 31,
+   "count": 33,
    "file": "src/BRepTiming.h",
    "identity": "src/BRepTiming.h:bugprone-easily-swappable-parameters",
    "lines": [
@@ -1012,7 +1019,7 @@
   },
   {
    "check": "bugprone-empty-catch",
-   "count": 31,
+   "count": 33,
    "file": "src/BRepTiming.h",
    "identity": "src/BRepTiming.h:bugprone-empty-catch",
    "lines": [
@@ -1028,7 +1035,7 @@
   },
   {
    "check": "readability-isolate-declaration",
-   "count": 31,
+   "count": 33,
    "file": "src/BRepTiming.h",
    "identity": "src/BRepTiming.h:readability-isolate-declaration",
    "lines": [
@@ -1058,7 +1065,7 @@
   },
   {
    "check": "misc-non-private-member-variables-in-classes",
-   "count": 124,
+   "count": 128,
    "file": "src/BRepTopology.h",
    "identity": "src/BRepTopology.h:misc-non-private-member-variables-in-classes",
    "lines": [
@@ -1077,7 +1084,7 @@
   },
   {
    "check": "modernize-use-nodiscard",
-   "count": 155,
+   "count": 160,
    "file": "src/BRepTopology.h",
    "identity": "src/BRepTopology.h:modernize-use-nodiscard",
    "lines": [
@@ -1097,7 +1104,7 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 31,
+   "count": 32,
    "file": "src/BRepTopology.h",
    "identity": "src/BRepTopology.h:performance-enum-size",
    "lines": [
@@ -1967,7 +1974,7 @@
   },
   {
    "check": "modernize-use-nodiscard",
-   "count": 5,
+   "count": 6,
    "file": "src/CommandPanelPositioner.h",
    "identity": "src/CommandPanelPositioner.h:modernize-use-nodiscard",
    "lines": [
@@ -2438,7 +2445,7 @@
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:misc-use-anonymous-namespace",
    "lines": [
-    1565
+    1651
    ],
    "message_digests": [
     "5c29d228d3fd"
@@ -2490,7 +2497,7 @@
   },
   {
    "check": "readability-function-cognitive-complexity",
-   "count": 10,
+   "count": 11,
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:readability-function-cognitive-complexity",
    "lines": [
@@ -2500,14 +2507,15 @@
    ],
    "message_digests": [
     "010297ef4419",
+    "04d48b2cb98b",
     "0e257ceac2e6",
-    "0e74fe13ab33",
     "247c3e99488c",
     "2e010e4e1283",
     "3b3003349b74",
     "55ab36149189",
     "a3d16116fbcd",
     "a40769484431",
+    "b068dd19f0f6",
     "e7bf245e8913"
    ],
    "sample_message": "",
@@ -3452,7 +3460,7 @@
     432
    ],
    "message_digests": [
-    "a76053caf90c",
+    "03db365983d1",
     "df202f9aec50"
    ],
    "sample_message": "",
@@ -7514,7 +7522,7 @@
    "file": "tests/CylindricalMoveGeometryTest.cpp",
    "identity": "tests/CylindricalMoveGeometryTest.cpp:bugprone-exception-escape",
    "lines": [
-    820
+    1009
    ],
    "message_digests": [
     "512797a9934d"
@@ -7538,7 +7546,7 @@
   },
   {
    "check": "misc-const-correctness",
-   "count": 41,
+   "count": 45,
    "file": "tests/CylindricalMoveGeometryTest.cpp",
    "identity": "tests/CylindricalMoveGeometryTest.cpp:misc-const-correctness",
    "lines": [
@@ -7561,6 +7569,7 @@
     "8e5306cc4818",
     "9a68d8f1f591",
     "9c874dd4e6d9",
+    "a596ba53d99e",
     "b7f6d37a7da8",
     "b917523c7488",
     "bc91557de289",
@@ -7610,7 +7619,7 @@
   },
   {
    "check": "readability-isolate-declaration",
-   "count": 19,
+   "count": 20,
    "file": "tests/CylindricalMoveGeometryTest.cpp",
    "identity": "tests/CylindricalMoveGeometryTest.cpp:readability-isolate-declaration",
    "lines": [
@@ -7620,6 +7629,24 @@
    ],
    "message_digests": [
     "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-qualified-auto",
+   "count": 3,
+   "file": "tests/CylindricalMoveGeometryTest.cpp",
+   "identity": "tests/CylindricalMoveGeometryTest.cpp:readability-qualified-auto",
+   "lines": [
+    855,
+    856,
+    926
+   ],
+   "message_digests": [
+    "2d9ed693540d",
+    "576fe72c3fc3",
+    "ccb0d03de6d2"
    ],
    "sample_message": "",
    "tier": "I"
@@ -8611,13 +8638,13 @@
   },
   {
    "check": "bugprone-narrowing-conversions",
-   "count": 20,
+   "count": 22,
    "file": "tests/MoveFaceTest.cpp",
    "identity": "tests/MoveFaceTest.cpp:bugprone-narrowing-conversions",
    "lines": [
     112,
-    543,
-    717
+    467,
+    481
    ],
    "message_digests": [
     "3e545a674db7",
@@ -8668,7 +8695,7 @@
   },
   {
    "check": "misc-const-correctness",
-   "count": 60,
+   "count": 62,
    "file": "tests/MoveFaceTest.cpp",
    "identity": "tests/MoveFaceTest.cpp:misc-const-correctness",
    "lines": [
@@ -8868,6 +8895,7 @@
    ],
    "message_digests": [
     "0eb26bb5a63e",
+    "1ccee0773c6a",
     "2e555b86acae",
     "37bf84e30dbf",
     "435bc111ab53",
@@ -8876,7 +8904,6 @@
     "69b3387c490c",
     "7208b957639c",
     "7f1bd0d8da7f",
-    "8703fb5ef0ba",
     "9d1cc8bac9c4",
     "a4724288e0bf",
     "d7a3c91b4d4f",
@@ -8940,7 +8967,7 @@
   },
   {
    "check": "readability-static-accessed-through-instance",
-   "count": 46,
+   "count": 47,
    "file": "tests/MoveFaceTest.cpp",
    "identity": "tests/MoveFaceTest.cpp:readability-static-accessed-through-instance",
    "lines": [
@@ -9752,11 +9779,11 @@
    "lines": [
     186,
     298,
-    530
+    532
    ],
    "message_digests": [
     "2c6a28310ebd",
-    "85764365fcd3",
+    "8e00c540ccf7",
     "bc1b8c0ee3dc"
    ],
    "sample_message": "",
@@ -9784,9 +9811,9 @@
    "file": "tests/SelectionContextTest.cpp",
    "identity": "tests/SelectionContextTest.cpp:readability-static-accessed-through-instance",
    "lines": [
-    537,
-    538,
-    539
+    539,
+    540,
+    541
    ],
    "message_digests": [
     "daac3dc8168c"
@@ -12196,9 +12223,9 @@
    "file": "tests/SketchProjectionSessionTest.cpp",
    "identity": "tests/SketchProjectionSessionTest.cpp:bugprone-unchecked-optional-access",
    "lines": [
-    161,
-    171,
-    171
+    163,
+    173,
+    173
    ],
    "message_digests": [
     "746370c5dcf9"
@@ -12212,9 +12239,9 @@
    "file": "tests/SketchProjectionSessionTest.cpp",
    "identity": "tests/SketchProjectionSessionTest.cpp:misc-const-correctness",
    "lines": [
-    132,
-    199,
-    259
+    134,
+    201,
+    261
    ],
    "message_digests": [
     "3e53ec001d56",
@@ -12230,7 +12257,7 @@
    "file": "tests/SketchProjectionSessionTest.cpp",
    "identity": "tests/SketchProjectionSessionTest.cpp:modernize-use-emplace",
    "lines": [
-    220
+    222
    ],
    "message_digests": [
     "6ba449433529"
@@ -12244,8 +12271,8 @@
    "file": "tests/SketchProjectionSessionTest.cpp",
    "identity": "tests/SketchProjectionSessionTest.cpp:performance-inefficient-vector-operation",
    "lines": [
-    191,
-    220
+    193,
+    222
    ],
    "message_digests": [
     "950ad15560cc"
@@ -12259,8 +12286,8 @@
    "file": "tests/SketchProjectionSessionTest.cpp",
    "identity": "tests/SketchProjectionSessionTest.cpp:readability-function-cognitive-complexity",
    "lines": [
-    189,
-    320
+    191,
+    322
    ],
    "message_digests": [
     "8494e7ccc52d",
@@ -12275,9 +12302,9 @@
    "file": "tests/SketchProjectionSessionTest.cpp",
    "identity": "tests/SketchProjectionSessionTest.cpp:readability-isolate-declaration",
    "lines": [
-    141,
-    223,
-    296
+    143,
+    225,
+    298
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -12831,9 +12858,9 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:bugprone-easily-swappable-parameters",
    "lines": [
-    144,
-    438,
-    522
+    145,
+    439,
+    523
    ],
    "message_digests": [
     "2202948b7fcc",
@@ -12849,9 +12876,9 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    146,
-    146,
-    146
+    147,
+    147,
+    147
    ],
    "message_digests": [
     "2746df838ed7",
@@ -12870,7 +12897,7 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:misc-const-correctness",
    "lines": [
-    1414
+    1436
    ],
    "message_digests": [
     "7aee51ca6ca9"
@@ -12884,7 +12911,7 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:misc-non-private-member-variables-in-classes",
    "lines": [
-    241
+    242
    ],
    "message_digests": [
     "86d7a8af3d18"
@@ -12898,7 +12925,7 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:misc-unused-parameters",
    "lines": [
-    438
+    439
    ],
    "message_digests": [
     "0ab6840e336b"
@@ -12912,9 +12939,9 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:misc-use-anonymous-namespace",
    "lines": [
-    785,
-    789,
-    1396
+    786,
+    790,
+    1418
    ],
    "message_digests": [
     "5c2d73eb75ae",
@@ -12930,9 +12957,9 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:modernize-avoid-c-arrays",
    "lines": [
-    808,
-    1100,
-    1213
+    809,
+    1115,
+    1232
    ],
    "message_digests": [
     "a14f409fcd65"
@@ -12946,8 +12973,8 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:modernize-loop-convert",
    "lines": [
-    122,
-    516
+    123,
+    517
    ],
    "message_digests": [
     "a23b3b50030a"
@@ -12961,7 +12988,7 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:modernize-return-braced-init-list",
    "lines": [
-    269
+    270
    ],
    "message_digests": [
     "dfaecabc9f9e"
@@ -12971,13 +12998,13 @@
   },
   {
    "check": "performance-avoid-endl",
-   "count": 3,
+   "count": 4,
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:performance-avoid-endl",
    "lines": [
-    108,
-    117,
-    253
+    109,
+    118,
+    254
    ],
    "message_digests": [
     "ced011bd58fe"
@@ -12991,10 +13018,10 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:readability-function-cognitive-complexity",
    "lines": [
-    1090
+    1091
    ],
    "message_digests": [
-    "f892087fbe63"
+    "a478ad99dce9"
    ],
    "sample_message": "",
    "tier": "I"
@@ -13005,9 +13032,9 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:readability-isolate-declaration",
    "lines": [
-    146,
-    148,
-    269
+    147,
+    149,
+    270
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -13021,7 +13048,7 @@
    "file": "tests/SourceIndependenceTest.cpp",
    "identity": "tests/SourceIndependenceTest.cpp:readability-simplify-boolean-expr",
    "lines": [
-    147
+    148
    ],
    "message_digests": [
     "d7dad794462f"
@@ -13701,6 +13728,166 @@
    "tier": "I"
   },
   {
+   "check": "misc-const-correctness",
+   "count": 4,
+   "file": "tests/experimental/BoxShadowObservation.cpp",
+   "identity": "tests/experimental/BoxShadowObservation.cpp:misc-const-correctness",
+   "lines": [
+    46,
+    56,
+    60
+   ],
+   "message_digests": [
+    "2f16de6f0bc8",
+    "425a8c1add43",
+    "c0b2118c47a4"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-non-private-member-variables-in-classes",
+   "count": 19,
+   "file": "tests/experimental/BoxShadowObservation.cpp",
+   "identity": "tests/experimental/BoxShadowObservation.cpp:misc-non-private-member-variables-in-classes",
+   "lines": [
+    67,
+    67,
+    67
+   ],
+   "message_digests": [
+    "09b2a9588495",
+    "0fe7d1cf7df9",
+    "1e5630424e2b",
+    "2177dc504499",
+    "362900e080cb",
+    "36600089a571",
+    "44eb2cb927ad",
+    "5fb29919e8d3",
+    "860beda24f8c",
+    "adc82a4bbefa",
+    "d8e88b4e728a",
+    "de62caeb7da5",
+    "f1aa8067aa91",
+    "f3adfd3eda8d",
+    "f5f22f91d08b",
+    "f63756458211",
+    "f7b0be7aec4e"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-avoid-nested-conditional-operator",
+   "count": 1,
+   "file": "tests/experimental/BoxShadowObservation.cpp",
+   "identity": "tests/experimental/BoxShadowObservation.cpp:readability-avoid-nested-conditional-operator",
+   "lines": [
+    180
+   ],
+   "message_digests": [
+    "2721915c6214"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 1,
+   "file": "tests/experimental/BoxShadowObservation.cpp",
+   "identity": "tests/experimental/BoxShadowObservation.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    148
+   ],
+   "message_digests": [
+    "9af96273c09a"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 3,
+   "file": "tests/experimental/BoxShadowObservation.cpp",
+   "identity": "tests/experimental/BoxShadowObservation.cpp:readability-isolate-declaration",
+   "lines": [
+    42,
+    176,
+    176
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-enum-size",
+   "count": 4,
+   "file": "tests/experimental/BoxShadowObservation.h",
+   "identity": "tests/experimental/BoxShadowObservation.h:performance-enum-size",
+   "lines": [
+    15,
+    15,
+    15
+   ],
+   "message_digests": [
+    "0ef5ee049e96"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 10,
+   "file": "tests/experimental/BoxShadowObservationTest.cpp",
+   "identity": "tests/experimental/BoxShadowObservationTest.cpp:misc-const-correctness",
+   "lines": [
+    46,
+    85,
+    86
+   ],
+   "message_digests": [
+    "2a152e7b58fe",
+    "92b35edd66b2",
+    "93ce12efa9dc",
+    "a18253496f6f",
+    "babbb0d5b70e",
+    "f7e324c1ab12"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 1,
+   "file": "tests/experimental/BoxShadowObservationTest.cpp",
+   "identity": "tests/experimental/BoxShadowObservationTest.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    71
+   ],
+   "message_digests": [
+    "7588279af640"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-named-parameter",
+   "count": 2,
+   "file": "tests/experimental/BoxShadowObservationTest.cpp",
+   "identity": "tests/experimental/BoxShadowObservationTest.cpp:readability-named-parameter",
+   "lines": [
+    33,
+    56
+   ],
+   "message_digests": [
+    "8ae84f8302e6"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
    "check": "bugprone-easily-swappable-parameters",
    "count": 1,
    "file": "tests/experimental/BoxShadowValidation.cpp",
@@ -13883,7 +14070,7 @@
   },
   {
    "check": "bugprone-narrowing-conversions",
-   "count": 6,
+   "count": 9,
    "file": "tests/experimental/BoxShadowValidator.h",
    "identity": "tests/experimental/BoxShadowValidator.h:bugprone-narrowing-conversions",
    "lines": [
@@ -13899,7 +14086,7 @@
   },
   {
    "check": "cppcoreguidelines-init-variables",
-   "count": 8,
+   "count": 12,
    "file": "tests/experimental/BoxShadowValidator.h",
    "identity": "tests/experimental/BoxShadowValidator.h:cppcoreguidelines-init-variables",
    "lines": [
@@ -13916,7 +14103,7 @@
   },
   {
    "check": "misc-const-correctness",
-   "count": 22,
+   "count": 33,
    "file": "tests/experimental/BoxShadowValidator.h",
    "identity": "tests/experimental/BoxShadowValidator.h:misc-const-correctness",
    "lines": [
@@ -13940,10 +14127,11 @@
   },
   {
    "check": "performance-enum-size",
-   "count": 2,
+   "count": 3,
    "file": "tests/experimental/BoxShadowValidator.h",
    "identity": "tests/experimental/BoxShadowValidator.h:performance-enum-size",
    "lines": [
+    28,
     28,
     28
    ],
@@ -13955,10 +14143,11 @@
   },
   {
    "check": "performance-unnecessary-copy-initialization",
-   "count": 2,
+   "count": 3,
    "file": "tests/experimental/BoxShadowValidator.h",
    "identity": "tests/experimental/BoxShadowValidator.h:performance-unnecessary-copy-initialization",
    "lines": [
+    147,
     147,
     147
    ],
@@ -13970,7 +14159,7 @@
   },
   {
    "check": "readability-avoid-nested-conditional-operator",
-   "count": 4,
+   "count": 6,
    "file": "tests/experimental/BoxShadowValidator.h",
    "identity": "tests/experimental/BoxShadowValidator.h:readability-avoid-nested-conditional-operator",
    "lines": [
@@ -13986,7 +14175,7 @@
   },
   {
    "check": "readability-function-cognitive-complexity",
-   "count": 4,
+   "count": 6,
    "file": "tests/experimental/BoxShadowValidator.h",
    "identity": "tests/experimental/BoxShadowValidator.h:readability-function-cognitive-complexity",
    "lines": [
@@ -14003,7 +14192,7 @@
   },
   {
    "check": "readability-isolate-declaration",
-   "count": 24,
+   "count": 36,
    "file": "tests/experimental/BoxShadowValidator.h",
    "identity": "tests/experimental/BoxShadowValidator.h:readability-isolate-declaration",
    "lines": [
@@ -14287,21 +14476,935 @@
    ],
    "sample_message": "",
    "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 1,
+   "file": "tests/experimental/SectionCapCorrespondence.cpp",
+   "identity": "tests/experimental/SectionCapCorrespondence.cpp:misc-const-correctness",
+   "lines": [
+    118
+   ],
+   "message_digests": [
+    "32b2c2bbbadf"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "modernize-return-braced-init-list",
+   "count": 1,
+   "file": "tests/experimental/SectionCapCorrespondence.cpp",
+   "identity": "tests/experimental/SectionCapCorrespondence.cpp:modernize-return-braced-init-list",
+   "lines": [
+    49
+   ],
+   "message_digests": [
+    "dfaecabc9f9e"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 1,
+   "file": "tests/experimental/SectionCapCorrespondence.cpp",
+   "identity": "tests/experimental/SectionCapCorrespondence.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    57
+   ],
+   "message_digests": [
+    "54a9f6903117"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 8,
+   "file": "tests/experimental/SectionCapCorrespondence.cpp",
+   "identity": "tests/experimental/SectionCapCorrespondence.cpp:readability-isolate-declaration",
+   "lines": [
+    43,
+    78,
+    82
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-named-parameter",
+   "count": 5,
+   "file": "tests/experimental/SectionCapCorrespondence.h",
+   "identity": "tests/experimental/SectionCapCorrespondence.h:readability-named-parameter",
+   "lines": [
+    37,
+    38,
+    40
+   ],
+   "message_digests": [
+    "8ae84f8302e6"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 4,
+   "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
+   "identity": "tests/experimental/SectionCapCorrespondenceTest.cpp:misc-const-correctness",
+   "lines": [
+    31,
+    86,
+    97
+   ],
+   "message_digests": [
+    "3913ad997b2b",
+    "88111ac27d54",
+    "bad32e993ff6",
+    "d68af837c7c7"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-inefficient-vector-operation",
+   "count": 1,
+   "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
+   "identity": "tests/experimental/SectionCapCorrespondenceTest.cpp:performance-inefficient-vector-operation",
+   "lines": [
+    70
+   ],
+   "message_digests": [
+    "aa2235d07a46"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 1,
+   "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
+   "identity": "tests/experimental/SectionCapCorrespondenceTest.cpp:readability-isolate-declaration",
+   "lines": [
+    55
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "modernize-avoid-c-arrays",
+   "count": 2,
+   "file": "tests/experimental/SectionEvidenceConsumer.cpp",
+   "identity": "tests/experimental/SectionEvidenceConsumer.cpp:modernize-avoid-c-arrays",
+   "lines": [
+    47,
+    48
+   ],
+   "message_digests": [
+    "a14f409fcd65"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-avoid-nested-conditional-operator",
+   "count": 6,
+   "file": "tests/experimental/SectionEvidenceConsumer.cpp",
+   "identity": "tests/experimental/SectionEvidenceConsumer.cpp:readability-avoid-nested-conditional-operator",
+   "lines": [
+    126,
+    127,
+    127
+   ],
+   "message_digests": [
+    "2721915c6214"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 1,
+   "file": "tests/experimental/SectionEvidenceConsumer.cpp",
+   "identity": "tests/experimental/SectionEvidenceConsumer.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    55
+   ],
+   "message_digests": [
+    "6a11ffbbfc9f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 7,
+   "file": "tests/experimental/SectionEvidenceConsumer.cpp",
+   "identity": "tests/experimental/SectionEvidenceConsumer.cpp:readability-isolate-declaration",
+   "lines": [
+    24,
+    25,
+    26
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 6,
+   "file": "tests/experimental/SectionExact.h",
+   "identity": "tests/experimental/SectionExact.h:misc-const-correctness",
+   "lines": [
+    16,
+    16,
+    16
+   ],
+   "message_digests": [
+    "fc1e516bb714"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "modernize-return-braced-init-list",
+   "count": 12,
+   "file": "tests/experimental/SectionExact.h",
+   "identity": "tests/experimental/SectionExact.h:modernize-return-braced-init-list",
+   "lines": [
+    18,
+    19,
+    18
+   ],
+   "message_digests": [
+    "dfaecabc9f9e"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 1,
+   "file": "tests/experimental/SectionFaceDomain.cpp",
+   "identity": "tests/experimental/SectionFaceDomain.cpp:misc-const-correctness",
+   "lines": [
+    17
+   ],
+   "message_digests": [
+    "b68fccd595fa"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-unnecessary-copy-initialization",
+   "count": 1,
+   "file": "tests/experimental/SectionFaceDomain.cpp",
+   "identity": "tests/experimental/SectionFaceDomain.cpp:performance-unnecessary-copy-initialization",
+   "lines": [
+    75
+   ],
+   "message_digests": [
+    "b6383baa83b1"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 1,
+   "file": "tests/experimental/SectionFaceDomain.cpp",
+   "identity": "tests/experimental/SectionFaceDomain.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    61
+   ],
+   "message_digests": [
+    "92e690073c48"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 2,
+   "file": "tests/experimental/SectionFaceDomain.cpp",
+   "identity": "tests/experimental/SectionFaceDomain.cpp:readability-isolate-declaration",
+   "lines": [
+    49,
+    75
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-non-private-member-variables-in-classes",
+   "count": 12,
+   "file": "tests/experimental/SectionFaceDomain.h",
+   "identity": "tests/experimental/SectionFaceDomain.h:misc-non-private-member-variables-in-classes",
+   "lines": [
+    5,
+    5,
+    5
+   ],
+   "message_digests": [
+    "02d821a15908",
+    "03d7e8cf4d73",
+    "5f92dfb32050",
+    "80593866d97d"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-named-parameter",
+   "count": 2,
+   "file": "tests/experimental/SectionFaceDomain.h",
+   "identity": "tests/experimental/SectionFaceDomain.h:readability-named-parameter",
+   "lines": [
+    27,
+    28
+   ],
+   "message_digests": [
+    "8ae84f8302e6"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 6,
+   "file": "tests/experimental/SectionMetamorphicTest.cpp",
+   "identity": "tests/experimental/SectionMetamorphicTest.cpp:misc-const-correctness",
+   "lines": [
+    40,
+    91,
+    108
+   ],
+   "message_digests": [
+    "2936414b0b87",
+    "35c38bea2ea3",
+    "38aff0f40a0c",
+    "ba664b79a963",
+    "fe9a600f0a8d"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "modernize-loop-convert",
+   "count": 1,
+   "file": "tests/experimental/SectionMetamorphicTest.cpp",
+   "identity": "tests/experimental/SectionMetamorphicTest.cpp:modernize-loop-convert",
+   "lines": [
+    97
+   ],
+   "message_digests": [
+    "a23b3b50030a"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-inefficient-vector-operation",
+   "count": 2,
+   "file": "tests/experimental/SectionMetamorphicTest.cpp",
+   "identity": "tests/experimental/SectionMetamorphicTest.cpp:performance-inefficient-vector-operation",
+   "lines": [
+    41,
+    137
+   ],
+   "message_digests": [
+    "950ad15560cc",
+    "aa2235d07a46"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-avoid-nested-conditional-operator",
+   "count": 3,
+   "file": "tests/experimental/SectionMetamorphicTest.cpp",
+   "identity": "tests/experimental/SectionMetamorphicTest.cpp:readability-avoid-nested-conditional-operator",
+   "lines": [
+    49,
+    92,
+    127
+   ],
+   "message_digests": [
+    "2721915c6214"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 1,
+   "file": "tests/experimental/SectionMetamorphicTest.cpp",
+   "identity": "tests/experimental/SectionMetamorphicTest.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    81
+   ],
+   "message_digests": [
+    "2e1bb1c7ca23"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 1,
+   "file": "tests/experimental/SectionMetamorphicTest.cpp",
+   "identity": "tests/experimental/SectionMetamorphicTest.cpp:readability-isolate-declaration",
+   "lines": [
+    53
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-uppercase-literal-suffix",
+   "count": 6,
+   "file": "tests/experimental/SectionMetamorphicTest.cpp",
+   "identity": "tests/experimental/SectionMetamorphicTest.cpp:readability-uppercase-literal-suffix",
+   "lines": [
+    109,
+    109,
+    109
+   ],
+   "message_digests": [
+    "f5c9afce196e"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-avoid-nested-conditional-operator",
+   "count": 1,
+   "file": "tests/experimental/SectionPrismDomains.cpp",
+   "identity": "tests/experimental/SectionPrismDomains.cpp:readability-avoid-nested-conditional-operator",
+   "lines": [
+    28
+   ],
+   "message_digests": [
+    "2721915c6214"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 1,
+   "file": "tests/experimental/SectionPrismDomains.cpp",
+   "identity": "tests/experimental/SectionPrismDomains.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    34
+   ],
+   "message_digests": [
+    "ef088b9e067b"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 1,
+   "file": "tests/experimental/SectionPrismDomains.cpp",
+   "identity": "tests/experimental/SectionPrismDomains.cpp:readability-isolate-declaration",
+   "lines": [
+    16
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-enum-size",
+   "count": 2,
+   "file": "tests/experimental/SectionPrismDomains.h",
+   "identity": "tests/experimental/SectionPrismDomains.h:performance-enum-size",
+   "lines": [
+    5,
+    5
+   ],
+   "message_digests": [
+    "eb3a22d6a07d"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-named-parameter",
+   "count": 2,
+   "file": "tests/experimental/SectionPrismDomains.h",
+   "identity": "tests/experimental/SectionPrismDomains.h:readability-named-parameter",
+   "lines": [
+    27,
+    28
+   ],
+   "message_digests": [
+    "8ae84f8302e6"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 2,
+   "file": "tests/experimental/SectionPrismDomainsTest.cpp",
+   "identity": "tests/experimental/SectionPrismDomainsTest.cpp:misc-const-correctness",
+   "lines": [
+    87,
+    90
+   ],
+   "message_digests": [
+    "3913ad997b2b",
+    "fe9a600f0a8d"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-inefficient-vector-operation",
+   "count": 1,
+   "file": "tests/experimental/SectionPrismDomainsTest.cpp",
+   "identity": "tests/experimental/SectionPrismDomainsTest.cpp:performance-inefficient-vector-operation",
+   "lines": [
+    63
+   ],
+   "message_digests": [
+    "950ad15560cc"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 3,
+   "file": "tests/experimental/SectionPrismDomainsTest.cpp",
+   "identity": "tests/experimental/SectionPrismDomainsTest.cpp:readability-isolate-declaration",
+   "lines": [
+    72,
+    73,
+    94
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-simplify-boolean-expr",
+   "count": 2,
+   "file": "tests/experimental/SectionPrismDomainsTest.cpp",
+   "identity": "tests/experimental/SectionPrismDomainsTest.cpp:readability-simplify-boolean-expr",
+   "lines": [
+    41,
+    89
+   ],
+   "message_digests": [
+    "d7dad794462f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 1,
+   "file": "tests/experimental/SectionPrismVerifier.cpp",
+   "identity": "tests/experimental/SectionPrismVerifier.cpp:misc-const-correctness",
+   "lines": [
+    75
+   ],
+   "message_digests": [
+    "aef8fc3f3258"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "modernize-pass-by-value",
+   "count": 1,
+   "file": "tests/experimental/SectionPrismVerifier.cpp",
+   "identity": "tests/experimental/SectionPrismVerifier.cpp:modernize-pass-by-value",
+   "lines": [
+    114
+   ],
+   "message_digests": [
+    "e8ecd281d9d9"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-unnecessary-copy-initialization",
+   "count": 1,
+   "file": "tests/experimental/SectionPrismVerifier.cpp",
+   "identity": "tests/experimental/SectionPrismVerifier.cpp:performance-unnecessary-copy-initialization",
+   "lines": [
+    73
+   ],
+   "message_digests": [
+    "c1b0b6518008"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-unnecessary-value-param",
+   "count": 1,
+   "file": "tests/experimental/SectionPrismVerifier.cpp",
+   "identity": "tests/experimental/SectionPrismVerifier.cpp:performance-unnecessary-value-param",
+   "lines": [
+    114
+   ],
+   "message_digests": [
+    "77b97103f508"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 2,
+   "file": "tests/experimental/SectionPrismVerifier.cpp",
+   "identity": "tests/experimental/SectionPrismVerifier.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    61,
+    156
+   ],
+   "message_digests": [
+    "7b4445c869ff",
+    "87cb41ecdade"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 6,
+   "file": "tests/experimental/SectionPrismVerifier.cpp",
+   "identity": "tests/experimental/SectionPrismVerifier.cpp:readability-isolate-declaration",
+   "lines": [
+    74,
+    87,
+    125
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-non-private-member-variables-in-classes",
+   "count": 16,
+   "file": "tests/experimental/SectionPrismVerifier.h",
+   "identity": "tests/experimental/SectionPrismVerifier.h:misc-non-private-member-variables-in-classes",
+   "lines": [
+    17,
+    17,
+    17
+   ],
+   "message_digests": [
+    "993d3a164b94",
+    "99c96134a8be",
+    "cc6b92fa37e5",
+    "d6f599e0ccd4"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-enum-size",
+   "count": 4,
+   "file": "tests/experimental/SectionPrismVerifier.h",
+   "identity": "tests/experimental/SectionPrismVerifier.h:performance-enum-size",
+   "lines": [
+    8,
+    8,
+    8
+   ],
+   "message_digests": [
+    "726c37a8e08b"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-named-parameter",
+   "count": 7,
+   "file": "tests/experimental/SectionPrismVerifier.h",
+   "identity": "tests/experimental/SectionPrismVerifier.h:readability-named-parameter",
+   "lines": [
+    49,
+    50,
+    51
+   ],
+   "message_digests": [
+    "8ae84f8302e6"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 3,
+   "file": "tests/experimental/SectionPrismVerifierTest.cpp",
+   "identity": "tests/experimental/SectionPrismVerifierTest.cpp:misc-const-correctness",
+   "lines": [
+    27,
+    113,
+    116
+   ],
+   "message_digests": [
+    "3913ad997b2b",
+    "7341b31b78d9",
+    "fe9a600f0a8d"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-inefficient-vector-operation",
+   "count": 2,
+   "file": "tests/experimental/SectionPrismVerifierTest.cpp",
+   "identity": "tests/experimental/SectionPrismVerifierTest.cpp:performance-inefficient-vector-operation",
+   "lines": [
+    45,
+    89
+   ],
+   "message_digests": [
+    "950ad15560cc",
+    "aa2235d07a46"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 2,
+   "file": "tests/experimental/SectionPrismVerifierTest.cpp",
+   "identity": "tests/experimental/SectionPrismVerifierTest.cpp:readability-isolate-declaration",
+   "lines": [
+    111,
+    134
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-non-private-member-variables-in-classes",
+   "count": 3,
+   "file": "tests/experimental/SectionVerifier.cpp",
+   "identity": "tests/experimental/SectionVerifier.cpp:misc-non-private-member-variables-in-classes",
+   "lines": [
+    24,
+    24,
+    24
+   ],
+   "message_digests": [
+    "1597a4692565",
+    "77bd190d213e",
+    "9f7c4c9200d7"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-avoid-nested-conditional-operator",
+   "count": 2,
+   "file": "tests/experimental/SectionVerifier.cpp",
+   "identity": "tests/experimental/SectionVerifier.cpp:readability-avoid-nested-conditional-operator",
+   "lines": [
+    29,
+    133
+   ],
+   "message_digests": [
+    "2721915c6214"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 2,
+   "file": "tests/experimental/SectionVerifier.cpp",
+   "identity": "tests/experimental/SectionVerifier.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    31,
+    71
+   ],
+   "message_digests": [
+    "508d02f42446",
+    "7b9a666fa651"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-isolate-declaration",
+   "count": 4,
+   "file": "tests/experimental/SectionVerifier.cpp",
+   "identity": "tests/experimental/SectionVerifier.cpp:readability-isolate-declaration",
+   "lines": [
+    35,
+    106,
+    109
+   ],
+   "message_digests": [
+    "dc8faba9417f"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-non-private-member-variables-in-classes",
+   "count": 429,
+   "file": "tests/experimental/SectionVerifier.h",
+   "identity": "tests/experimental/SectionVerifier.h:misc-non-private-member-variables-in-classes",
+   "lines": [
+    16,
+    16,
+    17
+   ],
+   "message_digests": [
+    "08c57582bf15",
+    "09890ad78833",
+    "09b2a9588495",
+    "0cf4c97b7d6f",
+    "1597a4692565",
+    "1b9a19e99b44",
+    "234c1277524d",
+    "2e903e1a28da",
+    "3a25c801962a",
+    "3c5c8438bf00",
+    "3daf6c6177dc",
+    "40b9656f42ec",
+    "4c173db1f704",
+    "4e6dae3be2e6",
+    "5d2245051653",
+    "619bced444c5",
+    "6a7819a6361c",
+    "6d227ab4c92a",
+    "71c3c9da40b5",
+    "77b49f9b3649",
+    "77bd190d213e",
+    "79405635b9aa",
+    "80a98065fafc",
+    "89cf79240543",
+    "97951cb28113",
+    "9f7c4c9200d7",
+    "ab352870776d",
+    "ad91a35bc773",
+    "b57fcc4d343d",
+    "d5d398e24276",
+    "de00ed776fc1",
+    "e776dee7f8a4",
+    "ebeec2cae55b"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "performance-enum-size",
+   "count": 22,
+   "file": "tests/experimental/SectionVerifier.h",
+   "identity": "tests/experimental/SectionVerifier.h:performance-enum-size",
+   "lines": [
+    13,
+    14,
+    13
+   ],
+   "message_digests": [
+    "419a1391cf95",
+    "76bcac98a800"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-named-parameter",
+   "count": 6,
+   "file": "tests/experimental/SectionVerifier.h",
+   "identity": "tests/experimental/SectionVerifier.h:readability-named-parameter",
+   "lines": [
+    61,
+    67,
+    60
+   ],
+   "message_digests": [
+    "8ae84f8302e6"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "misc-const-correctness",
+   "count": 3,
+   "file": "tests/experimental/SectionVerifierTest.cpp",
+   "identity": "tests/experimental/SectionVerifierTest.cpp:misc-const-correctness",
+   "lines": [
+    86,
+    125,
+    139
+   ],
+   "message_digests": [
+    "5848131b515a",
+    "88111ac27d54",
+    "f029863125a0"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 1,
+   "file": "tests/experimental/SectionVerifierTest.cpp",
+   "identity": "tests/experimental/SectionVerifierTest.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    66
+   ],
+   "message_digests": [
+    "c233cf73e0cd"
+   ],
+   "sample_message": "",
+   "tier": "I"
   }
  ],
  "summary": {
-  "binary": "/usr/bin/clang-tidy",
+  "binary": "/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy",
   "by_tier": {
-   "I": 23696,
-   "M": 1064
+   "I": 24428,
+   "M": 1079
   },
   "checks_configured": 30,
   "checks_enabled": 243,
   "config": ".clang-tidy",
-  "failed_files": 13,
-  "files_analysed": 149,
-  "findings": 24760,
-  "unique_signatures": 859
+  "failed_files": 1,
+  "files_analysed": 150,
+  "findings": 25507,
+  "unique_signatures": 927
  },
  "tiers": {
   "bugprone-*": "M",

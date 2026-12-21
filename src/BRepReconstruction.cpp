@@ -355,14 +355,24 @@ gp_Pnt carrierPoint(const gp_Cylinder& carrier,double u,double v) {
                            +std::sin(u)*gp_Vec(carrier.YAxis().Direction()))).XYZ();
     return gp_Pnt(xyz);
 }
+// One analytic carrier: equal radius, parallel or antiparallel axes, collinear
+// origins. Axis SIGN is ignored on purpose (F2.9G.5A, Revolve, Fuse).
+bool sameCylindricalCarrier(const gp_Cylinder& a,const gp_Cylinder& b) {
+    const double scale=std::max({1.,std::abs(a.Radius()),std::abs(b.Radius()),
+        std::abs(a.Location().X()),std::abs(a.Location().Y()),std::abs(a.Location().Z()),
+        std::abs(b.Location().X()),std::abs(b.Location().Y()),std::abs(b.Location().Z())});
+    const gp_Vec da(a.Axis().Direction()),db(b.Axis().Direction());
+    if(std::abs(std::abs(da.Dot(db))-1.)>1.e-9) return false;
+    if(gp_Vec(b.Location().XYZ()-a.Location().XYZ()).Crossed(da).Magnitude()>1.e-7*scale) return false;
+    return std::abs(a.Radius()-b.Radius())<=1.e-7*scale;
 }
-// P3B.2.4 canonical cylindrical carriers, see the header for the policy.
-bool BRepReconstruction::canonicalizeCylindricalCarriers(const TopoDS_Shape& shape,
-                                                        TopoDS_Shape& canonical) {
-    canonical=shape;
-    if(shape.IsNull()) return false;
-    struct Band { TopoDS_Face face; gp_Cylinder carrier; double u0,u1,v0,v1,side; };
-    std::vector<Band> bands;
+// One cylindrical face band: the face, its analytic carrier, its UV bounds and
+// its material side. Bands are the unit the canonicalisation merges.
+struct CylindricalBand { TopoDS_Face face; gp_Cylinder carrier; double u0,u1,v0,v1,side; };
+// Collect every cylindrical face of the shape as a band; faces without finite
+// UV bounds are skipped.
+std::vector<CylindricalBand> collectCylindricalBands(const TopoDS_Shape& shape) {
+    std::vector<CylindricalBand> bands;
     for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
         const auto face=TopoDS::Face(it.Current());
         const BRepAdaptor_Surface surface(face);
@@ -371,21 +381,14 @@ bool BRepReconstruction::canonicalizeCylindricalCarriers(const TopoDS_Shape& sha
         if(!(std::isfinite(u0)&&std::isfinite(u1)&&std::isfinite(v0)&&std::isfinite(v1))) continue;
         bands.push_back({face,surface.Cylinder(),u0,u1,v0,v1,cylinderMaterialSide(face)});
     }
-    if(bands.size()<2) return false;
-    // One analytic carrier: equal radius, parallel or antiparallel axes, collinear
-    // origins. Axis SIGN is ignored on purpose (F2.9G.5A, Revolve, Fuse).
-    const auto sameCarrier=[&](const Band& a,const Band& b) {
-        const double scale=std::max({1.,std::abs(a.carrier.Radius()),std::abs(b.carrier.Radius()),
-            std::abs(a.carrier.Location().X()),std::abs(a.carrier.Location().Y()),std::abs(a.carrier.Location().Z()),
-            std::abs(b.carrier.Location().X()),std::abs(b.carrier.Location().Y()),std::abs(b.carrier.Location().Z())});
-        const gp_Vec da(a.carrier.Axis().Direction()),db(b.carrier.Axis().Direction());
-        if(std::abs(std::abs(da.Dot(db))-1.)>1.e-9) return false;
-        if(gp_Vec(b.carrier.Location().XYZ()-a.carrier.Location().XYZ()).Crossed(da).Magnitude()>1.e-7*scale) return false;
-        return std::abs(a.carrier.Radius()-b.carrier.Radius())<=1.e-7*scale;
-    };
-    TopTools_IndexedDataMapOfShapeListOfShape owners;
-    TopExp::MapShapesAndAncestors(shape,TopAbs_EDGE,TopAbs_FACE,owners);
-    const auto sharedEdge=[&](const Band& a,const Band& b) {
+    return bands;
+}
+// Bands merge only on one carrier, on the SAME material side, and only when
+// they are topologically adjacent; disconnected patches of one carrier stay
+// separate faces. Returns the connected groups of band indices.
+std::vector<std::vector<int>> groupCarrierBands(const std::vector<CylindricalBand>& bands,
+                                                const TopTools_IndexedDataMapOfShapeListOfShape& owners) {
+    const auto sharedEdge=[&](const CylindricalBand& a,const CylindricalBand& b) {
         for(int i=1;i<=owners.Extent();++i) {
             const auto& faces=owners(i);
             bool ea=false,eb=false;
@@ -397,94 +400,109 @@ bool BRepReconstruction::canonicalizeCylindricalCarriers(const TopoDS_Shape& sha
         }
         return false;
     };
-    // Bands merge only on one carrier, on the SAME material side, and only when
-    // they are topologically adjacent; disconnected patches of one carrier stay
-    // separate faces.
     std::vector<int> parent(bands.size());
     std::iota(parent.begin(),parent.end(),0);
     std::function<int(int)> root=[&](int i){return parent[i]==i?i:parent[i]=root(parent[i]);};
     for(size_t i=0;i<bands.size();++i) for(size_t j=i+1;j<bands.size();++j)
-        if(sameCarrier(bands[i],bands[j])&&bands[i].side*bands[j].side>0&&sharedEdge(bands[i],bands[j]))
+        if(sameCylindricalCarrier(bands[i].carrier,bands[j].carrier)&&bands[i].side*bands[j].side>0&&sharedEdge(bands[i],bands[j]))
             parent[root(int(i))]=root(int(j));
     std::map<int,std::vector<int>> groups;
     for(size_t i=0;i<bands.size();++i) groups[root(int(i))].push_back(int(i));
-    // Canonical UV mapping: sigma flips the axial coordinate when the axes are
-    // opposite, and the angular offset comes from the two frames' XAxis pair.
-    const auto sigmaOf=[&](const Band& own,const Band& canon) {
-        return gp_Vec(own.carrier.Axis().Direction()).Dot(gp_Vec(canon.carrier.Axis().Direction()));
-    };
-    const auto axialBounds=[&](const Band& own,const Band& canon) {
-        const double sigma=sigmaOf(own,canon);
-        const gp_Vec shift(canon.carrier.Location().XYZ()-own.carrier.Location().XYZ());
-        const gp_Vec axis(canon.carrier.Axis().Direction());
-        const double a=sigma*own.v0-shift.Dot(axis),b=sigma*own.v1-shift.Dot(axis);
-        return std::make_pair(std::min(a,b),std::max(a,b));
-    };
-    const auto angularBounds=[&](const Band& own,const Band& canon) {
-        const double sigma=sigmaOf(own,canon);
-        const double uMid=.5*(own.u0+own.u1),vMid=.5*(own.v0+own.v1);
-        const double offset=carrierAngle(canon.carrier,carrierPoint(own.carrier,uMid,vMid))-sigma*uMid;
-        const double a=sigma*own.u0+offset,b=sigma*own.u1+offset;
-        return std::make_pair(std::min(a,b),std::max(a,b));
-    };
-    const auto wrap=[](double a){while(a<0)a+=2*std::numbers::pi;while(a>=2*std::numbers::pi)a-=2*std::numbers::pi;return a;};
-    const auto period=2*std::numbers::pi;
-    std::vector<std::vector<int>> accepted;
-    for(const auto& [groupRoot,members]:groups) {
-        if(members.size()<2) continue;
-        const Band& canon=bands[members.front()];
-        const auto base=angularBounds(canon,canon);
-        bool usable=true;
-        for(const int index:members) {
-            const auto mapped=angularBounds(bands[index],canon);
-            // Identical angular coverage: equal width, and either a full period
-            // (any seam position) or the same seam position.
-            if(std::abs((mapped.second-mapped.first)-(base.second-base.first))>1.e-9) {usable=false;break;}
-            const bool full=std::abs((mapped.second-mapped.first)-period)<=1.e-9
-                          &&std::abs((base.second-base.first)-period)<=1.e-9;
-            if(!full&&std::abs(wrap(mapped.first)-wrap(base.first))>1.e-9) {usable=false;break;}
-        }
-        if(!usable) continue;
-        std::vector<std::pair<std::pair<double,double>,int>> chain;
-        for(const int index:members) chain.push_back({axialBounds(bands[index],canon),index});
-        std::sort(chain.begin(),chain.end(),[](const auto& a,const auto& b){return a.first<b.first;});
-        for(size_t k=1;k<chain.size()&&usable;++k) {
-            if(chain[k].first.first>chain[k-1].first.second+1.e-7) {usable=false;break;} // gap
-            if(chain[k].first.first<chain[k-1].first.second-1.e-7) {usable=false;break;} // overlap
-            // The boundary must be a real abutment: a shared circle of the carrier
-            // radius at that axial height, not two bands meeting at a vertex.
-            const auto& a=bands[chain[k-1].second],& b=bands[chain[k].second];
-            // The abutment height is where the two bands meet, i.e. the top of
-            // the lower band (== the bottom of the upper one, within 1e-7).
-            const double height=chain[k-1].first.second;
-            bool abuts=false;
-            for(int i=1;i<=owners.Extent()&&!abuts;++i) {
-                const auto& faces=owners(i);
-                if(faces.Extent()!=2) continue;
-                const auto& first=TopoDS::Face(faces.First()),& second=TopoDS::Face(faces.Last());
-                if(!(first.IsSame(a.face)&&second.IsSame(b.face))&&!(first.IsSame(b.face)&&second.IsSame(a.face))) continue;
-                const BRepAdaptor_Curve curve(TopoDS::Edge(owners.FindKey(i)));
-                if(curve.GetType()!=GeomAbs_Circle) continue;
-                const auto circle=curve.Circle();
-                if(!circle.Axis().Direction().IsParallel(canon.carrier.Axis().Direction(),1.e-7)) continue;
-                if(std::abs(circle.Radius()-canon.carrier.Radius())>1.e-6) continue;
-                if(std::abs(gp_Vec(circle.Location().XYZ()-canon.carrier.Location().XYZ()).Dot(gp_Vec(canon.carrier.Axis().Direction()))-height)>1.e-6) continue;
-                abuts=true;
-            }
-            if(!abuts) {usable=false;break;}
-        }
-        if(!usable) continue;
-        accepted.push_back(members);
+    std::vector<std::vector<int>> result;
+    for(auto& [rootIndex,members]:groups) result.push_back(members);
+    return result;
+}
+// Canonical UV mapping: sigma flips the axial coordinate when the axes are
+// opposite, and the angular offset comes from the two frames' XAxis pair.
+double carrierSigma(const CylindricalBand& own,const CylindricalBand& canon) {
+    return gp_Vec(own.carrier.Axis().Direction()).Dot(gp_Vec(canon.carrier.Axis().Direction()));
+}
+std::pair<double,double> canonicalAxialBounds(const CylindricalBand& own,const CylindricalBand& canon) {
+    const double sigma=carrierSigma(own,canon);
+    const gp_Vec shift(canon.carrier.Location().XYZ()-own.carrier.Location().XYZ());
+    const gp_Vec axis(canon.carrier.Axis().Direction());
+    const double a=sigma*own.v0-shift.Dot(axis),b=sigma*own.v1-shift.Dot(axis);
+    return std::make_pair(std::min(a,b),std::max(a,b));
+}
+std::pair<double,double> canonicalAngularBounds(const CylindricalBand& own,const CylindricalBand& canon) {
+    const double sigma=carrierSigma(own,canon);
+    const double uMid=.5*(own.u0+own.u1),vMid=.5*(own.v0+own.v1);
+    const double offset=carrierAngle(canon.carrier,carrierPoint(own.carrier,uMid,vMid))-sigma*uMid;
+    const double a=sigma*own.u0+offset,b=sigma*own.u1+offset;
+    return std::make_pair(std::min(a,b),std::max(a,b));
+}
+double wrapAngle(double a){while(a<0)a+=2*std::numbers::pi;while(a>=2*std::numbers::pi)a-=2*std::numbers::pi;return a;}
+// Identical angular coverage: equal width, and either a full period (any seam
+// position) or the same seam position.
+bool angularCoverageMatches(const std::vector<CylindricalBand>& bands,
+                            const std::vector<int>& members,const CylindricalBand& canon) {
+    const auto base=canonicalAngularBounds(canon,canon);
+    const double period=2*std::numbers::pi;
+    for(const int index:members) {
+        const auto mapped=canonicalAngularBounds(bands[index],canon);
+        if(std::abs((mapped.second-mapped.first)-(base.second-base.first))>1.e-9) return false;
+        const bool full=std::abs((mapped.second-mapped.first)-period)<=1.e-9
+                      &&std::abs((base.second-base.first)-period)<=1.e-9;
+        if(!full&&std::abs(wrapAngle(mapped.first)-wrapAngle(base.first))>1.e-9) return false;
     }
-    if(accepted.empty()) return false;
-    std::vector<TopoDS_Face> mergedFaces;
-    std::vector<TopoDS_Face> consumed;
+    return true;
+}
+// The boundary must be a real abutment: a shared circle of the carrier radius
+// at that axial height, not two bands meeting at a vertex. The abutment height
+// is where the two bands meet, i.e. the top of the lower band (== the bottom of
+// the upper one, within 1e-7).
+bool abutmentIsSharedCircle(const TopTools_IndexedDataMapOfShapeListOfShape& owners,
+                            const CylindricalBand& a,const CylindricalBand& b,
+                            const CylindricalBand& canon,double height) {
+    for(int i=1;i<=owners.Extent();++i) {
+        const auto& faces=owners(i);
+        if(faces.Extent()!=2) continue;
+        const auto& first=TopoDS::Face(faces.First()),& second=TopoDS::Face(faces.Last());
+        if(!(first.IsSame(a.face)&&second.IsSame(b.face))&&!(first.IsSame(b.face)&&second.IsSame(a.face))) continue;
+        const BRepAdaptor_Curve curve(TopoDS::Edge(owners.FindKey(i)));
+        if(curve.GetType()!=GeomAbs_Circle) continue;
+        const auto circle=curve.Circle();
+        if(!circle.Axis().Direction().IsParallel(canon.carrier.Axis().Direction(),1.e-7)) continue;
+        if(std::abs(circle.Radius()-canon.carrier.Radius())>1.e-6) continue;
+        if(std::abs(gp_Vec(circle.Location().XYZ()-canon.carrier.Location().XYZ()).Dot(gp_Vec(canon.carrier.Axis().Direction()))-height)>1.e-6) continue;
+        return true;
+    }
+    return false;
+}
+// A group is canonicalisable when every member shares the canonical band's
+// angular coverage and the members form a contiguous, genuinely abutting axial
+// chain on the carrier.
+bool groupIsCanonicalizable(const std::vector<CylindricalBand>& bands,
+                            const std::vector<int>& members,
+                            const TopTools_IndexedDataMapOfShapeListOfShape& owners) {
+    if(members.size()<2) return false;
+    const CylindricalBand& canon=bands[members.front()];
+    if(!angularCoverageMatches(bands,members,canon)) return false;
+    std::vector<std::pair<std::pair<double,double>,int>> chain;
+    for(const int index:members) chain.push_back({canonicalAxialBounds(bands[index],canon),index});
+    std::sort(chain.begin(),chain.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+    for(size_t k=1;k<chain.size();++k) {
+        if(chain[k].first.first>chain[k-1].first.second+1.e-7) return false; // gap
+        if(chain[k].first.first<chain[k-1].first.second-1.e-7) return false; // overlap
+        const auto& a=bands[chain[k-1].second],& b=bands[chain[k].second];
+        const double height=chain[k-1].first.second;
+        if(!abutmentIsSharedCircle(owners,a,b,canon,height)) return false;
+    }
+    return true;
+}
+// Rebuild each accepted group as one canonical face on its carrier. Returns
+// false when a group cannot be rebuilt, clearing the outputs so the caller
+// refuses atomically.
+bool reconstructCanonicalFaces(const std::vector<CylindricalBand>& bands,
+                               const std::vector<std::vector<int>>& accepted,
+                               std::vector<TopoDS_Face>& mergedFaces,
+                               std::vector<TopoDS_Face>& consumed) {
     for(const auto& members:accepted) {
-        const Band& canon=bands[members.front()];
-        const auto base=angularBounds(canon,canon);
+        const CylindricalBand& canon=bands[members.front()];
+        const auto base=canonicalAngularBounds(canon,canon);
         double vMin=std::numeric_limits<double>::infinity(),vMax=-vMin;
         for(const int index:members) {
-            const auto mapped=axialBounds(bands[index],canon);
+            const auto mapped=canonicalAxialBounds(bands[index],canon);
             vMin=std::min(vMin,mapped.first);vMax=std::max(vMax,mapped.second);
             consumed.push_back(bands[index].face);
         }
@@ -492,30 +510,60 @@ bool BRepReconstruction::canonicalizeCylindricalCarriers(const TopoDS_Shape& sha
         // Parametric bounds, not a wire: MakeFace on a non-planar carrier only
         // reproduces the band exactly when the region is given in UV space.
         BRepBuilderAPI_MakeFace maker(canon.carrier,base.first,base.second,vMin,vMax);
-        if(!maker.IsDone()) {mergedFaces.clear();consumed.clear();break;}
+        if(!maker.IsDone()) {mergedFaces.clear();consumed.clear();return false;}
         TopoDS_Face merged=TopoDS::Face(maker.Shape());
         // A cylinder's du x dv is radially outward for either axis sign, so the
         // canonical band's own orientation flag carries the material side.
         if(canon.face.Orientation()==TopAbs_REVERSED) merged.Reverse();
         mergedFaces.push_back(merged);
     }
-    if(mergedFaces.empty()) return false;
+    return !mergedFaces.empty();
+}
+// Sew the surviving faces with the merged canonical faces into one closed
+// solid. Returns false when the sewing does not yield exactly one shell or the
+// solid cannot be built; Standard_Failure propagates to the caller.
+bool reconstructShellAndSolid(const TopoDS_Shape& shape,
+                              const std::vector<TopoDS_Face>& consumed,
+                              const std::vector<TopoDS_Face>& mergedFaces,
+                              TopoDS_Solid& built) {
+    BRepBuilderAPI_Sewing sewing(1.e-7);
+    for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
+        const auto face=TopoDS::Face(it.Current());
+        if(std::any_of(consumed.begin(),consumed.end(),[&](const auto& c){return c.IsSame(face);})) continue;
+        sewing.Add(face);
+    }
+    for(const auto& face:mergedFaces) sewing.Add(face);
+    sewing.Perform();
+    TopTools_IndexedMapOfShape sewedShells;
+    TopExp::MapShapes(sewing.SewedShape(),TopAbs_SHELL,sewedShells);
+    if(sewedShells.Extent()!=1) return false;
+    BRepBuilderAPI_MakeSolid maker(TopoDS::Shell(sewedShells(1)));
+    if(!maker.IsDone()) return false;
+    built=maker.Solid();
+    BRepLib::OrientClosedSolid(built);
+    return true;
+}
+}
+// P3B.2.4 canonical cylindrical carriers, see the header for the policy.
+bool BRepReconstruction::canonicalizeCylindricalCarriers(const TopoDS_Shape& shape,
+                                                        TopoDS_Shape& canonical) {
+    canonical=shape;
+    if(shape.IsNull()) return false;
+    const auto bands=collectCylindricalBands(shape);
+    if(bands.size()<2) return false;
+    TopTools_IndexedDataMapOfShapeListOfShape owners;
+    TopExp::MapShapesAndAncestors(shape,TopAbs_EDGE,TopAbs_FACE,owners);
+    std::vector<std::vector<int>> accepted;
+    for(const auto& members:groupCarrierBands(bands,owners)) {
+        if(groupIsCanonicalizable(bands,members,owners)) accepted.push_back(members);
+    }
+    if(accepted.empty()) return false;
+    std::vector<TopoDS_Face> mergedFaces;
+    std::vector<TopoDS_Face> consumed;
+    if(!reconstructCanonicalFaces(bands,accepted,mergedFaces,consumed)) return false;
+    TopoDS_Solid built;
     try {
-        BRepBuilderAPI_Sewing sewing(1.e-7);
-        for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
-            const auto face=TopoDS::Face(it.Current());
-            if(std::any_of(consumed.begin(),consumed.end(),[&](const auto& c){return c.IsSame(face);})) continue;
-            sewing.Add(face);
-        }
-        for(const auto& face:mergedFaces) sewing.Add(face);
-        sewing.Perform();
-        TopTools_IndexedMapOfShape sewedShells;
-        TopExp::MapShapes(sewing.SewedShape(),TopAbs_SHELL,sewedShells);
-        if(sewedShells.Extent()!=1) return false;
-        BRepBuilderAPI_MakeSolid maker(TopoDS::Shell(sewedShells(1)));
-        if(!maker.IsDone()) return false;
-        auto built=maker.Solid();
-        BRepLib::OrientClosedSolid(built);
+        if(!reconstructShellAndSolid(shape,consumed,mergedFaces,built)) return false;
         double volume=0;
         if(!validSolid(built,volume)||!BRepCertification::singleSolid(built,volume)
            ||!BRepCertification::manifold(built)||!BRepCertification::withinTolerance(built,1.e-6)) return false;
