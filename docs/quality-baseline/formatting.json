@@ -61,10 +61,10 @@
    "total_lines": 24
   },
   {
-   "deviating_lines": 801,
+   "deviating_lines": 815,
    "file": "src/BRepReconstruction.cpp",
    "status": "deviating",
-   "total_lines": 1203
+   "total_lines": 1251
   },
   {
    "deviating_lines": 37,
@@ -181,10 +181,10 @@
    "total_lines": 583
   },
   {
-   "deviating_lines": 1431,
+   "deviating_lines": 1480,
    "file": "src/CylindricalMoveGeometry.cpp",
    "status": "deviating",
-   "total_lines": 1757
+   "total_lines": 1843
   },
   {
    "deviating_lines": 19,
@@ -745,10 +745,10 @@
    "total_lines": 1133
   },
   {
-   "deviating_lines": 761,
+   "deviating_lines": 897,
    "file": "tests/CylindricalMoveGeometryTest.cpp",
    "status": "deviating",
-   "total_lines": 888
+   "total_lines": 1080
   },
   {
    "deviating_lines": 129,
@@ -877,10 +877,10 @@
    "total_lines": 63
   },
   {
-   "deviating_lines": 456,
+   "deviating_lines": 457,
    "file": "tests/SelectionContextTest.cpp",
    "status": "deviating",
-   "total_lines": 597
+   "total_lines": 599
   },
   {
    "deviating_lines": 103,
@@ -1051,10 +1051,10 @@
    "total_lines": 261
   },
   {
-   "deviating_lines": 300,
+   "deviating_lines": 317,
    "file": "tests/SketchProjectionSessionTest.cpp",
    "status": "deviating",
-   "total_lines": 407
+   "total_lines": 434
   },
   {
    "deviating_lines": 171,
@@ -1099,10 +1099,10 @@
    "total_lines": 151
   },
   {
-   "deviating_lines": 1050,
+   "deviating_lines": 1058,
    "file": "tests/SourceIndependenceTest.cpp",
    "status": "deviating",
-   "total_lines": 1734
+   "total_lines": 1756
   },
   {
    "deviating_lines": 20,
@@ -1159,16 +1159,28 @@
    "total_lines": 79
   },
   {
-   "deviating_lines": 113,
+   "deviating_lines": 160,
    "file": "tests/experimental/BoxShadowObservation.cpp",
    "status": "deviating",
-   "total_lines": 138
+   "total_lines": 203
   },
   {
-   "deviating_lines": 11,
+   "deviating_lines": 14,
    "file": "tests/experimental/BoxShadowObservation.h",
    "status": "deviating",
-   "total_lines": 25
+   "total_lines": 33
+  },
+  {
+   "deviating_lines": 5,
+   "file": "tests/experimental/BoxShadowObservationDetail.h",
+   "status": "deviating",
+   "total_lines": 15
+  },
+  {
+   "deviating_lines": 132,
+   "file": "tests/experimental/BoxShadowObservationTest.cpp",
+   "status": "deviating",
+   "total_lines": 210
   },
   {
    "deviating_lines": 364,
@@ -1198,7 +1210,7 @@
    "deviating_lines": 117,
    "file": "tests/experimental/SectionCapCorrespondence.cpp",
    "status": "deviating",
-   "total_lines": 152
+   "total_lines": 157
   },
   {
    "deviating_lines": 16,
@@ -1207,16 +1219,16 @@
    "total_lines": 44
   },
   {
-   "deviating_lines": 91,
+   "deviating_lines": 96,
    "file": "tests/experimental/SectionCapCorrespondenceTest.cpp",
    "status": "deviating",
-   "total_lines": 112
+   "total_lines": 120
   },
   {
    "deviating_lines": 110,
    "file": "tests/experimental/SectionEvidenceConsumer.cpp",
    "status": "deviating",
-   "total_lines": 139
+   "total_lines": 142
   },
   {
    "deviating_lines": 12,
@@ -1225,10 +1237,10 @@
    "total_lines": 21
   },
   {
-   "deviating_lines": 70,
+   "deviating_lines": 82,
    "file": "tests/experimental/SectionFaceDomain.cpp",
    "status": "deviating",
-   "total_lines": 94
+   "total_lines": 109
   },
   {
    "deviating_lines": 13,
@@ -1237,16 +1249,16 @@
    "total_lines": 29
   },
   {
-   "deviating_lines": 118,
+   "deviating_lines": 132,
    "file": "tests/experimental/SectionMetamorphicTest.cpp",
    "status": "deviating",
-   "total_lines": 143
+   "total_lines": 162
   },
   {
-   "deviating_lines": 53,
+   "deviating_lines": 57,
    "file": "tests/experimental/SectionPrismDomains.cpp",
    "status": "deviating",
-   "total_lines": 73
+   "total_lines": 82
   },
   {
    "deviating_lines": 14,
@@ -1255,28 +1267,28 @@
    "total_lines": 29
   },
   {
-   "deviating_lines": 65,
+   "deviating_lines": 80,
    "file": "tests/experimental/SectionPrismDomainsTest.cpp",
    "status": "deviating",
-   "total_lines": 82
+   "total_lines": 99
   },
   {
-   "deviating_lines": 143,
+   "deviating_lines": 158,
    "file": "tests/experimental/SectionPrismVerifier.cpp",
    "status": "deviating",
-   "total_lines": 179
+   "total_lines": 194
   },
   {
-   "deviating_lines": 19,
+   "deviating_lines": 22,
    "file": "tests/experimental/SectionPrismVerifier.h",
    "status": "deviating",
-   "total_lines": 48
+   "total_lines": 58
   },
   {
-   "deviating_lines": 72,
+   "deviating_lines": 106,
    "file": "tests/experimental/SectionPrismVerifierTest.cpp",
    "status": "deviating",
-   "total_lines": 93
+   "total_lines": 138
   },
   {
    "deviating_lines": 11,
@@ -1288,7 +1300,7 @@
    "deviating_lines": 107,
    "file": "tests/experimental/SectionVerifier.cpp",
    "status": "deviating",
-   "total_lines": 141
+   "total_lines": 143
   },
   {
    "deviating_lines": 33,
@@ -1297,20 +1309,20 @@
    "total_lines": 70
   },
   {
-   "deviating_lines": 124,
+   "deviating_lines": 127,
    "file": "tests/experimental/SectionVerifierTest.cpp",
    "status": "deviating",
-   "total_lines": 142
+   "total_lines": 148
   }
  ],
  "summary": {
   "binary": "/usr/bin/clang-format",
   "clean": 1,
   "config": "tools/quality/config/clang-format.yaml",
-  "corpus_lines": 53750,
-  "deviating_files": 216,
-  "deviating_lines": 37184,
+  "corpus_lines": 54579,
+  "deviating_files": 218,
+  "deviating_lines": 37701,
   "errors": 0,
-  "files": 217
+  "files": 219
  }
 }
