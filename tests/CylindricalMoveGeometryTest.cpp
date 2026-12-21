@@ -816,6 +816,195 @@ void radialPullTests() {
     const auto expected=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(BooleanGeometry::combine<BRepAlgoAPI_Cut>(stock,bore(17)),clip(20));
     require(bool(result)&&BRepReconstruction::equivalent(result.shape,BRepBuilderAPI_Transform(expected,rotated,true).Shape()),"Transformed radial reconstruction failed");
 }
+
+// B4 named refusal predicates. Each extracted certificate in
+// reconstructPlanarRimHole must surface its own diagnostic byte-for-byte through
+// every public entry point, with a null shape and an untouched source. The
+// Delete Face composition additionally proves that a predicate returning the
+// caller's own refusal hands it back unmodified.
+void rimRefused(const Result& result,Status status,Code code,const std::string& message,const char* context) {
+    require(!result&&result.shape.IsNull(),std::string("Rim predicate returned geometry: ")+context);
+    require(result.status==status,std::string("Wrong rim refusal category (")+context+"): "+result.message);
+    require(result.code==code,std::string("Wrong rim refusal code (")+context+"): "+result.message);
+    require(result.message==message,std::string("Wrong rim refusal diagnostic (")+context+"): "+result.message);
+}
+TopoDS_Face planeAt(const TopoDS_Shape& shape,double z) {
+    for(TopExp_Explorer f(shape,TopAbs_FACE);f.More();f.Next()) {
+        const auto face=TopoDS::Face(f.Current());const BRepAdaptor_Surface s(face);
+        if(s.GetType()==GeomAbs_Plane&&std::abs(s.Plane().Location().Z()-z)<1.e-7) return face;
+    }
+    return {};
+}
+void slabOccupancy(const TopoDS_Shape& shape,double height) {
+    // Box 100x80xheight minus the stationary Ø20 hole at (30,40): independent
+    // analytic membership, including the region the moved plane grew or shrank.
+    for(int i=-1;i<=21;++i) for(int j=-1;j<=17;++j) for(double z:{-1.,7.,height-7.,height+1.}) {
+        const double x=i*5.+.37,y=j*5.+.61;
+        const double r2=(x-30)*(x-30)+(y-40)*(y-40);
+        if(std::abs(r2-100)<1.e-5) continue;
+        const bool in=x>0&&x<100&&y>0&&y<80&&z>0&&z<height&&r2>100;
+        BRepClass3d_SolidClassifier c(shape,gp_Pnt(x,y,z),1.e-7);
+        require(c.State()==(in?TopAbs_IN:TopAbs_OUT),"Planar rim edit occupancy mismatch");
+    }
+}
+void planarRimContractTests() {
+    const auto blind=BooleanGeometry::combine<BRepAlgoAPI_Cut>(block(),
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,10),gp_Dir(0,0,1)),10,25).Shape());
+    const auto crossing=BooleanGeometry::combine<BRepAlgoAPI_Cut>(fixture(),
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(38,40,-5),gp_Dir(0,0,1)),5,40).Shape());
+    const auto bothAxial="Current rim supports do not bound the cylindrical void in both axial directions.";
+    const auto curvedRim="Cylindrical hole reconstruction needs planar rim supports; a curved intersection needs another material certificate.";
+    const auto check=[&](const TopoDS_Shape& source,const std::string& diagnostic,const char* context) {
+        const auto stamp=serialized(source);
+        const auto lateral=moveThroughHole(source,mantle(source),gp_Vec(5,0,0));
+        rimRefused(lateral,Status::Unsupported,Code::UnsupportedFeature,diagnostic,context);
+        require(serialized(source)==stamp,"Rim predicate refusal mutated the source");
+        const auto radial=resizeRadius(source,mantle(source),12);
+        rimRefused(radial,Status::Unsupported,Code::UnsupportedFeature,diagnostic,"Radial Pull on the same wall");
+        require(serialized(source)==stamp,"Radial rim predicate refusal mutated the source");
+        for(const double offset:{-5.,5.}) {
+            const auto planar=movePlanarPreservingExterior(source,planeAt(source,30),offset);
+            rimRefused(planar,Status::Unsupported,Code::UnsupportedFeature,diagnostic,"Planar support edit beside the same wall");
+            require(serialized(source)==stamp,"Planar rim predicate refusal mutated the source");
+        }
+    };
+    check(blind,bothAxial,"Move through a one-rim wall");
+    check(crossing,curvedRim,"Move through a curved-rim wall");
+    // The wall-normal predicate returns the Delete Face caller's own refusal
+    // verbatim; the composed diagnostic must still carry both certificates.
+    {
+        const auto stamp=serialized(blind);BRepReconstruction::Result removal;QString error;
+        require(!removeBoundaryFeature(blind,mantle(blind),removal,error),"One-rim wall was deleted without a certificate");
+        const auto text=error.toStdString();
+        require(text.find("Selected wall is not an outward boss material boundary.")!=std::string::npos,
+            "Wall-normal predicate did not return the caller's boss refusal: "+text);
+        require(text.find(bothAxial)!=std::string::npos,"Delete Face lost the rim-support certificate: "+text);
+        require(removal.solid.IsNull(),"Failed Delete Face returned geometry");
+        require(serialized(blind)==stamp,"Failed Delete Face mutated the source");
+    }
+    // The planar rim edit itself: the selected support moves, the cylindrical
+    // opening stays where it is and its rims are re-intersected at the new plane.
+    const auto source=fixture();
+    for(const double offset:{-5.,5.,20.}) {
+        const auto stamp=serialized(source);const auto height=30+offset;
+        const auto moved=movePlanarPreservingExterior(source,planeAt(source,30),offset);
+        require(bool(moved),"Planar rim edit refused: "+moved.message);
+        require(moved.code==Code::Moved,"Wrong planar rim edit code: "+moved.message);
+        require(moved.message=="Planar support moved with stationary cylindrical rims re-intersected.","Wrong planar rim edit diagnostic: "+moved.message);
+        near(moved.radius,10,"Planar rim edit changed the stationary hole radius");
+        near(moved.height,height,"Planar rim edit reported the wrong axial span");
+        certified(moved.shape,100*80*height-100*pi*height);
+        slabOccupancy(moved.shape,height);
+        require(serialized(source)==stamp,"Planar rim edit mutated the source");
+    }
+    // An open notch keeps its exterior material trim while its support moves.
+    const auto notch=BooleanGeometry::combine<BRepAlgoAPI_Cut>(block(),
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0,40,-5),gp_Dir(0,0,1)),10,40).Shape());
+    for(const double offset:{-5.,5.}) {
+        const auto stamp=serialized(notch);const auto height=30+offset;
+        const auto moved=movePlanarPreservingExterior(notch,planeAt(notch,30),offset);
+        require(bool(moved),"Open-notch planar rim edit refused: "+moved.message);
+        certified(moved.shape,100*80*height-50*pi*height);
+        for(const std::array<double,3>& p:{std::array<double,3>{2,40,height/2},std::array<double,3>{-2,40,height/2}}) {
+            BRepClass3d_SolidClassifier c(moved.shape,gp_Pnt(p[0],p[1],p[2]),1.e-7);
+            require(c.State()==TopAbs_OUT,"Open-notch rim edit closed its exterior trim");
+        }
+        BRepClass3d_SolidClassifier kept(moved.shape,gp_Pnt(12,40,height/2),1.e-7);
+        require(kept.State()==TopAbs_IN,"Open-notch rim edit removed unrelated stock");
+        require(serialized(notch)==stamp,"Open-notch planar rim edit mutated the source");
+    }
+    // The source-validity certificate: a shape the kernel cannot certify as one
+    // closed solid with one shell is refused before its cylinder is inspected.
+    // The fused island floats inside the void, so the source keeps two shells.
+    const auto island=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(fixture(),
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,0),gp_Dir(0,0,1)),5,30).Shape());
+    {
+        int shells=0;
+        for(TopExp_Explorer s(island,TopAbs_SHELL);s.More();s.Next()) ++shells;
+        require(shells==2,"Island fixture does not carry two shells");
+        const auto stamp=serialized(island);
+        const auto sourceCertificate="Source must be one closed manifold solid with one shell.";
+        for(const double offset:{5.,25.}) {
+            const auto lateral=moveThroughHole(island,mantle(island),gp_Vec(offset,0,0));
+            rimRefused(lateral,Status::InvalidInput,Code::InvalidSource,sourceCertificate,
+                "Move through a two-shell source");
+            require(serialized(island)==stamp,"Source-validity refusal mutated the source");
+        }
+        // The radial entry names the same condition through its own neighborhood
+        // predicate, with its own wording.
+        const auto radial=resizeRadius(island,mantle(island),12);
+        rimRefused(radial,Status::Unsupported,Code::UnsupportedFeature,
+            "Cylinder recognized, but its current neighborhood cannot be certified: Neighborhood needs one valid closed solid and shell.",
+            "Radial Pull on the same two-shell source");
+        require(serialized(island)==stamp,"Radial neighborhood refusal mutated the source");
+        const auto planar=movePlanarPreservingExterior(island,planeAt(island,30),-5.);
+        rimRefused(planar,Status::Unsupported,Code::UnsupportedStock,
+            "No certified unaffected stock slab with exterior features was found.","Planar support edit on the same two-shell source");
+        require(serialized(island)==stamp,"Planar refusal mutated the source");
+    }
+    // Refusals stay specific and atomic: a wall whose through-hole cannot be
+    // translated still certifies a radius change, a support move and a Delete Face.
+    const auto barrel=BooleanGeometry::combine<BRepAlgoAPI_Cut>(fixture(),
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,12),gp_Dir(0,0,1)),14,6).Shape());
+    {
+        const auto stamp=serialized(barrel);
+        for(const double offset:{5.,25.}) {
+            const auto lateral=moveThroughHole(barrel,mantle(barrel),gp_Vec(offset,0,0));
+            rimRefused(lateral,Status::Failure,Code::InvalidResult,
+                "Local hole reconstruction introduced an unintended boundary support.","Move through a coaxially trimmed wall");
+            require(serialized(barrel)==stamp,"Scoped boundary-support refusal mutated the source");
+        }
+        const auto radial=resizeRadius(barrel,mantle(barrel),12);
+        require(bool(radial),"Radius change refused on a wall whose move is refused: "+radial.message);
+        require(radial.message=="Cylinder radius reconstructed from current rims, material and planar trims.",
+            "Wrong radius diagnostic: "+radial.message);
+        require(!radial.shape.IsNull(),"Certified radius change returned no geometry");
+        double radialVolume=0;
+        require(BRepReconstruction::validSolid(radial.shape,radialVolume),"Coaxially trimmed radius change is not a certified solid");
+        const auto planar=movePlanarPreservingExterior(barrel,planeAt(barrel,30),-5.);
+        require(bool(planar),"Support move refused on a wall whose move is refused: "+planar.message);
+        require(planar.message=="Planar support moved with stationary cylindrical rims re-intersected.",
+            "Wrong planar diagnostic: "+planar.message);
+        BRepReconstruction::Result removal;QString error;
+        require(removeBoundaryFeature(barrel,mantle(barrel),removal,error),
+            "Delete Face refused on a wall whose move is refused: "+error.toStdString());
+        require(!removal.solid.IsNull(),"Successful Delete Face returned no geometry");
+        require(serialized(barrel)==stamp,"Scoped refusal or acceptance mutated the source");
+    }
+    // Two parallel through-holes: the shifted footprint is certified while it
+    // keeps clear of the unselected feature, and the contact case names the
+    // interaction that blocks it.
+    const auto twin=BooleanGeometry::combine<BRepAlgoAPI_Cut>(fixture(),
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(60,40,-5),gp_Dir(0,0,1)),10,40).Shape());
+    {
+        const auto stamp=serialized(twin);
+        const auto moved=moveThroughHole(twin,mantle(twin),gp_Vec(5,0,0));
+        require(bool(moved),"Parallel-hole move refused: "+moved.message);
+        require(moved.code==Code::Moved,"Wrong parallel-hole move code: "+moved.message);
+        require(moved.message=="Through-hole translated successfully.","Wrong parallel-hole diagnostic: "+moved.message);
+        const auto expected=BooleanGeometry::combine<BRepAlgoAPI_Cut>(
+            BooleanGeometry::combine<BRepAlgoAPI_Cut>(block(),
+                BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(35,40,-5),gp_Dir(0,0,1)),10,40).Shape()),
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(60,40,-5),gp_Dir(0,0,1)),10,40).Shape());
+        near(volume(moved.shape),volume(expected),"Parallel-hole move did not match the shifted hole geometry");
+        near(moved.radius,10,"Parallel-hole move changed the reported radius");
+        near(moved.height,30,"Parallel-hole move changed the reported height");
+        require(serialized(twin)==stamp,"Parallel-hole move mutated the source");
+        for(const double offset:{10.,25.}) {
+            const auto refused=moveThroughHole(twin,mantle(twin),gp_Vec(offset,0,0));
+            rimRefused(refused,Status::Failure,Code::InteractingFeatures,
+                "Translated footprint overlaps or touches an unselected feature; original Part was kept.",
+                "Move whose footprint touches an unselected hole");
+            require(serialized(twin)==stamp,"Interaction refusal mutated the source");
+        }
+    }
+    // The remaining refusal arms inside reconstructPlanarRimHole (finite void bounds
+    // against the requested cylinder, wall coverage, extra cylindrical trims,
+    // intersection solvability, removed-material verification, unintended analytic
+    // boundary surface, vanished support) carry no exact-message test here. Whether
+    // any public entry reaches them was not measured in this round; B9 owns that
+    // per-arm work under exception B4-EX1 (docs/ROADMAP.md).
+}
 }
 int main(int argc,char** argv) {
     try {
@@ -824,6 +1013,9 @@ int main(int argc,char** argv) {
         if(argc>1&&std::string(argv[1])=="--repeated-boss") {repeatedBossTests();std::cout<<"Repeated boundary boss geometry passed\n";return 0;}
         if(argc>1&&std::string(argv[1])=="--notch") {openNotchTests();std::cout<<"Repeated open-notch geometry passed\n";return 0;}
         if(argc>1&&std::string(argv[1])=="--radius") {radialPullTests();std::cout<<"Certified radial Pull geometry passed\n";return 0;}
+        if(argc>1&&std::string(argv[1])=="--rim-contract") {
+            planarRimContractTests();std::cout<<"Planar rim refusal contract geometry passed\n";return 0;
+        }
         if(argc>1&&std::string(argv[1])=="--local") {
             localNeighborhoodTests();std::cout<<"Local geometric neighborhood tests passed\n";return 0;
         }
