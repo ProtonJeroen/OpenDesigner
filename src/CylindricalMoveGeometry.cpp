@@ -817,15 +817,180 @@ Result finishCylindricalRemoval(const BRepReconstruction::Neighborhood& local,
                                const TopoDS_Shape& healed,const TopoDS_Shape& region,
                                BRepReconstruction::Result& removal);
 
+// Refusal factory for the planar-rim lattice: each arm keeps its exact status,
+// code and message, so a predicate can hand the caller a finished refusal.
+Result unsupported(const char* message) {
+    return refuse(Status::Unsupported,Code::UnsupportedFeature,message);
+}
+
+// Lateral Move and radial Pull of one cylindrical void are always requested
+// together, so they travel as one request; the optional planar rim edit stays
+// separate because only the planar engine supplies it.
+struct HoleRequest {
+    gp_Vec delta;
+    double newRadius = 0;
+};
+
+struct PlanarRimEdit {
+    TopoDS_Face plane;
+    double offset = 0;
+};
+
+// Outward material normal of the selected cylindrical patch: the wall area the
+// certificate must account for, or the specific reason the patch cannot carry
+// a cylindrical hole.
+struct WallNormalEvidence {
+    double area = 0;
+    std::optional<Result> refusal;
+};
+
+WallNormalEvidence wallNormalEvidence(const BRepReconstruction::Neighborhood& local,
+                                      const gp_Cylinder& cylinder,double tolerance,
+                                      const Result& refused) {
+    const gp_Dir axis(cylinder.Axis().Direction());
+    WallNormalEvidence evidence;
+    for(const auto& face:local.patch) {
+        const BRepAdaptor_Surface s(face);const double u=(s.FirstUParameter()+s.LastUParameter())/2,v=(s.FirstVParameter()+s.LastVParameter())/2;
+        BRepLProp_SLProps p(s,u,v,1,tolerance);if(!p.IsNormalDefined()) {evidence.refusal=unsupported("Cylindrical wall material normal is undefined.");return evidence;}
+        auto normal=p.Normal();if(face.Orientation()==TopAbs_REVERSED) normal.Reverse();
+        auto radial=gp_Vec(cylinder.Location(),s.Value(u,v));radial-=gp_Vec(axis)*radial.Dot(gp_Vec(axis));
+        const double sign=normal.Dot(gp_Dir(radial));if(sign>.99) {evidence.refusal=refused;return evidence;} // Keep the boss certificate's diagnostic.
+        if(sign>-.99) {evidence.refusal=unsupported("The current cylindrical patch has an ambiguous material normal.");return evidence;}
+        evidence.area+=faceArea(face);
+    }
+    return evidence;
+}
+
+// Distinct planar supports around the wall, or the specific reason they do not
+// bound the cylindrical void in both axial directions.
+struct RimSupportEvidence {
+    std::vector<gp_Pln> planes;
+    std::optional<Result> refusal;
+};
+
+RimSupportEvidence rimSupportEvidence(const BRepReconstruction::Neighborhood& local,
+                                      const gp_Dir& axis,double tolerance) {
+    RimSupportEvidence evidence;
+    for(const auto& face:local.neighbors) {
+        const BRepAdaptor_Surface s(face);if(s.GetType()!=GeomAbs_Plane) {evidence.refusal=unsupported("Cylindrical hole reconstruction needs planar rim supports; a curved intersection needs another material certificate.");return evidence;}
+        auto n=s.Plane().Axis().Direction();if(face.Orientation()==TopAbs_REVERSED) n.Reverse();
+        const gp_Pln plane(s.Plane().Location(),n);
+        if(std::none_of(evidence.planes.begin(),evidence.planes.end(),[&](const auto& p){return p.Axis().Direction().IsEqual(n,angular)&&p.Distance(plane.Location())<=tolerance;})) evidence.planes.push_back(plane);
+    }
+    if(!std::any_of(evidence.planes.begin(),evidence.planes.end(),[&](const auto& p){return p.Axis().Direction().Dot(axis)>angular;})||
+       !std::any_of(evidence.planes.begin(),evidence.planes.end(),[&](const auto& p){return p.Axis().Direction().Dot(axis)<-angular;}))
+        evidence.refusal=unsupported("Current rim supports do not bound the cylindrical void in both axial directions.");
+    return evidence;
+}
+
+// The axial span the actual rim planes bound around one cylinder plus the void
+// material between them; a retained computational end cap is refused rather
+// than mistaken for a rim support.
+TopoDS_Shape rimBoundedVoid(const std::vector<gp_Pln>& planes,const gp_Pnt& origin,
+                           double radius,const gp_Dir& axis,double tolerance,
+                           double& low,double& high) {
+    low=1.e100;high=-1.e100;
+    for(const auto& plane:planes) {
+        const auto n=plane.Axis().Direction();const double dot=n.Dot(axis);if(std::abs(dot)<=angular) continue;
+        const double center=gp_Vec(origin,plane.Location()).Dot(gp_Vec(n))/dot;
+        const double amplitude=radius*std::sqrt(std::max(0.,1-dot*dot))/std::abs(dot);
+        low=std::min(low,center-amplitude);high=std::max(high,center+amplitude);
+    }
+    const double margin=std::max(1.,radius);const double height=high-low+2*margin;
+    if(!std::isfinite(height)||height<=100*tolerance||height>1.e7) throw std::runtime_error("Unreliable planar rim span");
+    TopoDS_Shape material=BRepPrimAPI_MakeCylinder(gp_Ax2(origin.Translated(gp_Vec(axis)*(low-margin)),axis),radius,height).Shape();
+    for(const auto& plane:planes) material=BooleanGeometry::combine<BRepAlgoAPI_Common>(material,
+        BRepPrimAPI_MakeHalfSpace(BRepBuilderAPI_MakeFace(plane).Face(),plane.Location().Translated(gp_Vec(plane.Axis().Direction())*-margin)).Solid());
+    for(TopExp_Explorer it(material,TopAbs_FACE);it.More();it.Next()) {
+        const BRepAdaptor_Surface s(TopoDS::Face(it.Current()));
+        if(s.GetType()==GeomAbs_Plane&&std::none_of(planes.begin(),planes.end(),[&](const auto& p){return p.Axis().Direction().IsParallel(s.Plane().Axis().Direction(),angular)&&p.Distance(s.Plane().Location())<=tolerance;}))
+            throw std::runtime_error("Cylinder clipping retained a computational end cap rather than an actual rim support.");
+    }
+    return material;
+}
+
+// Whether every rim-support end of a void terminates on an exterior surface of
+// the current stock rather than inside material.
+bool endsOnExteriorRims(const TopoDS_Shape& material,const std::vector<gp_Pln>& planes,
+                        const TopoDS_Shape& healed,double tolerance) {
+    for(TopExp_Explorer it(material,TopAbs_FACE);it.More();it.Next()) {
+        const auto face=TopoDS::Face(it.Current());const BRepAdaptor_Surface s(face);if(s.GetType()!=GeomAbs_Plane) continue;
+        if(std::none_of(planes.begin(),planes.end(),[&](const auto& p){return p.Axis().Direction().IsParallel(s.Plane().Axis().Direction(),angular)&&p.Distance(s.Plane().Location())<=tolerance;})) continue;
+        double covered=0;for(TopExp_Explorer support(healed,TopAbs_FACE);support.More();support.Next()) {
+            const auto f=TopoDS::Face(support.Current());if(BRepReconstruction::sameAnalyticSupport(face,f)) covered+=faceArea(BooleanGeometry::combine<BRepAlgoAPI_Common>(face,f));
+        }
+        if(std::abs(covered-faceArea(face))>1.e-8*std::max(1.,faceArea(face))) return false;
+    }return true;
+}
+
+// What the optional planar rim edit changed: the patches it moved, its certified
+// growth/shrink region and the moved support plane.
+struct RimEditOutcome {
+    std::vector<TopoDS_Face> planePatch;
+    TopoDS_Shape change;
+    gp_Pln moved;
+};
+
+// Heal only a certified opening, move the now unperforated plane with the
+// existing planar engine, then re-cut its stationary void. The healed solid and
+// the rim planes are updated in place; a failed certificate is returned as the
+// refusal the caller reports.
+std::optional<Result> applyPlanarRimEdit(const BRepReconstruction::Neighborhood& local,
+                                         TopoDS_Shape& healed,const TopoDS_Shape& missing,
+                                         const TopoDS_Face& movingPlane,double planeOffset,
+                                         std::vector<gp_Pln>& planes,std::vector<TopoDS_Face>& affected,
+                                         double tolerance,RimEditOutcome& outcome) {
+    QString error;
+    BRepReconstruction::Result filled;
+    const auto certified=finishCylindricalRemoval(local,healed,missing,filled);
+    if(!certified) return certified;
+    healed=filled.solid;TopoDS_Face copiedPlane;
+    for(const auto& mapping:local.history) if(mapping.original.IsSame(movingPlane)) copiedPlane=mapping.modified.front();
+    BRepReconstruction::Neighborhood planeLocal;
+    if(copiedPlane.IsNull()||!BRepReconstruction::neighborhood(local.solid,copiedPlane,planeLocal,error))
+        return unsupported("Cannot resolve the selected planar patch in the hole neighborhood.");
+    for(const auto& mapping:planeLocal.history) {
+        const auto f=mapping.modified.front();
+        const bool selected=std::any_of(planeLocal.patch.begin(),planeLocal.patch.end(),[&](const auto& p){return p.IsSame(f);});
+        const bool adjacent=std::any_of(planeLocal.neighbors.begin(),planeLocal.neighbors.end(),[&](const auto& p){return p.IsSame(f);});
+        if(selected) outcome.planePatch.push_back(mapping.original);
+        if(selected||adjacent) affected.push_back(mapping.original);
+    }
+    gp_Pln movedPlane=BRepAdaptor_Surface(copiedPlane).Plane();auto normal=movedPlane.Axis().Direction();
+    if(copiedPlane.Orientation()==TopAbs_REVERSED) normal.Reverse();
+    int changed=0;
+    for(auto& plane:planes) if(plane.Axis().Direction().IsParallel(normal,angular)&&plane.Distance(movedPlane.Location())<tolerance) {
+        plane.Translate(gp_Vec(normal)*planeOffset);++changed;
+    }
+    if(changed!=1) return unsupported("The selected plane is not one unique physical rim support.");
+    movedPlane.Translate(gp_Vec(normal)*planeOffset);
+    TopoDS_Face healedPlane;
+    for(TopExp_Explorer it(healed,TopAbs_FACE);it.More();it.Next()) {
+        const auto f=TopoDS::Face(it.Current());
+        if(BRepReconstruction::sameAnalyticSupport(copiedPlane,f)&&faceArea(BooleanGeometry::combine<BRepAlgoAPI_Common>(f,copiedPlane))>tolerance*tolerance) {healedPlane=f;break;}
+    }
+    if(healedPlane.IsNull()) return unsupported("The certified fill lost the selected planar support.");
+    const auto moved=MoveFaceGeometry::move(healed,healedPlane,planeOffset,error);
+    if(moved.IsNull()) {auto failure=unsupported("Moving the healed planar support failed: ");failure.message+=error.toStdString();return failure;}
+    const auto retained=BooleanGeometry::combine<BRepAlgoAPI_Common>(healed,moved);
+    if(!BRepReconstruction::equivalent(retained,planeOffset>0?healed:moved))
+        return unsupported("The planar edit changed material beyond its signed growth/shrink region.");
+    outcome.change=planeOffset>0?BooleanGeometry::combine<BRepAlgoAPI_Cut>(moved,healed):BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,moved);
+    outcome.moved=movedPlane;
+    healed=moved;
+    return std::nullopt;
+}
+
 // Planar rim supports can intersect a cylinder in circles, ellipses or trimmed
 // curves. Infer the missing material from those actual planes, not edge types
 // or a stock pattern. The same certificate serves lateral Move and radial Pull.
 Result reconstructPlanarRimHole(const TopoDS_Shape& source,const TopoDS_Face& selected,
-                               const gp_Vec& delta,double newRadius,const Result& refused,
+                               const HoleRequest& request,const Result& refused,
                                BRepReconstruction::Result* removal=nullptr,
-                               const TopoDS_Face& movingPlane={},double planeOffset=0) {
+                               const PlanarRimEdit* edit=nullptr) {
     if(refused.status!=Status::Unsupported) return refused;
-    const auto unsupported=[](const char* message){return refuse(Status::Unsupported,Code::UnsupportedFeature,message);};
+    const gp_Vec delta=request.delta;const double newRadius=request.newRadius;
+    const bool planeEdit=edit!=nullptr;
     try {
         BRepReconstruction::Neighborhood local;QString error;
         if(!BRepReconstruction::neighborhood(source,selected,local,error)) {
@@ -836,46 +1001,13 @@ Result reconstructPlanarRimHole(const TopoDS_Shape& source,const TopoDS_Face& se
         if(!std::isfinite(delta.X())||!std::isfinite(delta.Y())||!std::isfinite(delta.Z())||std::abs(delta.Dot(gp_Vec(axis)))>tolerance)
             return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Hole movement must be finite and perpendicular to its cylinder axis.");
         if(!std::isfinite(newRadius)||newRadius<=100*tolerance||newRadius>1.e7||radius<=100*tolerance||radius>1.e7) return refused;
-        std::vector<gp_Pln> planes;double wall=0;
-        for(const auto& face:local.patch) {
-            const BRepAdaptor_Surface s(face);const double u=(s.FirstUParameter()+s.LastUParameter())/2,v=(s.FirstVParameter()+s.LastVParameter())/2;
-            BRepLProp_SLProps p(s,u,v,1,tolerance);if(!p.IsNormalDefined()) return unsupported("Cylindrical wall material normal is undefined.");
-            auto normal=p.Normal();if(face.Orientation()==TopAbs_REVERSED) normal.Reverse();
-            auto radial=gp_Vec(cylinder.Location(),s.Value(u,v));radial-=gp_Vec(axis)*radial.Dot(gp_Vec(axis));
-            const double sign=normal.Dot(gp_Dir(radial));if(sign>.99) return refused; // Keep the boss certificate's diagnostic.
-            if(sign>-.99) return unsupported("The current cylindrical patch has an ambiguous material normal.");
-            wall+=faceArea(face);
-        }
-        for(const auto& face:local.neighbors) {
-            const BRepAdaptor_Surface s(face);if(s.GetType()!=GeomAbs_Plane) return unsupported("Cylindrical hole reconstruction needs planar rim supports; a curved intersection needs another material certificate.");
-            auto n=s.Plane().Axis().Direction();if(face.Orientation()==TopAbs_REVERSED) n.Reverse();
-            const gp_Pln plane(s.Plane().Location(),n);
-            if(std::none_of(planes.begin(),planes.end(),[&](const auto& p){return p.Axis().Direction().IsEqual(n,angular)&&p.Distance(plane.Location())<=tolerance;})) planes.push_back(plane);
-        }
-        if(!std::any_of(planes.begin(),planes.end(),[&](const auto& p){return p.Axis().Direction().Dot(axis)>angular;})||
-           !std::any_of(planes.begin(),planes.end(),[&](const auto& p){return p.Axis().Direction().Dot(axis)<-angular;}))
-            return unsupported("Current rim supports do not bound the cylindrical void in both axial directions.");
-        const auto tool=[&](const gp_Pnt& origin,double r,double& low,double& high) {
-            low=1.e100;high=-1.e100;
-            for(const auto& plane:planes) {
-                const auto n=plane.Axis().Direction();const double dot=n.Dot(axis);if(std::abs(dot)<=angular) continue;
-                const double center=gp_Vec(origin,plane.Location()).Dot(gp_Vec(n))/dot;
-                const double amplitude=r*std::sqrt(std::max(0.,1-dot*dot))/std::abs(dot);
-                low=std::min(low,center-amplitude);high=std::max(high,center+amplitude);
-            }
-            const double margin=std::max(1.,r);const double height=high-low+2*margin;
-            if(!std::isfinite(height)||height<=100*tolerance||height>1.e7) throw std::runtime_error("Unreliable planar rim span");
-            TopoDS_Shape material=BRepPrimAPI_MakeCylinder(gp_Ax2(origin.Translated(gp_Vec(axis)*(low-margin)),axis),r,height).Shape();
-            for(const auto& plane:planes) material=BooleanGeometry::combine<BRepAlgoAPI_Common>(material,
-                BRepPrimAPI_MakeHalfSpace(BRepBuilderAPI_MakeFace(plane).Face(),plane.Location().Translated(gp_Vec(plane.Axis().Direction())*-margin)).Solid());
-            for(TopExp_Explorer it(material,TopAbs_FACE);it.More();it.Next()) {
-                const BRepAdaptor_Surface s(TopoDS::Face(it.Current()));
-                if(s.GetType()==GeomAbs_Plane&&std::none_of(planes.begin(),planes.end(),[&](const auto& p){return p.Axis().Direction().IsParallel(s.Plane().Axis().Direction(),angular)&&p.Distance(s.Plane().Location())<=tolerance;}))
-                    throw std::runtime_error("Cylinder clipping retained a computational end cap rather than an actual rim support.");
-            }
-            return material;
-        };
-        double oldLow=0,oldHigh=0;const auto missing=tool(cylinder.Location(),radius,oldLow,oldHigh);double mass=0;
+        const auto normals=wallNormalEvidence(local,cylinder,tolerance,refused);
+        if(normals.refusal) return *normals.refusal;
+        const double wall=normals.area;
+        auto rim=rimSupportEvidence(local,axis,tolerance);
+        if(rim.refusal) return *rim.refusal;
+        double oldLow=0,oldHigh=0;double mass=0;
+        const auto missing=rimBoundedVoid(rim.planes,cylinder.Location(),radius,axis,tolerance,oldLow,oldHigh);
         if(!BRepReconstruction::validSolid(missing,mass)) return unsupported("The rim planes do not bound one finite cylindrical void.");
         GProp_GProps occupied;BRepGProp::VolumeProperties(BooleanGeometry::combine<BRepAlgoAPI_Common>(local.solid,missing),occupied);
         if(std::abs(occupied.Mass())>1.e-8*std::max(1.,mass)) return unsupported("The inferred cylindrical void crosses existing material.");
@@ -891,69 +1023,22 @@ Result reconstructPlanarRimHole(const TopoDS_Shape& source,const TopoDS_Face& se
            !BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,local.solid),missing)||
            !BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,missing),local.solid))
             return unsupported("Filling the planar-rim cylindrical void failed independent material reconstruction.");
-        const auto exteriorEnds=[&](const TopoDS_Shape& material) {
-            for(TopExp_Explorer it(material,TopAbs_FACE);it.More();it.Next()) {
-                const auto face=TopoDS::Face(it.Current());const BRepAdaptor_Surface s(face);if(s.GetType()!=GeomAbs_Plane) continue;
-                if(std::none_of(planes.begin(),planes.end(),[&](const auto& p){return p.Axis().Direction().IsParallel(s.Plane().Axis().Direction(),angular)&&p.Distance(s.Plane().Location())<=tolerance;})) continue;
-                double covered=0;for(TopExp_Explorer support(healed,TopAbs_FACE);support.More();support.Next()) {
-                    const auto f=TopoDS::Face(support.Current());if(BRepReconstruction::sameAnalyticSupport(face,f)) covered+=faceArea(BooleanGeometry::combine<BRepAlgoAPI_Common>(face,f));
-                }
-                if(std::abs(covered-faceArea(face))>1.e-8*std::max(1.,faceArea(face))) return false;
-            }return true;
-        };
-        if(!exteriorEnds(missing)) return unsupported("The current cylindrical void does not terminate on exterior rim surfaces; blind/interacting material is preserved.");
+        if(!endsOnExteriorRims(missing,rim.planes,healed,tolerance)) return unsupported("The current cylindrical void does not terminate on exterior rim surfaces; blind/interacting material is preserved.");
         // Delete consumes the same independently certified fill as Move/Pull,
         // before a destination cutter is constructed. No new closure is inferred.
         if(removal) return finishCylindricalRemoval(local,healed,missing,*removal);
         auto affected=local.patch;affected.insert(affected.end(),local.neighbors.begin(),local.neighbors.end());
-        std::vector<TopoDS_Face> planePatch;TopoDS_Shape planeChange;gp_Pln movedPlane;
-        const bool planeEdit=!movingPlane.IsNull();
+        RimEditOutcome outcome;
         if(planeEdit) {
-            // Heal only a certified opening, move the now unperforated plane
-            // with the existing planar engine, then re-cut its stationary void.
-            BRepReconstruction::Result filled;
-            const auto certified=finishCylindricalRemoval(local,healed,missing,filled);
-            if(!certified) return certified;
-            healed=filled.solid;TopoDS_Face copiedPlane;
-            for(const auto& mapping:local.history) if(mapping.original.IsSame(movingPlane)) copiedPlane=mapping.modified.front();
-            BRepReconstruction::Neighborhood planeLocal;
-            if(copiedPlane.IsNull()||!BRepReconstruction::neighborhood(local.solid,copiedPlane,planeLocal,error))
-                return unsupported("Cannot resolve the selected planar patch in the hole neighborhood.");
-            for(const auto& mapping:planeLocal.history) {
-                const auto f=mapping.modified.front();
-                const bool selected=std::any_of(planeLocal.patch.begin(),planeLocal.patch.end(),[&](const auto& p){return p.IsSame(f);});
-                const bool adjacent=std::any_of(planeLocal.neighbors.begin(),planeLocal.neighbors.end(),[&](const auto& p){return p.IsSame(f);});
-                if(selected) planePatch.push_back(mapping.original);
-                if(selected||adjacent) affected.push_back(mapping.original);
-            }
-            movedPlane=BRepAdaptor_Surface(copiedPlane).Plane();auto normal=movedPlane.Axis().Direction();
-            if(copiedPlane.Orientation()==TopAbs_REVERSED) normal.Reverse();
-            int changed=0;
-            for(auto& plane:planes) if(plane.Axis().Direction().IsParallel(normal,angular)&&plane.Distance(movedPlane.Location())<tolerance) {
-                plane.Translate(gp_Vec(normal)*planeOffset);++changed;
-            }
-            if(changed!=1) return unsupported("The selected plane is not one unique physical rim support.");
-            movedPlane.Translate(gp_Vec(normal)*planeOffset);
-            TopoDS_Face healedPlane;
-            for(TopExp_Explorer it(healed,TopAbs_FACE);it.More();it.Next()) {
-                const auto f=TopoDS::Face(it.Current());
-                if(BRepReconstruction::sameAnalyticSupport(copiedPlane,f)&&faceArea(BooleanGeometry::combine<BRepAlgoAPI_Common>(f,copiedPlane))>tolerance*tolerance) {healedPlane=f;break;}
-            }
-            if(healedPlane.IsNull()) return unsupported("The certified fill lost the selected planar support.");
-            const auto moved=MoveFaceGeometry::move(healed,healedPlane,planeOffset,error);
-            if(moved.IsNull()) {auto failure=unsupported("Moving the healed planar support failed: ");failure.message+=error.toStdString();return failure;}
-            const auto retained=BooleanGeometry::combine<BRepAlgoAPI_Common>(healed,moved);
-            if(!BRepReconstruction::equivalent(retained,planeOffset>0?healed:moved))
-                return unsupported("The planar edit changed material beyond its signed growth/shrink region.");
-            planeChange=planeOffset>0?BooleanGeometry::combine<BRepAlgoAPI_Cut>(moved,healed):BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,moved);
-            healed=moved;
+            const auto refusal=applyPlanarRimEdit(local,healed,missing,edit->plane,edit->offset,rim.planes,affected,tolerance,outcome);
+            if(refusal) return *refusal;
         }
-        double low=0,high=0;const auto destination=tool(cylinder.Location().Translated(delta),newRadius,low,high);
+        double low=0,high=0;const auto destination=rimBoundedVoid(rim.planes,cylinder.Location().Translated(delta),newRadius,axis,tolerance,low,high);
         if(!BRepReconstruction::validSolid(destination,mass)) return unsupported("Requested cylinder and rim planes have no reliable finite intersection.");
         const auto removed=BooleanGeometry::combine<BRepAlgoAPI_Common>(healed,destination);
         if(planeEdit&&!BRepReconstruction::equivalent(removed,destination))
             return unsupported("The moved rim span intersects an unrelated void or leaves its certified surrounding material.");
-        if(!exteriorEnds(removed)) return unsupported("Requested hole would end inside material beyond its current rim supports.");
+        if(!endsOnExteriorRims(removed,rim.planes,healed,tolerance)) return unsupported("Requested hole would end inside material beyond its current rim supports.");
         const auto candidate=BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,destination);
         for(TopExp_Explorer it(local.solid,TopAbs_FACE);it.More();it.Next()) {
             const auto face=TopoDS::Face(it.Current());
@@ -962,7 +1047,7 @@ Result reconstructPlanarRimHole(const TopoDS_Shape& source,const TopoDS_Face& se
         }
         gp_Trsf identity;BRepReconstruction::Result finished;
         auto region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(missing,destination);
-        if(planeEdit) region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(region,planeChange);
+        if(planeEdit) region=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(region,outcome.change);
         const BRepReconstruction::LocalEdit localEdit{
             .candidate = candidate, .editRegion = region, .affected = affected, .moved = {}, .displacement = identity};
         if (!BRepReconstruction::finishLocal(local, localEdit, finished, error) || !manifold(finished.solid)) {
@@ -973,10 +1058,10 @@ Result reconstructPlanarRimHole(const TopoDS_Shape& source,const TopoDS_Face& se
         for(TopExp_Explorer it(finished.solid,TopAbs_FACE);it.More();it.Next()) {
             const auto face=TopoDS::Face(it.Current());const BRepAdaptor_Surface s(face);
             bool allowed=s.GetType()==GeomAbs_Cylinder&&sameCylinder(s.Cylinder(),translated,tolerance);remains=remains||allowed;
-            if(planeEdit&&s.GetType()==GeomAbs_Plane&&s.Plane().Axis().Direction().IsParallel(movedPlane.Axis().Direction(),angular)&&movedPlane.Distance(s.Plane().Location())<tolerance) {allowed=true;targetPresent=true;}
+            if(planeEdit&&s.GetType()==GeomAbs_Plane&&s.Plane().Axis().Direction().IsParallel(outcome.moved.Axis().Direction(),angular)&&outcome.moved.Distance(s.Plane().Location())<tolerance) {allowed=true;targetPresent=true;}
             for(TopExp_Explorer old(local.solid,TopAbs_FACE);old.More()&&!allowed;old.Next()) {
                 const auto f=TopoDS::Face(old.Current());
-                if(std::none_of(local.patch.begin(),local.patch.end(),[&](const auto& p){return p.IsSame(f);})&&std::none_of(planePatch.begin(),planePatch.end(),[&](const auto& p){return p.IsSame(f);})) allowed=BRepReconstruction::sameAnalyticSupport(f,face);
+                if(std::none_of(local.patch.begin(),local.patch.end(),[&](const auto& p){return p.IsSame(f);})&&std::none_of(outcome.planePatch.begin(),outcome.planePatch.end(),[&](const auto& p){return p.IsSame(f);})) allowed=BRepReconstruction::sameAnalyticSupport(f,face);
             }
             if(!allowed) return unsupported("Requested hole introduced an unintended analytic boundary surface.");
         }
@@ -993,6 +1078,7 @@ Result movePlaneWithStationaryHoles(const TopoDS_Shape& source,const TopoDS_Face
     try {
         BRepReconstruction::Neighborhood local;QString error;
         if(!BRepReconstruction::neighborhood(source,plane,local,error)||BRepAdaptor_Surface(local.target).GetType()!=GeomAbs_Plane) return refused;
+        const PlanarRimEdit rimEdit{plane,distance};
         for(const auto& neighbor:local.neighbors) {
             const BRepAdaptor_Surface s(neighbor);if(s.GetType()!=GeomAbs_Cylinder) continue;
             // The inward material side, not primitive flags or wire curve types,
@@ -1003,8 +1089,8 @@ Result movePlaneWithStationaryHoles(const TopoDS_Shape& source,const TopoDS_Face
             auto radial=gp_Vec(s.Cylinder().Location(),s.Value(u,v));const gp_Vec axis(s.Cylinder().Axis().Direction());radial-=axis*radial.Dot(axis);
             if(normal.Dot(gp_Dir(radial))>-.99) continue;
             TopoDS_Face original;for(const auto& mapping:local.history) if(mapping.modified.front().IsSame(neighbor)) original=mapping.original;
-            const auto result=reconstructPlanarRimHole(source,original,gp_Vec(),s.Cylinder().Radius(),
-                refuse(Status::Unsupported,Code::UnsupportedFeature,"The current planar opening has no certified stationary-rim reconstruction."),nullptr,plane,distance);
+            const auto result=reconstructPlanarRimHole(source,original,HoleRequest{gp_Vec(),s.Cylinder().Radius()},
+                refuse(Status::Unsupported,Code::UnsupportedFeature,"The current planar opening has no certified stationary-rim reconstruction."),nullptr,&rimEdit);
             if(result) return result;
             refused=result;
         }
@@ -1543,7 +1629,7 @@ CylindricalMoveGeometry::Result CylindricalMoveGeometry::moveThroughHole(
     const auto notch=moveLocalNotch(source,selected,delta,local);
     if(notch) return notch;
     if(selected.IsNull()||BRepAdaptor_Surface(selected).GetType()!=GeomAbs_Cylinder) return notch;
-    return reconstructPlanarRimHole(source,selected,delta,BRepAdaptor_Surface(selected).Cylinder().Radius(),notch);
+    return reconstructPlanarRimHole(source,selected,HoleRequest{delta,BRepAdaptor_Surface(selected).Cylinder().Radius()},notch);
 }
 
 bool CylindricalMoveGeometry::removeBoundaryFeature(const TopoDS_Shape& source,const TopoDS_Face& mantle,
@@ -1556,7 +1642,7 @@ bool CylindricalMoveGeometry::removeBoundaryFeature(const TopoDS_Shape& source,c
     if(boss) return true;
     auto rim=refused;
     if(!mantle.IsNull()&&BRepAdaptor_Surface(mantle).GetType()==GeomAbs_Cylinder)
-        rim=reconstructPlanarRimHole(source,mantle,gp_Vec(),BRepAdaptor_Surface(mantle).Cylinder().Radius(),refused,&result);
+        rim=reconstructPlanarRimHole(source,mantle,HoleRequest{gp_Vec(),BRepAdaptor_Surface(mantle).Cylinder().Radius()},refused,&result);
     if(rim) return true;
     result={};error=QStringLiteral("Cylindrical Delete Face: %1 %2 %3")
         .arg(QString::fromStdString(notch.message),QString::fromStdString(boss.message),QString::fromStdString(rim.message));return false;
@@ -1685,7 +1771,7 @@ CylindricalMoveGeometry::Result CylindricalMoveGeometry::resizeRadius(
     if(result) return result;
     const BossRadiusEdit edit{radius};
     const auto boss=moveBoundaryBoss(source,selected,gp_Vec(),BossBoundaryMode::Extend,result,nullptr,&edit);
-    return boss?boss:reconstructPlanarRimHole(source,selected,gp_Vec(),radius,boss);
+    return boss?boss:reconstructPlanarRimHole(source,selected,HoleRequest{gp_Vec(),radius},boss);
 }
 
 CylindricalMoveGeometry::Result CylindricalMoveGeometry::bossHeightReference(

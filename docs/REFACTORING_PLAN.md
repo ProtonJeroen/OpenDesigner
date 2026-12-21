@@ -751,7 +751,8 @@ ignoring. Any extraction that makes the fallback less visible is rejected.
 
 ### 9.3 Design C — `reconstructPlanarRimHole` (165 lines, CCN 58, depth 9, 8 parameters)
 
-**Current algorithm** (`src/CylindricalMoveGeometry.cpp:818-982`): entry guard
+**Current algorithm** (`src/CylindricalMoveGeometry.cpp:818-982` at audit time, `:987-1073` after
+B4): entry guard
 `if(refused.status!=Status::Unsupported) return refused;` then a refusal lattice over planar-rim
 hole reconstruction, ending in certification. The high CCN is dominated by *specific refusals*,
 which the architecture principles demand.
@@ -771,7 +772,7 @@ which the architecture principles demand.
 | Aspect | Detail |
 |---|---|
 | Tests | `move-face-*` rim/hole legs, `move-face-box-shadow-observation` (opt-in, `OPENDESIGNER_ENABLE_BOX_SHADOW`), the source-independence legs |
-| Measurable gain | depth 9 → ≤5; CCN unchanged in total; refusal predicates become individually covered branches |
+| Measurable gain | target depth 9 → ≤5 (set with the A3 keyword counter, `tools/quality/metrics.py:19-21`, which counts `if`/`for`/`while`/`else`/`try`/`catch`/`case`/`?:` tokens rather than block depth); measured on the B1 engine at delivery: `reconstructPlanarRimHole` 167 → 88 lines, CCN 77 → 40, parameters 8 → 6, block nesting 4 on both sides — see `docs/LOCAL_AI_PROGRESS.md` §59; CCN unchanged in total across the file; refusal predicates become individually covered branches |
 | Risk | **Medium**: the refusal lattice is the product's safety boundary. Every extracted predicate must keep its exact message and status |
 | Rollback | per-predicate commits |
 
@@ -986,7 +987,7 @@ package-level roadmap and the audit plan reserves A1–A6 for the audit phases t
 | **B1** | Incremental quality gates + reproducible metrics | §6 tiers, §7 baseline assets, module docs, include-graph and tolerance-path checks | No `-Werror`, no bulk reformat, no gate on the normal build's critical path | `tools/quality/`, `docs/quality-baseline/`, `docs/architecture/`, CI job | B0 (needs a trustworthy baseline) | Low | Baseline committed; gate runs in CI; acyclic + Qt-free checks pass | Revert the job |
 | **B2** | Explicit command-session invariants | §8 package | No new session type, no `SessionManager`, no geometry change | `src/CadViewport.{h,cpp}` + mechanical call sites | B1 (measures the 166 → 0 delta) | Low geometry / medium UI | `bugprone-unchecked-optional-access` ≈ 0 in changed lines; session and MoveFace legs unchanged | Revert series |
 | **B3** | Reconstruction interface readability | **B3.1 approved, B3.2 + B3.2b delivered, B3.3 validated, B3.4 delivered, B3.5 accepted by the maintainer's physical round (6/6, B3.01-B3.06) at `244c74b`, merged at `a662322`** (§9.1 delivered note): `LocalEdit` + designated initializers; `certifyFillet`/`certifyChamfer` (§A3-F011) deferred | No algorithm change, no tolerance change | `src/BRepReconstruction.{h,cpp}`, `src/BRepInvariantExtrusion.cpp`, `src/CylindricalMoveGeometry.cpp`, `tests/CylindricalMoveGeometryTest.cpp`; `src/EdgeBlendFeatures.cpp` deferred | B2 | Low-medium | 13 call sites compile; 17 targeted MoveFace/cylindrical/invariant/elliptical legs unchanged, 17/17 PASS; parameters 10 → 4; B3.3: full native suite 189/189 PASS, container quality route exit 0 with both gates at 0 mandatory / 0 new, all three protected certification hashes unchanged; B3.5: maintainer physical acceptance 6/6 PASS (B3.01-B3.06) at head `244c74b`, CI `187/187` and all gates `0 mandatory, 0 new` | Per-commit revert |
-| **B4** | Planar rim/hole readability | Design C (§9.3) | No refusal-message or status change | `src/CylindricalMoveGeometry.cpp` | B3 | Medium | Depth 9 → ≤5; every refusal predicate covered by a named test | Per-predicate revert |
+| **B4** | Planar rim/hole readability | Design C (§9.3) | No refusal-message or status change; no construction-history dependencies or origin-specific shortcuts | `src/CylindricalMoveGeometry.cpp` | B3 | Medium | `reconstructPlanarRimHole` 167 → 88 lines, CCN 77 → 40, parameters 8 → 6, block nesting 4 on both sides as measured by the B1 engine; the §9.3 target "Depth 9 → ≤5" was set with the A3 keyword counter (`tools/quality/metrics.py:19-21`, which counts `if`/`for`/`while`/`else`/`try`/`catch`/`case`/`?:` tokens rather than block depth) and is recorded as a measurement discrepancy, not a regression; 16 source-independence legs unchanged (re-executed, all PASS); refusal lattice unchanged (191 arms, identical multiset HEAD vs working tree); exception **B4-EX1** (§15.1): verbatim-message assertions for 23 of the 26 refusal arms in the B4 path are deferred to B9 | Per-predicate revert |
 | **B5** | Canonical cylindrical carrier readability | Design B (§9.2) | No change to pinned-edge policy, fallback, or constants | `src/BRepReconstruction.cpp` | B3, B4 | **Medium-high** | Cylindrical + stacked-carrier + source-independence legs unchanged; **physical acceptance** of F2.9G.5A seam cases | Per-extraction revert |
 | **B6** | Feature-movement readability | Design D (§9.4) | No creation-history-specific paths, no sibling merging | `src/CylindricalMoveGeometry.cpp` | B3-B5 | Medium-high | Full MoveFace group + 16 legs unchanged; peak CCN falls, total does not rise | Per-extraction revert |
 | **B7** | MainWindow initialisation | §10 | No new UI framework, order preserved | `src/MainWindow.{h,cpp}` | B1 | Low-medium | 542-line constructor gone; panel/action/settings legs unchanged; physical acceptance of menus and shortcuts | Per-function revert |
@@ -1141,6 +1142,12 @@ skipped item, why, the risk it carries, and which later phase closes it. Example
 legitimate: skipping HiDPI legs in a headless session (recorded as "not run"), skipping
 sanitizers for a documentation-only change, skipping physical acceptance for a non-visual
 change. Skipping a certification gate or a tolerance check is **never** an allowed exception.
+
+Recorded exceptions:
+
+| ID | Phase | Deferred item | Why | Risk carried | Closed by |
+|---|---|---|---|---|---|
+| **B4-EX1** | B4 planar-rim readability | B4's original acceptance cell read "every refusal predicate covered by a named test". B4 delivers that at **status** level only: verbatim refusal messages are asserted for **3 of the 26** refusal arms in the B4 path (both arms of `rimSupportEvidence`, plus one composed-message arm in `reconstructPlanarRimHole` — the neighbourhood-certification refusal, asserted with its appended error at `tests/CylindricalMoveGeometryTest.cpp:937`); the other **23** arms have no verbatim-message assertion; per-arm `Status`/`Code` coverage was **not measured**, so no per-arm end-to-end status test is claimed. They are enumerated in the B9 checklist in `docs/ROADMAP.md`, section "B4-EX1 — deferred refusal-message coverage (B9 debt, measured 2026-12-20)". | B4's hard constraint is that no refusal status, code or message changes, and that constraint is verified directly: the multiset of `(status, code, message)` refusal arms in `src/CylindricalMoveGeometry.cpp` is identical between `HEAD` and the B4 working tree, **191 arms on both sides**, 0 added and 0 removed. Adding 23 more verbatim-message assertions would have grown the test file by roughly the amount the refactor removed, against the 32K local-model budget. | A later phase could reword one of those 23 messages without any test failing. B4's own guarantee is unaffected, because the multiset check is part of the B4 gate and is reproducible from `git show HEAD:src/CylindricalMoveGeometry.cpp` versus the working tree. | **B9** (refusal-message and UX phase) closes it by asserting the 23 messages verbatim. |
 
 ### 15.2 Proportional validation tiers
 

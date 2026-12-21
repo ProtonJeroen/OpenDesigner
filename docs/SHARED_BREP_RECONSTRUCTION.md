@@ -5,6 +5,20 @@ capabilities. `BRepReconstruction` remains the reconstruction and certification
 owner. Existing operation adapters, tolerances, preview and history remain in
 place. No document schema or STEP translator is introduced.
 
+## Permanent invariant — Source Independence
+
+The shared B-Rep layer exists so direct modeling can operate on the current boundary
+representation rather than on construction history. Geometrically equivalent valid shapes
+from STEP import, primitives, extrusion, revolution, sweep, loft, Boolean operations or
+previous direct modeling operations must receive equivalent modeling behavior.
+
+Callers must account for face splitting, seams, orientation, parameterization and topology
+identifiers by using certified analytic supports, adjacency, trimmed regions, material
+occupancy and operation-specific tolerances. Topology identifiers, primitive labels,
+Sketch provenance, recipe metadata and origin-specific shortcuts are not capability
+evidence. The existing source-independence regression matrix is a permanent compatibility
+gate for B4 and all subsequent phases.
+
 ## Current shared interface
 
 `BRepTopology.h` provides geometry-only analysis:

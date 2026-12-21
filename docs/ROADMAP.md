@@ -36,6 +36,15 @@ Move Face feature or a promise limited to primitive shapes.
   arbitrary B-Reps are already editable; advanced blends, interacting trims,
   multi-face transitions and freeform surfaces require separate validation.
 
+**Permanent invariant — Source Independence.** All direct modeling operations must depend on
+the current B-Rep geometry and topology, not on how the model was created. Geometrically
+equivalent valid shapes originating from STEP import, primitives, extrusion, revolution,
+sweep, loft, Boolean operations or previous direct modeling operations must receive equivalent
+modeling behavior. Account for differences in face splitting, seams, orientation,
+parameterization and topology identifiers. Preserve and validate the existing
+source-independence regression matrix during B4 and all subsequent phases. Do not introduce
+construction-history dependencies or origin-specific geometric shortcuts.
+
 ## v0.1 — foundation
 - Qt 6 native desktop application
 - Open CASCADE 3D viewport
@@ -1701,7 +1710,9 @@ evidence **and** the maintainer approves it.
   round (6/6 PASS, B3.01-B3.06) on PR #97 head `244c74b`, merged into `develop` at `a662322`**.
   B3-Q1 is under review. B3-Q2 is implemented and reference-container validated
   locally (B3-Q2.4, 2026-12-12); its feature branch is not merged.
-  B4-B10 are not started.
+  **B4 is delivered on branch `refactor/v0.5.7-b4-planar-rim-hole` and open as a draft PR
+  against `develop` (not merged; the Fedora KDE/Wayland physical round, the pinned-container
+  quality route and B4-EX1's 23 deferred arms are still outstanding).** B5-B10 are not started.
 - [ ] **A6 — Regression Testing and Certification.** Package B9 (refusal-path coverage) and
   package B10 (final measurement) are the planned A6 deliverables.
 
@@ -2598,6 +2609,146 @@ errors=0`.
   runner-test coverage to the Quality workflow. Actual workflow attempts and
   results are recorded in §49.
 
+### B4 — Planar rim/hole readability (2026-12-21, delivered; open draft PR)
+
+**Branch and baseline.** `refactor/v0.5.7-b4-planar-rim-hole`, baseline `c909fa2` — the
+`origin/develop` tip when the round started; the B4 work was uncommitted in the working
+tree until this record was written.
+
+**Deliverable.** Design C (§9.3 of `docs/REFACTORING_PLAN.md`) applied to
+`src/CylindricalMoveGeometry.cpp`: the inline refusal lambdas and evidence blocks inside
+`reconstructPlanarRimHole` were extracted into named file-scope predicates and small
+request/evidence types — `unsupported`, `HoleRequest`, `PlanarRimEdit`,
+`WallNormalEvidence`/`wallNormalEvidence`, `RimSupportEvidence`/`rimSupportEvidence`,
+`rimBoundedVoid`, `endsOnExteriorRims`, `RimEditOutcome`/`applyPlanarRimEdit` — and the
+four rim-edit call sites (`movePlaneWithStationaryHoles`, `moveThroughHole`,
+`removeBoundaryFeature`, `resizeRadius`) now pass a `HoleRequest` plus optional
+`PlanarRimEdit` and `BRepReconstruction::Result` out-parameters. No algorithm change,
+no new engine, no persistence or tolerance change.
+
+**Measured complexity (B1 engine, host).** `reconstructPlanarRimHole` 167 → 88 lines,
+CCN 77 → 40, parameters 8 → 6, block nesting 4 on both sides; the extracted
+`applyPlanarRimEdit` measures 45 lines / CCN 19 / nesting 2 / 9 parameters and
+`rimBoundedVoid` 22 / 7 / 2 / 7. The file has 32 functions, max nesting 6, mean CCN
+22.5 and 12 functions over the module threshold. The §9.3 target "Depth 9 → ≤5" was
+set with the A3 keyword counter and is recorded as a measurement discrepancy
+(`docs/LOCAL_AI_PROGRESS.md` §59).
+
+**Refusal lattice unchanged (B4's hard constraint).** Census over
+`src/CylindricalMoveGeometry.cpp` HEAD vs working tree: **191 arms on both sides**, the
+`(status, code, message)` multiset identical, 0 added and 0 removed. B4-path arms:
+26, of which 3 carry verbatim-message assertions and 23 do not — see B4-EX1 below.
+
+**Tests executed in this round.** `ci/validation.sh native` with
+`OPENDESIGNER_VALIDATION_BUILD` pointing at the incremental build directory and the
+filter `^cylindrical-|local-neighborhood-move-geometry$|move-face-(planar-frame-handedness|stacked-cylindrical-carrier)$|^source-independence-`:
+**35/35 PASS**, total test time **291.77 s**, on a task-owned `Xvfb` display. The new
+leg `cylindrical-planar-rim-contract` (2 s) passed, as did all **16 source-independence
+legs** (8 standard + 8 HiDPI), re-executed here for the first time in this programme.
+
+**Maintainer manual round — Kubuntu KDE.** PASS on all four checks: moving a planar
+outer face adjacent to a through-hole, moving the hole, changing its radius, and
+Undo/Redo. This is the only manual round completed for B4.
+
+**Not completed.** The separate **Fedora KDE/Wayland** physical round for B4 has **not**
+been run and must not be recorded as accepted. Still outstanding: the sanitizer suite,
+the full CTest suite, GitHub Actions CI, physical HiDPI acceptance, and B4-EX1's 23
+deferred arms (package B9).
+
+**Pinned-container quality route on the final tree: PASS.** `ci/local-ci.sh quality`
+in the reference image `localhost/opendesigner-ci-occt793-q34d:latest` exited **0**:
+pinned clang-tidy 18.1.3 with 243 checks over 150 files, gate **0 mandatory / 73
+new** findings with all 73 informational, compiler warnings **0 mandatory / 0
+new**, architecture **0 mandatory / 0 new**, engine self-tests **64 passed / 0
+failed**. The only informational complexity breaches are the two extracted helpers
+(`applyPlanarRimEdit` 45 lines / CCN 19 / 9 params / nesting 2 and `rimBoundedVoid`
+22 lines / CCN 7 / 7 params / nesting 2), identical to the host measurements. One
+analysis failure is pre-existing and unrelated to B4: `tests/CommandPanelCrossScreenTest.cpp`
+has no compile-database entry because that leg is gated out of the pinned image.
+
+**HiDPI display behaviour (unresolved, pre-existing).** The HiDPI legs exit 139 with
+`glXMakeCurrent() has failed!` when run against the live KDE/Wayland desktop and pass
+under a task-owned `Xvfb` display; the causal link to the live compositor stays a
+hypothesis, with no OCCT-side post-mortem and no debug information in the Release
+test binary. The 8 HiDPI source-independence legs in the run above were executed under
+the task-owned display.
+
+**HiDPI failure, cause unresolved.** With `DISPLAY` pointing at the live KDE/Wayland
+desktop the HiDPI legs exit 139 with `glXMakeCurrent() has failed!`; under a task-owned
+Xvfb they pass. The link to the live compositor remains a **hypothesis** — the Release
+test binary carries no debug info and no OCCT-side post-mortem was obtained — which is
+why `ci/validation.sh` starts its own verified-free display.
+
+### B4-EX1 — deferred refusal-message coverage (B9 debt, measured 2026-12-20)
+
+B4 (planar rim/hole recognition in `src/CylindricalMoveGeometry.cpp`) is recorded
+in `docs/REFACTORING_PLAN.md` §15 as exception **B4-EX1**: the criterion "every
+refusal predicate covered by a named test" is met at **status** level only, and
+the verbatim refusal-message assertions for **23 of the 26** refusal arms in the
+B4 path are deferred to **B9** (package B9 = refusal-path coverage and test
+architecture, plan §14; test maintainability §12). B4 is **not** recorded as
+fully compliant.
+
+Census as measured (re-measured 2026-12-21 with `census.py`-style line/brace
+attribution over `src/CylindricalMoveGeometry.cpp` HEAD vs working tree, cross-referenced
+against the string literals in `tests/CylindricalMoveGeometryTest.cpp`; the script is a
+measurement aid, not part of `tools/quality/`, and the baseline was not touched):
+
+| Scope | Arms | Asserted | Unasserted |
+| --- | --- | --- | --- |
+| `src/CylindricalMoveGeometry.cpp` HEAD vs working tree | 191 vs 191 | multiset identical | 0 added, 0 removed |
+| B4-path functions | 26 | 3 | 23 |
+
+- Asserted: 2 verbatim in `rimSupportEvidence`, 1 composed-message prefix in
+  `reconstructPlanarRimHole` (`Cylinder recognized, but its current neighborhood cannot be
+  certified: `, asserted with its appended neighbourhood error at
+  `tests/CylindricalMoveGeometryTest.cpp:937`).
+- `rimBoundedVoid` contributes 0 refusal arms and 2 `throw std::runtime_error`
+  internal guards; `endsOnExteriorRims` contributes 0 arms.
+- The identical HEAD/worktree multiset is what substantiates B4's
+  no-refusal-change guarantee. It says nothing about per-arm coverage.
+
+**Not established:** runtime reachability of the 23 arms. The Release test binary
+carries no debug info and the probe produced no usable frames, so no arm below
+may be assumed reachable, and no claim is made that each arm already has an
+end-to-end status test — the contract test asserts specific statuses for specific
+scenarios, which is not per-arm coverage.
+
+B9 must, for each arm: (1) assess reachability from the current B-Rep; (2) add an
+exact-message test where appropriate; (3) otherwise document why another approach
+is used (status-only assertion, invariant check, or removal of an unreachable
+guard). Rows are open by default.
+
+| # | Function | Refusal message (verbatim) | Reachability | Exact-message test |
+| --- | --- | --- | --- | --- |
+| 1 | `wallNormalEvidence` | `Cylindrical wall material normal is undefined.` | not assessed | not added |
+| 2 | `wallNormalEvidence` | `The current cylindrical patch has an ambiguous material normal.` | not assessed | not added |
+| 3 | `applyPlanarRimEdit` | `Cannot resolve the selected planar patch in the hole neighborhood.` | not assessed | not added |
+| 4 | `applyPlanarRimEdit` | `The selected plane is not one unique physical rim support.` | not assessed | not added |
+| 5 | `applyPlanarRimEdit` | `The certified fill lost the selected planar support.` | not assessed | not added |
+| 6 | `applyPlanarRimEdit` | `Moving the healed planar support failed: ` | not assessed | not added |
+| 7 | `applyPlanarRimEdit` | `The planar edit changed material beyond its signed growth/shrink region.` | not assessed | not added |
+| 8 | `reconstructPlanarRimHole` | `Hole movement must be finite and perpendicular to its cylinder axis.` | not assessed | not added |
+| 9 | `reconstructPlanarRimHole` | `The rim planes do not bound one finite cylindrical void.` | not assessed | not added |
+| 10 | `reconstructPlanarRimHole` | `The inferred cylindrical void crosses existing material.` | not assessed | not added |
+| 11 | `reconstructPlanarRimHole` | `Current hole wall does not cover the cylinder bounded by its actual rim planes.` | not assessed | not added |
+| 12 | `reconstructPlanarRimHole` | `The hole has additional cylindrical trims outside its rim supports.` | not assessed | not added |
+| 13 | `reconstructPlanarRimHole` | `Filling the planar-rim cylindrical void failed independent material reconstruction.` | not assessed | not added |
+| 14 | `reconstructPlanarRimHole` | `The current cylindrical void does not terminate on exterior rim surfaces; blind/interacting material is preserved.` | not assessed | not added |
+| 15 | `reconstructPlanarRimHole` | `Requested cylinder and rim planes have no reliable finite intersection.` | not assessed | not added |
+| 16 | `reconstructPlanarRimHole` | `The moved rim span intersects an unrelated void or leaves its certified surrounding material.` | not assessed | not added |
+| 17 | `reconstructPlanarRimHole` | `Requested hole would end inside material beyond its current rim supports.` | not assessed | not added |
+| 18 | `reconstructPlanarRimHole` | `Cylindrical reconstruction cannot preserve unrelated material or trimmed faces: ` | not assessed | not added |
+| 19 | `reconstructPlanarRimHole` | `Reconstructed hole failed independent removed-material verification.` | not assessed | not added |
+| 20 | `reconstructPlanarRimHole` | `Requested hole introduced an unintended analytic boundary surface.` | not assessed | not added |
+| 21 | `reconstructPlanarRimHole` | `The moved planar support or stationary cylindrical opening disappeared.` | not assessed | not added |
+| 22 | `reconstructPlanarRimHole` | `OCCT could not certify the requested cylinder/plane intersection: ` | not assessed | not added |
+| 23 | `reconstructPlanarRimHole` | `Current rim planes could not certify the cylindrical material reconstruction: ` | not assessed | not added |
+
+The 3 arms already asserted (`rimSupportEvidence` both, and the composed
+neighbourhood-certification message in `reconstructPlanarRimHole`) stay asserted; B4's
+tests must not be weakened while B9 closes the other 23.
+
 ## Planned — v0.5.8 Advanced Hole Editing
 
 **Goal:** recognize and independently edit holes from current solid
@@ -2913,8 +3064,8 @@ new version/priority allocation explicitly (see scheduling boundaries above).
   #90, A3 merged as PR #91, A4 delivered as the prioritisation plan, merged as PR #92;
   implementation package **B0 is delivered as PR #93, physically accepted 10/10 and merged
   by the maintainer**, **package B1 (permanent quality controls) is delivered and merged as
-  PR #94**, and **B1.1, B2 and B3 merged via PRs #95–#97**.
-  B4–B10 are not started). Scope: official
+  PR #94**, and **B1.1, B2 and B3 merged via PRs #95–#97**; **B4 is delivered and open as a
+  draft PR against `develop`, not merged**. B5–B10 are not started). Scope: official
   `CODING_STANDARDS.md`, readability and maintainability assessment, architectural
   separation and dependency review, static analysis (clang-tidy) and formatting
   (clang-format) integrated as automated quality gates, function and file

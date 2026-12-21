@@ -1,10 +1,17 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §54 (B3-Q4.3 final acceptance and B1-F006 closure); §53 records
-the B3-Q4.1 review round and §52 the B3-Q4 implementation it validated. Earlier
-entries record their session dates.
+Current snapshot in §60 (B4 review round: recorded exception B4-EX1 deferring verbatim
+refusal-message assertions to B9, the reconciled refusal census, the forced-rebuild rerun,
+and the HiDPI live-compositor link held as a hypothesis);
+§59 records the B4 verification round (quality-gate coverage of uncommitted work,
+the pinned-container gate and its one tier-M finding, and the HiDPI display root cause);
+§58 records the B4 refusal-contract completion, §57 the B4 refactor itself, §56 the Source
+Independence invariant, §55 the B3-Q4.4 PR delivery, §54 B3-Q4.3 final acceptance and B1-F006
+closure, and §53 the B3-Q4.1 review round. Earlier entries record their session dates.
 
-**Snapshot:** 2026-11-25 (legacy `.odc` compatibility for F2.9G.5A, the first open v0.5.7 acceptance gate) | **Worktree:** `/home/Jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.7-legacy-odc-compatibility` @ baseline `064194e` (`origin/develop` tip, the `rotation-pivot` budget fix of PR #81) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 14
+**Snapshot:** 2026-12-20 (B4 verification round) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b4-planar-rim-hole` @ `c909fa2` (== `origin/develop` tip, 11 modified files, all B4 work uncommitted) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 60
+
+**Snapshot:** 2026-12-19 (Source Independence invariant recorded) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b3q4-metrics-coverage` @ `f1dd5e59beb03fb5a0aabe0645212c27ee92274b` | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 56
 
 > Sections 1-11 are the PR #79 development session family (worktree `/home/Jeroen/OpenDesigner-vibe`,
 > branch `ai/vibe-moveface-review` / PR head `feature/v0.5.7-shared-brep-reconstruction`, baseline
@@ -6679,3 +6686,544 @@ sanitizer route were not run.
 follow-ups are a baseline regeneration inside the pinned quality image using the
 README commands, and the `tests/experimental/Section*` dependency-policy decision.
 B4 must not start before that review.
+
+## 56. Source Independence invariant recorded (2026-12-19)
+
+**Snapshot.** 2026-12-19 | **Worktree:** `/home/jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b3q4-metrics-coverage` @ `f1dd5e59beb03fb5a0aabe0645212c27ee92274b`
+| **Audience:** Mistral Vibe | **Verified by execution in this session:** docs-only checks below.
+
+**Objective and status.** Record Source Independence as a permanent architectural invariant
+in the agent instruction files and project architecture documentation, and make the B4
+plan explicitly preserve the existing source-independence regression matrix. **Status: pass.**
+No production source, test, CMake, CI, quality baseline or tolerance file was changed.
+
+**Technical decision.** The invariant is recorded as a standing architecture rule rather than
+a feature-specific note. It applies to all direct modeling operations and all subsequent
+phases: current B-Rep geometry and topology decide behavior, while construction history,
+primitive labels, Sketch provenance, STEP origin, recipe metadata, topology identifiers and
+origin-specific shortcuts are not capability evidence. The existing `source-independence-*`
+matrix remains a permanent compatibility gate for B4 and later phases.
+
+**Files changed.**
+
+| File | Reason |
+| --- | --- |
+| `AGENTS.md` | Added the Source Independence invariant to the non-negotiable architecture principles. |
+| `CLAUDE.md` | Mirrored the same standing rule so the instruction files cannot drift. |
+| `docs/ROADMAP.md` | Added the invariant to the cross-cutting architecture principle. |
+| `docs/SHARED_MODELING_ARCHITECTURE.md` | Added a permanent Source Independence section for modeling contracts. |
+| `docs/SHARED_BREP_RECONSTRUCTION.md` | Added the invariant to the shared B-Rep reconstruction architecture. |
+| `docs/REFACTORING_PLAN.md` | Updated the B4 row to require no construction-history dependencies or origin-specific shortcuts and to keep the 16 source-independence legs unchanged. |
+| `docs/LOCAL_AI_PROGRESS.md` | Recorded this task's handover snapshot and required next step. |
+| `docs/LOCAL_AI_TASK_TIMES.csv` | Appended the measured task timing row. |
+
+**Commands and results.**
+
+| Command | Result |
+| --- | --- |
+| `git diff --check` | clean, rc 0 |
+| `git status --short` | docs/instruction/handover files only; no `src/`, `tests/`, `CMakeLists.txt`, `ci/`, `tools/quality/` or `docs/quality-baseline/*.json` file changed |
+| `git diff --name-only` | `AGENTS.md`, `CLAUDE.md`, `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv`, `docs/REFACTORING_PLAN.md`, `docs/ROADMAP.md`, `docs/SHARED_BREP_RECONSTRUCTION.md`, `docs/SHARED_MODELING_ARCHITECTURE.md` |
+| `git diff --stat` | docs/instruction/handover changes only; exact line counts are not used as acceptance evidence |
+| `grep -n "Source Independence" AGENTS.md CLAUDE.md docs/ROADMAP.md docs/SHARED_MODELING_ARCHITECTURE.md docs/SHARED_BREP_RECONSTRUCTION.md docs/REFACTORING_PLAN.md` | invariant present in the first five files; B4 row updated in `docs/REFACTORING_PLAN.md` |
+| `tail -n 1 docs/LOCAL_AI_TASK_TIMES.csv` | one appended row for this task, with `build_seconds` and `test_seconds` set to `not measured` |
+
+**Not run / limitations.** No build or CTest was run because no C++, test registration,
+CMake, CI, quality baseline or tolerance file changed. The source-independence matrix was
+not re-executed in this docs-only round; its preservation is recorded as a required future
+gate for B4 and subsequent phases. No commit, push or PR was performed.
+
+**Exact next step.** Review the docs-only diff with the maintainer. If the invariant is
+accepted, commit it on the current feature branch and keep the B4 acceptance criteria
+requiring the 16 source-independence legs to remain unchanged.
+
+---
+
+## 57. B4 — Planar rim/hole refactor into named refusal predicates (2026-12-19)
+
+**Snapshot.** 2026-12-19 | **Worktree:** `/home/jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b4-planar-rim-hole` @ `c909fa2` (uncommitted worktree)
+| **Audience:** Mistral Vibe | **Verified by execution in this session:** build, CTest and quality commands below.
+
+**Objective and status.** Complete the B4 planar rim/hole refactoring in
+`src/CylindricalMoveGeometry.cpp`: express the shared cylindrical-void certificate as named
+evidence predicates instead of one monolithic function, keep every refusal specific and
+atomic, preserve geometric certification, and keep all 16 `source-independence-*` regression
+legs green. **Status: pass.** No commit, push or PR was performed, as instructed.
+
+**Root cause and technical decisions.**
+
+- The pre-B4 `reconstructPlanarRimHole` mixed five distinct evidence questions in one
+  body (wall normal direction, planar rim supports, the rim-bounded axial span, exterior
+  termination, the optional planar support edit), which made the certification chain
+  unreadable and blocked further B4 work. Design C: extract each question into a named
+  anonymous-namespace predicate returning an evidence bundle plus an optional refusal.
+- Extracted predicates must reproduce the caller's own diagnostic when the caller owns it,
+  so a namespace-scope refusal factory `unsupported(const char*)` (status `Unsupported`,
+  code `UnsupportedFeature`) was added; `wallNormalEvidence` hands back the caller's
+  `refused` object verbatim for outward boss normals, which is what the Delete Face
+  composition depends on.
+- `HoleRequest{delta,newRadius}` and `PlanarRimEdit{plane,offset}` bundles replaced the
+  8-parameter signature with 6 parameters; all four call sites
+  (`movePlaneWithStationaryHoles`, `moveThroughHole`, `removeBoundaryFeature`,
+  `resizeRadius`) were updated in the same change. No public header change.
+- Protected-path constraint: the gate keys `geometric_tolerance` rows on the sha1 of the
+  whitespace-collapsed code portion of the line, so the five rows inside the target function
+  (old lines 835, 881, 886, 888, 901) had to stay byte-identical. They did; the gate reports
+  them as line shifts, not findings.
+- Behaviour equivalence was proven before the test work: a 25-fixture refusal lattice
+  (statuses, codes and messages) was captured before the refactor and diffed after it
+  — byte-identical.
+
+**Files changed.**
+
+| File | Reason |
+| --- | --- |
+| `src/CylindricalMoveGeometry.cpp` | B4 refactor: `unsupported()` factory, `WallNormalEvidence`/`RimSupportEvidence`/`RimEditOutcome` bundles, predicates `wallNormalEvidence`, `rimSupportEvidence`, `rimBoundedVoid`, `endsOnExteriorRims`, `applyPlanarRimEdit`, `HoleRequest`/`PlanarRimEdit` request bundles, updated call sites. |
+| `tests/CylindricalMoveGeometryTest.cpp` | New `planarRimContractTests()` leg asserting exact status/code/message of the extracted predicates through the public entry points, the Delete Face verbatim-refusal composition, and the planar rim edit with volume, occupancy and source-immutability checks. |
+| `CMakeLists.txt` | Registered `cylindrical-planar-rim-contract` with a 120 s timeout. |
+| `AGENTS.md`, `CLAUDE.md` | Test-count bookkeeping: 191 `add_test(` calls, 192 names, 190 local, 188 CI, plus the new B4 leg. |
+| `docs/ROADMAP.md`, `docs/SHARED_MODELING_ARCHITECTURE.md`, `docs/SHARED_BREP_RECONSTRUCTION.md`, `docs/REFACTORING_PLAN.md` | B4 phase record from the earlier docs round in this session. |
+| `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv` | This handover and one measured timing row. |
+
+**Commands and results.**
+
+| Command | Result |
+| --- | --- |
+| `ninja -C build-b3q4 -j4 OpenDesignerMoveFaceTests OpenDesignerSelectionContextTests OpenDesignerCylindricalMoveTests` | BUILD_RC 0, 6.5 s (`/tmp/b4-build1.log`) |
+| `bash /tmp/b4probe.sh && /tmp/b4probe` then `diff /tmp/b4-baseline-lattice.txt /tmp/b4-after-lattice.txt` | empty diff, 25 fixtures identical (status, code, message) |
+| `ninja -C build-b3q4 -j4 OpenDesignerPullTests OpenDesignerDeleteFaceTests` | BUILD_RC 0, 70.5 s (`/tmp/b4-build2.log`) |
+| `ctest --test-dir build-b3q4 -j2 -R "^(cylindrical-.*-geometry\|local-neighborhood-move-geometry\|delete-face-geometry\|delete-sloped-opening\|move-face-revolve-tube-source-independence\|move-face-stacked-cylindrical-carrier)$"` | 17/21 passed, 4 Not Run (unbuilt executables), then 4/4 PASS (`/tmp/b4-ctest1.log`, `/tmp/b4-ctest2.log`) |
+| `ctest --test-dir build-b3q4 -j2 -R "^source-independence"` | 16/16 PASS, 66.2 s (`/tmp/b4-ctest-si.log`) and again 16/16 PASS, 82.5 s (`/tmp/b4-ctest-si2.log`) |
+| `ninja -C build-b3q4 -j4 OpenDesignerCylindricalMoveTests` | BUILD_RC 0, 5.0 s (`/tmp/b4-build4.log`) after the new test leg |
+| `ctest --test-dir build-b3q4 -R cylindrical-planar-rim-contract --output-on-failure` | 1/1 PASS, 1.43 s (`/tmp/b4-ctest-rim.log`) |
+| `ctest --test-dir build-b3q4 -j2 -R "^(cylindrical-\|local-neighborhood-move-geometry$)"` | 17/17 PASS, 137.8 s (`/tmp/b4-ctest-cyl.log`) |
+| `ctest --test-dir build-b3q4 -N` | `Total Tests: 190` locally, matching the updated `AGENTS.md`/`CLAUDE.md` |
+| `python3 tools/quality/quality.py check --changed-from origin/develop --compile-db build-b3q4/compile_commands.json` | exit 0, `0 mandatory, 5 informational`; `--changed-from` scopes committed history only, so the working-tree change is measured through the corpus pass, not the changed set |
+| `python3 tools/quality/quality.py measure --only src/CylindricalMoveGeometry.cpp --compile-db build-b3q4/compile_commands.json --out /tmp/b4-measure.json` | `reconstructPlanarRimHole` cyclomatic 77 to 40, params 8 to 6, 167 to 88 lines, identity `6cf2ff791f02` to `b7fe6c632466`; new `applyPlanarRimEdit` 19 and `rimBoundedVoid` 7 |
+| `python3 tools/quality/quality.py warnings --only src/CylindricalMoveGeometry.cpp tests/CylindricalMoveGeometryTest.cpp --compile-db build-b3q4/compile_commands.json` | exit 0, 0 warnings over 2 units |
+| `python3 tools/quality/quality.py tidy --only ... --compile-db build-b3q4/compile_commands.json` | exit 0, 546 findings (49 unique, 16 tier-M) all baseline-matched |
+| `git status --short` | 11 modified files, no untracked additions; `docs/quality-baseline/*.json`, `ci/`, `tools/quality/` untouched |
+
+**Numerical validation.** The new leg checks the planar rim edit on a 100x80x30 block with a
+Ø20 through-hole at (30,40): support offsets -5, +5 and +20 give volumes
+`100*80*(30+d) - 100*pi*(30+d)` (250000-2500π, 280000-3500π, 400000-5000π) with
+`BRepReconstruction::validSolid`, two-use nonmanifold edge census, a 23x18x4 point grid of
+`BRepClass3d_SolidClassifier` membership, reported `radius` 10 and `height` 30+d, and an
+unchanged source serialization. The open-notch variant checks
+`100*80*(30+d) - 50*pi*(30+d)` and that the exterior trim stays open at (0,40).
+
+**Not run / limitations.** Full CTest suite, GUI interaction round on Fedora KDE/Wayland,
+the opt-in `viewport-pixel-scaling-framebuffer` leg, sanitizers, the pinned reference
+container route (`ci/local-ci.sh quality`/`test`) and GitHub CI were not run. The
+`endsOnExteriorRims` refusals, `wallNormalEvidence`'s undefined/ambiguous-normal arms,
+`rimBoundedVoid`'s throw arms and most `applyPlanarRimEdit` refusals are defensive: no
+public entry point reached them in the probe lattice, so they are not asserted by the new
+leg. `applyPlanarRimEdit` carries 9 parameters, reported as an informational complexity
+finding. Analyzer versions differ from the committed baseline (clang 22.1.8 vs 18.1.3),
+which the gate flags as version-sensitive information.
+
+**Exact next step.** Have the maintainer run the physical B4 acceptance round on Fedora
+KDE/Wayland (hole move, radial Pull, planar support edit with stationary rims, Delete Face
+on a one-rim wall) and review the refusal-lattice evidence. If accepted, commit the 11
+modified files on `refactor/v0.5.7-b4-planar-rim-hole` in logical commits and open the PR
+against `develop`; then regenerate `docs/quality-baseline/` only if the pinned container
+route reports the two new complexity entries as permanent.
+
+## 58. B4 completion — refusal certificates over the public entry points (2026-12-20, verified by execution)
+
+**Snapshot.** 2026-12-20 | **Worktree:** `/home/jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b4-planar-rim-hole` @ `c909fa2` with 11 modified files, all
+B4 work uncommitted | **Verified by execution in this session:** build, CTest and quality
+commands below.
+
+> **Correction for a fresh session.** The IDE context in this session listed HEAD
+> `a66c5c1` ("Add planar rim refusal contract … (#103)") and `25f4a58` ("(#102)");
+> `git cat-file -t a66c5c1` reports *not a valid object* in this worktree. There is **no
+> B4 commit here**: `git log -1` is `c909fa2` (B3-Q4, PR #101) and every B4 change is
+> still an uncommitted working-tree edit. Do not assume a B4 branch commit or PR exists.
+
+**Objective and status.** Section 57 left the B4 refusal lattice only partly asserted:
+source-validity, scoped-refusal and interaction certificates were reachable in the probe
+fixtures but had no named test. This round closes them — every extracted predicate that a
+public entry point can reach now has its own byte-exact diagnostic, null result shape and
+untouched source asserted in `planarRimContractTests()`. **Status: pass.** No production
+code change was needed or made; no commit, push or PR (instructed).
+
+**Root cause and technical decisions.**
+
+- The certificates were already correct in `src/CylindricalMoveGeometry.cpp`; what was
+  missing was reachability knowledge. Probe programs in `/tmp/b4probe-rim/` established,
+  fixture by fixture, which predicate fires for which entry point, and the tests were then
+  written against those measured diagnostics rather than guessed strings.
+- Three certificate families added, each with a source-serialization stamp check:
+  - **Source validity (two-shell source).** `BooleanGeometry::combine<BRepAlgoAPI_Fuse>` of
+    the 100x80x30 carrier with an offset cylinder gives a solid with **two shells**
+    (asserted with `TopExp_Explorer`). `moveThroughHole` refuses
+    `InvalidInput`/`InvalidSource` "Source must one closed manifold solid with one shell" —
+    verbatim: `Source must be one closed manifold solid with one shell.` (`:95`);
+    `resizeRadius` refuses `Unsupported`/`UnsupportedFeature` with the composed text from
+    `:997` plus `src/BRepReconstruction.cpp:149` — "Cylinder recognized, but its current
+    neighborhood cannot be certified: Neighborhood needs one valid closed solid and shell."
+    (American "neighborhood"; the first attempt with British spelling failed the exact-match
+    assertion and was fixed to match the code, never the other way round);
+    `movePlanarPreservingExterior` refuses `Unsupported`/`UnsupportedStock`
+    "No certified unaffected stock slab with exterior features was found." (`:1835`).
+  - **Scoped refusal with acceptance beside it.** A coaxial trim ring (`BRepAlgoAPI_Cut`
+    with a Ø28 cylinder) makes `moveThroughHole` refuse `Failure`/`InvalidResult`
+    "Local hole reconstruction introduced an unintended boundary support." (`:807`) while
+    `resizeRadius`, `movePlanarPreservingExterior` and `removeBoundaryFeature`
+    **succeed** on the same source. The pair is asserted together, which is how "refused
+    specifically, not globally" is demonstrated.
+  - **Feature interaction.** A second parallel Ø20 hole at (60,40): `moveThroughHole`
+    at +5 **succeeds** (`Code::Moved`, "Through-hole translated successfully.", radius 10,
+    height 30, volume compared against a reference double-`Cut`), while offsets 10 and
+    25 refuse `Failure`/`InteractingFeatures` "Translated footprint overlaps or touches
+    an unselected feature; original Part was kept." (`:506`). Offset 10 is the exact
+    wall-contact case (the two voids touch), so it is a boundary case, not a margin case.
+- **Deliberately not asserted.** The arms inside `reconstructPlanarRimHole` that no public
+  entry point reaches — finite void bounds, wall coverage, extra cylindrical trims,
+  intersection solvability, removed-material verification, unintended analytic boundary
+  surface, vanished support — plus the notch variant at `:1259`
+  ("Notch translation introduced an unintended boundary support.") are named in a closing
+  comment in the test instead of being forced through contrived fixtures. Faking them would
+  assert a reachability claim the code does not have.
+- Every refusal assertion also asserts `result.shape.IsNull()` and, where the entry takes
+  a source part, that the serialization of that source is unchanged — the atomicity half of
+  the "refused specifically and atomically, without model mutation" rule.
+
+**Files changed.** Only `tests/CylindricalMoveGeometryTest.cpp` (three new blocks inside
+`planarRimContractTests()` plus the closing comment), `AGENTS.md` and `CLAUDE.md` in this
+round; the other 8 modified files are inherited from the earlier B4 rounds (section 57).
+The doc edits fix an undercount left by the earlier round: `CMakeLists.txt` has
+**192 `add_test(` calls / 193 names** (not 191/192) because the B4 leg adds one call.
+
+**Commands and results.**
+
+| Command | Result |
+| --- | --- |
+| `cmake --build build-b3q4 -j4` | BUILD_RC 0, 319 steps, 176 s |
+| `cmake --build build-b3q4 -j4 --target OpenDesignerCylindricalMoveTests` | BUILD_RC 0, 5.3 s (first), no work to do (re-check, 0.03 s) |
+| `ctest --test-dir build-b3q4 -R '^cylindrical-planar-rim-contract$' --output-on-failure` | 1/1 PASS, 2.28 s; earlier failure mode recorded: British "neighbourhood" in the expected message produced `Wrong rim refusal diagnostic (Radial Pull on the same two-shell source)` |
+| `ctest --test-dir build-b3q4 -j2 -R '^(cylindrical-\|source-independence\|local-neighborhood-move-geometry)'` | 32/33 PASS at 201.00 s, **one failure**: `source-independence-persistence-hidpi` `***Exception: SegFault` after 0.59 s |
+| `ctest --test-dir build-b3q4 -R '^source-independence-persistence-hidpi$' --output-on-failure` | 1/1 PASS, 3.49 s — the failure is a `-j2` contention flake, not a B4 regression (that leg runs `OpenDesignerSelectionContextTests`, which this round did not touch) |
+| `ctest --test-dir build-b3q4 -j1 -R '^(cylindrical-\|source-independence\|local-neighborhood-move-geometry)'` | **33/33 PASS**, 319.29 s wall (`/tmp/b4c-ctest-j1.log`) — the authoritative record for this round |
+| `python3 tools/quality/quality.py check --changed-from origin/develop --compile-db build-b3q4/compile_commands.json` | exit 0, **0 mandatory, 5 informational** findings (the default `build-a3/quality/compile-database.json` path does not exist here — always pass `--compile-db build-b3q4/compile_commands.json`) |
+| `grep -c 'add_test(' CMakeLists.txt` | 192 lines: 191 literal `add_test(NAME …)` plus the 5-space-indented loop line `add_test(NAME ${blend}-geometry …)` at 582 registering 2 names ⇒ **193 declared names** |
+| `ctest --test-dir build-b3q4 -N` | `Total Tests: 190`; names declared but not registered: `box-shadow-observer-failures`, `move-face-box-shadow-observation` (both `-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON`, default OFF), `viewport-pixel-scaling-framebuffer` (`-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`); registered but generated by the loop: `Fillet-geometry`, `Chamfer-geometry`. CI: 193 − 5 = **188** (adds `command-panel-cross-screen` at Qt ≥ 6.11 and `experimental-whole-section-lines` without Boost.Multiprecision) |
+
+**Not run / limitations.** Full CTest suite (only the 33-leg cylindrical + source-independence
++ local-neighborhood set was run), the maintainer's physical GUI round on Fedora KDE/Wayland,
+the opt-in HiDPI framebuffer leg, sanitizers, the pinned OCCT 7.9.3 container route
+(`ci/local-ci.sh test|quality`) and GitHub CI. `docs/ROADMAP.md` lines 1506 and 1792 and
+`docs/CODE_QUALITY_AUDIT.md` 194 still carry older test-count arithmetic; they are point-in-time
+measurement records from earlier tasks and were left unedited on purpose — read them as
+history, use `AGENTS.md`/`CLAUDE.md` for current counts.
+
+**Findings a fresh session needs.** (1) `grep` on this host is ugrep: parenthesised
+alternations such as `add_test\(\(NAME|NAME …)` error with "mismatched ( )", and `ctest -N`
+pads its counter (`Test   #1:` vs `Test #189:`) so a `Test #N:` anchored pattern undercounts —
+match `#[0-9]+: .*$` instead. (2) `applyPlanarRimEdit` (cyclomatic 19, 9 params) and
+`rimBoundedVoid` (7, 7) stay tier-I informational; B4's readability target is met without
+further extraction, so do not re-split them chasing the baseline. (3) The `-j2` HiDPI
+segfault above is worth reporting upstream if it reproduces; serial runs are stable.
+
+**Exact next step.** Hand the 11-file working tree to the maintainer's physical B4 acceptance
+round; on acceptance, commit in logical commits (source refactor, test contract, docs/bookkeeping)
+and open the PR against `develop` — both outside this session's permissions. Then start
+**B5** (canonical cylindrical carrier readability in `src/BRepReconstruction.cpp`, F2.9G.5A
+seam cases with physical acceptance), which depends on B4 landing.
+
+## 59. B4 verification round: gate coverage of uncommitted work, pinned-container gate, HiDPI display root cause (2026-12-20, verified by execution)
+
+**Snapshot.** 2026-12-20 | **Worktree:** `/home/jeroen/OpenDesigner-develop` |
+**Branch:** `refactor/v0.5.7-b4-planar-rim-hole` @ `c909fa2` (11 modified files, all B4 work
+still uncommitted) | **Audience:** Mistral Vibe | **Verified by execution in this session:**
+every command in the table below.
+
+**Objective and status.** Three open questions from sections 57-58 were closed with
+measurements instead of assertions, and the one real blocker they exposed was fixed:
+(1) does the quality gate see the uncommitted B4 change, (2) is the HiDPI CTest failure a
+contention flake, (3) is the B4 acceptance criterion "every refusal predicate covered by a
+named test" actually met. **Status: pass** for (1) and (2), **partially met, maintainer
+decision** for (3). No commit, push or PR (instructed).
+
+**Root cause and technical decisions.**
+
+- **Uncommitted work is invisible to `--changed-from`.** `c909fa2` is both HEAD and the
+  `origin/develop` tip, so `git diff origin/develop...HEAD` is empty and
+  `check --changed-from origin/develop` reports `selection: not-applicable, units=0`.
+  `select --changed-from` and `select --changed-from --gate` both report `not-applicable`.
+  The corpus pass does read files from disk, so the change is *measured* but not *gated*.
+  The working-tree route is `select --only <files>` followed by `warnings`/`tidy --only`.
+- **The host cannot certify tier M.** Host toolchain is clang++ 21 / clang-tidy 21 /
+  Python 3.13.4; the committed baseline was generated with clang-tidy 18.1.3 and Python
+  3.12.3. The gate therefore demotes every M finding in the B4 file to
+  `version-sensitive` (host run: 550 findings, 49 identities, by_tier I:534 M:16, all 16
+  demoted). Only the pinned container measures with the baseline toolchain, so the
+  container gate is the only route that can certify M.
+- **The default CI image cannot run `quality`.** `ci/local-ci.sh quality` with
+  `localhost/opendesigner-ci-occt793:latest` fails at configure:
+  `cmake/QualityCoverage.cmake:17` "Quality coverage gates require Boost.Multiprecision
+  headers". The working image is `localhost/opendesigner-ci-occt793-q34d:latest`
+  (Boost.Multiprecision headers, clang-tidy 18.1.3 at `/opt/opendesigner-clang-tidy-18.1.3-nullguard1/`,
+  Python 3.12.3). Do not hand-roll a `podman run ... quality.py tidy` against
+  `/tmp/opendesigner-ci-src`: the rsync excludes `.git/` but copies the *worktree* `.git`
+  file, so `git ls-files` inside the container dies with
+  "not a git repository: .../OpenDesigner/.git". Use `ci/local-ci.sh quality`.
+- **The pinned gate found a real M finding the host run hid.** First container run
+  (exit 1): 25,503 tidy findings, 927 identities, 68 identities new vs the 859-identity
+  baseline, 67 tier-I (all in `tests/experimental/*`, pre-existing drift, not B4) and
+  **one tier-M**: `src/CylindricalMoveGeometry.cpp:bugprone-easily-swappable-parameters`
+  at line 914 — the B4 extraction declared
+  `endsOnExteriorRims(const TopoDS_Shape& material, const TopoDS_Shape& healed,
+  const std::vector<gp_Pln>& planes, double tolerance)`, i.e. two same-typed shape
+  parameters next to each other. Fixed by reordering to
+  `(material, planes, healed, tolerance)` at the definition (line 914) and at both call
+  sites (lines 1026 and 1041); the refusal messages are untouched, so the
+  191-arm refusal lattice is still byte-identical to HEAD. Post-fix container run:
+  **exit 0**, 25,502 findings, 926 identities, 67 new identities, **0 new tier-M**.
+- **The HiDPI failure is the display, not `-j2`.** On the live KDE/Wayland desktop
+  display, OCCT cannot establish a GL context: the failing legs print
+  `TKOpenGl.WinSystem | Type: Error | ID: 0 | Message: glXMakeCurrent() has failed!` and
+  then crash in `OpenGl_Window::Resize()` ← `V3d_View::MustBeResized()` from the
+  `CadViewport` constructor. Under a task-owned `Xvfb` exactly as `ci/validation.sh`
+  `start_display()` creates one (`1280x1024x24 +extension GLX`, `QT_QPA_PLATFORM=xcb
+  LIBGL_ALWAYS_SOFTWARE=1`) the same legs pass, and the whole 17-leg cylindrical family
+  passes 17/17. Section 58's "-j2 contention" reading is superseded: `-j2` is not causal,
+  and the serial `-j1` run in section 58 passed only because that session happened to run
+  without a live compositor attached.
+- **Depth 9 is not reproducible with the current engine.** `metrics.py:19-21` records that
+  A3's nesting counter accumulated across siblings. With the current libclang metric,
+  `reconstructPlanarRimHole` at HEAD is cyclomatic 77 / nesting 4 / 167 lines / 8 params;
+  after B4 it is 88 lines / cyclomatic 40 / nesting 4 / 6 params, and the new predicates are
+  `wallNormalEvidence` 6/2, `rimSupportEvidence` 6/2, `rimBoundedVoid` 7/2,
+  `endsOnExteriorRims` 7/3, `applyPlanarRimEdit` 19/2. File max nesting is 6 in both trees
+  (in `moveLocalHole`/`moveLocalHoleWithRims`, outside B4). B4's readability target is met
+  on the current metric; the "9 to 5" wording in `docs/REFACTORING_PLAN.md:98` refers to the
+  A3 counter.
+
+**Files changed in this round.** `src/CylindricalMoveGeometry.cpp` only (the
+`endsOnExteriorRims` parameter reorder, 3 lines), plus this handover and the task-time row.
+`docs/quality-baseline/*`, `tools/quality/*` and `ci/*` are untouched.
+
+**Commands and results.**
+
+| Command | Result |
+| --- | --- |
+| `python3 tools/quality/quality.py select --changed-from origin/develop --compile-db build-b3q4/compile_commands.json --out /tmp/b4c-selection.json` | exit 0, `not-applicable`, `units=0` (HEAD == origin/develop) |
+| `python3 tools/quality/quality.py select --only src/CylindricalMoveGeometry.cpp tests/CylindricalMoveGeometryTest.cpp ...` | exit 0, `explicit`, `units=2` |
+| `python3 tools/quality/quality.py warnings --only <those two> --compile-db build-b3q4/compile_commands.json --gate` | exit 0, 0 mandatory, 0 new |
+| `python3 tools/quality/quality.py tidy --only <those two> --compile-db build-b3q4/compile_commands.json --gate` | exit 0, 550 findings, 49 identities, by_tier I:534 M:16, 0 mandatory, 0 new, all 16 M demoted `version-sensitive` |
+| `OPENDESIGNER_CI_IMAGE=localhost/opendesigner-ci-occt793-q34d:latest ci/local-ci.sh quality` (pre-fix) | exit 1; selftest 64/64, warnings 150 files 1 pre-existing failure (`tests/CommandPanelCrossScreenTest.cpp: no compile-database entry`), metrics 0 measurement failures, tidy 25,503 findings / 927 identities / 68 new incl. 1 new tier-M |
+| `cmake --build build-b3q4 --target OpenDesignerCylindricalMoveTests -j4` | exit 0, 5.5 s |
+| `ctest --test-dir build-b3q4 -j1 -R '^(cylindrical-\\|local-neighborhood-move-geometry)'` (live display) | 16/17, 193.67 s, only `cylindrical-move-face-sessions-hidpi` fails |
+| `bash /tmp/b4c-xvfb2.sh` (task-owned `Xvfb :100 -screen 0 1280x1024x24 +extension GLX`, `QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1`) | **17/17 PASS**, 544.02 s, `CTEST_RC=0` |
+| `OPENDESIGNER_CI_IMAGE=localhost/opendesigner-ci-occt793-q34d:latest ci/local-ci.sh quality` (post-fix) | **exit 0**, selftest 64/64, tidy 25,502 findings / 926 identities / 67 new, 0 new tier-M |
+| `python3 /tmp/b4c-messages.py` (HEAD vs worktree refusal census) | 191 arms both sides, 191 identical, 0 added, 0 removed |
+| `python3 /tmp/b4c-coverage.py` | B4 path: 28 refusal arms, 4 asserted by exact message; per function `moveLocalHole` 2/1, `wallNormalEvidence` 2/0, `rimSupportEvidence` 2/2, `rimBoundedVoid` 0 arms, `endsOnExteriorRims` 0 arms, `applyPlanarRimEdit` 5/0, `reconstructPlanarRimHole` 17/1 |
+| `git status --porcelain` | 11 modified files, no untracked additions, no staged changes |
+
+**Refusal-coverage verdict (criterion `docs/REFACTORING_PLAN.md:98`).** Measured with
+`/tmp/b4c-coverage.py` (line-range scan of the B4 path cross-referenced against the exact
+message strings asserted in `tests/CylindricalMoveGeometryTest.cpp`): 28 refusal arms live in
+the B4 path, 4 are asserted by exact message. Per function: `moveLocalHole` 2 arms / 1
+asserted, `wallNormalEvidence` 2 / 0, `rimSupportEvidence` 2 / 2, `rimBoundedVoid` 0 arms
+(it returns evidence, the caller refuses), `endsOnExteriorRims` 0 arms (same: its two
+refusals sit in `reconstructPlanarRimHole` at lines 1026 and 1041, both unasserted),
+`applyPlanarRimEdit` 5 / 0, `reconstructPlanarRimHole` 17 / 1. So of the four new B4
+predicates, two (`rimSupportEvidence`, and the caller-side pair guarded by
+`endsOnExteriorRims`) have byte-exact diagnostics asserted and two do not.
+The other exclusion clauses hold: no refusal message, status or code changed (191/191
+identical against HEAD), no construction-history dependency or origin-specific shortcut was
+introduced, and the 16 `source-independence-*` legs are unchanged (`git diff CMakeLists.txt`
+is +2 lines only) and pass per section 58's recorded run — they were not re-executed in this
+round. Conclusion: B4 meets every clause that can be measured today, but "every refusal
+predicate covered by a named test" is only partially met, and `docs/REFACTORING_PLAN.md:902-947`
+places refusal-path test work in **B9**. Either the B4 row's wording is amended or the B9
+refusal tests are pulled forward — a maintainer decision, not something to resolve unilaterally.
+
+**Not run / limitations.** Full CTest suite, the maintainer's physical GUI round on Fedora
+KDE/Wayland, sanitizers, `ci/local-ci.sh test`, GitHub CI. The 67 new tier-I identities in
+the pinned run are pre-existing `tests/experimental/*` drift, not B4 output; they were not
+baselined (baseline JSONs are regenerated by the maintainer's commands in
+`docs/quality-baseline/README.md`, never by hand).
+
+**Exact next step.** Hand the 11-file working tree to the maintainer's physical B4 acceptance
+round. On acceptance: commit in logical commits (B4 refactor, refusal-contract tests, the
+`endsOnExteriorRims` parameter reorder, docs/bookkeeping) and open the PR against `develop`.
+Record for future sessions: run the quality gate in the pinned container with
+`OPENDESIGNER_CI_IMAGE=localhost/opendesigner-ci-occt793-q34d:latest`, and run GUI legs under
+a task-owned `Xvfb`, never the live desktop display.
+
+---
+
+## 60. B4 review round: recorded exception B4-EX1, reconciled refusal census, forced-rebuild rerun (2026-12-20)
+
+**Snapshot.** Same worktree as section 59: branch `refactor/v0.5.7-b4-planar-rim-hole`,
+HEAD `c909fa2` (`== origin/develop`), 11 modified files, nothing staged, nothing committed.
+All claims below were executed in this round; the round started at `2026-12-20T09:27:16.688Z`.
+
+**Decision taken by the maintainer (recorded, not resolved silently).** The remaining
+verbatim-message assertions are **deferred to B9** as an explicit exception to B4's original
+acceptance criterion. Written into `docs/REFACTORING_PLAN.md` §15.1 as **B4-EX1** and the
+B4 acceptance cell at line 989 now points at it. The criterion "every refusal predicate
+covered by a named test" is therefore **amended, not met as originally worded**.
+
+**What B4 does cover, and what it does not.**
+
+- Covered by **status**: the contract test asserts `Status`/`Code` pairs for the
+  scenarios it constructs. **Not measured:** whether each of the 26 arms is the
+  arm actually reached by such a scenario. Per-arm reachability and per-arm
+  status coverage are open B9 work, enumerated in the B9 checklist in
+  `docs/ROADMAP.md` (section "B4-EX1 - deferred refusal-message coverage").
+- Covered by **message**: 3 of the 26 refusal arms in the B4 path — both arms of
+  `rimSupportEvidence` (verbatim literals) and one composed-message arm in
+  `reconstructPlanarRimHole` (the neighbourhood-certification refusal, asserted as a
+  message prefix together with its appended error at
+  `tests/CylindricalMoveGeometryTest.cpp:937`).
+  **Corrected in §61:** this round's two composed-message candidates — the
+  `endsOnExteriorRims` blind-interaction refusal and the OCCT intersection-solvability
+  refusal — are not asserted anywhere in `tests/`; they were matched against source text
+  rather than against test literals.
+- Deferred to B9: the other **23** arms. Named scenario tests assert a `Status`/`Code`
+  pair for the scenarios they construct; this round's wording implied per-arm reachability
+  that was never measured, so no arm may be assumed reached by such a test. A rewording of
+  those messages would not fail any test.
+- The B4 no-change guarantee itself is verified independently of test coverage: the
+  `(status, code, message)` multiset of refusal arms in `src/CylindricalMoveGeometry.cpp`
+  is identical between `HEAD` and the working tree, **191 arms on both sides, 0 added, 0
+  removed**.
+
+**Reconciled refusal census (one definition per number).** An *arm* is a
+`unsupported("<msg>")` or `refuse(Status::X, Code::Y, "<msg>")` call — a refusal that carries
+its own message. `throw std::runtime_error(...)` is **not** an arm: it is an internal guard
+whose caller's `catch` returns the caller's own refusal.
+
+| Figure | Definition | Value |
+|---|---|---|
+| 191 / 191 | refusal arms in the whole file, `HEAD` vs working tree; multiset identical, 0 added, 0 removed | measured |
+| 26 | arms inside the six B4-path functions (`wallNormalEvidence` 2, `rimSupportEvidence` 2, `rimBoundedVoid` 0, `endsOnExteriorRims` 0, `applyPlanarRimEdit` 5, `reconstructPlanarRimHole` 17) | measured |
+| 3 | arms whose message is asserted in `tests/CylindricalMoveGeometryTest.cpp` (2 verbatim in `rimSupportEvidence`, 1 composed prefix) | measured, re-measured in §61 |
+| 23 | arms with no message assertion | measured, re-measured in §61 |
+| 4 / 22 (as first recorded in this section) | superseded: the two extra "composed-message" arms were matched against source text, not against literals in `tests/`; the omitted 23rd arm is `Hole movement must be finite and perpendicular to its cylinder axis.` (`Status::InvalidInput`, `Code::InvalidDisplacement`) | superseded by §61 |
+| 2 | `throw std::runtime_error` guards inside `rimBoundedVoid`, reported separately from arms | measured |
+| 7 | the seven predicates the test file itself names at lines 1000-1006 as remaining untested inside `reconstructPlanarRimHole`: cylinder/plane intersection solvability, wall coverage against the requested cylinder, wall coverage against the actual rim planes, extra cylindrical trims, vanished support, removed-material verification, unintended analytic boundary surface | documented in the test file |
+| 28 / 4 (section 59) | superseded: that census counted `moveLocalHole`'s 2 arms and 1 asserted message, which are outside the B4 path | superseded by this section |
+
+`endsOnExteriorRims` returns `bool`, not a refusal: its two refusals live in
+`reconstructPlanarRimHole` at lines 1026 and 1041, which is why it contributes 0 arms.
+
+**Forced rebuild and rerun against the final source (the reorder in section 59).**
+`touch src/CylindricalMoveGeometry.cpp tests/CylindricalMoveGeometryTest.cpp` then
+`OPENDESIGNER_VALIDATION_BUILD=/home/jeroen/OpenDesigner-develop/build-b3q4 ci/validation.sh native '^cylindrical-|move-face-(planar-frame-handedness|stacked-cylindrical-carrier)$'`.
+The build step recompiled `src/CylindricalMoveGeometry.cpp` (`[3/29]`) and the test target,
+then **18/18 PASS**, total 259.38 s, `VALIDATION_RC=0`, under `validation.sh`'s own task-owned
+`Xvfb` (`1280x1024x24 +extension GLX`, `QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1`).
+`cylindrical-planar-rim-contract` 4.82 s. This supersedes section 59's `-j1` 17-leg run for
+the reorder.
+
+**HiDPI segfault - observed behaviour, with the causal link labelled a hypothesis.**
+Observed in this round: under `validation.sh`'s task-owned `Xvfb` (`1280x1024x24 +extension
+GLX`, `QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1`) all 18 legs pass, including
+`cylindrical-move-face-sessions-hidpi` (4.08 s in the first run, 8.91 s in the full-set log).
+Observed in section 59's round: the same legs failed when `DISPLAY` pointed at the live
+KDE/Wayland desktop, exiting 139 after an OCCT provider/GLX error. That round's stderr log
+is no longer on disk, so the specific provider message quoted in section 59 is a record of
+what was seen then, not a re-measurement made here.
+**Hypothesis, not established fact:** the failures are caused by running against the live
+compositor rather than an isolated display. The evidence is correlation only - the legs fail
+with the live desktop `DISPLAY` and pass under an isolated `Xvfb`; nothing isolates the
+compositor itself, and no OCCT-level post-mortem was captured. The debugger attribution probe
+was inconclusive because the Release test binary carries no debug info
+(`/tmp/b4c-probe*.gdb`, `/tmp/b4c-probe.log`), so per-arm runtime attribution of refusals is
+**not measured**.
+
+**Not run / limitations.** Full CTest suite, the 16 `source-independence-*` legs, the
+maintainer's physical GUI round on Fedora KDE/Wayland, sanitizers, `ci/local-ci.sh test`,
+GitHub CI.
+
+**Exact next step.** Hand the 11-file working tree to the maintainer's physical B4 acceptance
+round. On acceptance: commit in logical commits and open the PR against `develop`. B9 inherits
+the 23 deferred verbatim-message assertions recorded under exception B4-EX1.
+
+
+## 61. B4 PR delivery: corrected refusal census, Kubuntu round recorded, draft PR against develop (2026-12-21, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b4-planar-rim-hole`, baseline `c909fa2` (`== origin/develop` tip at round
+start). Round start `2026-12-21T07:32:56.514Z`. 11 modified files, nothing staged at round
+start. The pre-existing `stash@{0}` (stash@{0}: On docs/synchronize-after-pr-79: rotation-pivot CI onderzoek na PR79 as reported by `git stash list`) was
+  left untouched; no `git clean`, no reset, no `*.odc` file touched.
+
+**Task objective.** Prepare B4 as a **draft** PR against `develop`: verify the working tree
+belongs to this PR, record the maintainer's Kubuntu KDE manual round with its exact scope,
+keep B4-EX1 honest about the unmet refusal-coverage criterion, run the checks appropriate to
+the final changes, commit in logical commits, push, open the draft PR. Not merged.
+
+**Corrections made in this round (all measured, none cosmetic).**
+
+- Refusal census re-run: 26 B4-path arms, **3** asserted (not 4) and **23** unasserted
+  (not 22). The two "composed-message" arms claimed in §60 do not appear in `tests/`; the
+  omitted 23rd arm is `Hole movement must be finite and perpendicular to its cylinder axis.`
+  (`Status::InvalidInput`, `Code::InvalidDisplacement`, `src/CylindricalMoveGeometry.cpp:1002`).
+- `docs/ROADMAP.md`: B9 checklist expanded 22 → 23 rows, closing sentence corrected to 3
+  asserted arms, B4-EX1 census table now `26 | 3 | 23`; stale "B4-B10 are not started" and
+  "B4–B10 are not started" statements replaced with B4 delivered as an open draft PR and
+  B5-B10 not started; new `### B4 — Planar rim/hole readability (2026-12-21, delivered;
+  open draft PR)` record added.
+- `docs/REFACTORING_PLAN.md`: §15.1 B4-EX1 row and the B4 acceptance cell corrected to 3/23;
+  the §9.3 "Depth 9 → ≤5" target is now labelled as an A3 keyword-counter figure next to the
+  B1-engine measurements (167 → 88 lines, CCN 77 → 40, parameters 8 → 6, nesting 4 both sides).
+- `tests/CylindricalMoveGeometryTest.cpp`: the comment above the refusal-certificate block no
+  longer claims each listed predicate "is pre-empted by an earlier certificate on every
+  reachable shape" — reachability was never measured; B9 owns it under B4-EX1.
+- `AGENTS.md` / `CLAUDE.md`: drift removed (`ctest --test-dir build-b3q4 -N` →
+  `ctest --test-dir <build> -N` in `CLAUDE.md`); both files now carry the identical B4
+  draft-PR status clause and the Source Independence invariant paragraph.
+
+**Manual acceptance status (must not be conflated).** Maintainer round on **Kubuntu KDE**:
+4/4 PASS — moving a planar outer face adjacent to a through-hole, moving the hole, changing
+its radius, Undo/Redo. The separate **Fedora KDE/Wayland** physical round for B4 is **not**
+run, so B4 is **not** physically accepted on the reference environment.
+
+**Checks executed in this round.**
+
+- `OPENDESIGNER_VALIDATION_BUILD=/home/jeroen/OpenDesigner-develop/build-b3q4 ci/validation.sh
+  native '^cylindrical-|local-neighborhood-move-geometry$|move-face-(planar-frame-handedness|stacked-cylindrical-carrier)$|^source-independence-'`
+  → **35/35 PASS**, total test time **291.77 s**, on the script's task-owned `Xvfb :100`
+  (`1280x1024x24 +extension GLX`, `QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1`), log
+  `/tmp/b4pr/native.log`. Includes `cylindrical-planar-rim-contract` (2 s) and all 16
+  `source-independence-*` legs (8 standard + 8 HiDPI).
+- Test registry: 192 `add_test(` calls, 191 literal names + 1 `foreach` = 193 names;
+  `ctest --test-dir build-b3q4 -N` registers **190** locally (both
+  `OPENDESIGNER_ENABLE_BOX_SHADOW` legs and the opt-in framebuffer leg are gated out). The
+  CI figure of 188 stays arithmetically consistent.
+- `python3 tools/quality/quality.py module --path src/CylindricalMoveGeometry.cpp
+  --compile-db build-b3q4/compile_commands.json` → the metrics quoted in the two planning
+  documents.
+- `python3 tools/quality/quality.py select --changed-from origin/develop` reports
+  `not-applicable, units=0` while `HEAD == origin/develop`; the changed-file route is
+  `select --only src/CylindricalMoveGeometry.cpp tests/CylindricalMoveGeometryTest.cpp`
+  followed by `warnings` / `tidy --only ... --compile-db build-b3q4/compile_commands.json
+  --gate`.
+- Host `clang-tidy` is **22.1.8** against a baseline recorded with **18.1.3**, so every
+  tier-M finding is demoted `version-sensitive` on the host: only the pinned container
+  certifies M. The image that configures the quality route is
+  `localhost/opendesigner-ci-occt793-q34d:latest`; plain
+  `localhost/opendesigner-ci-occt793:latest` fails the quality configure on
+  Boost.Multiprecision.
+
+**Pinned-container quality route on the final tree: PASS.** `env -u CONTAINER_IMAGE ci/local-ci.sh quality` (background process `process-736c36af0d90-215a619ce6b5b155629fa9ce`, log `/tmp/b4pr/container-quality.log`, image `localhost/opendesigner-ci-occt793-q34d:latest`) finished with `CONTAINER_QUALITY_RC=0`: pinned clang-tidy `/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy`, 243 checks enabled over 150 files, gate **0 mandatory / 73 new** findings with all 73 informational (tier I), compiler warnings **0 mandatory / 0 new** (0 correctness-class), architecture **0 mandatory / 0 new**, engine self-tests **64 passed, 0 failed**. Informational only: two new complexity breaches matching the host numbers exactly (`applyPlanarRimEdit` 45 lines / CCN 19 / 9 params / nesting 2, `rimBoundedVoid` 22 lines / CCN 7 / 7 params / nesting 2), `new_test_tolerance added=7 removed=62 line_shift_only=7`, corpus `test new=109 old=107` and `tooling new=4 old=1`, and the repo-wide formatting advisory (218 deviating files of 54531 corpus lines). One pre-existing analysis failure is reported and is not caused by B4: `tests/CommandPanelCrossScreenTest.cpp` has no compile-database entry (that leg is gated out of the pinned image, which runs Qt 6.4.2), plus one libclang parse diagnostic (`QApplication file not found`) in the same file.
+
+**Not run / still outstanding.** Full CTest suite, sanitizer suite, GitHub Actions CI (until the push), physical HiDPI acceptance, the Fedora KDE/Wayland B4 round, and B4-EX1's 23 deferred arms (package B9).
+
+**HiDPI display behaviour unchanged.** The legs exit 139 with `glXMakeCurrent() has failed!`
+against the live KDE/Wayland desktop and pass under a task-owned `Xvfb`; the causal link to
+the live compositor stays a hypothesis (§60), with no OCCT post-mortem and no debug info in
+the Release test binary.
+
+**Exact next step.** After the draft PR's CI is reviewed, hand the branch to the maintainer's
+Fedora KDE/Wayland physical B4 round; on acceptance, mark the PR ready and merge. B9 keeps the
+23 deferred verbatim-message assertions under exception B4-EX1.

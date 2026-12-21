@@ -13,6 +13,22 @@ extracted Cut material application; the sweep geometry kernels remain unchanged.
 The workflow reference is SolidDesigner / Modeling 2008 v16.0; the contracts below
 describe OpenDesigner behavior, without claiming exact original UI parity.
 
+## Permanent invariant — Source Independence
+
+All direct modeling operations must depend on the current B-Rep geometry and topology,
+not on how the model was created. Geometrically equivalent valid shapes originating from
+STEP import, primitives, extrusion, revolution, sweep, loft, Boolean operations or previous
+direct modeling operations must receive equivalent modeling behavior.
+
+Implementation decisions must account for differences in face splitting, seams, orientation,
+parameterization and topology identifiers. Equivalence is proven through certified geometry,
+topology, material occupancy and operation-specific tolerances, not through topology IDs,
+primitive labels, feature history, Sketch provenance, recipe metadata or origin-specific
+shortcuts. The existing source-independence regression matrix must be preserved and validated
+during B4 and all subsequent phases. Any new modeling path that changes behavior based on
+construction history or source origin is an architectural regression unless it is a certified
+operation-specific refusal for a genuinely unsupported geometric case.
+
 ## Existing reusable boundaries
 
 | Concern | Existing interface / owner | Reuse contract |

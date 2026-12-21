@@ -30,13 +30,25 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
   on 2026-12-08, merged at `95980d2`), and package B3 (`finishLocal` `LocalEdit` request
   interface) is delivered, accepted by the maintainer's physical round (PR #97 head
   `244c74b`, 6/6 PASS on 2026-12-10 across checks B3.01-B3.06) and merged into
-  `develop` via PR #97. The v0.5.7 release gates remain open in `docs/ROADMAP.md`.
+  `develop` via PR #97. Package B4 (planar rim/hole readability in
+  `src/CylindricalMoveGeometry.cpp`) is delivered on branch
+  `refactor/v0.5.7-b4-planar-rim-hole` and open as a **draft** PR against `develop`: not
+  merged, and its Fedora KDE/Wayland physical round is not completed. The v0.5.7 release gates
+  remain open in `docs/ROADMAP.md`.
 - v0.5.8 (planned): advanced Hole Editing. Later: Sweep with 3D spline paths, Loft, broader Align and Assemblies, packaging. Task-specific instructions come from the prompt of each session.
 
 ## Architecture principles (non-negotiable)
 - History-independent, geometry-first B-Rep editing. The current B-Rep (faces, edges, vertices,
   adjacency, analytic supports, material occupancy) is the geometric truth. No dependency on
   primitive origin or feature history.
+- Source Independence is a permanent architectural invariant. All direct modeling operations
+  must depend on the current B-Rep geometry and topology, not on how the model was created.
+  Geometrically equivalent valid shapes originating from STEP import, primitives, extrusion,
+  revolution, sweep, loft, Boolean operations or previous direct modeling operations must
+  receive equivalent modeling behavior. Account for differences in face splitting, seams,
+  orientation, parameterization and topology identifiers. Preserve and validate the existing
+  source-independence regression matrix during B4 and all subsequent phases. Do not introduce
+  construction-history dependencies or origin-specific geometric shortcuts.
 - In-place edits preserve Part UUID, name, colour, visibility, placement and browser position.
 - Build candidates on an isolated copy and validate topology, volume, material equivalence and
   numeric tolerances before committing.
@@ -93,20 +105,23 @@ Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.
   developer's `DISPLAY`: the command-panel legs assert native window placement and keyboard
   focus, which a live desktop compositor does not provide. Sanitizers use Clang because the
   Fedora GCC `-fsanitize=address` runtime does not link on this host. See `docs/LOCAL_CI.md`.
-- `CMakeLists.txt` has 190 `add_test(` calls but 191 test names (the Fillet/Chamfer loop registers
+- `CMakeLists.txt` has 192 `add_test(` calls but 193 test names (the Fillet/Chamfer loop registers
   two; the source-independence matrix adds 16 scenario legs, 8 standard + 8 HiDPI; the D2 pixel-scaling
   group adds 9 always-registered legs plus the opt-in `viewport-pixel-scaling-framebuffer`; the B5
   Rotate Face reference-axis group adds 12 legs, 6 standard + 6 HiDPI; the P3B correspondence-reuse
   group adds 2 legs, `move-face-spline-correspondence-reuse` and `move-face-correspondence-scope`;
   the P3B.2.4 source-independence corrective group adds 3 legs, `move-face-revolve-tube-source-independence`,
   `move-face-planar-frame-handedness` and `move-face-stacked-cylindrical-carrier`; the B2
-  command-session invariant group adds 1 leg, `command-session-invariants`).
-  Locally 189 names register because `move-face-box-shadow-observation` is gated off by default and
-  the framebuffer leg needs `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`. CI runs 187 because
-  `command-panel-cross-screen` (Qt >= 6.11),
-  `experimental-whole-section-lines` (Boost.Multiprecision headers) and
-  `move-face-box-shadow-observation` (`OPENDESIGNER_ENABLE_BOX_SHADOW`, default `OFF`) are gated
-  out of the CI image.
+  command-session invariant group adds 1 leg, `command-session-invariants`; the B4 planar rim contract
+  adds 1 leg, `cylindrical-planar-rim-contract`).
+  Locally 190 names register (measured `ctest --test-dir <build> -N` on this host with Qt 6.11.2
+  and Boost.Multiprecision present): `box-shadow-observer-failures` and
+  `move-face-box-shadow-observation` need `-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON` (default `OFF`)
+  and `viewport-pixel-scaling-framebuffer` needs
+  `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`. CI runs 188 because
+  `command-panel-cross-screen` (Qt >= 6.11), `experimental-whole-section-lines`
+  (Boost.Multiprecision headers), both `OPENDESIGNER_ENABLE_BOX_SHADOW` legs (default `OFF`) and
+  the opt-in `viewport-pixel-scaling-framebuffer` leg are gated out of the pinned container image.
 
 ## Permanent quality controls (package B1)
 
