@@ -1,6 +1,9 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §60 (B4 review round: recorded exception B4-EX1 deferring verbatim
+Current snapshot in §64 (B5 PR preparation: quality-baseline regeneration, pinned-container
+gate exit 0, draft PR against `develop`); §63 the B5 remaining extraction (orchestration +
+twelve named predicates); §62 the B5 first extraction (`sameCylindricalCarrier`); §61 the B4
+PR delivery; §60 the B4 review round (recorded exception B4-EX1 deferring verbatim
 refusal-message assertions to B9, the reconciled refusal census, the forced-rebuild rerun,
 and the HiDPI live-compositor link held as a hypothesis);
 §59 records the B4 verification round (quality-gate coverage of uncommitted work,
@@ -8,6 +11,10 @@ the pinned-container gate and its one tier-M finding, and the HiDPI display root
 §58 records the B4 refusal-contract completion, §57 the B4 refactor itself, §56 the Source
 Independence invariant, §55 the B3-Q4.4 PR delivery, §54 B3-Q4.3 final acceptance and B1-F006
 closure, and §53 the B3-Q4.1 review round. Earlier entries record their session dates.
+
+**Snapshot:** 2026-12-21 (B5 PR preparation) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b5-carrier-predicate` (B5 work committed on top of `f0a141c`, draft PR opened) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 64
+
+**Snapshot:** 2026-12-21 (B5 first extraction) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b5-carrier-predicate` @ `f0a141c` (== `origin/develop` tip, 1 modified file uncommitted) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 62
 
 **Snapshot:** 2026-12-20 (B4 verification round) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b4-planar-rim-hole` @ `c909fa2` (== `origin/develop` tip, 11 modified files, all B4 work uncommitted) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 60
 
@@ -7227,3 +7234,234 @@ the Release test binary.
 **Exact next step.** After the draft PR's CI is reviewed, hand the branch to the maintainer's
 Fedora KDE/Wayland physical B4 round; on acceptance, mark the PR ready and merge. B9 keeps the
 23 deferred verbatim-message assertions under exception B4-EX1.
+
+## 62. B5 first extraction: `sameCarrier` band predicate → file-scope `sameCylindricalCarrier` (2026-12-21, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b5-carrier-predicate`, baseline `f0a141c` (`== origin/develop` tip, B4 merged
+via PR #102). Round start `2026-12-21T11:33:58.223Z`. One modified file
+(`src/BRepReconstruction.cpp`), nothing staged or committed. The pre-existing `stash@{0}`
+(rotation-pivot CI) was left untouched; no `git clean`, no reset, no `*.odc` file touched.
+
+**Task objective.** Implement only the first B5 extraction from `docs/REFACTORING_PLAN.md`
+§9.2: extract the existing `sameCarrier` band predicate from
+`BRepReconstruction::canonicalizeCylindricalCarriers` into a clearly named file-scope function
+in the same source file. Preserve logic, tolerances, comments, axis-sign behavior, fallback
+behavior and public interfaces. No other B5 refactoring. No public API introduced solely for
+testing.
+
+**Change (complete, uncommitted).** `src/BRepReconstruction.cpp`, 12 insertions / 12
+deletions:
+
+- New file-scope `bool sameCylindricalCarrier(const gp_Cylinder& a, const gp_Cylinder& b)`
+  inside the existing anonymous namespace (`src/BRepReconstruction.cpp:358-368`), with the
+  axis-SIGN comment moved verbatim ("Axis SIGN is ignored on purpose (F2.9G.5A, Revolve,
+  Fuse)"). Body identical to the old lambda, taking `gp_Cylinder` directly: tolerances
+  `1e-9` axis-parallel, `1e-7*scale` collinearity, `1e-7*scale` radius, same check order.
+- The inline `sameCarrier` lambda removed from `canonicalizeCylindricalCarriers`; its unused
+  `[&]` capture dropped with it.
+- Call site: `sameCarrier(bands[i],bands[j])` →
+  `sameCylindricalCarrier(bands[i].carrier,bands[j].carrier)`.
+- Naming deviation from the plan §9.2 label `sameCarrier`: chose `sameCylindricalCarrier` to
+  avoid confusion with the face-level `BRepCertification::sameCarrier`
+  (`src/BRepCertification.cpp:78`); the task asked for a clearly named function.
+
+**Testing-strategy decision (inspected before adding any test).** No test includes a
+production `.cpp`; B4's named predicates are tested through public entry points
+(refusal certificates, `tests/CylindricalMoveGeometryTest.cpp:820-829`);
+`BRepMeasurementPrivate.h` is a friend-restricted production TU handoff, not a test
+mechanism, and the friend policy is a B9 decision (plan §12.2). The predicate is already
+covered through the public `BRepReconstruction::canonicalizeCylindricalCarriers`
+(`src/BRepReconstruction.h:165`, used at `tests/MoveFaceTest.cpp:3203`). Decision: **no new
+direct test, no public API for testing**; rely on the existing legs.
+
+**Checks executed in this round.**
+
+- Build: `cmake --build build-b3q4 -j4` → exit 0, 98/98 steps (Ninja, Release,
+  `compile_commands.json` present). `build_seconds` not measured separately.
+- Tests: `OPENDESIGNER_VALIDATION_BUILD=/home/jeroen/OpenDesigner-develop/build-b3q4
+  ci/validation.sh native '^cylindrical-|local-neighborhood-move-geometry$|move-face-(planar-frame-handedness|stacked-cylindrical-carrier)$|^source-independence-'`
+  → **35/35 PASS**, 0 failed, total test time **266.89 s**, `VALIDATION_RC=0`, on the
+  script's task-owned `Xvfb :100`. Same filter as the B4 round (35/35 in 291.77 s, §61),
+  including `cylindrical-planar-rim-contract` and all 16 `source-independence-*` legs.
+- `python3 tools/quality/quality.py module src/BRepReconstruction` → exit 0.
+  `canonicalizeCylindricalCarriers` now 158 lines / CCN 53 / nesting 4 / params 2 (B1
+  engine); file has 38 functions (was 37 — the new file-scope predicate); the new predicate
+  is below threshold; the 11 over-threshold functions are the pre-existing set.
+- `python3 tools/quality/quality.py warnings --only src/BRepReconstruction.cpp
+  --compile-db build-b3q4/compile_commands.json` → exit 0, 0 OpenDesigner warnings.
+- `python3 tools/quality/quality.py tidy --only src/BRepReconstruction.cpp
+  --compile-db build-b3q4/compile_commands.json --gate` → exit 0, **0 mandatory**, 9 new
+  informational findings, all on pre-existing lines merely shifted by the extraction (e.g.
+  the `int(i)` casts at 408/410, the `bands.push_back` designated-initializer at 383); none
+  on the new predicate (358-368). Host `clang-tidy` 22.1.8 vs baseline 18.1.3 demotes tier M
+  as version-sensitive, so only the pinned container certifies M.
+
+**Diff review.** Re-read end to end: the diff is exactly the extraction; no tolerance,
+comment, check-order, fallback or interface change; the lambda's `[&]` capture was unused.
+
+**Not run / still outstanding.** Full CTest suite, sanitizer suite, pinned-container quality
+gate (host clang-tidy version gap; the container is authoritative for tier M), GitHub Actions
+CI, and the maintainer physical rounds.
+
+**Remaining risks.** None behavioral for this change (pure extraction, verified by the 35
+legs). The full B5 package still needs the remaining §9.2 extractions and the physical
+F2.9G.5A acceptance; B4-EX1/B9 debt is unchanged.
+
+**Exact next step.** Continue the B5 package with the remaining §9.2 extractions in
+`src/BRepReconstruction.cpp`, then hand the branch to the maintainer's physical round.
+
+## 63. B5 remaining extraction: `canonicalizeCylindricalCarriers` → orchestration + named predicates (2026-12-21, verified by execution)
+
+**Snapshot.** 2026-12-21, worktree `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b5-carrier-predicate`, baseline commit `f0a141c` (tip of `origin/develop`,
+B4 merged via PR #102). All claims below were verified by execution in this session. The
+working tree carries the uncommitted B5 work: this section's changes on top of §62's first
+extraction.
+
+**Task.** Implement the remaining B5 refactoring of
+`BRepReconstruction::canonicalizeCylindricalCarriers` per `docs/REFACTORING_PLAN.md` §9.2
+(Design B): distribute the function's complexity across named file-scope units while
+preserving behavior, tolerances, comments, fallback paths, public interfaces, and the
+deliberate axis-SIGN handling. Status: **complete, uncommitted** (no commit/push/PR per task
+instructions).
+
+**Changes (complete, uncommitted).** `src/BRepReconstruction.cpp`, 164 insertions / 116
+deletions (cumulative with §62's 12/12). Twelve new file-scope units inside the existing
+anonymous namespace, then the function body rewritten as orchestration + certification +
+fallback:
+
+- `struct CylindricalBand { TopoDS_Face face; gp_Cylinder carrier; double u0,u1,v0,v1,side; }`
+  (was the local `struct Band`).
+- `collectCylindricalBands(shape)` — face scan, cylinder filter, finite-UV-bounds filter,
+  `cylinderMaterialSide`.
+- `groupCarrierBands(bands, owners)` — `sharedEdge` lambda + union-find merge on same carrier
+  / same material side / topological adjacency; group order preserved from the original
+  `std::map<int,std::vector<int>>` iteration.
+- `carrierSigma`, `canonicalAxialBounds`, `canonicalAngularBounds`, `wrapAngle` — the
+  canonical UV mapping (sigma flip + XAxis-pair angular offset), math unchanged.
+- `angularCoverageMatches(bands, members, canon)` — equal width plus full-period-or-same-seam
+  at `1.e-9`.
+- `abutmentIsSharedCircle(owners, a, b, canon, height)` — shared circle at carrier radius
+  (`1.e-7` axis parallel, `1.e-6` radius and height) vs vertex meeting.
+- `groupIsCanonicalizable(bands, members, owners)` — coverage + contiguous axial chain with
+  `1.e-7` gap/overlap checks + abutment.
+- `reconstructCanonicalFaces(bands, accepted, mergedFaces, consumed)` — `BRepBuilderAPI_MakeFace`
+  on UV bounds, orientation-as-material-side; clears outputs and returns false on
+  `!maker.IsDone()`.
+- `reconstructShellAndSolid(shape, consumed, mergedFaces, TopoDS_Solid& built)` — sewing at
+  `1.e-7`, exactly-one-shell check, `BRepBuilderAPI_MakeSolid`, `BRepLib::OrientClosedSolid`;
+  `Standard_Failure` propagates to the caller.
+- Caller now: `canonical=shape;` → null guard → `collectCylindricalBands` →
+  `bands.size()<2` guard → `TopExp::MapShapesAndAncestors` → group/accept loop →
+  `reconstructCanonicalFaces` → `try { reconstructShellAndSolid; validSolid/singleSolid/
+  manifold/withinTolerance(1.e-6); face-count decrease; areaMatches 1.e-8 (area and volume);
+  equivalent } catch(const Standard_Failure&) {canonical=shape;return false;}`. Certification
+  and the `canonical = shape` fallback remain visible at the top level, as §9.2 requires.
+
+**Build fix during the session.** `BRepLib::OrientClosedSolid` takes `TopoDS_Solid&`, so
+`reconstructShellAndSolid`'s out-parameter and the caller's local `built` were changed from
+`TopoDS_Shape` to `TopoDS_Solid` (matching the original `auto built=maker.Solid();`). The
+first build attempt failed on this type error (1.969 s); after the fix the build is clean.
+
+**Testing-strategy decision (unchanged from §62).** No new tests, no public API for testing:
+no test includes a production `.cpp`; the predicate and the whole canonicalization path are
+covered through the public `BRepReconstruction::canonicalizeCylindricalCarriers`
+(`src/BRepReconstruction.h:165`, exercised at `tests/MoveFaceTest.cpp:3203` and the
+cylindrical / source-independence legs).
+
+**Checks executed in this round.**
+
+- Build: `cmake --build build-b3q4 -j4` → first attempt FAILED (1.969 s, `OrientClosedSolid`
+  type error); after the fix exit 0, 51/51 steps, real 17.773 s (Ninja, Release,
+  `build-b3q4/compile_commands.json` present).
+- Tests: `OPENDESIGNER_VALIDATION_BUILD=/home/jeroen/OpenDesigner-develop/build-b3q4
+  ci/validation.sh native '^cylindrical-|local-neighborhood-move-geometry$|move-face-(planar-frame-handedness|stacked-cylindrical-carrier)$|^source-independence-'`
+  → 34/35 passed, 1 failed, total test time 224.01 s, exit code 8. Failure:
+  `153 - source-independence-booleans (Subprocess aborted)` at 0.23 s with
+  `qt.qpa.xcb: could not connect to display :100` — never reached geometry code. Re-run of
+  that single leg: `... ci/validation.sh native '^source-independence-booleans$'` →
+  `1/1 Test #153: source-independence-booleans Passed 3.85 sec`, 100% passed, exit 0.
+  Confirms a transient Xvfb/display issue, not a regression. Effectively 35/35 legs pass
+  (same filter as the B4 round: 35/35 in 291.77 s per §61).
+- `python3 tools/quality/quality.py module --path src/BRepReconstruction --compile-db build-b3q4/compile_commands.json`
+  → exit 0. `2 files, 54 functions, 8 classes`; `src/BRepReconstruction.cpp: functions=49
+  max_lines=160 max_ccn=65 max_nesting=7 mean_ccn=7.86`; over threshold: 10 (was 11) —
+  `canonicalizeCylindricalCarriers` is no longer over threshold and all new helpers are below
+  it. Note: `quality.py module` requires `--path` and `--compile-db` (default
+  `build-audit/compile_commands.json` does not exist).
+- `python3 tools/quality/quality.py warnings --only src/BRepReconstruction.cpp --compile-db build-b3q4/compile_commands.json`
+  → exit 0, `open_designer_warnings=0`, files_analysed=1.
+- `python3 tools/quality/quality.py tidy --only src/BRepReconstruction.cpp --compile-db build-b3q4/compile_commands.json --gate`
+  → exit 0, **0 mandatory**, 11 new informational (tier I) findings against `tidy.json`. The
+  only one on new code is `bugprone-easily-swappable-parameters` at
+  `src/BRepReconstruction.cpp:455,526,1023` for `abutmentIsSharedCircle`'s adjacent
+  `const CylindricalBand&` parameters — mirrors the original inline `a`/`b`/`canon` structure,
+  not a regression. Host toolchain (clang-tidy 22.1.8, clang++ 22.1.8, g++ 15.3.0, Python
+  3.14.8) differs from the baseline (18.1.3 / 13.3.0 / 3.12.3), so tier-M findings are
+  version-sensitive; the pinned container is authoritative.
+
+**Diff review.** Re-read end to end (`git diff src/BRepReconstruction.cpp`): faithful
+extraction — tolerances (`1.e-9`, `1.e-7`, `1.e-6`, `1.e-8`), check order, comments (moved
+verbatim, including the axis-SIGN comment and the "Parametric bounds, not a wire" comment
+restored directly above the `MakeFace` call), fallback and public interfaces unchanged.
+
+**Not run / still outstanding.** Full CTest suite, sanitizer suite, pinned-container quality
+gate (host clang-tidy version gap; the container is authoritative for tier M), GitHub Actions
+CI, the maintainer's physical GUI acceptance of the F2.9G.5A cylindrical/seam scenarios, and
+B4-EX1/B9 debt. Pre-existing `stash@{0}` untouched. No commit, push or PR.
+
+**Remaining risks.** None behavioral for this change (pure extraction, verified by the 35
+legs). The physical F2.9G.5A acceptance remains the outstanding gate for the B5 package.
+
+**Exact next step.** Hand the branch to the maintainer's physical round for the F2.9G.5A
+cylindrical/seam scenarios, then run the pinned-container quality gate
+(`env -u CONTAINER_IMAGE ci/local-ci.sh quality`) on the final tree before any commit/PR.
+
+## 64. B5 PR preparation: baseline regeneration, pinned-container gate, draft PR (2026-12-21, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b5-carrier-predicate`, baseline `f0a141c` (`== origin/develop` tip, B4 merged
+via PR #102). Uncommitted at session start: `src/BRepReconstruction.cpp` (B5 extraction, §62+§63),
+`docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv`. Pre-existing `stash@{0}` untouched.
+
+**Task objective.** Prepare the B5 changes for a draft PR against `develop`: confirm the quality
+gate, update the handover, commit, push, open the draft PR. No merge.
+
+**What was done.**
+
+- Reviewed the complete uncommitted B5 diff against `origin/develop` (control flow, evaluation
+  order, object lifetimes, tolerances, axis-sign handling, fallback/error paths, test coverage):
+  pure extraction, no behavior change found (earlier session of this task family).
+- Ran the two stacked-cylinder legs omitted from the earlier filter:
+  `OPENDESIGNER_VALIDATION_BUILD=/home/jeroen/OpenDesigner-develop/build-b3q4 ci/validation.sh gui '^move-face-stacked-cylinder-(unification|compatibility)$'`
+  → `Test #188 move-face-stacked-cylinder-unification Passed 2.67 sec`,
+  `Test #189 move-face-stacked-cylinder-compatibility Passed 2.28 sec`,
+  `100% tests passed, 0 tests failed out of 2`, total 4.95 s, exit 0. Task-owned Xvfb display
+  started by `validation.sh` and cleaned up. Build was a no-op (binaries newer than source).
+- First pinned-container gate run (`OPENDESIGNER_CI_IMAGE=localhost/opendesigner-ci-occt793-q34d:latest ci/local-ci.sh quality`)
+  FAILED exit 1 with 2 mandatory `geometric_tolerance` findings — value-preserving artifacts:
+  tolerance values byte-identical, only line numbers shifted by the extraction (e.g. 383→366,
+  384→367). Maintainer chose baseline regeneration.
+- Regenerated the four baseline JSONs (`formatting.json`, `metrics.json`, `tidy.json`,
+  `warnings.json`) from fresh container reports; `sanitizer.json` intentionally untouched.
+  Tidy delta +68 findings (859→927), all tier-I informational, zero new mandatory.
+- Re-ran the pinned-container quality gate: same command → **exit 0**. Self-tests 64 passed /
+  0 failed; warnings gate 0 mandatory / 0 new against `warnings.json`; tidy gate 0 mandatory /
+  0 new against `tidy.json` (927 unique signatures, tier I 24428 / M 1079, clang-tidy 18.1.3);
+  formatting clean (errors=0). One pre-existing analysis failure (`tests/CommandPanelCrossScreenTest.cpp`
+  has no compile-database entry) is unchanged and non-blocking.
+- Committed the B5 source + regenerated baselines and the handover docs; pushed the branch and
+  opened a **draft** PR against `develop` (link in the session report). Not merged.
+
+**Not run / still outstanding.** Full CTest suite, sanitizer suite (not required for a pure
+extraction), GitHub Actions CI on the PR, and the maintainer's physical Fedora KDE/Wayland GUI
+acceptance of the F2.9G.5A cylindrical/seam scenarios — the outstanding gate for the B5 package.
+B4-EX1/B9 deferred verbatim-message assertions remain.
+
+**Remaining risks.** None behavioral (pure extraction, 35/35 native legs + 2/2 stacked-cylinder
+legs + pinned-container gate green). The physical acceptance round remains.
+
+**Exact next step.** After the draft PR's CI is reviewed, hand the branch to the maintainer's
+physical round for the F2.9G.5A cylindrical/seam scenarios; on acceptance, mark the PR ready
+and merge.
