@@ -155,3 +155,32 @@ It refuses absent Boost headers (including a stale cached include directory),
 disabled tests/Box Shadow or disabled compile-command export before measurement.
 Ordinary builds retain optional-target behavior. The local equivalent for configure
 is `OPENDESIGNER_CI_BOX_SHADOW=ON OPENDESIGNER_CI_QUALITY_CONTEXTS=ON`.
+
+### Where an inactive unit is validated (CI configuration scope)
+
+The engine's refusal of a changed inactive TU is a statement about the
+*configuration*, not about the code: the unit must be analysed where its toolkit
+minimum is met. `.github/workflows/quality.yml` therefore runs two jobs, one per
+configuration, and `ci/quality-selection-scope.py` classifies the selection verdict
+between them:
+
+- An error of exactly the attested-inactive form, for a path the manifest's own
+  `inactive_units` lists, is reported as a workflow warning naming the validating
+  job, and the run continues with the manifest - which already excludes that unit,
+  so nothing is analysed in a configuration that cannot compile it.
+- Every other engine failure keeps its exit code and its message. An unexplained
+  nonzero exit, an inactive error the attestation does not record, and a selection
+  that would analyse nothing are all fatal. The wrapper's own
+  `--selftest` pins those six cases.
+- `quality-cross-screen` installs Qt 6.11.2 with `ci/qt-dependency.sh`, builds
+  `OpenDesignerQualityCoverage` in its own audit tree, and fails actionably if the
+  attestation still lists the unit inactive. It then runs the plain `select`
+  (no wrapper: the engine must select normally, the condition r26 pins), the
+  warnings and clang-tidy gates, formatting, and the test itself.
+
+The gate is unchanged in both jobs: same baseline files, same tier-M policy,
+`--gate` on warnings and clang-tidy. Because the hosted analyzer is clang-tidy
+18.1.3 while the committed baseline records 23.1.6, `gate.check_list` classifies
+new correctness-class findings as version-sensitive information in both jobs -
+existing engine policy, not a per-job exemption. A run whose analyzer version
+matches the baseline's would enforce them as mandatory.

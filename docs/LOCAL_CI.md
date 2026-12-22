@@ -20,6 +20,15 @@ CI. It never touches the host Qt or Open CASCADE installation.
 - `ci/occt-dependency.sh` — the single kernel definition shared by the image and
   by `.github/workflows/build.yml` (version, commit, sha256, module set,
   `BUILD_RELEASE_DISABLE_EXCEPTIONS=OFF`).
+- `ci/qt-dependency.sh` — the pinned Qt toolkit definition used by the
+  `quality-cross-screen` leg of `.github/workflows/quality.yml` (qt-everywhere
+  archive by sha256, `QT_BUILD_SUBMODULES=qtbase`, provenance probe). The
+  reference container keeps the system Qt 6.4.2; this script exists for the one
+  configuration whose toolkit minimum the container cannot satisfy.
+- `ci/quality-selection-scope.py` — CI-side classifier for the changed-file
+  selection gate: it runs the engine unchanged and defers an attested-inactive
+  unit to the job that provides its supported configuration. See
+  tools/quality/README.md for the rule it enforces.
 - `ci/local-ci.sh` — staging, image build, configure, build and CTest runner.
 
 ## Commands
@@ -109,6 +118,15 @@ The container is the pinned reference and the CI authority; the host is newer in
 every toolchain row, so a host-only pass is not proof for CI and a CI pass is not
 proof for the host desktop. The compositor row is the one that changes GUI
 behaviour: see the display-session note under the runner below.
+
+The hosted Quality workflow runs the container's toolchain row (Ubuntu 24.04,
+Qt 6.4.2, OCCT 7.9.3) plus a second job, `quality-cross-screen`, that installs
+Qt 6.11.2 through `ci/qt-dependency.sh`. That is the host row's Qt version, which
+is the version the cross-screen behaviour was physically accepted on, so the
+workflow measures the cross-screen target in the same toolkit the maintainer's
+round measured. A unit the 6.4.2 configuration attests inactive is analysed there
+instead of being skipped: see the configuration-scope rule in
+tools/quality/README.md.
 
 ## Host validation runner
 
