@@ -106,7 +106,10 @@ probe_dir="${build_dir}/find-package-probe"
 mkdir -p "${probe_dir}"
 cat > "${probe_dir}/CMakeLists.txt" <<'PROBE'
 cmake_minimum_required(VERSION 3.23)
-project(qt_dependency_probe NONE)
+# CXX must be enabled: Qt6Config.cmake resolves its third-party dependencies
+# through find_dependency(Threads), and FindThreads refuses to run when no
+# language is enabled, so a `project(... NONE)` probe reports Qt6 as NOT FOUND.
+project(qt_dependency_probe LANGUAGES CXX)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 message(STATUS "Qt6Widgets_VERSION=${Qt6Widgets_VERSION}")
 PROBE
