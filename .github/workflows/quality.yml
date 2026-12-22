@@ -12,12 +12,16 @@ name: Quality
 #   - the measurement engine (metrics, include graph, architecture boundaries,
 #     protected geometry paths, duplication)
 #   - the no-new-regressions gate against docs/quality-baseline/metrics.json
-#   - compiler-warning and clang-tidy gates, scoped to the files a PR changes
+#   - compiler-warning and clang-tidy gates, scoped to the files a PR changes and
+#     validated against a supported Qt (>= 6.11) audit tree, so a changed test
+#     that needs a newer Qt is analyzed instead of reported inactive
 #
 # What does not run here: the full clang-tidy sweep over all 148 translation units
 # (about 2 s and 315 MB per file), the full sanitizer suite and coverage. Those are
 # local/container operations or .github/workflows/sanitizer.yml (manual or scheduled)
-# and stay out of the pull-request critical path.
+# and stay out of the pull-request critical path. A pull request that changes build
+# or analyzer inputs falls back to the whole corpus instead, and the job timeout
+# covers that integration workload.
 on:
   pull_request:
     branches: [develop, main]
@@ -38,17 +42,26 @@ env:
   # rather than only configured, because the database lists generated translation
   # units that exist only after a build (see the Build step).
   QUALITY_COMPILE_DB: build-audit/compile_commands.json
+  # Changed-file gates run against a supported Qt (>= 6.11, CMakeLists.txt:286)
+  # audit tree: tests/CommandPanelCrossScreenTest.cpp has no compile-database
+  # entry under the pinned Qt 6.4.2 reference tree, so the pinned tree cannot
+  # validate it. The corpus metrics gate stays on the pinned reference tree.
+  QT_SUPPORTED_VERSION: 6.11.2
+  QT_SUPPORTED_PREFIX: /opt/qt-6.11.2
+  QUALITY_COMPILE_DB_SUPPORTED: build-audit-qt611/compile_commands.json
 
 jobs:
   quality:
     runs-on: ubuntu-24.04
     # Bounded execution: the job must not be able to hang a review. The engine has
-    # its own per-file timeouts; this is the outer bound. Worst measured path on the
-    # reference toolchain: OCCT restore or build, an audit-tree build, the self-tests,
-    # one measurement pass and per-file analysis of the changed files only.
-    # Set at job level: `timeout-minutes` is a job property, and the workflow-file
-    # schema rejects it at the root (B1-F015 in docs/CODE_QUALITY_AUDIT.md).
-    timeout-minutes: 90
+    # its own per-file timeouts; this is the outer bound. An integration PR (for
+    # example a main-to-develop sync) changes build and analyzer inputs, so the
+    # selection falls back to the whole corpus: the job then builds two audit
+    # trees (pinned reference Qt and supported Qt >= 6.11), runs one measurement
+    # pass and analyzes every corpus unit. Set at job level: `timeout-minutes` is
+    # a job property, and the workflow-file schema rejects it at the root
+    # (B1-F015 in docs/CODE_QUALITY_AUDIT.md).
+    timeout-minutes: 240
     steps:
       - name: Fetch the full history
         uses: actions/checkout@v4
@@ -176,6 +189,30 @@ jobs:
         # ci/local-ci.sh quality, which configures, compiles and then measures.
         run: cmake --build build-audit -j 4
 
+      - name: Install a supported Qt (>= 6.11) for changed-file validation
+        # tests/CommandPanelCrossScreenTest.cpp requires Qt Widgets >= 6.11
+        # (CMakeLists.txt:286) and is intentionally inactive under the pinned
+        # Qt 6.4.2 reference tree. Installing a supported Qt lets the changed-file
+        # gates analyze that test instead of refusing the selection.
+        run: |
+          sudo apt-get install -y --no-install-recommends python3-pip
+          # Ubuntu 24.04 marks the system Python externally managed; the flag
+          # keeps the aqtinstall install working on that runner image.
+          python3 -m pip install --user --break-system-packages aqtinstall
+          sudo mkdir -p "$QT_SUPPORTED_PREFIX" && sudo chown -R "$USER" "$QT_SUPPORTED_PREFIX"
+          "$HOME/.local/bin/aqt" install-qt linux desktop "${QT_SUPPORTED_VERSION}" gcc_64 -O "$QT_SUPPORTED_PREFIX"
+          grep -m1 PACKAGE_VERSION "$QT_SUPPORTED_PREFIX/gcc_64/lib/cmake/Qt6Widgets/Qt6WidgetsConfigVersion.cmake"
+
+      - name: Configure the supported-Qt audit tree
+        # Same quality-context flags as the pinned audit tree; only the Qt
+        # prefix differs, so both trees attest the same target set.
+        run: cmake -S . -B build-audit-qt611 -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DOPENDESIGNER_ENABLE_BOX_SHADOW=ON -DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON -DCMAKE_PREFIX_PATH="$QT_SUPPORTED_PREFIX/gcc_64;$OCCT_INSTALL_PREFIX"
+
+      - name: Build the supported-Qt audit tree
+        # The generated translation units must exist before the changed-file
+        # gates read this compile database.
+        run: cmake --build build-audit-qt611 -j 4
+
       - name: Quality-tool self-tests
         # The infrastructure proves itself before it is trusted: a synthetic
         # correctness warning, a synthetic include cycle, a synthetic kernel-to-UI
@@ -193,41 +230,43 @@ jobs:
       - name: Header-aware selection regressions
         run: python3 tools/quality/test_selection.py
 
-      - name: Measurement engine
-        run: python3 tools/quality/quality.py measure --compile-db "$QUALITY_COMPILE_DB" --workers 2 --out /tmp/quality-metrics.json
-
-      - name: No-new-regressions gate against the committed baseline
-        # `check` compares the fresh measurement with docs/quality-baseline/
-        # metrics.json. Exit 2 means the measurement itself failed, which is never
-        # treated as a clean result.
-        run: python3 tools/quality/quality.py check --compile-db "$QUALITY_COMPILE_DB" --workers 2
+      - name: Measurement and no-new-regressions gate against the committed baseline
+        # `check` measures once, writes the report with --out and prints the same
+        # summary `measure` prints, so the job gets the numbers and the verdict
+        # from a single corpus pass instead of measuring twice. It compares the
+        # fresh measurement with docs/quality-baseline/metrics.json. Exit 2 means
+        # the measurement itself failed, which is never treated as a clean result.
+        run: python3 tools/quality/quality.py check --compile-db "$QUALITY_COMPILE_DB" --workers 2 --out /tmp/quality-metrics.json
 
       - name: Resolve changed-file translation units
+        # The selection runs against the supported-Qt audit tree so every changed
+        # translation unit is active; under the pinned Qt 6.4.2 tree the cross-screen
+        # test is inactive and the selection refuses the changed unit (exit 2).
         id: selection
         if: github.event_name == 'pull_request'
         run: |
           python3 tools/quality/quality.py select \
             --changed-from "${{ github.event.pull_request.base.sha }}" \
-            --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
+            --compile-db "$QUALITY_COMPILE_DB_SUPPORTED" --workers 2 \
             --out /tmp/quality-selection.json
 
       - name: Changed-file compiler warnings
         if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
         run: |
-          python3 tools/quality/quality.py warnings --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
+          python3 tools/quality/quality.py warnings --compile-db "$QUALITY_COMPILE_DB_SUPPORTED" --workers 2 \
             --selection /tmp/quality-selection.json --out /tmp/quality-warnings.json --gate
 
       - name: Changed-file clang-tidy findings
         if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
         run: |
-          python3 tools/quality/quality.py tidy --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
+          python3 tools/quality/quality.py tidy --compile-db "$QUALITY_COMPILE_DB_SUPPORTED" --workers 2 \
             --selection /tmp/quality-selection.json --out /tmp/quality-tidy.json --gate
 
       - name: Formatting deviation on changed files
         # Formatting uses changed existing files, never expanded translation units.
         if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
         run: |
-          python3 tools/quality/quality.py format --compile-db "$QUALITY_COMPILE_DB" \
+          python3 tools/quality/quality.py format --compile-db "$QUALITY_COMPILE_DB_SUPPORTED" \
             --selection /tmp/quality-selection.json --out /tmp/quality-format.json
 
       - name: Upload quality reports
