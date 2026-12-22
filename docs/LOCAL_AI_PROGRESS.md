@@ -1,6 +1,8 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §64 (B5 PR preparation: quality-baseline regeneration, pinned-container
+Current snapshot in §65 (B6 moveFeature input-validation extraction for readability: Design D
+step 1, host quality gate exit 0, 46/46 move-face and source-independence legs green, draft PR
+against `develop`); §64 the B5 PR preparation (quality-baseline regeneration, pinned-container
 gate exit 0, draft PR against `develop`); §63 the B5 remaining extraction (orchestration +
 twelve named predicates); §62 the B5 first extraction (`sameCylindricalCarrier`); §61 the B4
 PR delivery; §60 the B4 review round (recorded exception B4-EX1 deferring verbatim
@@ -11,6 +13,8 @@ the pinned-container gate and its one tier-M finding, and the HiDPI display root
 §58 records the B4 refusal-contract completion, §57 the B4 refactor itself, §56 the Source
 Independence invariant, §55 the B3-Q4.4 PR delivery, §54 B3-Q4.3 final acceptance and B1-F006
 closure, and §53 the B3-Q4.1 review round. Earlier entries record their session dates.
+
+**Snapshot:** 2026-12-22 (B6 moveFeature validation extraction) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b6-movefeature-readability` @ `f3072c0` (== `origin/develop` tip, B5 merged via PR #103; B6 work committed, draft PR opened) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 65
 
 **Snapshot:** 2026-12-21 (B5 PR preparation) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b5-carrier-predicate` (B5 work committed on top of `f0a141c`, draft PR opened) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 64
 
@@ -7465,3 +7469,77 @@ legs + pinned-container gate green). The physical acceptance round remains.
 **Exact next step.** After the draft PR's CI is reviewed, hand the branch to the maintainer's
 physical round for the F2.9G.5A cylindrical/seam scenarios; on acceptance, mark the PR ready
 and merge.
+
+## 65. B6 — moveFeature input-validation extraction for readability (2026-12-22, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b6-movefeature-readability`, baseline `f3072c0` (`== origin/develop` tip, B5
+merged via PR #103). Uncommitted at session start: `src/CylindricalMoveGeometry.cpp` (B6
+extraction). Pre-existing `stash@{0}` untouched.
+
+**Task objective.** B6 Feature-movement readability (`docs/REFACTORING_PLAN.md` §9.4 Design D,
+step 1): refactor `moveFeature` validation/control flow for readability. Preserve behavior,
+validation order, tolerances, refusal messages, certification/fallback paths. No
+construction-history paths, no sibling merging.
+
+**What was done.**
+
+- Extracted `moveFeature`'s input-validation preamble into a named anonymous-namespace helper
+  `validateMoveFeatureInputs(...)` returning `std::optional<Result>` (the first specific
+  refusal), with a `MoveFeatureInputs` struct carrying the recovered
+  isolated/target/cylinder/radius/tolerance. `src/CylindricalMoveGeometry.cpp`: struct at :74,
+  helper at :86, single call site in `moveFeature` at :139 inside the existing `try` block
+  (`try {` at :137) so kernel exceptions still reach the certification catch; `moveFeature`
+  rebinds the recovered values at :141-145 and `boss` is still computed at the top of
+  `moveFeature` (:136). Diff is 72 insertions / 39 deletions in one file.
+- Validation order, all refusal messages and Status/Code pairs, tolerances
+  (`10*Precision::Confusion()`, the 64-face and 256 edge/vertex budgets), cylinder-axis
+  handling, certification and fallback paths preserved exactly. The protected tolerance line is
+  kept verbatim (`const double tolerance=10*Precision::Confusion();`, five copies at :119/:435/
+  :607/:762/:1442) so the geometric-tolerance gate pairs it as a line shift, not a value change;
+  no baseline regeneration was needed.
+- Sibling analysis: the sibling move functions use a compact validation form that returns a
+  caller-supplied GENERIC refusal, not `moveFeature`'s specific messages; reusing the
+  specific-refusal helper there would change their refusal behavior and violate both
+  preserve-refusal-messages and the B6 no-sibling-merging constraint. The extraction is
+  therefore `moveFeature`-only.
+- Complexity measured before/after on the host toolchain (fair comparison; the committed
+  baseline is container clang 18.1.3): `moveFeature` peak CCN 113 → 100 (falls by 13, criterion
+  met), lines 291 → 260; file functions 32 → 33 (+1, the helper), mean CCN 22.5 → 21.88; file
+  total CCN 720 → ~722 (+2, +0.28%). The acceptance row (`REFACTORING_PLAN.md:992`) says "total
+  does not rise" and is literally violated by +2, while §9.4 says "CCN total roughly unchanged"
+  which +0.28% qualifies as; the rise is inherent to function extraction (the new helper's CCN
+  ~15 exceeds `moveFeature`'s -13) and lowering the total would require removing duplicated
+  sibling validation, blocked by the preserve-refusal-messages and no-sibling-merging
+  constraints. §9.4 rollback notes "step 1 alone is a valid stopping point".
+- Build: `cmake --build build-b3q4 -j4` exit 0 (recompiled `CylindricalMoveGeometry.cpp`,
+  relinked all dependent targets). The precise build-completion timestamp was not captured (the
+  recorded end was a post-hoc query after the build had already finished), so build_seconds is
+  recorded as not measured rather than reconstructed.
+- Tests: task-owned Xvfb `:95`, `ctest --test-dir build-b3q4 -R 'move-face|source-independence'
+  -j2 --output-on-failure` → 100% tests passed, 0 failed out of 46, total 295.13 s, exit 0.
+  Scope: the full `move-face-*` group plus the cylindrical/elliptical/obround/spline move-face
+  legs plus all 16 source-independence legs (8 standard + 8 HiDPI), including
+  `move-face-correspondence-scope` and `move-face-spline-correspondence-reuse`.
+- Quality gates on the host against `build-b3q4/compile_commands.json` (the measurement reads
+  the working tree from disk, so they include the uncommitted change):
+  `warnings --only src/CylindricalMoveGeometry.cpp --gate` exit 0 (0 mandatory, 0 new);
+  `tidy --only ... --gate` exit 0 (0 mandatory, new findings all informational tier-I — host
+  clang-tidy 22.1.8 vs baseline 18.1.3 demotes tier M as version-sensitive);
+  `format --only` exit 0 advisory (version artifact, not reformatted whole file per AGENTS.md);
+  metrics gate `check --changed-from origin/develop --compile-db build-b3q4/compile_commands.json
+  --workers 4` → exit 0, 0 mandatory / 0 informational. The "scoped against 0 changed files"
+  line is only the empty committed-diff annotation (HEAD == `origin/develop`); the protected-path
+  comparison is whole-corpus and reads the working tree — the pre-fix run of the same command
+  detected 2 findings at the edited line, and the current tree carries the five verbatim
+  tolerance lines with no leftovers, so the pass is not vacuous.
+
+**Not run / still outstanding.** Full CTest suite, sanitizer suite, pinned-container quality
+gate (`ci/local-ci.sh quality`), GitHub Actions CI on the PR, and the maintainer's physical
+Fedora KDE/Wayland GUI acceptance.
+
+**Remaining risks.** None behavioral (pure extraction, 46/46 legs green). File total CCN +0.28%
+(see above). The physical acceptance round remains.
+
+**Exact next step.** After the draft PR's CI is reviewed, hand the branch to the maintainer's
+physical round; on acceptance, mark the PR ready and merge.
