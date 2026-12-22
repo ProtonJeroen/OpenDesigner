@@ -38,17 +38,27 @@ env:
   # rather than only configured, because the database lists generated translation
   # units that exist only after a build (see the Build step).
   QUALITY_COMPILE_DB: build-audit/compile_commands.json
+  # The cross-screen command-panel target is gated on Qt >= 6.11 in CMakeLists.txt
+  # and is therefore intentionally inactive on the audit tree's Qt 6.4.2. This is
+  # the supported configuration the dedicated validation leg installs and the
+  # selection step attests with --inactive-validated (see that step).
+  QT_SUPPORTED_VERSION: 6.11.2
+  QT_SUPPORTED_PREFIX: /home/runner/qt611
 
 jobs:
   quality:
     runs-on: ubuntu-24.04
     # Bounded execution: the job must not be able to hang a review. The engine has
     # its own per-file timeouts; this is the outer bound. Worst measured path on the
-    # reference toolchain: OCCT restore or build, an audit-tree build, the self-tests,
-    # one measurement pass and per-file analysis of the changed files only.
+    # reference toolchain: OCCT restore or build (a cache miss rebuilds the kernel,
+    # ~25 min), an audit-tree build, the supported-Qt cross-screen validation, the
+    # self-tests, one measurement pass and per-file analysis. A large integration
+    # diff changes build/analyzer inputs and forces the full-corpus fallback; the
+    # measured full-corpus analysis is 1887 s in the pinned container with 4 workers
+    # (docs/ROADMAP.md), so this bound covers an OCCT cache miss plus that fallback.
     # Set at job level: `timeout-minutes` is a job property, and the workflow-file
     # schema rejects it at the root (B1-F015 in docs/CODE_QUALITY_AUDIT.md).
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Fetch the full history
         uses: actions/checkout@v4
@@ -194,33 +204,88 @@ jobs:
         run: python3 tools/quality/test_selection.py
 
       - name: Measurement engine
-        run: python3 tools/quality/quality.py measure --compile-db "$QUALITY_COMPILE_DB" --workers 2 --out /tmp/quality-metrics.json
+        # 4 workers match the runner's vCPU count and the measured full-corpus
+        # container run (docs/ROADMAP.md); the engine pool is bounded and degrades
+        # to serial measurement if a worker fails.
+        run: python3 tools/quality/quality.py measure --compile-db "$QUALITY_COMPILE_DB" --workers 4 --out /tmp/quality-metrics.json
 
       - name: No-new-regressions gate against the committed baseline
         # `check` compares the fresh measurement with docs/quality-baseline/
         # metrics.json. Exit 2 means the measurement itself failed, which is never
         # treated as a clean result.
-        run: python3 tools/quality/quality.py check --compile-db "$QUALITY_COMPILE_DB" --workers 2
+        run: python3 tools/quality/quality.py check --compile-db "$QUALITY_COMPILE_DB" --workers 4
+
+      - name: Cache the supported Qt ${{ env.QT_SUPPORTED_VERSION }}
+        if: github.event_name == 'pull_request'
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.QT_SUPPORTED_PREFIX }}
+          # The Qt binaries are pinned by QT_SUPPORTED_VERSION, so the key changes
+          # only when the supported version is raised.
+          key: qt-${{ env.QT_SUPPORTED_VERSION }}-linux-gcc_64-ubuntu-24.04
+
+      - name: Install the supported Qt ${{ env.QT_SUPPORTED_VERSION }}
+        if: github.event_name == 'pull_request'
+        # aqtinstall fetches the official Qt binaries (RHEL 9.6 build, glibc
+        # compatible with ubuntu-24.04). Only the base package is needed: the
+        # cross-screen target links Qt Widgets and OpenDesignerCommandPanels.
+        run: |
+          if [ -d "${{ env.QT_SUPPORTED_PREFIX }}/${{ env.QT_SUPPORTED_VERSION }}/gcc_64" ]; then
+            echo "supported Qt ${{ env.QT_SUPPORTED_VERSION }} restored from cache"
+          else
+            python3 -m venv /tmp/qt-aqt
+            /tmp/qt-aqt/bin/pip install --quiet aqtinstall
+            /tmp/qt-aqt/bin/aqt install-qt linux desktop "${{ env.QT_SUPPORTED_VERSION }}" gcc_64 \
+              --outputdir "${{ env.QT_SUPPORTED_PREFIX }}"
+          fi
+          "${{ env.QT_SUPPORTED_PREFIX }}/${{ env.QT_SUPPORTED_VERSION }}/gcc_64/bin/qmake6" --version
+
+      - name: Validate the cross-screen target under the supported Qt
+        if: github.event_name == 'pull_request'
+        # Build and run the actual target the audit tree leaves inactive, under the
+        # Qt version CMakeLists.txt requires for it. Success here is the evidence the
+        # selection step attests with --inactive-validated; a failure fails the job,
+        # so a changed-but-inactive unit can never pass the gate unvalidated.
+        run: |
+          cmake -S . -B build-qt-supported -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DOPENDESIGNER_BUILD_TESTS=ON \
+            -DCMAKE_PREFIX_PATH="${{ env.QT_SUPPORTED_PREFIX }}/${{ env.QT_SUPPORTED_VERSION }}/gcc_64;$OCCT_INSTALL_PREFIX"
+          cmake --build build-qt-supported --target OpenDesignerCommandPanelCrossScreenTests -j 4
+          ctest --test-dir build-qt-supported -R '^command-panel-cross-screen$' --output-on-failure
+          cat > /tmp/quality-inactive-validated.json <<EOF
+          {"unit": "tests/CommandPanelCrossScreenTest.cpp",
+           "qt_version": "${{ env.QT_SUPPORTED_VERSION }}",
+           "target": "OpenDesignerCommandPanelCrossScreenTests",
+           "ctest": "command-panel-cross-screen",
+           "result": "passed"}
+          EOF
 
       - name: Resolve changed-file translation units
         id: selection
         if: github.event_name == 'pull_request'
+        # --inactive-validated attests that the cross-screen unit, intentionally
+        # inactive on this audit tree's Qt 6.4.2, was validated in its supported
+        # configuration by the leg above. The planner rejects a path that is not a
+        # known inactive unit, so a stale attestation (e.g. the audit tree moving to
+        # Qt >= 6.11, which activates the target) fails actionably instead of
+        # silently waiving nothing.
         run: |
           python3 tools/quality/quality.py select \
             --changed-from "${{ github.event.pull_request.base.sha }}" \
-            --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
+            --compile-db "$QUALITY_COMPILE_DB" --workers 4 \
+            --inactive-validated tests/CommandPanelCrossScreenTest.cpp \
             --out /tmp/quality-selection.json
 
       - name: Changed-file compiler warnings
         if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
         run: |
-          python3 tools/quality/quality.py warnings --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
+          python3 tools/quality/quality.py warnings --compile-db "$QUALITY_COMPILE_DB" --workers 4 \
             --selection /tmp/quality-selection.json --out /tmp/quality-warnings.json --gate
 
       - name: Changed-file clang-tidy findings
         if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
         run: |
-          python3 tools/quality/quality.py tidy --compile-db "$QUALITY_COMPILE_DB" --workers 2 \
+          python3 tools/quality/quality.py tidy --compile-db "$QUALITY_COMPILE_DB" --workers 4 \
             --selection /tmp/quality-selection.json --out /tmp/quality-tidy.json --gate
 
       - name: Formatting deviation on changed files

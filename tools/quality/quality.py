@@ -164,6 +164,12 @@ def main(argv: list) -> int:
     parser.add_argument("--only", dest="only", nargs="*")
     parser.add_argument("--selection")
     parser.add_argument("--gate", action="store_true")
+    parser.add_argument("--inactive-validated", dest="inactive_validated", nargs="*",
+                        default=None, metavar="PATH",
+                        help="select only: inactive units attested as validated in a "
+                        "supported configuration by a separate CI leg (e.g. a Qt >= "
+                        "minimum leg). A path that is not a known inactive unit is an "
+                        "error; a validated changed unit keeps the full-corpus fallback.")
     args = parser.parse_args(argv)
 
     root = repo_root()
@@ -198,6 +204,8 @@ def main(argv: list) -> int:
         parser.error("--selection cannot be combined with --only or --changed-from")
     if args.selection and args.command not in ("warnings", "tidy", "format"):
         parser.error("--selection is supported by warnings, tidy and format")
+    if args.inactive_validated is not None and args.command != "select":
+        parser.error("--inactive-validated is supported by select")
     if args.command == "select" or (args.command in ("warnings", "tidy", "format")
             and (args.selection or args.only is not None or args.changed_from)):
         corpus_obj = corpus.build_corpus(root)
@@ -222,13 +230,16 @@ def main(argv: list) -> int:
                 changes, base, head = (selection.changes_from(root, args.changed_from)
                     if args.changed_from else (None, None, None))
                 selection_report = selection.plan(corpus_obj, compile_db,
-                    changes=changes, only=args.only, workers=args.workers)
+                    changes=changes, only=args.only, workers=args.workers,
+                    inactive_validated=tuple(args.inactive_validated or ()))
                 selection_report.update(base=base, head=head)
             if selection_report is not None:
                 print("selection: " + selection_report["status"] +
                       f", units={len(selection_report['units'])}")
                 for inactive in selection_report.get("inactive_units", []):
                     print(f"  INACTIVE {inactive['path']}: {inactive['reason']}")
+                for validated in selection_report.get("inactive_validated", []):
+                    print(f"  INACTIVE-VALIDATED {validated}: attested by a supported-configuration leg")
                 for error in selection_report["errors"]:
                     print("  COVERAGE ERROR " + error, file=sys.stderr)
                 if args.command == "select":

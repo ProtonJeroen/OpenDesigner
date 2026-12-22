@@ -256,7 +256,8 @@ def fingerprint(root, db_path, dependencies=()):
 
 
 def plan(corpus_obj, db_path, *, changes=None, only=None, workers=2,
-         scan_timeout=SCAN_TIMEOUT, overall_timeout=DISCOVERY_TIMEOUT):
+         scan_timeout=SCAN_TIMEOUT, overall_timeout=DISCOVERY_TIMEOUT,
+         inactive_validated=()):
     started = time.monotonic()
     root = Path(corpus_obj.repo_root).resolve()
     changes = changes if changes is not None else [dict(status='M', old=p, path=p) for p in (only or [])]
@@ -307,10 +308,23 @@ def plan(corpus_obj, db_path, *, changes=None, only=None, workers=2,
     except (OSError, ValueError, TypeError, KeyError) as exc:
         errors.append('configuration/compile coverage: ' + str(exc))
     inactive = {row['path'] for row in report['inactive_units']}
+    validated = set(inactive_validated)
+    # An externally validated unit must be a known inactive unit: a typo or a
+    # stale waiver must surface as an error, never silently waive nothing.
+    errors.extend(f'inactive-validated path is not a known inactive unit: {p}'
+                  for p in sorted(validated - inactive))
+    report['inactive_validated'] = sorted(validated & inactive)
     units = [p for p in units if p not in inactive]
     selected.difference_update(inactive)
-    errors.extend(f'{p}: changed translation unit is inactive; validate its supported configuration'
-                  for p in sorted(changed & inactive))
+    for p in sorted(changed & inactive):
+        if p in validated:
+            # The caller attests the unit was validated in a supported
+            # configuration (e.g. a Qt >= minimum CI leg). Stay conservative:
+            # the changed set is not provably scoped here, so keep the
+            # full-corpus fallback instead of dropping the unit silently.
+            fallback.append(f'{p}: changed inactive unit validated in its supported configuration')
+        else:
+            errors.append(f'{p}: changed translation unit is inactive; validate its supported configuration')
     dependencies, active_by_unit, lexical_by_unit = set(), {}, {}
     deadline = started + overall_timeout
     scan_start = time.monotonic()

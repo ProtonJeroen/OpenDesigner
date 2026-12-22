@@ -518,6 +518,59 @@ opendesigner_quality_coverage()
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertIn(message, proc.stdout + proc.stderr)
 
+    def test_r28_inactive_validated_attestation(self):
+        self.files({'src/A.h': '#pragma once\ninline int f(){return 7;}\n'})
+        self.configured_scope()
+        changed = [dict(status='M', old='tests/CommandPanelCrossScreenTest.cpp',
+                        path='tests/CommandPanelCrossScreenTest.cpp')]
+        # Without the attestation a changed inactive unit is a hard error.
+        p = self.plan(changes=changed)
+        self.assertEqual(p['status'], 'error')
+        self.assertTrue(any('validate its supported configuration' in e for e in p['errors']))
+        # With the attestation the unit is accepted, but the plan stays
+        # conservative: full-corpus fallback, no errors, unit recorded.
+        p = self.plan(changes=changed,
+                      inactive_validated=('tests/CommandPanelCrossScreenTest.cpp',))
+        self.assertEqual(p['status'], 'full-fallback')
+        self.assertEqual(p['errors'], [])
+        self.assertEqual(p['units'], ['src/A.cpp', 'src/B.cpp'])
+        self.assertEqual(p['inactive_validated'], ['tests/CommandPanelCrossScreenTest.cpp'])
+        self.assertTrue(any('validated in its supported configuration' in f
+                            for f in p['fallback']))
+        # The manifest round-trips through the consumer gates.
+        path = self.manifest(p)
+        for command in ('warnings', 'tidy'):
+            self.assertEqual(self.cli(command, '--selection', path, '--gate'), 0)
+        # CLI: select accepts the attestation and reports it.
+        out = str(self.root / 'build/validated-selection.json')
+        self.assertEqual(self.cli('select', '--only', 'tests/CommandPanelCrossScreenTest.cpp',
+                                  '--inactive-validated', 'tests/CommandPanelCrossScreenTest.cpp',
+                                  '--out', out), 0)
+        self.assertIn('INACTIVE-VALIDATED tests/CommandPanelCrossScreenTest.cpp', self.last_stdout)
+        # A validated unit that is not changed is recorded without changing scope.
+        p = self.plan(inactive_validated=('tests/CommandPanelCrossScreenTest.cpp',))
+        self.assertEqual(p['status'], 'selected')
+        self.assertEqual(p['errors'], [])
+        self.assertEqual(p['units'], ['src/A.cpp'])
+        self.assertEqual(p['inactive_validated'], ['tests/CommandPanelCrossScreenTest.cpp'])
+
+    def test_r29_inactive_validated_unknown_and_misuse(self):
+        self.configured_scope()
+        # A path that is not a known inactive unit is an error, never a silent
+        # no-op waiver: typos and stale attestations must surface.
+        for path in ('src/B.cpp', 'tests/Nope.cpp', 'tests/OnlyInactive.h'):
+            with self.subTest(path=path):
+                p = self.plan(inactive_validated=(path,))
+                self.assertEqual(p['status'], 'error')
+                self.assertTrue(any('not a known inactive unit' in e for e in p['errors']))
+                self.assertEqual(p['inactive_validated'], [])
+        # The CLI rejects the flag outside select and surfaces planner errors.
+        with self.assertRaises(SystemExit):
+            self.cli('warnings', '--inactive-validated', 'tests/CommandPanelCrossScreenTest.cpp')
+        self.assertEqual(self.cli('select', '--only', 'src/A.h',
+                                  '--inactive-validated', 'src/B.cpp',
+                                  '--out', str(self.root / 'build/bad.json')), 2)
+
     def test_additional_indirection_escaping_stale_generated(self):
         for extra in [ ['@response.rsp'], ['-Xclang', '-load'], ['-Wp,-MD,bad.d'] ]:
             self.database(extra=extra)
