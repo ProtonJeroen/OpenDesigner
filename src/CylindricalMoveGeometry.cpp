@@ -67,49 +67,82 @@ TopAbs_State classify(const TopoDS_Shape& shape,const gp_Pnt& point,double toler
 namespace {
 // The source isolation, mantle/rim recognition, stock certificate and final
 // acceptance are shared; only the operation's explicit material expression differs.
+
+// Inputs recovered by moveFeature's shared input validation: the deep-copied
+// solid and selected mantle, the analytic cylinder of the selected face and the
+// fixed tolerance ceiling. These are the only state later certification needs.
+struct MoveFeatureInputs {
+    TopoDS_Shape isolated;
+    TopoDS_Face target;
+    gp_Cylinder cylinder;
+    double radius=0;
+    double tolerance=0;
+};
+
+// Validates the moveFeature inputs in their original order and returns the
+// specific refusal for the first failed check. On success the recovered inputs
+// are written to `inputs` and nullopt is returned. Kernel exceptions propagate
+// to moveFeature's certification catch, unchanged.
+std::optional<Result> validateMoveFeatureInputs(const TopoDS_Shape& source,const TopoDS_Face& selected,
+                                                const gp_Vec& delta,std::optional<BossBoundaryMode> policy,
+                                                MoveFeatureInputs& inputs) {
+    const bool boss=policy.has_value();
+    if(boss&&*policy!=BossBoundaryMode::Trim&&*policy!=BossBoundaryMode::Extend)
+        return refuse(Status::InvalidInput,Code::InvalidPolicy,"Choose Trim or Extend explicitly.");
+    if(!std::isfinite(delta.X())||!std::isfinite(delta.Y())||!std::isfinite(delta.Z()))
+        return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Displacement must be finite.");
+    TopTools_IndexedMapOfShape members;
+    if(source.IsNull())
+        return refuse(Status::InvalidInput,Code::InvalidSource,"Source solid is null.");
+    TopExp::MapShapes(source,TopAbs_FACE,members);
+    if(selected.IsNull() || !members.Contains(selected) || members.Extent()>64)
+        return refuse(Status::Unsupported,Code::UnsupportedFeature,"Select a member mantle on a solid with at most 64 faces.");
+    // All further analysis (including kernel certification) uses deep copies.
+    BRepBuilderAPI_Copy copy(source,true,false);
+    inputs.isolated=copy.Shape();
+    inputs.target=TopoDS::Face(copy.ModifiedShape(selected));
+    for(const auto type:{TopAbs_EDGE,TopAbs_VERTEX}) {
+        TopTools_IndexedMapOfShape subshapes;TopExp::MapShapes(inputs.isolated,type,subshapes);
+        if(subshapes.Extent()>256)
+            return refuse(Status::Unsupported,Code::UnsupportedFeature,"Source exceeds the supported edge/vertex complexity budget.");
+    }
+    double mass=0;
+    if(!BRepReconstruction::validSolid(inputs.isolated,mass)||!manifold(inputs.isolated))
+        return refuse(Status::InvalidInput,Code::InvalidSource,"Source must be one closed manifold solid with one shell.");
+    const BRepAdaptor_Surface surface(inputs.target);
+    if(surface.GetType()!=GeomAbs_Cylinder)
+        return refuse(Status::Unsupported,Code::UnsupportedFeature,"Selected face is not an analytic cylinder.");
+    const auto cylinder=surface.Cylinder();
+    inputs.cylinder=cylinder;
+    inputs.radius=cylinder.Radius();
+    // Fixed, conservative tolerances; never enlarge fuzzy Boolean tolerance.
+    const double tolerance=10*Precision::Confusion();
+    inputs.tolerance=tolerance;
+    for(auto type:{TopAbs_VERTEX,TopAbs_EDGE,TopAbs_FACE})
+        for(TopExp_Explorer it(inputs.isolated,type);it.More();it.Next()) {
+            const double t=type==TopAbs_VERTEX?BRep_Tool::Tolerance(TopoDS::Vertex(it.Current())):
+                type==TopAbs_EDGE?BRep_Tool::Tolerance(TopoDS::Edge(it.Current())):
+                BRep_Tool::Tolerance(TopoDS::Face(it.Current()));
+            if(!std::isfinite(t)||t>tolerance)
+                return refuse(Status::Unsupported,Code::UnsupportedFeature,"Source subshape tolerance exceeds the supported 1e-6 limit.");
+        }
+    if(std::abs(delta.Dot(gp_Vec(cylinder.Axis().Direction())))>tolerance)
+        return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Displacement must be perpendicular to the cylinder axis.");
+    return std::nullopt;
+}
+
 Result moveFeature(const TopoDS_Shape& source,const TopoDS_Face& selected,
                    const gp_Vec& delta,std::optional<BossBoundaryMode> policy) {
     const bool boss=policy.has_value();
     try {
-        if(boss&&*policy!=BossBoundaryMode::Trim&&*policy!=BossBoundaryMode::Extend)
-            return refuse(Status::InvalidInput,Code::InvalidPolicy,"Choose Trim or Extend explicitly.");
-        if(!std::isfinite(delta.X())||!std::isfinite(delta.Y())||!std::isfinite(delta.Z()))
-            return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Displacement must be finite.");
-        TopTools_IndexedMapOfShape members;
-        if(source.IsNull())
-            return refuse(Status::InvalidInput,Code::InvalidSource,"Source solid is null.");
-        TopExp::MapShapes(source,TopAbs_FACE,members);
-        if(selected.IsNull() || !members.Contains(selected) || members.Extent()>64)
-            return refuse(Status::Unsupported,Code::UnsupportedFeature,"Select a member mantle on a solid with at most 64 faces.");
-        // All further analysis (including kernel certification) uses deep copies.
-        BRepBuilderAPI_Copy copy(source,true,false);
-        auto isolated=copy.Shape();
-        auto target=TopoDS::Face(copy.ModifiedShape(selected));
-        for(const auto type:{TopAbs_EDGE,TopAbs_VERTEX}) {
-            TopTools_IndexedMapOfShape subshapes;TopExp::MapShapes(isolated,type,subshapes);
-            if(subshapes.Extent()>256)
-                return refuse(Status::Unsupported,Code::UnsupportedFeature,"Source exceeds the supported edge/vertex complexity budget.");
-        }
-        double mass=0;
-        if(!BRepReconstruction::validSolid(isolated,mass)||!manifold(isolated))
-            return refuse(Status::InvalidInput,Code::InvalidSource,"Source must be one closed manifold solid with one shell.");
-        const BRepAdaptor_Surface surface(target);
-        if(surface.GetType()!=GeomAbs_Cylinder)
-            return refuse(Status::Unsupported,Code::UnsupportedFeature,"Selected face is not an analytic cylinder.");
-        const auto cylinder=surface.Cylinder();
-        const double radius=cylinder.Radius();
-        // Fixed, conservative tolerances; never enlarge fuzzy Boolean tolerance.
-        const double tolerance=10*Precision::Confusion();
-        for(auto type:{TopAbs_VERTEX,TopAbs_EDGE,TopAbs_FACE})
-            for(TopExp_Explorer it(isolated,type);it.More();it.Next()) {
-                const double t=type==TopAbs_VERTEX?BRep_Tool::Tolerance(TopoDS::Vertex(it.Current())):
-                    type==TopAbs_EDGE?BRep_Tool::Tolerance(TopoDS::Edge(it.Current())):
-                    BRep_Tool::Tolerance(TopoDS::Face(it.Current()));
-                if(!std::isfinite(t)||t>tolerance)
-                    return refuse(Status::Unsupported,Code::UnsupportedFeature,"Source subshape tolerance exceeds the supported 1e-6 limit.");
-            }
-        if(std::abs(delta.Dot(gp_Vec(cylinder.Axis().Direction())))>tolerance)
-            return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Displacement must be perpendicular to the cylinder axis.");
+        MoveFeatureInputs inputs;
+        const auto refusal=validateMoveFeatureInputs(source,selected,delta,policy,inputs);
+        if(refusal.has_value()) return *refusal;
+        auto isolated=inputs.isolated;
+        auto target=inputs.target;
+        const auto cylinder=inputs.cylinder;
+        const double radius=inputs.radius;
+        const double tolerance=inputs.tolerance;
 
         // Recover a rectangular stock from physical oriented plane supports.
         // Never use the source's axis-aligned bounding box.
