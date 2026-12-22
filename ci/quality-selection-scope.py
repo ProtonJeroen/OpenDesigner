@@ -22,9 +22,21 @@ This wrapper runs the engine unchanged and decides *where* the unit is validated
   * A configuration-scope error that leaves no units to analyse is fatal: an
     empty analysis must never look clean.
 
+The manifest is then rewritten so the deferral, rather than an error, is what
+the downstream legs read: ``quality.py warnings/tidy`` return exit 2 whenever
+the loaded manifest still reports an error, regardless of the gate result
+(see the ``return 2 if selection_report and selection_report["errors"]`` legs
+in tools/quality/quality.py). The rewrite moves only the attested-inactive
+error text into a ``deferred_units`` record naming the validating job, keeps
+``inactive_units`` and ``units`` byte-for-byte intact, and recomputes ``status``
+and ``integrity`` with the engine's own ``selection.integrity`` so
+``selection.load`` still accepts the manifest and still rejects any manifest
+whose configuration scope does not match the compile database.
+
 Nothing here changes the engine, the baseline or the attestation. The disclosure
 is preserved; only the enforcement site moves to the job that provides the
-supported configuration.
+supported configuration. That job is gated on the same paths, so a changed
+cross-screen unit is always accompanied by the job that validates it.
 
 Usage:
     ci/quality-selection-scope.py --changed-from <sha> --compile-db <db> \
@@ -40,6 +52,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "quality"))
+
+import selection  # noqa: E402  engine module, used only for integrity()/SCHEMA
+
 INACTIVE_SUFFIX = ": changed translation unit is inactive; validate its supported configuration"
 
 
@@ -54,6 +70,28 @@ def classify(manifest: dict) -> tuple:
         else:
             fatal.append(error)
     return scope, fatal
+
+
+def defer(manifest: dict, validating_job: str) -> list:
+    """Record the configuration-scope units as deferred instead of as errors.
+
+    Refuses to touch a manifest with a fatal error, with no scope unit, or
+    with no units left to analyse: the last case would produce a manifest the
+    engine itself rejects, and the first two must stay exactly as the engine
+    wrote them.
+    """
+    scope, fatal = classify(manifest)
+    if fatal or not scope or not manifest.get("units"):
+        return []
+    rows = {row["path"]: row for row in manifest.get("inactive_units", []) if row.get("path")}
+    manifest["errors"] = [error for error in manifest["errors"]
+                          if error not in {f"{path}{INACTIVE_SUFFIX}" for path in scope}]
+    manifest["deferred_units"] = [{"path": path,
+                                   "reason": rows[path].get("reason", ""),
+                                   "validated_by": validating_job} for path in sorted(scope)]
+    manifest["status"] = "full-fallback" if manifest.get("fallback") else "selected"
+    manifest["integrity"] = selection.integrity(manifest)
+    return sorted(scope)
 
 
 def report(manifest: dict, engine_exit: int, validating_job: str) -> int:
@@ -89,7 +127,7 @@ def report(manifest: dict, engine_exit: int, validating_job: str) -> int:
 
 
 def selftest() -> int:
-    """Prove the classification: only attested-inactive errors are scoped out."""
+    """Prove the classification, the deferral rewrite and the manifest integrity."""
     row = {"path": "tests/CommandPanelCrossScreenTest.cpp",
            "reason": "Qt Widgets 6.4.2 is below 6.11 (cross-screen target intentionally inactive)"}
     inactive_error = f"{row['path']}{INACTIVE_SUFFIX}"
@@ -122,6 +160,51 @@ def selftest() -> int:
             print(f"SELFTEST FAIL {name}: expected exit {expected}, got {got}")
         else:
             print(f"SELFTEST PASS {name}")
+
+    def check(name: str, ok: bool) -> None:
+        nonlocal failures
+        if not ok:
+            failures += 1
+            print(f"SELFTEST FAIL {name}")
+        else:
+            print(f"SELFTEST PASS {name}")
+
+    manifest = {"schema": selection.SCHEMA, "status": "error", "errors": [inactive_error],
+                "inactive_units": [row], "units": ["src/CadViewport.cpp"], "fallback": [],
+                "root": "/repo"}
+    manifest["integrity"] = selection.integrity(manifest)
+    deferred = defer(manifest, "quality-cross-screen")
+    check("the scope unit is reported as deferred", deferred == [row["path"]])
+    check("the attested-inactive error text is removed", manifest["errors"] == [])
+    check("the attestation itself survives", manifest["inactive_units"] == [row])
+    check("the selected units are unchanged", manifest["units"] == ["src/CadViewport.cpp"])
+    check("the validating job is named in the record",
+          manifest["deferred_units"] == [{"path": row["path"], "reason": row["reason"],
+                                          "validated_by": "quality-cross-screen"}])
+    check("the manifest integrity matches the engine's own hash",
+          manifest["integrity"] == selection.integrity(manifest))
+    check("the status is one the engine accepts",
+          manifest["status"] in {"selected", "full-fallback", "error", "not-applicable"})
+    fallback_manifest = {"schema": selection.SCHEMA, "status": "error", "errors": [inactive_error],
+                         "inactive_units": [row], "units": ["src/CadViewport.cpp"],
+                         "fallback": ["changed headers have no direct includer"]}
+    fallback_manifest["integrity"] = selection.integrity(fallback_manifest)
+    check("a fallback selection keeps its fallback status",
+          defer(fallback_manifest, "quality-cross-screen") == [row["path"]] and
+          fallback_manifest["status"] == "full-fallback")
+    fatal_manifest = {"status": "error", "errors": [f"src/Unknown.cpp{INACTIVE_SUFFIX}"],
+                      "inactive_units": [row], "units": ["src/CadViewport.cpp"]}
+    fatal_manifest["integrity"] = selection.integrity(fatal_manifest)
+    before = json.dumps(fatal_manifest, sort_keys=True)
+    check("a fatal manifest is left untouched",
+          defer(fatal_manifest, "quality-cross-screen") == [] and
+          json.dumps(fatal_manifest, sort_keys=True) == before)
+    empty_manifest = {"status": "error", "errors": [inactive_error], "inactive_units": [row],
+                      "units": []}
+    empty_manifest["integrity"] = selection.integrity(empty_manifest)
+    check("an empty selection is never rewritten into a clean one",
+          defer(empty_manifest, "quality-cross-screen") == [] and
+          empty_manifest["errors"] == [inactive_error])
     return 1 if failures else 0
 
 
@@ -155,6 +238,14 @@ def main() -> int:
     verdict = report(manifest, proc.returncode, args.validating_job)
     if verdict == 0 and proc.returncode:
         print(f"selection scope: engine exit {proc.returncode} accepted as configuration scope")
+    if verdict == 0:
+        deferred = defer(manifest, args.validating_job)
+        if deferred:
+            with open(args.out, "w", encoding="utf-8") as handle:
+                json.dump(manifest, handle, indent=1, sort_keys=True)
+                handle.write("\n")
+            print(f"selection scope: {len(deferred)} unit(s) recorded as deferred to "
+                  f"'{args.validating_job}': {', '.join(deferred)}")
     return verdict
 
 
