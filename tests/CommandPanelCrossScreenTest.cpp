@@ -32,7 +32,7 @@ QRect bounds(QWidget& viewport) {
     return {top->windowHandle()->geometry().topLeft()+viewport.mapTo(top,QPoint()),viewport.size()};
 }
 QRect frame(QWidget& panel) {return panel.windowHandle()->frameGeometry();}
-void placed(QWidget& viewport,QWidget& panel,bool anchor,QPoint local={}) {
+void placed(QWidget& viewport,bool anchor,QWidget& panel,QPoint local={}) {
     QElapsedTimer timer;timer.start();
     for(;;) {
         const auto b=bounds(viewport),f=frame(panel);
@@ -85,11 +85,11 @@ void run(bool nativeViewport) {
     QDialog panel(viewport,Qt::Tool);panel.setWindowTitle("Cross-screen command");
     auto* layout=new QVBoxLayout(&panel);layout->addWidget(new QLineEdit("12.5"));
     auto* tall=new QLabel("Parameters");tall->setMinimumSize(320,250);layout->addWidget(tall);
-    positioner.show(&panel);placed(*viewport,panel,true);
+    positioner.show(&panel);placed(*viewport,true,panel);
     const QPoint explicitLocal(30,40);
     panel.windowHandle()->setFramePosition(bounds(*viewport).topLeft()+explicitLocal);
-    events();placed(*viewport,panel,false,explicitLocal);
-    panel.hide();positioner.show(&panel);placed(*viewport,panel,true);
+    events();placed(*viewport,false,panel,explicitLocal);
+    panel.hide();positioner.show(&panel);placed(*viewport,true,panel);
     const auto screens=QGuiApplication::screens();
     // All 12 directed transitions, with explicit screen-first and automatic
     // geometry-first delivery (no physical display or KWin simulation claim).
@@ -101,13 +101,13 @@ void run(bool nativeViewport) {
             if(order==0) {window->setScreen(screen);window->setFramePosition(origin);}
             else window->setGeometry(QRect(origin,QSize(900,650)));
             main.resize(900,650);events();
-            placed(*viewport,panel,true);
+            placed(*viewport,true,panel);
             check(std::abs(panel.windowHandle()->devicePixelRatio()-screen->devicePixelRatio())<0.01,"panel retained the previous screen's DPR");
             // A later native size/configure must be fitted using current bounds.
             QTimer::singleShot(80,&main,[&main]{main.resize(450,240);});
-            events(150);placed(*viewport,panel,true);
+            events(150);placed(*viewport,true,panel);
             check(panel.findChild<QScrollArea*>()->verticalScrollBar()->maximum()>0,"constrained cross-screen form cannot scroll");
-            main.resize(900,650);events();placed(*viewport,panel,true);
+            main.resize(900,650);events();placed(*viewport,true,panel);
             auto* scroll=panel.findChild<QScrollArea*>();
             check(!scroll->horizontalScrollBar()->maximum() && !scroll->verticalScrollBar()->maximum(),"restored cross-screen form retained scrollbars");
         }
@@ -122,7 +122,7 @@ void run(bool nativeViewport) {
         main.windowHandle()->setFramePosition(destination->geometry().topLeft()+QPoint(90,100));
         main.resize(800,600);
     });
-    events(110);placed(*viewport,panel,true);
+    events(110);placed(*viewport,true,panel);
     {
         DelayedConfigure delayed(native);
         const auto requestedSize=panel.size();
@@ -131,22 +131,22 @@ void run(bool nativeViewport) {
         check(panel.size()!=native->size() && panel.frameGeometry().topLeft()!=frame(panel).topLeft(),"test did not create native/QWidget geometry lag");
         // Let the positioner's screen-transition retries observe the native
         // change while QWidget's geometry cache still reports the old frame.
-        events(120);placed(*viewport,panel,true);
+        events(120);placed(*viewport,true,panel);
         check(native->size()==requestedSize,"native resize was not repaired while QWidget size was stale");
         delayed.release();
     }
-    events(450);placed(*viewport,panel,true);
+    events(450);placed(*viewport,true,panel);
     if(nativeViewport) {
         main.move(main.pos()+QPoint(10,15));events();
         auto* child=viewport->windowHandle();
         DelayedConfigure delayed(child);
         child->setGeometry(QRect(child->position()+QPoint(17,23),QSize(370,220)));
-        events(120);placed(*viewport,panel,true);
+        events(120);placed(*viewport,true,panel);
         delayed.release();
     }
     // Geometry events after the bounded retry window still trigger fresh fits.
-    main.resize(430,260);events();placed(*viewport,panel,true);
-    main.resize(800,600);events();placed(*viewport,panel,true);
+    main.resize(430,260);events();placed(*viewport,true,panel);
+    main.resize(800,600);events();placed(*viewport,true,panel);
     // A real title-bar drag must take over even during configure settling.
     const QPoint decoratedLocal(20,30);
     const auto point=frame(panel).topLeft();
@@ -155,25 +155,25 @@ void run(bool nativeViewport) {
     native->setFramePosition(bounds(*viewport).topLeft()+decoratedLocal);events();
     QMouseEvent release(QEvent::NonClientAreaMouseButtonRelease,QPointF(),QPointF(point),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
     QApplication::sendEvent(native,&release);
-    placed(*viewport,panel,false,decoratedLocal);
+    placed(*viewport,false,panel,decoratedLocal);
     QWidget manual(viewport,Qt::Tool|Qt::FramelessWindowHint);
     auto* manualLayout=new QVBoxLayout(&manual);manualLayout->addWidget(new QLineEdit("Manual command"));
-    positioner.manage(&manual,true);positioner.show(&manual);placed(*viewport,manual,true);
-    const QPoint local(25,35);drag(manual,bounds(*viewport).topLeft()+local);events();placed(*viewport,manual,false,local);
+    positioner.manage(&manual,true);positioner.show(&manual);placed(*viewport,true,manual);
+    const QPoint local(25,35);drag(manual,bounds(*viewport).topLeft()+local);events();placed(*viewport,false,manual,local);
     for(auto* screen:screens) {
         main.windowHandle()->setScreen(screen);
         main.windowHandle()->setFramePosition(screen->geometry().topLeft()+QPoint(80,90));
-        main.resize(800,600);events();placed(*viewport,manual,false,local);
-        main.move(main.pos()+QPoint(30,20));events();placed(*viewport,manual,false,local);
-        dock->hide();events();placed(*viewport,manual,false,local);dock->show();events();placed(*viewport,manual,false,local);
+        main.resize(800,600);events();placed(*viewport,false,manual,local);
+        main.move(main.pos()+QPoint(30,20));events();placed(*viewport,false,manual,local);
+        dock->hide();events();placed(*viewport,false,manual,local);dock->show();events();placed(*viewport,false,manual,local);
         main.resize(280,190);events();
         check(bounds(*viewport).contains(frame(manual)),"manual panel escaped resized viewport");
         main.resize(800,600);events();
         check(bounds(*viewport).contains(frame(manual)),"manual panel escaped restored viewport");
         // Restore an explicit offset after clamping, as in a fresh user drag.
-        drag(manual,bounds(*viewport).topLeft()+local);events();placed(*viewport,manual,false,local);
+        drag(manual,bounds(*viewport).topLeft()+local);events();placed(*viewport,false,manual,local);
     }
-    manual.hide();positioner.show(&manual);placed(*viewport,manual,true);
+    manual.hide();positioner.show(&manual);placed(*viewport,true,manual);
     // Queued callbacks must also tolerate closing/destroying a command/window.
     auto* transient=new QDialog(viewport,Qt::Tool);transient->setLayout(new QVBoxLayout);
     positioner.show(transient);delete transient;events(450);

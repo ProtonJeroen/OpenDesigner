@@ -1,8 +1,10 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §65 (B6 moveFeature input-validation extraction for readability: Design D
-step 1, host quality gate exit 0, 46/46 move-face and source-independence legs green, draft PR
-against `develop`); §64 the B5 PR preparation (quality-baseline regeneration, pinned-container
+Current snapshot in §66 (Quality CI configuration-scope fix for integration PR #105: the
+changed Qt 6.11-only `tests/CommandPanelCrossScreenTest.cpp` is validated by a dedicated Qt
+6.11.2 job, and the tidy leg gets 4 workers plus a 120-minute budget); §65 the B6 moveFeature
+input-validation extraction for readability: Design D step 1, host quality gate exit 0, 46/46
+move-face and source-independence legs green, draft PR against `develop`); §64 the B5 PR preparation (quality-baseline regeneration, pinned-container
 gate exit 0, draft PR against `develop`); §63 the B5 remaining extraction (orchestration +
 twelve named predicates); §62 the B5 first extraction (`sameCylindricalCarrier`); §61 the B4
 PR delivery; §60 the B4 review round (recorded exception B4-EX1 deferring verbatim
@@ -7543,3 +7545,149 @@ Fedora KDE/Wayland GUI acceptance.
 
 **Exact next step.** After the draft PR's CI is reviewed, hand the branch to the maintainer's
 physical round; on acceptance, mark the PR ready and merge.
+
+## 66. Quality CI for the develop-to-main integration PR #105 (2026-12-22, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-bench-qwen38`, branch
+`benchmark/qwen38-coder-ci`, baseline `6639564` (`== origin/develop` tip at session start).
+Clean tree at start. No OCCT on this host, so no audit tree could be configured here.
+
+**Task objective.** PR #105 (`release/sync-main-develop-b5` → `main`, 186 240 additions) failed
+its Quality check twice over: the changed-file selection gate refused
+`tests/CommandPanelCrossScreenTest.cpp` as an inactive translation unit under the runner's
+Qt 6.4.2, and the job hit its 90-minute `timeout-minutes` while clang-tidy analysed the
+149-unit fallback. Fix both in CI without skipping the test, disabling a check or editing
+the baseline.
+
+**Evidence read from the failed run** (run `50865533675`, job `156998454942`): cold OCCT build
+24m38s (the PR changes `ci/occt-dependency.sh`, which is in the cache key), audit build 7m54s,
+measure 3m2s, `check` 3m, selection 46s with `COVERAGE ERROR ... changed translation unit is
+inactive; validate its supported configuration` and `selection: error, units=149`, warnings
+6m4s (149 files, 0 failed, 0 mandatory), clang-tidy 43m18s at `--workers 2` before the
+cancellation. `docs/B3_Q3_4E_ACCEPTANCE.md` measures the same 149-unit fallback at 428s
+warnings / 2260s tidy with 4 jobs.
+
+**What was done.**
+
+- `ci/quality-selection-scope.py` (new): runs `quality.py select` unchanged, then classifies
+  the manifest. Only an error of exactly the attested-inactive form whose path appears in
+  the manifest's own `inactive_units` becomes a workflow warning naming the validating job;
+  the manifest is then rewritten so the downstream legs can load it — that error is dropped
+  and the unit is recorded in `deferred_units` — while `inactive_units`, the fallback scope
+  and the recomputed `integrity` keep the engine's own semantics. Everything else
+  keeps the engine's exit code: an unexplained nonzero exit, an inactive error the attestation
+  does not record, and a selection that would analyse nothing are fatal. `--selftest` pins
+  those cases, including the manifest rewrite: the rewritten manifest must load through the
+  engine's own `selection.load` with `errors == []`, keep `inactive_units` and the fallback
+  scope, carry a `deferred_units` entry naming the validating job, and its recomputed
+  `integrity` must match `selection.integrity()`.
+- `.github/workflows/quality.yml`: the selection step now calls that wrapper; the warnings
+  and clang-tidy legs move to `--workers 4` (runner core count, measured fallback cost above);
+  `timeout-minutes` 90 → 120 with the measured worst path in the step comment; a
+  `Configuration-scope rule self-tests` step runs the wrapper's selftest.
+- New `quality-cross-screen` job: same apt/analyzer/OCCT route, plus `ci/qt-dependency.sh`
+  (new) which pins `qt-everywhere-src-6.11.2.tar.xz` by sha256
+  `6dcfbca271d76a6502741a2c0dc6fc98ef7dd0b7b4cfd0abcebb285a86a26f33`, builds only
+  `QT_BUILD_SUBMODULES=qtbase` with tests/examples/benchmarks/docs OFF, and ends with a
+  `find_package(Qt6 COMPONENTS Widgets)` provenance probe. 6.11.2 matches the toolkit
+  `docs/CROSS_SCREEN_HIDPI.md` records for the maintainer's acceptance round. The job
+  configures a separate audit tree (`build-cross-screen`, so its attestation sidecar cannot
+  collide with the primary tree), builds `OpenDesignerQualityCoverage` and fails actionably
+  if `inactive_units` is non-empty, builds and runs `command-panel-cross-screen` on Qt's
+  offscreen backend, then runs the plain `select --only tests/CommandPanelCrossScreenTest.cpp
+  src/CommandPanelPositioner.cpp` (no wrapper: r26's condition must hold), `warnings --gate`,
+  `tidy --gate`, `format` and its own artifact. A relevance step computes the diff surface
+  (test, `CommandPanelPositioner.*`, helper header, CMake gate, attestation inputs, Qt
+  script, workflow, `tools/quality/`) and gates only the analysis steps, so unrelated PRs
+  still prove the configuration builds and runs without paying for per-file analysis.
+- `tests/CommandPanelCrossScreenTest.cpp`: the placement oracle signature becomes
+  `placed(QWidget& viewport, bool anchor, QWidget& panel, QPoint local = {})` and all 20
+  call sites move the anchor flag to the second parameter, clearing the one tier-M clang-tidy
+  finding the cross-screen configuration surfaced (`bugprone-easily-swappable-parameters`
+  on two adjacent `QWidget&` parameters). Behaviour unchanged; the oracle is test-local.
+- Docs: `docs/LOCAL_CI.md` files list plus a paragraph tying the hosted workflow's two
+  configurations to the host/container toolchain table; `tools/quality/README.md` gains
+  "Where an inactive unit is validated (CI configuration scope)".
+
+**Commands run here, with results.** `python3 ci/quality-selection-scope.py --selftest` →
+18/18 PASS, exit 0 (the last twelve checks cover the manifest rewrite: the engine's own
+`selection.load` accepts the rewritten manifest, `inactive_units` and the fallback scope
+survive, `deferred_units` names the validating job, a fatal manifest is left untouched, and
+the rewritten `integrity` matches a fresh `selection.integrity()`). `python3 tools/quality/
+test_selection.py` → 28 tests OK (r24 refusal and r26 supported-configuration legs included,
+plus the workflow-content assertions on `/tmp/quality-selection.json` counts and the absence
+of `continue-on-error`).
+`python3 tools/quality/test_local_runner.py` → 8 tests OK. `python3 tools/quality/quality.py
+selftest` → 64 passed, 0 failed, including "CI workflow structure is valid: workflows=3
+problems=none". `bash -n` on both dependency scripts: clean. YAML parse of the workflow:
+2 jobs, 27 + 21 steps. Qt archive: 1 019 661 552 bytes downloaded, sha256 matched Qt's own
+digest, and a real `cmake` configure of the extracted 6.11.2 tree with the script's exact
+switches produced 0 CMake errors and `Qt Widgets ... yes` in the summary.
+
+**Executed on CI, five rounds on this branch.** Round 1 (`2bcdd2f`, run `50906447471`)
+proved the selector fix: `selection: full-fallback, units=149` and the two changed-file
+legs ran instead of being skipped. Round 2 failed on `ci/qt-dependency.sh` permission
+denied (mode `100644`; fixed to `100755` in `54e16ba`). Round 3 failed on the Qt
+provenance probe (`LANGUAGES` missing `CXX`; fixed in `d70642e`), and its log gave the
+first Qt measurement: cache miss to usable `/opt/qt-6.11.2` in about 18 minutes, after
+which the cross-screen leg passed `Test #32: command-panel-cross-screen Passed 27.67 sec`.
+
+Round 4 (`d70642e`, run `50910557374`) exposed two problems the earlier rounds could not
+see. (a) The cross-screen job's own tidy gate failed: 44 findings, 17 unique signatures,
+4 tier-M, of which **1 mandatory** — `bugprone-easily-swappable-parameters` at
+`tests/CommandPanelCrossScreenTest.cpp:35`, the oracle `placed(QWidget&, QWidget&, bool,
+QPoint)` with two adjacent same-type parameters. It counted as new because the committed
+baseline records that translation unit as `no compile-database entry` in the reference
+configuration, i.e. it was never measured there. Fixed in code, not in the gate
+(`c597c24`): the signature is now `placed(QWidget& viewport, bool anchor, QWidget& panel,
+QPoint local = {})` and all 20 call sites pass the anchor flag second. Verified locally
+before pushing: `clang++ -std=c++20 -fsyntax-only` of the TU (exit 0) and repo-config
+clang-tidy 22.1.8 on the TU, 1 finding before the change and 0 after. (b) The primary
+job's `Changed-file compiler warnings` and `Changed-file clang-tidy findings` steps still
+exited 2: `quality.py` returns 2 whenever the loaded selection has errors, and the wrapper
+had only fixed the *selection step's* exit code, not the manifest the downstream legs
+load. Fixed in `43fa632`: the wrapper rewrites the manifest it just accepts — the
+attested-inactive error is removed, the unit is recorded in a new `deferred_units` entry
+naming `quality-cross-screen` as its validator, `inactive_units` and the fallback scope
+survive, and `integrity` is recomputed with the engine's own `selection.integrity()`.
+
+Round 5 (`43fa632`, run `51122788645`) is green end to end: `linux`, `quality` (97m58s,
+inside the 120-minute budget; tidy leg 67m33s) and `quality-cross-screen` (3m33s with a
+warm Qt cache) all conclude `success`. Primary job: `0 mandatory, 0 new` warnings,
+`0 mandatory, 1 new` tidy (informational `readability-function-cognitive-complexity` in
+`src/CylindricalMoveGeometry.cpp`), format advisory `corpus_lines=193, deviating_files=1`.
+Cross-screen job: `selection: selected, units=2`, `0 mandatory, 0 new` warnings,
+`0 mandatory, 8 new` tidy (all informational), artifact `quality-cross-screen-reports.zip`.
+
+**Not run.** No audit-tree build or whole-corpus measurement on this host (no OCCT), so
+`quality.py check --changed-from origin/develop` still fails here with
+`FileNotFoundError: build-audit/compile_commands.json`; no local Qt 6.11.2 build (configure
+only); no pinned-container run, which stays the maintainer's reproduction path while the Qt
+build is host-only by design. The cross-screen job's tidy gate is expected to stay honest
+because `gate.check_list` marks new correctness-class findings version-sensitive when the
+analyzer differs from the baseline (runner 18.1.3 vs baseline 23.1.6) — existing engine
+policy, verified locally on the same TU with host clang-tidy 22.1.8.
+
+**How PR #105 gets fixed.** It cannot be fixed from its own branch: the workflow change lives
+in `develop`. After this draft PR is merged into `develop`, the integration branch
+`release/sync-main-develop-b5` must be updated to carry that `develop` commit (merge or rebase
+`develop` into it and update the PR head with `--force-with-lease`, which needs maintainer
+authorisation, or a fresh integration PR must be opened), which re-runs Quality with the
+wrapper and the second job. The maintainer must also add `quality-cross-screen` to the
+repository's required status checks, otherwise the new job reports but does not gate.
+
+**Remaining risks.** The Qt build is measured only on a GitHub runner (about 18 minutes cold,
+then cached by `ci/qt-dependency.sh` hash); a cold Qt build plus a cold OCCT build plus a
+cold tidy run in one execution is the worst case for the 120-minute bound, and round 5
+showed the tidy leg alone can drift from 39 to 68 minutes under runner contention. The
+relevance pattern and the deferral contract are both path-based: renaming the cross-screen
+surface, or moving the attestation to another configure step, would need the pattern, the
+`validated_by` job name and the required-check list updated together. The reference-configuration
+baseline still records the cross-screen TU as `no compile-database entry`, which is correct
+by design: that configuration cannot compile it, and its findings are now gated in the
+configuration that can.
+
+**Next recommended step.** Maintainer review of draft PR #109 (physical acceptance of the
+cross-screen leg on Fedora KDE/Wayland is the remaining manual check, since the hosted
+runner uses Qt's offscreen backend), then merge into `develop` and perform the PR #105
+head update above.
