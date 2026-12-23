@@ -66,3 +66,9 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Python bytecode from the quality tooling (tools/quality/).
+__pycache__/
+
+# Private OpenDesigner documents must never be committed (AGENTS.md rule).
+*.odc

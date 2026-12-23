@@ -1,0 +1,518 @@
+name: Quality
+# Package B1: permanent incremental code-quality controls (docs/CODE_QUALITY_AUDIT.md
+# section 8, docs/REFACTORING_PLAN.md package B1, approved decision D10).
+#
+# This job is deliberately separate from .github/workflows/build.yml: the normal
+# build and regression workflow stays untouched, so a quality finding never blocks
+# a build result and the critical path of a pull request does not grow by a second
+# full build.
+#
+# What runs here (T0-T2 informational, T3-T4 mandatory after validation per D10):
+#   - the quality-tool self-tests, so the infrastructure proves itself
+#   - the measurement engine (metrics, include graph, architecture boundaries,
+#     protected geometry paths, duplication)
+#   - the no-new-regressions gate against docs/quality-baseline/metrics.json
+#   - compiler-warning and clang-tidy gates, scoped to the files a PR changes
+#
+# What does not run here: the full clang-tidy sweep over all 148 translation units
+# (about 2 s and 315 MB per file), the full sanitizer suite and coverage. Those are
+# local/container operations or .github/workflows/sanitizer.yml (manual or scheduled)
+# and stay out of the pull-request critical path.
+#
+# Two jobs run, one per configuration:
+#   quality              the pinned reference configuration (Qt 6.4.2 + OCCT 7.9.3,
+#                        ci/Containerfile parity)
+#   quality-cross-screen the supported configuration for a changed unit that the
+#                        reference configuration attests inactive:
+#                        tests/CommandPanelCrossScreenTest.cpp needs Qt Widgets
+#                        >= 6.11 (CMakeLists.txt), so cmake/QualityCoverage.cmake
+#                        reports it inactive under 6.4.2 instead of hiding it. The
+#                        gate is not weakened: the unit is analysed here, in a
+#                        toolkit at or above its minimum (ci/qt-dependency.sh).
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+env:
+  # Same pinned geometry kernel as build.yml, and the same cache key formula, so
+  # the two workflows resolve one cached OCCT 7.9.3 installation instead of each
+  # building its own (docs/OCCT_KERNEL_POLICY.md, ci/occt-dependency.sh).
+  OCCT_VERSION: 7.9.3
+  OCCT_INSTALL_PREFIX: /opt/occt-7.9.3
+  OCCT_ARCHIVE_DIR: /home/runner/occt-cache
+  CMAKE_PREFIX_PATH: /opt/occt-7.9.3
+  LD_LIBRARY_PATH: /opt/occt-7.9.3/lib
+  # The audit tree is the compile-database source the engine reads. It is built
+  # rather than only configured, because the database lists generated translation
+  # units that exist only after a build (see the Build step).
+  QUALITY_COMPILE_DB: build-audit/compile_commands.json
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    # Bounded execution: the job must not be able to hang a review. The engine has
+    # its own per-file timeouts; this is the outer bound. Set at job level: `timeout-minutes`
+    # is a job property, and the workflow-file schema rejects it at the root (B1-F015).
+    # 120 minutes is the measured worst path on the reference toolchain, from the
+    # develop-to-main integration run (actions run 50865533675, job 156998454942), which
+    # timed out at the previous 90-minute bound: cold OCCT build 24m38s (the cache key
+    # hashes ci/occt-dependency.sh, which that PR changed), audit-tree build 7m54s,
+    # measure 3m2s, check 3m, changed-file warnings 6m4s and changed-file clang-tidy
+    # 43m18s before the cancellation. With the analyzer legs at -j4 (the measured
+    # full-fallback cost in docs/B3_Q3_4E_ACCEPTANCE.md is 2260s for 149 units at 4
+    # jobs, i.e. about 21m on this runner) the same path lands near 65 minutes, so 120
+    # leaves headroom without letting a hung step run for hours.
+    timeout-minutes: 120
+    steps:
+      - name: Fetch the full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # The changed-file gates diff HEAD against the develop merge base, so
+          # the clone must contain that commit. The default depth of 1 made
+          # `git diff` fail with "fatal: bad object", and the step then reported
+          # "no source or test files changed" and exited 0: three mandatory gates
+          # silently no-oped (B1-F017).
+
+      - name: Toolchain, Qt and the analyzers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ pkg-config curl ca-certificates procps \
+            libfreetype-dev libtbb-dev libfontconfig1-dev libx11-dev libxext-dev \
+            libxrender-dev libglvnd-dev libglew-dev tcl-dev tk-dev libarchive-dev \
+            qt6-base-dev clang clang-tidy clang-format python3-clang libboost-dev
+          # No libocct-*-dev package anywhere: the pinned kernel is the only
+          # supported geometry kernel and the CMake check rejects anything older.
+          echo "system occt packages: $(dpkg -l 'libocct-*' 2>/dev/null | grep -c '^ii' || true)"
+
+      - name: Install pinned analyzer build dependencies
+        run: sudo bash ci/clang-tidy-backport/install-deps.sh
+
+      - name: Prepare the analyzer cache directory
+        run: |
+          sudo mkdir -p /opt/opendesigner-clang-tidy-18.1.3-nullguard1
+          sudo chown -R "$USER" /opt/opendesigner-clang-tidy-18.1.3-nullguard1
+
+      - name: Cache the null-guard-only analyzer
+        uses: actions/cache@v4
+        with:
+          path: /opt/opendesigner-clang-tidy-18.1.3-nullguard1
+          key: clang-tidy-nullguard1-ubuntu24-amd64-${{ hashFiles('ci/clang-tidy-backport/**') }}
+
+      - name: Build or verify the pinned analyzer
+        run: |
+          python3 ci/clang-tidy-backport/build.py \
+            --prefix /opt/opendesigner-clang-tidy-18.1.3-nullguard1 \
+            --build-dir /tmp/clang-tidy-backport-build
+          echo /opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin >> "$GITHUB_PATH"
+          cat /opt/opendesigner-clang-tidy-18.1.3-nullguard1/provenance.json
+          cp /opt/opendesigner-clang-tidy-18.1.3-nullguard1/provenance.json /tmp/quality-analyzer-provenance.json
+
+      - name: Analyzer crash and traversal controls
+        run: |
+          python3 ci/clang-tidy-backport/validate.py --controls-only \
+            --analyzer /opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy \
+            --repo "$GITHUB_WORKSPACE" --out /tmp/clang-tidy-controls
+
+      - name: Record analyzer versions
+        # The committed baseline records the versions it was produced with
+        # (Fedora 45: clang/clang-tidy/clang-format 23.1.6). A different analyzer
+        # version can report different findings, so the difference is stated here
+        # rather than left to confuse a reviewer. Informational only: the gates
+        # are scoped to changed files, which limits what a version change can
+        # surface.
+        run: |
+          echo "clang:        $(clang++ --version | head -1)"
+          clang-tidy --version
+          sha256sum "$(command -v clang-tidy)"
+          echo "clang-format: $(clang-format --version)"
+          echo "python3-clang: $(dpkg-query -W -f='${Version}' python3-clang)"
+          python3 - <<'EOF'
+          import json, pathlib
+          recorded = json.loads(pathlib.Path("docs/quality-baseline/metrics.json").read_text())["tool_versions"]
+          for key in sorted(recorded):
+              print(f"  baseline {key}: {recorded[key]}")
+          EOF
+
+      - name: Private-document isolation guard
+        # Private .odc documents are never committed (AGENTS.md); this guard
+        # fails actionably if one ever reaches the repository.
+        run: |
+          found=$(git ls-files '*.odc' | tee /dev/stderr | wc -l)
+          if [ "${found}" -ne 0 ]; then
+            echo "${found} .odc document(s) are tracked in the repository"; exit 1
+          fi
+          echo "no private documents tracked"
+
+      - name: Report the OCCT cache key
+        # Identical formula to build.yml so both workflows resolve the same key.
+        run: |
+          echo "occt_build_key=occt-${OCCT_VERSION}-ubuntu-24.04-gcc$(g++ -dumpversion)-$(sha256sum ci/occt-dependency.sh | cut -c1-12)" >> "$GITHUB_ENV"
+
+      - name: Prepare the kernel install directory
+        run: sudo mkdir -p "$OCCT_INSTALL_PREFIX" && sudo chown -R "$USER" "$OCCT_INSTALL_PREFIX"
+
+      - name: Cache the pinned OCCT source archive
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/occt-cache
+          key: occt-archive-${{ env.OCCT_VERSION }}-${{ hashFiles('ci/occt-dependency.sh') }}
+
+      - name: Cache the built OCCT ${{ env.OCCT_VERSION }} kernel
+        uses: actions/cache@v4
+        with:
+          path: /opt/occt-7.9.3
+          key: ${{ env.occt_build_key }}
+          restore-keys: occt-${{ env.OCCT_VERSION }}-ubuntu-24.04-
+
+      - name: Install Open CASCADE 7.9.3
+        # ci/occt-dependency.sh is the single dependency definition shared with
+        # the local CI container (ci/Containerfile): same version, same commit,
+        # same sha256, same module set, same exception policy.
+        run: |
+          mkdir -p "$OCCT_ARCHIVE_DIR"
+          OCCT_BUILD_JOBS=4 ci/occt-dependency.sh "$OCCT_INSTALL_PREFIX" /tmp/occt-build
+          grep -m3 -E "OpenCASCADE_(MAJOR|MINOR|MAINTENANCE)_VERSION" \
+            "$OCCT_INSTALL_PREFIX/lib/cmake/opencascade/OpenCASCADEConfig.cmake"
+
+      - name: Configure the audit tree
+        # CMAKE_EXPORT_COMPILE_COMMANDS is what the engine reads: every warning,
+        # clang-tidy and formatting check resolves include paths and flags from
+        # this database, so the analysis sees exactly what the build sees.
+        run: cmake -S . -B build-audit -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DOPENDESIGNER_ENABLE_BOX_SHADOW=ON -DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON
+
+      - name: Build the audit tree
+        # The compile database lists generated translation units (Qt AUTOGENTARGET
+        # mocs_compilation.cpp) that only exist after a build. Configuring alone
+        # would make those files unresolvable and the engine would record them
+        # as measurement failures, which is never a clean result. This mirrors
+        # ci/local-ci.sh quality, which configures, compiles and then measures.
+        run: cmake --build build-audit -j 4
+
+      - name: Quality-tool self-tests
+        # The infrastructure proves itself before it is trusted: a synthetic
+        # correctness warning, a synthetic include cycle, a synthetic kernel-to-UI
+        # dependency, a synthetic clang-tidy finding, a complexity increase and a
+        # protected-tolerance change must all be detected, and historical findings
+        # must not block unchanged code.
+        run: python3 tools/quality/quality.py selftest
+
+      - name: Local quality runner regressions
+        # Exercise the actual ci/local-ci.sh run_quality sequence on the checkout.
+        # The container stage excludes ci/, so this suite runs separately from
+        # the engine self-tests. Keep it unconditional for PR, push and manual runs.
+        run: python3 tools/quality/test_local_runner.py
+
+      - name: Header-aware selection regressions
+        run: python3 tools/quality/test_selection.py
+
+      - name: Configuration-scope rule self-tests
+        # The rule that decides where a changed-but-inactive unit is validated
+        # must itself be proven: only an error naming a unit the attestation lists
+        # as inactive is scoped out, every other engine failure stays fatal, and a
+        # selection that would analyse nothing is fatal.
+        run: python3 ci/quality-selection-scope.py --selftest
+
+      - name: Measurement engine
+        run: python3 tools/quality/quality.py measure --compile-db "$QUALITY_COMPILE_DB" --workers 2 --out /tmp/quality-metrics.json
+
+      - name: No-new-regressions gate against the committed baseline
+        # `check` compares the fresh measurement with docs/quality-baseline/
+        # metrics.json. Exit 2 means the measurement itself failed, which is never
+        # treated as a clean result.
+        run: python3 tools/quality/quality.py check --compile-db "$QUALITY_COMPILE_DB" --workers 2
+
+      - name: Resolve changed-file translation units
+        id: selection
+        if: github.event_name == 'pull_request'
+        # The engine is called unchanged; ci/quality-selection-scope.py only
+        # classifies its verdict. A changed unit that this configuration attests
+        # inactive (Qt Widgets 6.4.2 < 6.11 for the cross-screen target) is a
+        # configuration-scope fact, not a code defect: the step annotates it as a
+        # warning naming the job that validates it, and the manifest - which already
+        # excludes that unit - drives the analysis below. Anything else the engine
+        # reports fails the step with the engine's own message. See
+        # tools/quality/selection.py and r24 in tools/quality/test_selection.py for
+        # the refusal being protected, and r26 for the supported-configuration route
+        # this step defers to.
+        run: |
+          python3 ci/quality-selection-scope.py \
+            --changed-from "${{ github.event.pull_request.base.sha }}" \
+            --compile-db "$QUALITY_COMPILE_DB" --workers 4 \
+            --out /tmp/quality-selection.json --validating-job quality-cross-screen
+
+      - name: Changed-file compiler warnings
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
+        run: |
+          python3 tools/quality/quality.py warnings --compile-db "$QUALITY_COMPILE_DB" --workers 4 \
+            --selection /tmp/quality-selection.json --out /tmp/quality-warnings.json --gate
+
+      - name: Changed-file clang-tidy findings
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
+        run: |
+          # --workers 4 matches the runner's core count. The integration diff
+          # selected all 149 units (the selection fallback) and this leg took 43m18s
+          # at 2 workers before the job timeout cancelled it; the measured cost of
+          # the same 149-unit fallback at 4 jobs is 2260s (docs/B3_Q3_4E_ACCEPTANCE.md
+          # section 6), so the leg fits the budget instead of being truncated.
+          python3 tools/quality/quality.py tidy --compile-db "$QUALITY_COMPILE_DB" --workers 4 \
+            --selection /tmp/quality-selection.json --out /tmp/quality-tidy.json --gate
+
+      - name: Formatting deviation on changed files
+        # Formatting uses changed existing files, never expanded translation units.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.selection.outcome == 'success' || steps.selection.outcome == 'failure') }}
+        run: |
+          python3 tools/quality/quality.py format --compile-db "$QUALITY_COMPILE_DB" \
+            --selection /tmp/quality-selection.json --out /tmp/quality-format.json
+
+      - name: Upload quality reports
+        # Informational, but never silently empty: a missing report means an
+        # analyzer did not run, which is a quality-infrastructure failure.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-reports
+          path: /tmp/quality-*.json
+          if-no-files-found: error
+
+  # The supported configuration for a changed unit the reference configuration
+  # attests inactive. tests/CommandPanelCrossScreenTest.cpp needs Qt Widgets >=
+  # 6.11 (CMakeLists.txt), and cmake/QualityCoverage.cmake records that fact
+  # instead of dropping the file from the corpus. The primary job therefore
+  # refuses to analyse it (tools/quality/selection.py, pinned by r24 in
+  # tools/quality/test_selection.py) and defers to this job, which is exactly the
+  # route r26 pins: configure a toolkit at or above the minimum, then let the
+  # unchanged gate decide. No check is disabled and no baseline is edited; the
+  # unit is analysed with the same warnings, clang-tidy and formatting controls
+  # as everywhere else.
+  quality-cross-screen:
+    runs-on: ubuntu-24.04
+    # Cold path: Qt source download plus a qtbase build (the archive is ~1 GB and
+    # the toolkit is cached by ci/qt-dependency.sh hash), OCCT restore, one audit
+    # configure, one test target build and per-file analysis of a handful of units.
+    # Warm path, which is the steady state: both dependency caches hit and the
+    # leg costs a configure, a target build and a few seconds of analysis.
+    timeout-minutes: 120
+    env:
+      OCCT_VERSION: 7.9.3
+      OCCT_INSTALL_PREFIX: /opt/occt-7.9.3
+      OCCT_ARCHIVE_DIR: /home/runner/occt-cache
+      # The pinned toolkit first: the test binary links Qt 6.11.2, and the
+      # image's 6.4.2 must not be loaded under it.
+      LD_LIBRARY_PATH: /opt/qt-6.11.2/lib:/opt/occt-7.9.3/lib
+      QUALITY_COMPILE_DB: build-cross-screen/compile_commands.json
+      # 6.11.2 is the toolkit the cross-screen behaviour was physically accepted
+      # on (docs/CROSS_SCREEN_HIDPI.md), so this leg measures what the maintainer's
+      # acceptance round measured rather than the newest release.
+      QT_VERSION: 6.11.2
+      QT_INSTALL_PREFIX: /opt/qt-6.11.2
+      QT_ARCHIVE_DIR: /home/runner/qt-cache
+
+    steps:
+      - name: Fetch the full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide whether this change needs the cross-screen configuration
+        # The leg exists for the cross-screen compile surface: the test, the
+        # CommandPanels library it links, the shared test helper header, the CMake
+        # gate that activates the target, the attestation inputs, the Qt
+        # dependency definition, this workflow and the quality engine. Anything
+        # else still proves the configuration builds and runs, but does not pay
+        # for per-file analysis.
+        id: relevance
+        if: github.event_name == 'pull_request'
+        run: |
+          base='${{ github.event.pull_request.base.sha }}'
+          pattern='^(tests/CommandPanelCrossScreenTest\.cpp|tests/CommandPanelTestHelpers\.h|src/CommandPanelPositioner\.(cpp|h)$|CMakeLists\.txt|cmake/(Write)?QualityCoverage\.cmake|ci/qt-dependency\.sh|\.github/workflows/quality\.yml$|tools/quality/)'
+          git diff --name-only "${base}"...HEAD > /tmp/cross-screen-changed.txt
+          if matched=$(grep -E "${pattern}" /tmp/cross-screen-changed.txt); then
+            echo "CROSS_SCREEN_RELEVANT=true" >> "$GITHUB_ENV"
+            echo "cross-screen analysis needed for these changed files:"
+            printf '%s\n' "${matched}"
+          else
+            echo "CROSS_SCREEN_RELEVANT=false" >> "$GITHUB_ENV"
+            echo "no changed file belongs to the cross-screen compile surface"
+          fi
+
+      - name: Toolchain, Qt and the analyzers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ pkg-config curl ca-certificates procps \
+            libfreetype-dev libtbb-dev libfontconfig1-dev libx11-dev libxext-dev \
+            libxrender-dev libglvnd-dev libglew-dev tcl-dev tk-dev libarchive-dev \
+            qt6-base-dev clang clang-tidy clang-format python3-clang libboost-dev
+          # The image Qt is 6.4.2: below the cross-screen minimum. It stays
+          # installed because the audit tree's other targets use it, and the
+          # pinned toolkit below is resolved by an explicit CMAKE_PREFIX_PATH.
+          qmake6 -query QT_VERSION
+
+      - name: Install pinned analyzer build dependencies
+        run: sudo bash ci/clang-tidy-backport/install-deps.sh
+
+      - name: Cache the null-guard-only analyzer
+        uses: actions/cache@v4
+        with:
+          path: /opt/opendesigner-clang-tidy-18.1.3-nullguard1
+          key: clang-tidy-nullguard1-ubuntu24-amd64-${{ hashFiles('ci/clang-tidy-backport/**') }}
+
+      - name: Build or verify the pinned analyzer
+        run: |
+          sudo mkdir -p /opt/opendesigner-clang-tidy-18.1.3-nullguard1
+          sudo chown -R "$USER" /opt/opendesigner-clang-tidy-18.1.3-nullguard1
+          python3 ci/clang-tidy-backport/build.py \
+            --prefix /opt/opendesigner-clang-tidy-18.1.3-nullguard1 \
+            --build-dir /tmp/clang-tidy-backport-build
+          echo /opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin >> "$GITHUB_PATH"
+          clang-tidy --version
+
+      - name: Prepare the dependency install directories and cache keys
+        run: |
+          sudo mkdir -p "$OCCT_INSTALL_PREFIX" && sudo chown -R "$USER" "$OCCT_INSTALL_PREFIX"
+          sudo mkdir -p "$QT_INSTALL_PREFIX" && sudo chown -R "$USER" "$QT_INSTALL_PREFIX"
+          # Identical formula to build.yml and the quality job so all three
+          # workflows resolve one cached OCCT 7.9.3 installation.
+          echo "occt_build_key=occt-${OCCT_VERSION}-ubuntu-24.04-gcc$(g++ -dumpversion)-$(sha256sum ci/occt-dependency.sh | cut -c1-12)" >> "$GITHUB_ENV"
+          # The Qt key hashes the dependency definition, so changing the pinned
+          # version or the build switches invalidates the toolkit instead of
+          # reusing a stale installation.
+          echo "qt_build_key=qt-${QT_VERSION}-ubuntu-24.04-gcc$(g++ -dumpversion)-$(sha256sum ci/qt-dependency.sh | cut -c1-12)" >> "$GITHUB_ENV"
+
+      - name: Cache the pinned OCCT source archive
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/occt-cache
+          key: occt-archive-${{ env.OCCT_VERSION }}-${{ hashFiles('ci/occt-dependency.sh') }}
+
+      - name: Cache the built OCCT ${{ env.OCCT_VERSION }} kernel
+        uses: actions/cache@v4
+        with:
+          path: /opt/occt-7.9.3
+          key: ${{ env.occt_build_key }}
+          restore-keys: occt-${{ env.OCCT_VERSION }}-ubuntu-24.04-
+
+      - name: Install Open CASCADE 7.9.3
+        run: |
+          mkdir -p "$OCCT_ARCHIVE_DIR"
+          OCCT_BUILD_JOBS=4 ci/occt-dependency.sh "$OCCT_INSTALL_PREFIX" /tmp/occt-build
+
+      - name: Cache the pinned Qt source archive
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/qt-cache
+          key: qt-archive-${{ env.QT_VERSION }}-${{ hashFiles('ci/qt-dependency.sh') }}
+
+      - name: Cache the built Qt ${{ env.QT_VERSION }} toolkit
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.QT_INSTALL_PREFIX }}
+          key: ${{ env.qt_build_key }}
+          restore-keys: qt-${{ env.QT_VERSION }}-ubuntu-24.04-
+
+      - name: Install Qt 6.11.2
+        # ci/qt-dependency.sh pins the qt-everywhere archive by sha256 and builds
+        # only qtbase: the cross-screen target links Qt Widgets, which lives in
+        # qtbase. The script ends with the toolkit it actually resolved, proven
+        # by the same find_package(Qt6 COMPONENTS Widgets) call the audit tree
+        # makes, so the version printed here is the version CMakeLists.txt gates
+        # on.
+        run: |
+          mkdir -p "$QT_ARCHIVE_DIR"
+          QT_BUILD_JOBS=4 ci/qt-dependency.sh "$QT_INSTALL_PREFIX" /tmp/qt-build
+
+      - name: Configure the cross-screen audit tree
+        # A separate tree from the primary job's build-audit: the attestation
+        # sidecar is per-tree (tools/quality/configuration.py reads the one next
+        # to the compile database), so the two configurations cannot overwrite
+        # each other's evidence. CMAKE_PREFIX_PATH puts the pinned Qt first, so
+        # find_package(Qt6) resolves 6.11.2 and the target becomes active.
+        run: |
+          cmake -S . -B build-cross-screen -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DOPENDESIGNER_BUILD_TESTS=ON -DOPENDESIGNER_ENABLE_BOX_SHADOW=ON \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON \
+            -DCMAKE_PREFIX_PATH="/opt/qt-6.11.2;/opt/occt-7.9.3"
+
+      - name: Attest that this configuration activates the target
+        # The attestation is generated by the OpenDesignerQualityCoverage target,
+        # so it must be built before it can be read. An empty inactive_units list
+        # is the evidence that this toolkit satisfies the target's minimum; if the
+        # toolkit were below 6.11 the attestation would list the unit and this
+        # step fails with the recorded reason instead of analysing nothing.
+        run: |
+          cmake --build build-cross-screen -j 4 --target OpenDesignerQualityCoverage
+          python3 - <<'EOF'
+          import json, pathlib, sys
+          sidecar = pathlib.Path("build-cross-screen/quality-coverage.json")
+          if not sidecar.is_file():
+              print("::error::no configuration attestation in build-cross-screen")
+              sys.exit(1)
+          rows = json.loads(sidecar.read_text())["inactive_units"]
+          if rows:
+              for row in rows:
+                  print(f"::error::{row['path']} is still inactive here: {row['reason']}")
+              print("::error::this leg must provide a toolkit at or above the target's minimum")
+              sys.exit(1)
+          database = pathlib.Path("build-cross-screen/compile_commands.json")
+          entries = json.loads(database.read_text())
+          hits = [e for e in entries if e["file"].endswith("tests/CommandPanelCrossScreenTest.cpp")]
+          if not hits:
+              print("::error::the compile database lacks the cross-screen translation unit")
+              sys.exit(1)
+          print(f"cross-screen unit is active: {len(hits)} database entry, "
+                f"{len(rows)} inactive units attested")
+          EOF
+
+      - name: Build and run the cross-screen test
+        # Proves the configuration is genuinely supported, not merely compilable:
+        # the test itself runs on Qt's offscreen backend with the fixture screen
+        # description, using the environment CMakeLists.txt registers for it.
+        run: |
+          cmake --build build-cross-screen -j 4 --target OpenDesignerCommandPanelCrossScreenTests
+          ctest --test-dir build-cross-screen -R '^command-panel-cross-screen$' --output-on-failure
+
+      - name: Resolve the changed unit in the supported configuration
+        # Strict: no wrapper here. The engine must select the unit normally, which
+        # is the condition r26 in tools/quality/test_selection.py pins. The scope
+        # is the cross-screen compile surface via --only, not the PR diff: a
+        # --changed-from diff that touches ci/, tools/quality/ or CMakeLists.txt
+        # would trigger the engine's full-corpus fallback here as well, and this
+        # leg exists to analyse these units, not to re-measure the repository.
+        if: env.CROSS_SCREEN_RELEVANT == 'true'
+        id: selection
+        run: |
+          python3 tools/quality/quality.py select \
+            --only tests/CommandPanelCrossScreenTest.cpp src/CommandPanelPositioner.cpp \
+            --compile-db "$QUALITY_COMPILE_DB" --workers 4 \
+            --out /tmp/cross-screen-selection.json
+
+      - name: Changed-file compiler warnings in the supported configuration
+        if: ${{ !cancelled() && steps.selection.outcome == 'success' }}
+        run: |
+          python3 tools/quality/quality.py warnings --compile-db "$QUALITY_COMPILE_DB" --workers 4 \
+            --selection /tmp/cross-screen-selection.json --out /tmp/cross-screen-warnings.json --gate
+
+      - name: Changed-file clang-tidy findings in the supported configuration
+        if: ${{ !cancelled() && steps.selection.outcome == 'success' }}
+        run: |
+          python3 tools/quality/quality.py tidy --compile-db "$QUALITY_COMPILE_DB" --workers 4 \
+            --selection /tmp/cross-screen-selection.json --out /tmp/cross-screen-tidy.json --gate
+
+      - name: Formatting deviation in the supported configuration
+        if: ${{ !cancelled() && steps.selection.outcome == 'success' }}
+        run: |
+          python3 tools/quality/quality.py format --compile-db "$QUALITY_COMPILE_DB" \
+            --selection /tmp/cross-screen-selection.json --out /tmp/cross-screen-format.json
+
+      - name: Upload cross-screen quality reports
+        if: ${{ !cancelled() && steps.selection.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-cross-screen-reports
+          path: /tmp/cross-screen-*.json
+          if-no-files-found: error

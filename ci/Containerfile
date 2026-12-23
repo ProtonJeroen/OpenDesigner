@@ -1,0 +1,90 @@
+# Reference CI environment for OpenDesigner: Ubuntu 24.04 with the pinned
+# Open CASCADE 7.9.3 kernel and the Qt 6.4.2 that GitHub Actions uses.
+# The kernel is built from source because Ubuntu 24.04 ships OCCT 7.6.3,
+# which OpenDesigner now rejects (see docs/OCCT_KERNEL_POLICY.md).
+#
+# Build context layout (staged by ci/local-ci.sh, or by the workflow):
+#   occt-dependency.sh   the shared dependency definition
+#   occt-cache/          optional pre-verified occt-7.9.3.tar.gz
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=UTC
+
+# Toolchain and Qt stay at the Ubuntu 24.04 reference versions (g++, CMake,
+# Qt 6.4.2); only the geometry kernel is newer than the distribution provides.
+# libocct-*-dev is deliberately NOT installed: the kernel installed below must
+# be the only OpenCASCADE configuration visible to find_package(OpenCASCADE),
+# so an accidental fallback to the system 7.6.3 libraries cannot happen.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        cmake ninja-build g++ pkg-config curl ca-certificates procps \
+        libfreetype-dev libtbb-dev libfontconfig1-dev \
+        libx11-dev libxext-dev libxrender-dev libglvnd-dev libglew-dev \
+        tcl-dev tk-dev libarchive-dev \
+        qt6-base-dev libgl1-mesa-dri libglx-mesa0 libgl1 xauth xvfb fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY occt-dependency.sh /usr/local/bin/occt-dependency.sh
+# occt-cache/ may be empty; then the script downloads the pinned archive. When
+# it holds occt-7.9.3.tar.gz the build works offline. Both paths verify the
+# pinned sha256 before compiling anything.
+COPY occt-cache/ /tmp/occt-cache/
+RUN chmod +x /usr/local/bin/occt-dependency.sh \
+    && if [ -s /tmp/occt-cache/occt-7.9.3.tar.gz ]; then export OCCT_ARCHIVE=/tmp/occt-cache/occt-7.9.3.tar.gz; fi \
+    && OCCT_BUILD_JOBS=8 /usr/local/bin/occt-dependency.sh /opt/occt-7.9.3 /tmp/occt-build \
+    && rm -rf /tmp/occt-build /tmp/occt-cache
+
+ENV CMAKE_PREFIX_PATH=/opt/occt-7.9.3
+ENV LD_LIBRARY_PATH=/opt/occt-7.9.3/lib
+ENV QT_QPA_PLATFORM=xcb
+ENV LIBGL_ALWAYS_SOFTWARE=1
+
+WORKDIR /work
+
+# Package B1: the Clang sanitizer route and the quality engine inside the
+# reference environment (B0-F003, B0-F004). This is a separate layer on purpose:
+# the expensive pinned-kernel layer above stays reusable by any image built before
+# it, so adding the analyzer toolchain never forces a 20-minute OCCT rebuild.
+# clang is the sanitizer driver because the Fedora host's GCC -fsanitize=address
+# runtime does not link (documented in docs/LOCAL_CI.md); keeping the same
+# compiler choice here means the host and reference results are comparable.
+# python3 + python3-clang are the libclang binding tools/quality/ needs.
+# git is required too: the quality engine defines its corpus from
+# `git ls-files`, so the measurement is only reproducible inside the container
+# when git is present (measured: without it, 11 of the 17 quality self-tests
+# fail with FileNotFoundError).
+# Boost supplies the existing experimental target's real compilation contexts.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        clang clang-tidy clang-format git python3 python3-clang libboost-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# The `clang` package does not ship the sanitizer runtime: -fsanitize=address
+# links libclang_rt.asan*.a from the clang resource directory, and in Ubuntu
+# those archives live in libclang-rt-N-dev, which `clang` only *recommends* -
+# so `--no-install-recommends` drops them and CMake rejects the compiler
+# outright. That is what B0-F004 hit: "Check for working CXX compiler:
+# /usr/bin/clang++ - broken" followed by "cannot find .../libclang_rt.asan-x86_64.a".
+# llvm-N is installed as well so llvm-symbolizer is available to turn raw
+# sanitizer stacks into readable frames. Package names follow the installed
+# clang major version, and the final `ls` makes a future layout change fail at
+# image build time instead of at configure time.
+RUN set -eux; \
+    apt-get update; \
+    clang_major="$(clang++ -dumpversion | cut -d. -f1)"; \
+    apt-get install -y --no-install-recommends \
+        "libclang-rt-${clang_major}-dev" "llvm-${clang_major}"; \
+    rm -rf /var/lib/apt/lists/*; \
+    ls "/usr/lib/llvm-${clang_major}/lib/clang/${clang_major}/lib/linux"
+
+CMD ["/bin/bash"]
+
+# B3-Q3.4d.1: same verified null-guard-only analyzer recipe as quality.yml.
+# Retain the distribution compiler, every checker and all dependency traversal.
+COPY clang-tidy-backport/ /opt/clang-tidy-backport-recipe/
+RUN apt-get update \
+    && bash /opt/clang-tidy-backport-recipe/install-deps.sh \
+    && python3 /opt/clang-tidy-backport-recipe/build.py \
+        --prefix /opt/opendesigner-clang-tidy-18.1.3-nullguard1 \
+        --build-dir /tmp/clang-tidy-backport-build \
+    && rm -rf /var/lib/apt/lists/* /tmp/clang-tidy-backport-build
+ENV PATH=/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin:${PATH}

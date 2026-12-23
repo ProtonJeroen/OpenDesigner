@@ -1,0 +1,3669 @@
+{
+ "allocation_primitives": [
+  {
+   "bytes": 1210166,
+   "category": "LeakSanitizer",
+   "occurrences": 774,
+   "primitive": "in malloc"
+  },
+  {
+   "bytes": 14352,
+   "category": "LeakSanitizer",
+   "occurrences": 194,
+   "primitive": "in operator new(unsigned long)"
+  },
+  {
+   "bytes": 5152,
+   "category": "LeakSanitizer",
+   "occurrences": 92,
+   "primitive": "in calloc"
+  },
+  {
+   "bytes": 5888,
+   "category": "LeakSanitizer",
+   "occurrences": 46,
+   "primitive": "in realloc"
+  }
+ ],
+ "clusters": [
+  {
+   "application_frame": "in CadViewport::initializeViewer() src/CadViewport.cpp:846:22",
+   "bytes": 468992,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::initializeViewer() src/CadViewport.cpp:846:22",
+   "error_type": "Direct leak",
+   "occurrences": 378,
+   "signatures": 1,
+   "test_count": 128,
+   "tests": [
+    "active-part-sessions",
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "boolean-operations",
+    "boundary-pull-gaps",
+    "command-panel-sessions",
+    "command-sessions",
+    "cone-pull"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17",
+   "bytes": 12480,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17",
+   "error_type": "Indirect leak",
+   "occurrences": 108,
+   "signatures": 6,
+   "test_count": 4,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12",
+   "bytes": 5152,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12",
+   "error_type": "Indirect leak",
+   "occurrences": 92,
+   "signatures": 1,
+   "test_count": 46,
+   "tests": [
+    "boolean-operations",
+    "command-panel-sessions",
+    "construction-sessions",
+    "cylindrical-move-face-boundary",
+    "cylindrical-move-face-recognition",
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi",
+    "cylindrical-open-notch-sessions"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12",
+   "bytes": 94208,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12",
+   "error_type": "Direct leak",
+   "occurrences": 90,
+   "signatures": 2,
+   "test_count": 33,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "command-panel-sessions",
+    "construction-sessions",
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi",
+    "delete-face-session",
+    "elliptical-move-face-session"
+   ]
+  },
+  {
+   "application_frame": "in (anonymous namespace)::application() src/NativeDocument.cpp:390:16",
+   "bytes": 600,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in (anonymous namespace)::application() src/NativeDocument.cpp:390:16",
+   "error_type": "Direct leak",
+   "occurrences": 75,
+   "signatures": 1,
+   "test_count": 75,
+   "tests": [
+    "active-part-sessions",
+    "construction-sessions",
+    "cylindrical-rotated-rim",
+    "delete-part-sessions",
+    "delete-sloped-opening",
+    "direct-modeling-recovery",
+    "direct-modeling-recovery-document",
+    "edge-blend-feature-sessions"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::refreshActivePart(bool) src/CadViewport.cpp:3402:41",
+   "bytes": 81920,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::refreshActivePart(bool) src/CadViewport.cpp:3402:41",
+   "error_type": "Direct leak",
+   "occurrences": 56,
+   "signatures": 2,
+   "test_count": 10,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "sketch-extend-sessions",
+    "sketch-extend-sessions-hidpi",
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi",
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::initializeViewer() src/CadViewport.cpp:828:47",
+   "bytes": 5888,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::initializeViewer() src/CadViewport.cpp:828:47",
+   "error_type": "Direct leak",
+   "occurrences": 46,
+   "signatures": 1,
+   "test_count": 46,
+   "tests": [
+    "boolean-operations",
+    "command-panel-sessions",
+    "construction-sessions",
+    "cylindrical-move-face-boundary",
+    "cylindrical-move-face-recognition",
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi",
+    "cylindrical-open-notch-sessions"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneReferenceSessionTest::capture(CadViewport&, Image_AlienPixMap&) tests/WorkplaneReferenceSessionTest.cpp:161:24",
+   "bytes": 46080,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in WorkplaneReferenceSessionTest::capture(CadViewport&, Image_AlienPixMap&) tests/WorkplaneReferenceSessionTest.cpp:161:24",
+   "error_type": "Direct leak",
+   "occurrences": 33,
+   "signatures": 1,
+   "test_count": 4,
+   "tests": [
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi",
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneRenderingTest::captureRaster(CadViewport&, Image_AlienPixMap&, char const*) tests/WorkplaneRenderingTest.cpp:31:24",
+   "bytes": 69632,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in WorkplaneRenderingTest::captureRaster(CadViewport&, Image_AlienPixMap&, char const*) tests/WorkplaneRenderingTest.cpp:31:24",
+   "error_type": "Direct leak",
+   "occurrences": 22,
+   "signatures": 1,
+   "test_count": 2,
+   "tests": [
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::rebuildSketchPresentations() src/SketchTools.cpp:135:50",
+   "bytes": 45056,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::rebuildSketchPresentations() src/SketchTools.cpp:135:50",
+   "error_type": "Direct leak",
+   "occurrences": 20,
+   "signatures": 2,
+   "test_count": 4,
+   "tests": [
+    "sketch-extend-sessions",
+    "sketch-extend-sessions-hidpi",
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneReferenceSessionTest::pixelColor(CadViewport&, gp_Pnt const&) tests/WorkplaneReferenceSessionTest.cpp:419:84",
+   "bytes": 30720,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in WorkplaneReferenceSessionTest::pixelColor(CadViewport&, gp_Pnt const&) tests/WorkplaneReferenceSessionTest.cpp:419:84",
+   "error_type": "Direct leak",
+   "occurrences": 18,
+   "signatures": 2,
+   "test_count": 2,
+   "tests": [
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:451:40",
+   "bytes": 83968,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:451:40",
+   "error_type": "Direct leak",
+   "occurrences": 14,
+   "signatures": 2,
+   "test_count": 2,
+   "tests": [
+    "move-face",
+    "obround-move-face-session"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::tr(char const*, char const*, int) src/MainWindow.h:11:5",
+   "bytes": 1454,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in MainWindow::tr(char const*, char const*, int) src/MainWindow.h:11:5",
+   "error_type": "Indirect leak",
+   "occurrences": 14,
+   "signatures": 1,
+   "test_count": 5,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-drag-initialization",
+    "move-face-numeric-input"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:42:109",
+   "bytes": 2440,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:42:109",
+   "error_type": "Indirect leak",
+   "occurrences": 12,
+   "signatures": 1,
+   "test_count": 4,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::maybeSave() src/MainWindow.cpp:588:25",
+   "bytes": 3392,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in MainWindow::maybeSave() src/MainWindow.cpp:588:25",
+   "error_type": "Indirect leak",
+   "occurrences": 11,
+   "signatures": 7,
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:428:26",
+   "bytes": 47104,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:428:26",
+   "error_type": "Direct leak",
+   "occurrences": 10,
+   "signatures": 1,
+   "test_count": 4,
+   "tests": [
+    "elliptical-move-face-session",
+    "move-face",
+    "obround-move-face-session",
+    "spline-move-face-session"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:430:26",
+   "bytes": 47104,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:430:26",
+   "error_type": "Direct leak",
+   "occurrences": 10,
+   "signatures": 1,
+   "test_count": 4,
+   "tests": [
+    "elliptical-move-face-session",
+    "move-face",
+    "obround-move-face-session",
+    "spline-move-face-session"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:38:24",
+   "bytes": 49848,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:38:24",
+   "error_type": "Indirect leak",
+   "occurrences": 9,
+   "signatures": 3,
+   "test_count": 3,
+   "tests": [
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::applyViewModes() src/CadViewport.cpp:670:32",
+   "bytes": 8192,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::applyViewModes() src/CadViewport.cpp:670:32",
+   "error_type": "Direct leak",
+   "occurrences": 8,
+   "signatures": 2,
+   "test_count": 4,
+   "tests": [
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi",
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in SelectionContextTest::contourPixels()::'lambda'(gp_Pnt const&)::operator()(gp_Pnt const&) const tests/SelectionContextTest.cpp:50:50",
+   "bytes": 14336,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in SelectionContextTest::contourPixels()::'lambda'(gp_Pnt const&)::operator()(gp_Pnt const&) const tests/SelectionContextTest.cpp:50:50",
+   "error_type": "Direct leak",
+   "occurrences": 8,
+   "signatures": 1,
+   "test_count": 2,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneRenderingTest::filledBorder(CadViewport&, QString const&) tests/WorkplaneRenderingTest.cpp:85:84",
+   "bytes": 32768,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in WorkplaneRenderingTest::filledBorder(CadViewport&, QString const&) tests/WorkplaneRenderingTest.cpp:85:84",
+   "error_type": "Direct leak",
+   "occurrences": 8,
+   "signatures": 2,
+   "test_count": 2,
+   "tests": [
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::refreshOverdraw() src/SketchOverdrawTools.cpp:159:66",
+   "bytes": 6144,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::refreshOverdraw() src/SketchOverdrawTools.cpp:159:66",
+   "error_type": "Direct leak",
+   "occurrences": 6,
+   "signatures": 2,
+   "test_count": 3,
+   "tests": [
+    "sketch-curve-workflows",
+    "sketch-curve-workflows-hidpi",
+    "sketch-overdraw-sessions"
+   ]
+  },
+  {
+   "application_frame": "in SketchTrimSessionTest::blue(CadViewport&) tests/SketchTrimSessionTest.cpp:58:48",
+   "bytes": 6144,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in SketchTrimSessionTest::blue(CadViewport&) tests/SketchTrimSessionTest.cpp:58:48",
+   "error_type": "Direct leak",
+   "occurrences": 6,
+   "signatures": 1,
+   "test_count": 4,
+   "tests": [
+    "sketch-curve-workflows",
+    "sketch-curve-workflows-hidpi",
+    "sketch-trim-sessions",
+    "sketch-trim-sessions-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in (anonymous namespace)::Fixture::Fixture() tests/BooleanOperationsTest.cpp:43:9",
+   "bytes": 528,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in (anonymous namespace)::Fixture::Fixture() tests/BooleanOperationsTest.cpp:43:9",
+   "error_type": "Indirect leak",
+   "occurrences": 6,
+   "signatures": 3,
+   "test_count": 1,
+   "tests": [
+    "boolean-operations"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::rebuildConstructionPresentations() src/ConstructionTools.cpp:146:53",
+   "bytes": 4096,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::rebuildConstructionPresentations() src/ConstructionTools.cpp:146:53",
+   "error_type": "Direct leak",
+   "occurrences": 4,
+   "signatures": 2,
+   "test_count": 2,
+   "tests": [
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::refreshSketchDrawing() src/SketchDrawing.cpp:304:147",
+   "bytes": 16384,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::refreshSketchDrawing() src/SketchDrawing.cpp:304:147",
+   "error_type": "Direct leak",
+   "occurrences": 4,
+   "signatures": 2,
+   "test_count": 2,
+   "tests": [
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::setShowWorkplanes(bool) src/CadViewport.cpp:722:36",
+   "bytes": 8192,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::setShowWorkplanes(bool) src/CadViewport.cpp:722:36",
+   "error_type": "Direct leak",
+   "occurrences": 4,
+   "signatures": 2,
+   "test_count": 2,
+   "tests": [
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in SelectionContextTest::contourPixels() tests/SelectionContextTest.cpp:57:22",
+   "bytes": 4096,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in SelectionContextTest::contourPixels() tests/SelectionContextTest.cpp:57:22",
+   "error_type": "Direct leak",
+   "occurrences": 4,
+   "signatures": 2,
+   "test_count": 2,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in SketchExtendSessionTest::blue(CadViewport&) tests/SketchExtendSessionTest.cpp:47:48",
+   "bytes": 6144,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in SketchExtendSessionTest::blue(CadViewport&) tests/SketchExtendSessionTest.cpp:47:48",
+   "error_type": "Direct leak",
+   "occurrences": 4,
+   "signatures": 1,
+   "test_count": 2,
+   "tests": [
+    "sketch-extend-sessions",
+    "sketch-extend-sessions-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::sequentialStep() tests/DeleteFaceTest.cpp:607:45",
+   "bytes": 288,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in DeleteFaceTest::sequentialStep() tests/DeleteFaceTest.cpp:607:45",
+   "error_type": "Indirect leak",
+   "occurrences": 3,
+   "signatures": 3,
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::applyPrimitivePull(double) src/CadViewport.cpp:2463:12",
+   "bytes": 8192,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewport::applyPrimitivePull(double) src/CadViewport.cpp:2463:12",
+   "error_type": "Direct leak",
+   "occurrences": 2,
+   "signatures": 2,
+   "test_count": 1,
+   "tests": [
+    "native-document-pull"
+   ]
+  },
+  {
+   "application_frame": "in CadViewportPullTest::requireRenderedArrow(CadViewport const&, gp_Pnt const&) tests/CadViewportPullTest.cpp:100:26",
+   "bytes": 5120,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CadViewportPullTest::requireRenderedArrow(CadViewport const&, gp_Pnt const&) tests/CadViewportPullTest.cpp:100:26",
+   "error_type": "Direct leak",
+   "occurrences": 2,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "native-document-pull"
+   ]
+  },
+  {
+   "application_frame": "in CylindricalMoveFaceSessionTest::run() tests/CylindricalMoveFaceSessionTest.cpp:1043:50",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CylindricalMoveFaceSessionTest::run() tests/CylindricalMoveFaceSessionTest.cpp:1043:50",
+   "error_type": "Direct leak",
+   "occurrences": 2,
+   "signatures": 1,
+   "test_count": 2,
+   "tests": [
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in CylindricalMoveFaceSessionTest::run() tests/CylindricalMoveFaceSessionTest.cpp:1044:85",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in CylindricalMoveFaceSessionTest::run() tests/CylindricalMoveFaceSessionTest.cpp:1044:85",
+   "error_type": "Direct leak",
+   "occurrences": 2,
+   "signatures": 1,
+   "test_count": 2,
+   "tests": [
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi"
+   ]
+  },
+  {
+   "application_frame": "in SketchOverdrawSessionTest::render(CadViewport&) tests/SketchOverdrawSessionTest.cpp:136:48",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in SketchOverdrawSessionTest::render(CadViewport&) tests/SketchOverdrawSessionTest.cpp:136:48",
+   "error_type": "Direct leak",
+   "occurrences": 2,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "sketch-overdraw-sessions"
+   ]
+  },
+  {
+   "application_frame": "in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:56:65",
+   "bytes": 4096,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:56:65",
+   "error_type": "Direct leak",
+   "occurrences": 2,
+   "signatures": 2,
+   "test_count": 1,
+   "tests": [
+    "sketch-point-sessions"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::pump(int) tests/MoveFaceTest.cpp:138:57",
+   "bytes": 176,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in MoveFaceTest::pump(int) tests/MoveFaceTest.cpp:138:57",
+   "error_type": "Indirect leak",
+   "occurrences": 2,
+   "signatures": 2,
+   "test_count": 1,
+   "tests": [
+    "move-face-numeric-input"
+   ]
+  },
+  {
+   "application_frame": "in ConstructionSessionTest::run() tests/ConstructionSessionTest.cpp:267:49",
+   "bytes": 1024,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in ConstructionSessionTest::run() tests/ConstructionSessionTest.cpp:267:49",
+   "error_type": "Direct leak",
+   "occurrences": 1,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "construction-sessions"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::run() tests/DeleteFaceTest.cpp:689:26",
+   "bytes": 1024,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in DeleteFaceTest::run() tests/DeleteFaceTest.cpp:689:26",
+   "error_type": "Direct leak",
+   "occurrences": 1,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::run() tests/DeleteFaceTest.cpp:690:59",
+   "bytes": 1024,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in DeleteFaceTest::run() tests/DeleteFaceTest.cpp:690:59",
+   "error_type": "Direct leak",
+   "occurrences": 1,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ]
+  },
+  {
+   "application_frame": "in SketchConstructionSessionTest::render(CadViewport&) tests/SketchConstructionSessionTest.cpp:60:48",
+   "bytes": 1024,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in SketchConstructionSessionTest::render(CadViewport&) tests/SketchConstructionSessionTest.cpp:60:48",
+   "error_type": "Direct leak",
+   "occurrences": 1,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "sketch-construction-sessions"
+   ]
+  },
+  {
+   "application_frame": "in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:57:52",
+   "bytes": 3072,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Direct leak|in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:57:52",
+   "error_type": "Direct leak",
+   "occurrences": 1,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "sketch-point-sessions"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::reportedStep() tests/DeleteFaceTest.cpp:578:41",
+   "bytes": 1120,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in DeleteFaceTest::reportedStep() tests/DeleteFaceTest.cpp:578:41",
+   "error_type": "Indirect leak",
+   "occurrences": 1,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::dragInitialization() tests/MoveFaceTest.cpp:631:70",
+   "bytes": 16,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in MoveFaceTest::dragInitialization() tests/MoveFaceTest.cpp:631:70",
+   "error_type": "Indirect leak",
+   "occurrences": 1,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::ui() tests/MoveFaceTest.cpp:2846:9",
+   "bytes": 160,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in MoveFaceTest::ui() tests/MoveFaceTest.cpp:2846:9",
+   "error_type": "Indirect leak",
+   "occurrences": 1,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "move-face"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::ui() tests/MoveFaceTest.cpp:2850:85",
+   "bytes": 16,
+   "category": "LeakSanitizer",
+   "cluster": "LeakSanitizer|Indirect leak|in MoveFaceTest::ui() tests/MoveFaceTest.cpp:2850:85",
+   "error_type": "Indirect leak",
+   "occurrences": 1,
+   "signatures": 1,
+   "test_count": 1,
+   "tests": [
+    "move-face"
+   ]
+  },
+  {
+   "application_frame": "<no application frame>",
+   "bytes": 0,
+   "category": "UBSan",
+   "cluster": "UBSan|downcast of misaligned address <addr> for type 'NCollection_TListNode<int>', which requires 8 byte alignment|<no application frame>",
+   "error_type": "downcast of misaligned address <addr> for type 'NCollection_TListNode<int>', which requires 8 byte alignment",
+   "occurrences": 93,
+   "signatures": 1,
+   "test_count": 93,
+   "tests": [
+    "active-part-sessions",
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "boolean-operations",
+    "boundary-pull-gaps",
+    "command-panel-sessions",
+    "command-sessions",
+    "cone-pull"
+   ]
+  },
+  {
+   "application_frame": "<no application frame>",
+   "bytes": 0,
+   "category": "UBSan",
+   "cluster": "UBSan|member access within misaligned address <addr> for type 'NCollection_TListNode<int>', which requires 8 byte alignment|<no application frame>",
+   "error_type": "member access within misaligned address <addr> for type 'NCollection_TListNode<int>', which requires 8 byte alignment",
+   "occurrences": 93,
+   "signatures": 1,
+   "test_count": 93,
+   "tests": [
+    "active-part-sessions",
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "boolean-operations",
+    "boundary-pull-gaps",
+    "command-panel-sessions",
+    "command-sessions",
+    "cone-pull"
+   ]
+  }
+ ],
+ "generated_utc": "2026-12-06T02:29:57+00:00",
+ "log": "build-san/Testing/Temporary/LastTest.log",
+ "signatures": [
+  {
+   "application_frame": "in CadViewport::initializeViewer() src/CadViewport.cpp:846:22",
+   "bytes": 468992,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 458,
+   "occurrences": 378,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::initializeViewer() src/CadViewport.cpp:846:22|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_View::OpenGl_View(opencascade::handle<Graphic3d_StructureManager> const&, opencascade::handle<OpenGl_GraphicDriver> const&, opencascade::handle<OpenGl_Caps> const&, OpenGl_StateCounter*)",
+   "test_count": 128,
+   "tests": [
+    "active-part-sessions",
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "boolean-operations",
+    "boundary-pull-gaps",
+    "command-panel-sessions",
+    "command-sessions",
+    "cone-pull"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::OpenGl_View(opencascade::handle<Graphic3d_StructureManager> const&, opencascade::handle<OpenGl_GraphicDriver> const&, opencascade::handle<OpenGl_Caps> const&, OpenGl_StateCounter*) (/l",
+    "in OpenGl_GraphicDriver::CreateView(opencascade::handle<Graphic3d_StructureManager> const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::V3d_View(opencascade::handle<V3d_Viewer> const&, V3d_TypeOfView) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_Viewer::CreateView() (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12",
+   "bytes": 5152,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 92,
+   "occurrences": 92,
+   "signature": "LeakSanitizer|Indirect leak|in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12|in calloc | in OpenGl_View::blitBuffers(OpenGl_FrameBuffer*, OpenGl_FrameBuffer*, bool) | in OpenGl_View::redrawImmediate(Graphic3d_Camera::Projection, OpenGl_FrameBuffer*, OpenGl_FrameBuffer*, OpenGl_FrameBuffer*, bool)",
+   "test_count": 46,
+   "tests": [
+    "boolean-operations",
+    "command-panel-sessions",
+    "construction-sessions",
+    "cylindrical-move-face-boundary",
+    "cylindrical-move-face-recognition",
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi",
+    "cylindrical-open-notch-sessions"
+   ],
+   "third_party_top": "in calloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in calloc (build-san/OpenDesignerMoveFaceTests)",
+    "(<unknown module>)",
+    "(<unknown module>)",
+    "(<unknown module>)",
+    "(<unknown module>)",
+    "(<unknown module>)"
+   ]
+  },
+  {
+   "application_frame": "in (anonymous namespace)::application() src/NativeDocument.cpp:390:16",
+   "bytes": 600,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 75,
+   "occurrences": 75,
+   "signature": "LeakSanitizer|Direct leak|in (anonymous namespace)::application() src/NativeDocument.cpp:390:16|in operator new(unsigned long) | in TPrsStd_DriverTable::Get() | in XCAFApp_Application::XCAFApp_Application()",
+   "test_count": 75,
+   "tests": [
+    "active-part-sessions",
+    "construction-sessions",
+    "cylindrical-rotated-rim",
+    "delete-part-sessions",
+    "delete-sloped-opening",
+    "direct-modeling-recovery",
+    "direct-modeling-recovery-document",
+    "edge-blend-feature-sessions"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerSelectionContextTests)",
+    "in TPrsStd_DriverTable::Get() (/lib64/libTKVCAF.so.7.9)",
+    "in XCAFApp_Application::XCAFApp_Application() (/lib64/libTKXCAF.so.7.9)",
+    "in XCAFApp_Application::GetApplication() (/lib64/libTKXCAF.so.7.9)",
+    "in (anonymous namespace)::application() src/NativeDocument.cpp:390:16",
+    "in NativeDocumentStorage::save(QString const&, NativeDocumentSnapshot const&, QString&) src/NativeDocument.cpp:453:16"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::initializeViewer() src/CadViewport.cpp:828:47",
+   "bytes": 5888,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 46,
+   "occurrences": 46,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::initializeViewer() src/CadViewport.cpp:828:47|in realloc | in __pthread_once_slow.isra.0 | in __pthread_once@GLIBC_2.2.5",
+   "test_count": 46,
+   "tests": [
+    "boolean-operations",
+    "command-panel-sessions",
+    "construction-sessions",
+    "cylindrical-move-face-boundary",
+    "cylindrical-move-face-recognition",
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi",
+    "cylindrical-open-notch-sessions"
+   ],
+   "third_party_top": "in realloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in realloc (build-san/OpenDesignerMoveFaceTests)",
+    "(<unknown module>)",
+    "(<unknown module>)",
+    "in __pthread_once_slow.isra.0 (/lib64/libc.so.6)",
+    "in __pthread_once@GLIBC_2.2.5 (/lib64/libc.so.6)",
+    "(<unknown module>)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12",
+   "bytes": 47104,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 46,
+   "occurrences": 45,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 33,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "command-panel-sessions",
+    "construction-sessions",
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi",
+    "delete-face-session",
+    "elliptical-move-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12",
+   "bytes": 47104,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 46,
+   "occurrences": 45,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::syncViewportWindow() src/CadViewport.cpp:757:12|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 33,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "command-panel-sessions",
+    "construction-sessions",
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi",
+    "delete-face-session",
+    "elliptical-move-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17",
+   "bytes": 2184,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 39,
+   "occurrences": 36,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17|in operator new(unsigned long) | in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) | in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*)",
+   "test_count": 4,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneReferenceSessionTest::capture(CadViewport&, Image_AlienPixMap&) tests/WorkplaneReferenceSessionTest.cpp:161:24",
+   "bytes": 46080,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 45,
+   "occurrences": 33,
+   "signature": "LeakSanitizer|Direct leak|in WorkplaneReferenceSessionTest::capture(CadViewport&, Image_AlienPixMap&) tests/WorkplaneReferenceSessionTest.cpp:161:24|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 4,
+   "tests": [
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi",
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::refreshActivePart(bool) src/CadViewport.cpp:3402:41",
+   "bytes": 40960,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 40,
+   "occurrences": 28,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::refreshActivePart(bool) src/CadViewport.cpp:3402:41|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 10,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "sketch-extend-sessions",
+    "sketch-extend-sessions-hidpi",
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi",
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::refreshActivePart(bool) src/CadViewport.cpp:3402:41",
+   "bytes": 40960,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 40,
+   "occurrences": 28,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::refreshActivePart(bool) src/CadViewport.cpp:3402:41|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 10,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "sketch-extend-sessions",
+    "sketch-extend-sessions-hidpi",
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi",
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17",
+   "bytes": 4160,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 26,
+   "occurrences": 24,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17|in operator new(unsigned long) | in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) | in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&)",
+   "test_count": 4,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)",
+    "in QDialogPrivate::setNativeDialogVisible(bool) (/lib64/libQt6Widgets.so.6)",
+    "(/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneRenderingTest::captureRaster(CadViewport&, Image_AlienPixMap&, char const*) tests/WorkplaneRenderingTest.cpp:31:24",
+   "bytes": 69632,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 68,
+   "occurrences": 22,
+   "signature": "LeakSanitizer|Direct leak|in WorkplaneRenderingTest::captureRaster(CadViewport&, Image_AlienPixMap&, char const*) tests/WorkplaneRenderingTest.cpp:31:24|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 2,
+   "tests": [
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::tr(char const*, char const*, int) src/MainWindow.h:11:5",
+   "bytes": 1454,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 19,
+   "occurrences": 14,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::tr(char const*, char const*, int) src/MainWindow.h:11:5|in malloc | in QArrayData::allocate2(QArrayData**, long long, QArrayData::AllocationOption) | in QString::QString(long long, Qt::Initialization)",
+   "test_count": 5,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-drag-initialization",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in QArrayData::allocate2(QArrayData**, long long, QArrayData::AllocationOption) (/lib64/libQt6Core.so.6)",
+    "in QString::QString(long long, Qt::Initialization) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libQt6Core.so.6)",
+    "in QString::fromUtf8(QByteArrayView) (/lib64/libQt6Core.so.6)",
+    "in QCoreApplication::translate(char const*, char const*, char const*, int) (/lib64/libQt6Core.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:42:109",
+   "bytes": 2440,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 13,
+   "occurrences": 12,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:42:109|in malloc | in QArrayData::allocate2(QArrayData**, long long, QArrayData::AllocationOption) | in QString::QString(long long, Qt::Initialization)",
+   "test_count": 4,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in QArrayData::allocate2(QArrayData**, long long, QArrayData::AllocationOption) (/lib64/libQt6Core.so.6)",
+    "in QString::QString(long long, Qt::Initialization) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libQt6Core.so.6)",
+    "in QString::arg_impl(QAnyStringView, int, QChar) const (/lib64/libQt6Core.so.6)",
+    "in QString QString::arg<QString, true>(QString const&, int, QChar) const /usr/include/qt6/QtCore/qstring.h:381:14"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17",
+   "bytes": 2080,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 13,
+   "occurrences": 12,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17|in malloc | in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) | in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*)",
+   "test_count": 4,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17",
+   "bytes": 312,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 13,
+   "occurrences": 12,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17|in operator new(unsigned long) | in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) | in QDialogPrivate::setNativeDialogVisible(bool)",
+   "test_count": 4,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)",
+    "in QDialogPrivate::setNativeDialogVisible(bool) (/lib64/libQt6Widgets.so.6)",
+    "(/lib64/libQt6Widgets.so.6)",
+    "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17",
+   "bytes": 1560,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 13,
+   "occurrences": 12,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17|in operator new(unsigned long) | in QObject::QObject(QObject*) | in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*)",
+   "test_count": 4,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QObject::QObject(QObject*) (/lib64/libQt6Core.so.6)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)",
+    "in QDialogPrivate::setNativeDialogVisible(bool) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17",
+   "bytes": 2184,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 13,
+   "occurrences": 12,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:44:17|in operator new(unsigned long) | in QTimer::QTimer(QObject*) | in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*)",
+   "test_count": 4,
+   "tests": [
+    "boolean-operations",
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QTimer::QTimer(QObject*) (/lib64/libQt6Core.so.6)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)",
+    "in QDialogPrivate::setNativeDialogVisible(bool) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::rebuildSketchPresentations() src/SketchTools.cpp:135:50",
+   "bytes": 22528,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 22,
+   "occurrences": 10,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::rebuildSketchPresentations() src/SketchTools.cpp:135:50|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 4,
+   "tests": [
+    "sketch-extend-sessions",
+    "sketch-extend-sessions-hidpi",
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::rebuildSketchPresentations() src/SketchTools.cpp:135:50",
+   "bytes": 22528,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 22,
+   "occurrences": 10,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::rebuildSketchPresentations() src/SketchTools.cpp:135:50|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 4,
+   "tests": [
+    "sketch-extend-sessions",
+    "sketch-extend-sessions-hidpi",
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:428:26",
+   "bytes": 47104,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 46,
+   "occurrences": 10,
+   "signature": "LeakSanitizer|Direct leak|in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:428:26|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 4,
+   "tests": [
+    "elliptical-move-face-session",
+    "move-face",
+    "obround-move-face-session",
+    "spline-move-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:430:26",
+   "bytes": 47104,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 46,
+   "occurrences": 10,
+   "signature": "LeakSanitizer|Direct leak|in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:430:26|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 4,
+   "tests": [
+    "elliptical-move-face-session",
+    "move-face",
+    "obround-move-face-session",
+    "spline-move-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneReferenceSessionTest::pixelColor(CadViewport&, gp_Pnt const&) tests/WorkplaneReferenceSessionTest.cpp:419:84",
+   "bytes": 15360,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 15,
+   "occurrences": 9,
+   "signature": "LeakSanitizer|Direct leak|in WorkplaneReferenceSessionTest::pixelColor(CadViewport&, gp_Pnt const&) tests/WorkplaneReferenceSessionTest.cpp:419:84|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 2,
+   "tests": [
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneReferenceSessionTest::pixelColor(CadViewport&, gp_Pnt const&) tests/WorkplaneReferenceSessionTest.cpp:419:84",
+   "bytes": 15360,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 15,
+   "occurrences": 9,
+   "signature": "LeakSanitizer|Direct leak|in WorkplaneReferenceSessionTest::pixelColor(CadViewport&, gp_Pnt const&) tests/WorkplaneReferenceSessionTest.cpp:419:84|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 2,
+   "tests": [
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in SelectionContextTest::contourPixels()::'lambda'(gp_Pnt const&)::operator()(gp_Pnt const&) const tests/SelectionContextTest.cpp:50:50",
+   "bytes": 14336,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 14,
+   "occurrences": 8,
+   "signature": "LeakSanitizer|Direct leak|in SelectionContextTest::contourPixels()::'lambda'(gp_Pnt const&)::operator()(gp_Pnt const&) const tests/SelectionContextTest.cpp:50:50|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 2,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:451:40",
+   "bytes": 41984,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 41,
+   "occurrences": 7,
+   "signature": "LeakSanitizer|Direct leak|in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:451:40|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 2,
+   "tests": [
+    "move-face",
+    "obround-move-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:451:40",
+   "bytes": 41984,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 41,
+   "occurrences": 7,
+   "signature": "LeakSanitizer|Direct leak|in MoveFaceTest::visiblePreview(CadViewport&) tests/MoveFaceTest.cpp:451:40|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 2,
+   "tests": [
+    "move-face",
+    "obround-move-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in SketchTrimSessionTest::blue(CadViewport&) tests/SketchTrimSessionTest.cpp:58:48",
+   "bytes": 6144,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 6,
+   "occurrences": 6,
+   "signature": "LeakSanitizer|Direct leak|in SketchTrimSessionTest::blue(CadViewport&) tests/SketchTrimSessionTest.cpp:58:48|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 4,
+   "tests": [
+    "sketch-curve-workflows",
+    "sketch-curve-workflows-hidpi",
+    "sketch-trim-sessions",
+    "sketch-trim-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::applyViewModes() src/CadViewport.cpp:670:32",
+   "bytes": 4096,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 4,
+   "occurrences": 4,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::applyViewModes() src/CadViewport.cpp:670:32|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 4,
+   "tests": [
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi",
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::applyViewModes() src/CadViewport.cpp:670:32",
+   "bytes": 4096,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 4,
+   "occurrences": 4,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::applyViewModes() src/CadViewport.cpp:670:32|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 4,
+   "tests": [
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi",
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in SketchExtendSessionTest::blue(CadViewport&) tests/SketchExtendSessionTest.cpp:47:48",
+   "bytes": 6144,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 6,
+   "occurrences": 4,
+   "signature": "LeakSanitizer|Direct leak|in SketchExtendSessionTest::blue(CadViewport&) tests/SketchExtendSessionTest.cpp:47:48|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 2,
+   "tests": [
+    "sketch-extend-sessions",
+    "sketch-extend-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneRenderingTest::filledBorder(CadViewport&, QString const&) tests/WorkplaneRenderingTest.cpp:85:84",
+   "bytes": 16384,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 16,
+   "occurrences": 4,
+   "signature": "LeakSanitizer|Direct leak|in WorkplaneRenderingTest::filledBorder(CadViewport&, QString const&) tests/WorkplaneRenderingTest.cpp:85:84|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 2,
+   "tests": [
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in WorkplaneRenderingTest::filledBorder(CadViewport&, QString const&) tests/WorkplaneRenderingTest.cpp:85:84",
+   "bytes": 16384,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 16,
+   "occurrences": 4,
+   "signature": "LeakSanitizer|Direct leak|in WorkplaneRenderingTest::filledBorder(CadViewport&, QString const&) tests/WorkplaneRenderingTest.cpp:85:84|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 2,
+   "tests": [
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::refreshOverdraw() src/SketchOverdrawTools.cpp:159:66",
+   "bytes": 3072,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 3,
+   "occurrences": 3,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::refreshOverdraw() src/SketchOverdrawTools.cpp:159:66|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 3,
+   "tests": [
+    "sketch-curve-workflows",
+    "sketch-curve-workflows-hidpi",
+    "sketch-overdraw-sessions"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::refreshOverdraw() src/SketchOverdrawTools.cpp:159:66",
+   "bytes": 3072,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 3,
+   "occurrences": 3,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::refreshOverdraw() src/SketchOverdrawTools.cpp:159:66|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 3,
+   "tests": [
+    "sketch-curve-workflows",
+    "sketch-curve-workflows-hidpi",
+    "sketch-overdraw-sessions"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in (anonymous namespace)::Fixture::Fixture() tests/BooleanOperationsTest.cpp:43:9",
+   "bytes": 480,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 3,
+   "occurrences": 3,
+   "signature": "LeakSanitizer|Indirect leak|in (anonymous namespace)::Fixture::Fixture() tests/BooleanOperationsTest.cpp:43:9|in malloc | in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) | in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*)",
+   "test_count": 1,
+   "tests": [
+    "boolean-operations"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerBooleanTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerBooleanTests)",
+    "in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "in QObject::event(QEvent*) (/lib64/libQt6Core.so.6)",
+    "in QApplicationPrivate::notify_helper(QObject*, QEvent*) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:38:24",
+   "bytes": 49152,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 3,
+   "occurrences": 3,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:38:24|in malloc | in QImageData::create(QSize const&, QImage::Format) | in QImage::QImage(QSize const&, QImage::Format)",
+   "test_count": 3,
+   "tests": [
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in QImageData::create(QSize const&, QImage::Format) (/lib64/libQt6Gui.so.6)",
+    "in QImage::QImage(QSize const&, QImage::Format) (/lib64/libQt6Gui.so.6)",
+    "in QImageIOHandler::allocateImage(QSize, QImage::Format, QImage*) (/lib64/libQt6Gui.so.6)",
+    "(/usr/lib64/qt6/plugins/imageformats/libqsvg.so)",
+    "in QImageReader::read(QImage*) (/lib64/libQt6Gui.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:38:24",
+   "bytes": 480,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 3,
+   "occurrences": 3,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:38:24|in operator new(unsigned long) | in QImageData::create(QSize const&, QImage::Format) | in QImage::QImage(QSize const&, QImage::Format)",
+   "test_count": 3,
+   "tests": [
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QImageData::create(QSize const&, QImage::Format) (/lib64/libQt6Gui.so.6)",
+    "in QImage::QImage(QSize const&, QImage::Format) (/lib64/libQt6Gui.so.6)",
+    "in QImageIOHandler::allocateImage(QSize, QImage::Format, QImage*) (/lib64/libQt6Gui.so.6)",
+    "(/usr/lib64/qt6/plugins/imageformats/libqsvg.so)",
+    "in QImageReader::read(QImage*) (/lib64/libQt6Gui.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:38:24",
+   "bytes": 216,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 3,
+   "occurrences": 3,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::MainWindow(QWidget*)::$_0::operator()(QString const&, QString const&) const src/MainWindow.cpp:38:24|in operator new(unsigned long) | in QPlatformIntegration::createPlatformPixmap(QPlatformPixmap::PixelType) const | in QPixmap::fromImageInPlace(QImage&, QFlags<Qt::ImageConversionFlag>)",
+   "test_count": 3,
+   "tests": [
+    "delete-face-session",
+    "move-face",
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QPlatformIntegration::createPlatformPixmap(QPlatformPixmap::PixelType) const (/lib64/libQt6Gui.so.6)",
+    "in QPixmap::fromImageInPlace(QImage&, QFlags<Qt::ImageConversionFlag>) (/lib64/libQt6Gui.so.6)",
+    "in KIconLoader::loadScaledIcon(QString const&, KIconLoader::Group, double, QSize const&, int, QList<QString> const&, QString*, bool, std::optional<KIconColors> const&) const (/lib64/libKF6IconThemes.s",
+    "in KIconEngine::createPixmap(QSize const&, double, QIcon::Mode, QIcon::State) (/lib64/libKF6IconThemes.so.6)",
+    "in KIconEngine::scaledPixmap(QSize const&, QIcon::Mode, QIcon::State, double) (/lib64/libKF6IconThemes.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::maybeSave() src/MainWindow.cpp:588:25",
+   "bytes": 504,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 9,
+   "occurrences": 3,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::maybeSave() src/MainWindow.cpp:588:25|in operator new(unsigned long) | in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) | in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*)",
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::rebuildConstructionPresentations() src/ConstructionTools.cpp:146:53",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 2,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::rebuildConstructionPresentations() src/ConstructionTools.cpp:146:53|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 2,
+   "tests": [
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::rebuildConstructionPresentations() src/ConstructionTools.cpp:146:53",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 2,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::rebuildConstructionPresentations() src/ConstructionTools.cpp:146:53|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 2,
+   "tests": [
+    "workplane-reference-sessions",
+    "workplane-reference-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::refreshSketchDrawing() src/SketchDrawing.cpp:304:147",
+   "bytes": 8192,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 8,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::refreshSketchDrawing() src/SketchDrawing.cpp:304:147|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 2,
+   "tests": [
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::refreshSketchDrawing() src/SketchDrawing.cpp:304:147",
+   "bytes": 8192,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 8,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::refreshSketchDrawing() src/SketchDrawing.cpp:304:147|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 2,
+   "tests": [
+    "workplane-rendering",
+    "workplane-rendering-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::setShowWorkplanes(bool) src/CadViewport.cpp:722:36",
+   "bytes": 4096,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 4,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::setShowWorkplanes(bool) src/CadViewport.cpp:722:36|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 2,
+   "tests": [
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::setShowWorkplanes(bool) src/CadViewport.cpp:722:36",
+   "bytes": 4096,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 4,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::setShowWorkplanes(bool) src/CadViewport.cpp:722:36|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 2,
+   "tests": [
+    "workplane-visibility-sessions",
+    "workplane-visibility-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewportPullTest::requireRenderedArrow(CadViewport const&, gp_Pnt const&) tests/CadViewportPullTest.cpp:100:26",
+   "bytes": 5120,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 5,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in CadViewportPullTest::requireRenderedArrow(CadViewport const&, gp_Pnt const&) tests/CadViewportPullTest.cpp:100:26|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 1,
+   "tests": [
+    "native-document-pull"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerPullTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerPullTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in CylindricalMoveFaceSessionTest::run() tests/CylindricalMoveFaceSessionTest.cpp:1043:50",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 2,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in CylindricalMoveFaceSessionTest::run() tests/CylindricalMoveFaceSessionTest.cpp:1043:50|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 2,
+   "tests": [
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in CylindricalMoveFaceSessionTest::run() tests/CylindricalMoveFaceSessionTest.cpp:1044:85",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 2,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in CylindricalMoveFaceSessionTest::run() tests/CylindricalMoveFaceSessionTest.cpp:1044:85|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 2,
+   "tests": [
+    "cylindrical-move-face-sessions",
+    "cylindrical-move-face-sessions-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in SelectionContextTest::contourPixels() tests/SelectionContextTest.cpp:57:22",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 2,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in SelectionContextTest::contourPixels() tests/SelectionContextTest.cpp:57:22|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 2,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in SelectionContextTest::contourPixels() tests/SelectionContextTest.cpp:57:22",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 2,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in SelectionContextTest::contourPixels() tests/SelectionContextTest.cpp:57:22|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 2,
+   "tests": [
+    "automatic-selection",
+    "automatic-selection-hidpi"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in SelectionContextTest::contourPixels() tests/SelectionContextTest.cpp:57:22"
+   ]
+  },
+  {
+   "application_frame": "in SketchOverdrawSessionTest::render(CadViewport&) tests/SketchOverdrawSessionTest.cpp:136:48",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 2,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Direct leak|in SketchOverdrawSessionTest::render(CadViewport&) tests/SketchOverdrawSessionTest.cpp:136:48|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 1,
+   "tests": [
+    "sketch-overdraw-sessions"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in (anonymous namespace)::Fixture::Fixture() tests/BooleanOperationsTest.cpp:43:9",
+   "bytes": 32,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 2,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Indirect leak|in (anonymous namespace)::Fixture::Fixture() tests/BooleanOperationsTest.cpp:43:9|in operator new(unsigned long) | in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) | in QObject::event(QEvent*)",
+   "test_count": 1,
+   "tests": [
+    "boolean-operations"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerBooleanTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerBooleanTests)",
+    "in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "in QObject::event(QEvent*) (/lib64/libQt6Core.so.6)",
+    "in QApplicationPrivate::notify_helper(QObject*, QEvent*) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::maybeSave() src/MainWindow.cpp:588:25",
+   "bytes": 960,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 6,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::maybeSave() src/MainWindow.cpp:588:25|in malloc | in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) | in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*)",
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::maybeSave() src/MainWindow.cpp:588:25",
+   "bytes": 960,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 6,
+   "occurrences": 2,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::maybeSave() src/MainWindow.cpp:588:25|in operator new(unsigned long) | in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) | in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&)",
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)",
+    "in QDialogPrivate::setNativeDialogVisible(bool) (/lib64/libQt6Widgets.so.6)",
+    "(/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::applyPrimitivePull(double) src/CadViewport.cpp:2463:12",
+   "bytes": 4096,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 4,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::applyPrimitivePull(double) src/CadViewport.cpp:2463:12|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 1,
+   "tests": [
+    "native-document-pull"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerPullTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerPullTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in CadViewport::applyPrimitivePull(double) src/CadViewport.cpp:2463:12",
+   "bytes": 4096,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 4,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Direct leak|in CadViewport::applyPrimitivePull(double) src/CadViewport.cpp:2463:12|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 1,
+   "tests": [
+    "native-document-pull"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerPullTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerPullTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in ConstructionSessionTest::run() tests/ConstructionSessionTest.cpp:267:49",
+   "bytes": 1024,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Direct leak|in ConstructionSessionTest::run() tests/ConstructionSessionTest.cpp:267:49|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 1,
+   "tests": [
+    "construction-sessions"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::run() tests/DeleteFaceTest.cpp:689:26",
+   "bytes": 1024,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Direct leak|in DeleteFaceTest::run() tests/DeleteFaceTest.cpp:689:26|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerDeleteFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerDeleteFaceTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::run() tests/DeleteFaceTest.cpp:690:59",
+   "bytes": 1024,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Direct leak|in DeleteFaceTest::run() tests/DeleteFaceTest.cpp:690:59|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerDeleteFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerDeleteFaceTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in SketchConstructionSessionTest::render(CadViewport&) tests/SketchConstructionSessionTest.cpp:60:48",
+   "bytes": 1024,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Direct leak|in SketchConstructionSessionTest::render(CadViewport&) tests/SketchConstructionSessionTest.cpp:60:48|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 1,
+   "tests": [
+    "sketch-construction-sessions"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:56:65",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 2,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Direct leak|in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:56:65|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int)",
+   "test_count": 1,
+   "tests": [
+    "sketch-point-sessions"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, int, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:56:65",
+   "bytes": 2048,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 2,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Direct leak|in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:56:65|in malloc | in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) | in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&)",
+   "test_count": 1,
+   "tests": [
+    "sketch-point-sessions"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "(/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_FrameBuffer::Init(opencascade::handle<OpenGl_Context> const&, NCollection_Vec2<int> const&, NCollection_DynamicArray<int> const&, int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::prepareFrameBuffers(Graphic3d_Camera::Projection&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::Redraw() (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::Redraw() const (/lib64/libTKV3d.so.7.9)"
+   ]
+  },
+  {
+   "application_frame": "in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:57:52",
+   "bytes": 3072,
+   "category": "LeakSanitizer",
+   "error_type": "Direct leak",
+   "objects": 3,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Direct leak|in SketchPointSessionTest::marker(CadViewport&, Sketch::Entity const&) tests/SketchPointSessionTest.cpp:57:52|in malloc | in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) | in OpenGl_Workspace::FBOCreate(int, int)",
+   "test_count": 1,
+   "tests": [
+    "sketch-point-sessions"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerSelectionContextTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerSelectionContextTests)",
+    "in OpenGl_FrameBuffer::OpenGl_FrameBuffer(TCollection_AsciiString const&) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_Workspace::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in OpenGl_View::FBOCreate(int, int) (/lib64/libTKOpenGl.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, V3d_ImageDumpOptions const&) (/lib64/libTKV3d.so.7.9)",
+    "in V3d_View::ToPixMap(Image_PixMap&, int, int, Graphic3d_BufferType const&, bool, int, int, V3d_StereoDumpOptions, char const*) /usr/include/opencascade/V3d_View.hxx:1009:12"
+   ]
+  },
+  {
+   "application_frame": "in (anonymous namespace)::Fixture::Fixture() tests/BooleanOperationsTest.cpp:43:9",
+   "bytes": 16,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in (anonymous namespace)::Fixture::Fixture() tests/BooleanOperationsTest.cpp:43:9|in operator new(unsigned long) | in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) | in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*)",
+   "test_count": 1,
+   "tests": [
+    "boolean-operations"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerBooleanTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerBooleanTests)",
+    "in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libQt6Core.so.6)",
+    "in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*) (/lib64/libQt6DBus.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::reportedStep() tests/DeleteFaceTest.cpp:578:41",
+   "bytes": 1120,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 7,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in DeleteFaceTest::reportedStep() tests/DeleteFaceTest.cpp:578:41|in malloc | in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) | in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*)",
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerDeleteFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerDeleteFaceTests)",
+    "in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "in QObject::event(QEvent*) (/lib64/libQt6Core.so.6)",
+    "in QApplicationPrivate::notify_helper(QObject*, QEvent*) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::sequentialStep() tests/DeleteFaceTest.cpp:607:45",
+   "bytes": 160,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in DeleteFaceTest::sequentialStep() tests/DeleteFaceTest.cpp:607:45|in malloc | in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) | in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*)",
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerDeleteFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerDeleteFaceTests)",
+    "in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "in QObject::event(QEvent*) (/lib64/libQt6Core.so.6)",
+    "in QApplicationPrivate::notify_helper(QObject*, QEvent*) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::sequentialStep() tests/DeleteFaceTest.cpp:607:45",
+   "bytes": 112,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 7,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in DeleteFaceTest::sequentialStep() tests/DeleteFaceTest.cpp:607:45|in operator new(unsigned long) | in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) | in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*)",
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerDeleteFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerDeleteFaceTests)",
+    "in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libQt6Core.so.6)",
+    "in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*) (/lib64/libQt6DBus.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in DeleteFaceTest::sequentialStep() tests/DeleteFaceTest.cpp:607:45",
+   "bytes": 16,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in DeleteFaceTest::sequentialStep() tests/DeleteFaceTest.cpp:607:45|in operator new(unsigned long) | in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) | in QObject::event(QEvent*)",
+   "test_count": 1,
+   "tests": [
+    "delete-face-session"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerDeleteFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerDeleteFaceTests)",
+    "in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "in QObject::event(QEvent*) (/lib64/libQt6Core.so.6)",
+    "in QApplicationPrivate::notify_helper(QObject*, QEvent*) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::maybeSave() src/MainWindow.cpp:588:25",
+   "bytes": 72,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 3,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::maybeSave() src/MainWindow.cpp:588:25|in operator new(unsigned long) | in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) | in QDialogPrivate::setNativeDialogVisible(bool)",
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)",
+    "in QDialogPrivate::setNativeDialogVisible(bool) (/lib64/libQt6Widgets.so.6)",
+    "(/lib64/libQt6Widgets.so.6)",
+    "in QDialog::exec() (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::maybeSave() src/MainWindow.cpp:588:25",
+   "bytes": 360,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 3,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::maybeSave() src/MainWindow.cpp:588:25|in operator new(unsigned long) | in QObject::QObject(QObject*) | in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*)",
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QObject::QObject(QObject*) (/lib64/libQt6Core.so.6)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)",
+    "in QDialogPrivate::setNativeDialogVisible(bool) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::maybeSave() src/MainWindow.cpp:588:25",
+   "bytes": 504,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 3,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::maybeSave() src/MainWindow.cpp:588:25|in operator new(unsigned long) | in QTimer::QTimer(QObject*) | in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*)",
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QTimer::QTimer(QObject*) (/lib64/libQt6Core.so.6)",
+    "in KNotification::KNotification(QString const&, QFlags<KNotification::NotificationFlag>, QObject*) (/lib64/libKF6Notifications.so.6)",
+    "in KNotification::event(QString const&, QString const&, QString const&, QPixmap const&, QFlags<KNotification::NotificationFlag> const&, QString const&) (/lib64/libKF6Notifications.so.6)",
+    "(/usr/lib64/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so)",
+    "in QDialogPrivate::setNativeDialogVisible(bool) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MainWindow::maybeSave() src/MainWindow.cpp:588:25",
+   "bytes": 32,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 2,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in MainWindow::maybeSave() src/MainWindow.cpp:588:25|in operator new(unsigned long) | in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) | in QObject::event(QEvent*)",
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "in QObject::event(QEvent*) (/lib64/libQt6Core.so.6)",
+    "in QApplicationPrivate::notify_helper(QObject*, QEvent*) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::dragInitialization() tests/MoveFaceTest.cpp:631:70",
+   "bytes": 16,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in MoveFaceTest::dragInitialization() tests/MoveFaceTest.cpp:631:70|in operator new(unsigned long) | in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) | in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*)",
+   "test_count": 1,
+   "tests": [
+    "move-face-drag-initialization"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libQt6Core.so.6)",
+    "in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*) (/lib64/libQt6DBus.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::pump(int) tests/MoveFaceTest.cpp:138:57",
+   "bytes": 160,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in MoveFaceTest::pump(int) tests/MoveFaceTest.cpp:138:57|in malloc | in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) | in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*)",
+   "test_count": 1,
+   "tests": [
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "in QObject::event(QEvent*) (/lib64/libQt6Core.so.6)",
+    "in QApplicationPrivate::notify_helper(QObject*, QEvent*) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::pump(int) tests/MoveFaceTest.cpp:138:57",
+   "bytes": 16,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in MoveFaceTest::pump(int) tests/MoveFaceTest.cpp:138:57|in operator new(unsigned long) | in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) | in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*)",
+   "test_count": 1,
+   "tests": [
+    "move-face-numeric-input"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libQt6Core.so.6)",
+    "in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*) (/lib64/libQt6DBus.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::ui() tests/MoveFaceTest.cpp:2846:9",
+   "bytes": 160,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in MoveFaceTest::ui() tests/MoveFaceTest.cpp:2846:9|in malloc | in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) | in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*)",
+   "test_count": 1,
+   "tests": [
+    "move-face"
+   ],
+   "third_party_top": "in malloc (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in malloc (build-san/OpenDesignerMoveFaceTests)",
+    "in QObjectPrivate::connectImpl(QObject const*, int, QObject const*, void**, QtPrivate::QSlotObjectBase*, int, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "in QObject::connectImpl(QObject const*, void**, QObject const*, void**, QtPrivate::QSlotObjectBase*, Qt::ConnectionType, int const*, QMetaObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "in QObject::event(QEvent*) (/lib64/libQt6Core.so.6)",
+    "in QApplicationPrivate::notify_helper(QObject*, QEvent*) (/lib64/libQt6Widgets.so.6)"
+   ]
+  },
+  {
+   "application_frame": "in MoveFaceTest::ui() tests/MoveFaceTest.cpp:2850:85",
+   "bytes": 16,
+   "category": "LeakSanitizer",
+   "error_type": "Indirect leak",
+   "objects": 1,
+   "occurrences": 1,
+   "signature": "LeakSanitizer|Indirect leak|in MoveFaceTest::ui() tests/MoveFaceTest.cpp:2850:85|in operator new(unsigned long) | in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) | in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*)",
+   "test_count": 1,
+   "tests": [
+    "move-face"
+   ],
+   "third_party_top": "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+   "top_frames": [
+    "in operator new(unsigned long) (build-san/OpenDesignerMoveFaceTests)",
+    "in QtSharedPointer::ExternalRefCountData::getAndRef(QObject const*) (/lib64/libQt6Core.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libKF6Notifications.so.6)",
+    "(/lib64/libQt6Core.so.6)",
+    "in QDBusPendingCallWatcher::finished(QDBusPendingCallWatcher*) (/lib64/libQt6DBus.so.6)"
+   ]
+  },
+  {
+   "application_frame": "<no application frame>",
+   "bytes": 0,
+   "category": "UBSan",
+   "error_type": "downcast of misaligned address <addr> for type 'NCollection_TListNode<int>', which requires 8 byte alignment",
+   "locations": [
+    "/usr/include/opencascade/NCollection_TListNode.hxx:52"
+   ],
+   "objects": 0,
+   "occurrences": 93,
+   "signature": "UBSan|downcast of misaligned address <addr> for type 'NCollection_TListNode<int>', which requires 8 byte alignment|<no application frame>|<unsymbolised stack>",
+   "test_count": 93,
+   "tests": [
+    "active-part-sessions",
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "boolean-operations",
+    "boundary-pull-gaps",
+    "command-panel-sessions",
+    "command-sessions",
+    "cone-pull"
+   ],
+   "third_party_top": "",
+   "top_frames": []
+  },
+  {
+   "application_frame": "<no application frame>",
+   "bytes": 0,
+   "category": "UBSan",
+   "error_type": "member access within misaligned address <addr> for type 'NCollection_TListNode<int>', which requires 8 byte alignment",
+   "locations": [
+    "/usr/include/opencascade/NCollection_TListNode.hxx:52"
+   ],
+   "objects": 0,
+   "occurrences": 93,
+   "signature": "UBSan|member access within misaligned address <addr> for type 'NCollection_TListNode<int>', which requires 8 byte alignment|<no application frame>|<unsymbolised stack>",
+   "test_count": 93,
+   "tests": [
+    "active-part-sessions",
+    "automatic-selection",
+    "automatic-selection-hidpi",
+    "boolean-operations",
+    "boundary-pull-gaps",
+    "command-panel-sessions",
+    "command-sessions",
+    "cone-pull"
+   ],
+   "third_party_top": "",
+   "top_frames": []
+  }
+ ],
+ "summary": {
+  "by_category": {
+   "LeakSanitizer": {
+    "bytes": 1235558,
+    "clusters": 46,
+    "occurrences": 1106,
+    "signatures": 78
+   },
+   "UBSan": {
+    "bytes": 0,
+    "clusters": 2,
+    "occurrences": 186,
+    "signatures": 2
+   }
+  },
+  "leak_summary_bytes": 1235558,
+  "leak_summary_rows": 141,
+  "log_lines": 40042,
+  "reports": 1292,
+  "unique_clusters": 48,
+  "unique_signatures": 80
+ },
+ "tests": [
+  {
+   "asan_errors": 0,
+   "leak_blocks": 49,
+   "leak_bytes": 188230,
+   "test": "move-face",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 42,
+   "leak_bytes": 106504,
+   "test": "workplane-rendering",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 42,
+   "leak_bytes": 106504,
+   "test": "workplane-rendering-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 71,
+   "leak_bytes": 82230,
+   "test": "boolean-operations",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 33,
+   "leak_bytes": 48128,
+   "test": "workplane-visibility-sessions-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 30,
+   "leak_bytes": 45056,
+   "test": "workplane-visibility-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 110,
+   "leak_bytes": 42338,
+   "test": "delete-face-session",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 31,
+   "leak_bytes": 30728,
+   "test": "workplane-reference-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 31,
+   "leak_bytes": 30728,
+   "test": "workplane-reference-sessions-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 28672,
+   "test": "selection-context",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 28,
+   "leak_bytes": 24824,
+   "test": "sketch-projection-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 28,
+   "leak_bytes": 24824,
+   "test": "sketch-projection-sessions-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 16,
+   "leak_bytes": 21504,
+   "test": "automatic-selection",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 16,
+   "leak_bytes": 21504,
+   "test": "automatic-selection-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 21,
+   "leak_bytes": 20294,
+   "test": "move-face-numeric-input",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 9,
+   "leak_bytes": 17416,
+   "test": "native-document-pull",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 20,
+   "leak_bytes": 12418,
+   "test": "move-face-drag-initialization",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 7,
+   "leak_bytes": 12296,
+   "test": "elliptical-move-face-session",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 14,
+   "leak_bytes": 11512,
+   "test": "sketch-extend-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 14,
+   "leak_bytes": 11512,
+   "test": "sketch-extend-sessions-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 11,
+   "leak_bytes": 11512,
+   "test": "sketch-point-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 5,
+   "leak_bytes": 10248,
+   "test": "move-face-preview-reuse",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 8,
+   "leak_bytes": 10240,
+   "test": "obround-move-face-session",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 13,
+   "leak_bytes": 9464,
+   "test": "construction-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 12,
+   "leak_bytes": 8440,
+   "test": "sketch-overdraw-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 11,
+   "leak_bytes": 8432,
+   "test": "command-panel-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 11,
+   "leak_bytes": 8432,
+   "test": "sketch-curve-workflows",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 11,
+   "leak_bytes": 8432,
+   "test": "sketch-curve-workflows-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 7,
+   "leak_bytes": 8200,
+   "test": "edge-blend-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 9,
+   "leak_bytes": 6384,
+   "test": "cylindrical-move-face-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 9,
+   "leak_bytes": 6384,
+   "test": "cylindrical-move-face-sessions-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 5,
+   "leak_bytes": 6152,
+   "test": "move-face-stacked-cylinder-unification",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 7,
+   "leak_bytes": 6152,
+   "test": "spline-move-face-session",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 9,
+   "leak_bytes": 5368,
+   "test": "sketch-construction-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 9,
+   "leak_bytes": 5368,
+   "test": "sketch-trim-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 9,
+   "leak_bytes": 5368,
+   "test": "sketch-trim-sessions-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 8,
+   "leak_bytes": 4344,
+   "test": "profile-extrusion-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 8,
+   "leak_bytes": 4344,
+   "test": "profile-extrusion-sessions-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 8,
+   "leak_bytes": 4344,
+   "test": "profile-revolution-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 8,
+   "leak_bytes": 4344,
+   "test": "profile-revolution-sessions-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 8,
+   "leak_bytes": 4344,
+   "test": "sketch-ellipse-drawing",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 8,
+   "leak_bytes": 4344,
+   "test": "sketch-ellipse-drawing-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 4104,
+   "test": "face-history-persistence",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 5,
+   "leak_bytes": 4104,
+   "test": "move-face-by-points-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 5,
+   "leak_bytes": 4104,
+   "test": "move-face-by-points-sessions-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 4,
+   "leak_bytes": 4096,
+   "test": "cylindrical-face-pull",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 4,
+   "leak_bytes": 4096,
+   "test": "rotate-face-part-edges",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 4,
+   "leak_bytes": 4096,
+   "test": "rotate-face-part-edges-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 4,
+   "leak_bytes": 4096,
+   "test": "viewport-pixel-scaling-resize",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 4,
+   "leak_bytes": 4096,
+   "test": "viewport-pixel-scaling-resize-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "move-face-clear-sweep-provisional",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "move-face-crash03112026",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "move-face-provisional-box",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "native-document-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "native-partless-documents",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "sketch-advanced-curve-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "sketch-advanced-curve-sessions-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "sketch-axes-workplane-presets",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "sketch-drawing",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "sketch-ellipse-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "sketch-ellipse-sessions-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "sketch-overdraw-traversal",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "sketch-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "sloped-planar-opening-move",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "source-independence-persistence",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 6,
+   "leak_bytes": 2296,
+   "test": "source-independence-persistence-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 5,
+   "leak_bytes": 2288,
+   "test": "cylindrical-move-face-boundary",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 5,
+   "leak_bytes": 2288,
+   "test": "cylindrical-move-face-recognition",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 5,
+   "leak_bytes": 2288,
+   "test": "cylindrical-open-notch-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 5,
+   "leak_bytes": 2288,
+   "test": "delete-boundary-cylindrical-session",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "active-part-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "cylindrical-rotated-rim",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "delete-part-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "delete-sloped-opening",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "direct-modeling-recovery",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "direct-modeling-recovery-document",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "edge-blend-feature-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "experimental-box-provisional-preview",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "move-face-provisional-placement",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "move-face-stacked-cylinder-compatibility",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "move-face-stacked-cylinder-compatibility-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "sketch-arc-direction",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "sketch-display-bounds-sessions",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "sketch-display-bounds-sessions-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "sketch-orthogonal-lines",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 3,
+   "leak_bytes": 2056,
+   "test": "sketch-orthogonal-lines-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "boundary-pull-gaps",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "command-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "cone-pull",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "debug-model-export",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "gizmo-center",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "move-face-correspondence-scope",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "move-face-revolve-tube-source-independence",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "move-face-spline-correspondence-reuse",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "move-face-startup-validation",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "primitive-pull",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-pixel-aim",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-pixel-aim-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-placed-part",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-placed-part-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-references",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-references-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-refusals",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-refusals-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-sessions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotate-face-sessions-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "rotation-pivot",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-blends",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-blends-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-booleans",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-booleans-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-extrusions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-extrusions-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-primitives",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-primitives-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-refusals",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-refusals-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-revolutions",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-revolutions-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-transforms",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "source-independence-transforms-hidpi",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "trimmed-boss-pull",
+   "ubsan_reports": 2
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "viewport-pixel-scaling-picking",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "viewport-pixel-scaling-picking-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "viewport-pixel-scaling-projection",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "viewport-pixel-scaling-projection-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "viewport-pixel-scaling-window",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 2,
+   "leak_bytes": 2048,
+   "test": "viewport-pixel-scaling-window-hidpi",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "native-document-roundtrip",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-advanced-overdraw-geometry",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-circular-projection",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-construction-geometry",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-construction-points",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-cylinder-silhouettes",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-ellipse-foundation",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-elliptical-projection",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-face-projection",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-geometry-storage",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-overdraw-geometry",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-projection-geometry",
+   "ubsan_reports": 0
+  },
+  {
+   "asan_errors": 0,
+   "leak_blocks": 1,
+   "leak_bytes": 8,
+   "test": "sketch-spline-geometry",
+   "ubsan_reports": 0
+  }
+ ]
+}
