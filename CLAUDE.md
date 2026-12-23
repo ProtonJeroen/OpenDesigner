@@ -2,8 +2,16 @@
 
 ## Project
 OpenDesigner is an open-source, cross-platform direct-modeling CAD application in C++20, Qt6 and
-Open CASCADE (OCCT), inspired by CoCreate SolidDesigner / OneSpace Modeling.
+Open CASCADE (OCCT). Use CoCreate SolidDesigner / Modeling 2008 v16.0 as the primary
+behavioral and workflow reference, not v15.x. Do not copy proprietary code or assets.
+OpenDesigner is licensed under GPL-3.0; check third-party library licenses for compatibility.
 Repository: ProtonJeroen/OpenDesigner. Primary project reference: `docs/ROADMAP.md` on `develop`.
+
+Target platforms are Linux, Windows and macOS; iPadOS and Android tablets are on the roadmap.
+Touch mode must be an optional Settings feature available on applicable platforms while preserving
+desktop controls. The roadmap includes glTF/GLB and FBX import/export alongside CAD formats.
+Mark roadmap tasks complete only after verifying the source and behavior; update the roadmap and
+architecture decisions when plans or architecture change.
 
 ## Version status
 - `develop` carries the merged v0.5.0-v0.5.6 milestones (#70-#78), the v0.5.7 PRs #79-#88 and
