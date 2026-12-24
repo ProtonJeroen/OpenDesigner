@@ -279,7 +279,7 @@ with retrieval tools in `~/LocalAI/tools/`. It is a private, per-machine resourc
 this repository: repository work must still run where it is absent. Treat a missing `~/LocalAI` as
 normal, skip the retrieval steps and fall back to the installed headers.
 
-Pinned domains and their SQLite FTS5 indexes (row counts measured on 2026-12-24):
+Pinned domains and their SQLite FTS5 indexes:
 
 | Domain | Pinned version | Index | Rows |
 |---|---|---|---|
@@ -287,8 +287,15 @@ Pinned domains and their SQLite FTS5 indexes (row counts measured on 2026-12-24)
 | Qt | 6.4.2 | `~/LocalAI/knowledge/qt6/index/qt642.sqlite` | 2268 |
 | C++ standard library | GCC 13.3.0 | `~/LocalAI/knowledge/cpp17/index/gcc133.sqlite` | 814 |
 | CMake | 3.28.3 | `~/LocalAI/knowledge/cmake/index/cmake3283.sqlite` | 3190 |
-| OpenDesigner source | snapshot `133d929` | `~/LocalAI/knowledge/opendesigner/index/opendesigner.sqlite` | 1440 chunks |
+| OpenDesigner source | active snapshot, resolved at runtime | `~/LocalAI/knowledge/opendesigner/index/opendesigner.sqlite` | resolve at runtime |
 | Recorded lessons | OCCT-001..023, CPP-001..003, QT-001..005, WORKFLOW-001..003 | `~/LocalAI/knowledge/index/lessons.sqlite` | 34 |
+
+The reference-domain row counts above are point-in-time measurements, not invariants. The OpenDesigner
+index has no fixed content at all: it covers whatever commit is currently active, and that commit
+changes every time the updater runs. Never hard-code an OpenDesigner snapshot commit, branch name,
+file count or chunk count into these instruction files, into scripts or into a report: resolve them
+at runtime with the commands in "OpenDesigner snapshot staleness check", and report the values you
+measured in the current session.
 
 ### Mandatory knowledge retrieval policy
 
@@ -304,7 +311,10 @@ Pinned domains and their SQLite FTS5 indexes (row counts measured on 2026-12-24)
   dumping whole documents. The local-model context budget is roughly 32K tokens.
 - Current checked-out source, tests and `CMakeLists.txt` are authoritative. The knowledge base is
   supporting evidence, never a substitute for reading the file being changed.
-- Check the OpenDesigner snapshot commit before relying on indexed project knowledge.
+- Before relying on indexed project knowledge, inspect
+  `~/LocalAI/knowledge/opendesigner/active-snapshot.json` and compare its commit with the current
+  repository HEAD using the staleness check below. State the outcome (covering, behind or diverged)
+  in the report.
 - Never treat a historical snapshot as authoritative for current implementation behavior.
 
 ### Verified retrieval commands
@@ -347,33 +357,82 @@ Each of these was executed on 2026-12-24 and returned exit 0 with relevant rows.
 also indexed into `occt793.sqlite` under category `lessons`, so
 `python3 ~/LocalAI/tools/occt-search.py "Lazy primitive construction" --limit 2` reaches them too.
 
-### Index builders are not retrieval
-
-`occt-index.py`, `qt6-index.py`, `knowledge-index.py`, `reference-index.py` (cpp17 + cmake) and
-`opendesigner-index.py` rebuild the databases above and replace them in place. Never run them as part
-of normal development work; rebuilding an index requires explicit permission. `knowledge-index-v01.py`
-and `knowledge/index/lessons-v01.sqlite` are superseded — use `knowledge-index.py` and
-`lessons.sqlite`. The remaining scripts in `~/LocalAI/tools/` (sandbox, verifier, ollama, review and
-`update-tiel-knowledge.sh`, which installs the agent profile into `~/.vibe-tiel/AGENTS.md`) are not
-knowledge-retrieval tools; their interfaces were not reviewed here.
-
 ### OpenDesigner snapshot staleness check
+
+`~/LocalAI/knowledge/opendesigner/active-snapshot.json` is the only authority on what the OpenDesigner
+index contains. It carries the active snapshot `commit` and the snapshot `path`; nothing else in the
+knowledge base or in these instructions names the active commit. Inspect it and compare it with the
+current repository HEAD before relying on indexed project knowledge:
+
+```bash
+SNAP=$(jq -r .commit ~/LocalAI/knowledge/opendesigner/active-snapshot.json)
+git -C ~/OpenDesigner-develop log -1 --format='%h %ad %s' --date=short "$SNAP"
+git -C ~/OpenDesigner-develop merge-base --is-ancestor "$SNAP" HEAD && echo ancestor || echo diverged
+git -C ~/OpenDesigner-develop rev-list --count HEAD.."$SNAP"   # commits only in the snapshot
+git -C ~/OpenDesigner-develop rev-list --count "$SNAP"..HEAD   # commits missing from the index
+```
+
+Read the outcome, do not memorise it:
+
+- `ancestor` with `0` commits missing from the index: the snapshot is on the current history and
+  up to date with HEAD. Indexed paths and line ranges are still worth re-reading against the checked-out
+  file before acting.
+- `ancestor` with a non-zero count of commits missing from the index: the index lags HEAD. Use it to
+  locate code and to recall prior structure, then re-read the checked-out file.
+- `diverged`, or commits only in the snapshot: the index was taken from a different line of work.
+  Treat indexed project knowledge as evidence of what once existed, never as current behavior.
+
+When the index itself must agree with the pointer, cross-check it read-only; the printed commit must
+equal `$SNAP`:
 
 ```bash
 sqlite3 "file:$HOME/LocalAI/knowledge/opendesigner/index/opendesigner.sqlite?mode=ro" \
   "SELECT value FROM metadata WHERE key='commit';"
-cat ~/LocalAI/knowledge/opendesigner/active-snapshot.json   # commit + snapshot path
-git -C ~/OpenDesigner-develop log -1 --format='%h %ad %s' --date=short <SNAP>
-git -C ~/OpenDesigner-develop merge-base --is-ancestor <SNAP> HEAD && echo ancestor || echo diverged
-git -C ~/OpenDesigner-develop rev-list --count <SNAP>..HEAD
 ```
 
-Measured on 2026-12-24: the active snapshot is commit `133d929166dcdea4494487f66cd1602334861aab`
-("fix(ci): select GCC 13 for the pinned clang-tidy build", 2026-12-15) on branch
-`refactor/v0.5.7-b3q3-header-analysis`, 346 files, exported 2026-12-16T19:48:57Z. It is **not** an
-ancestor of `origin/develop`: merge-base `aeb847d` (2026-12-12), 16 snapshot-only commits, 11
-develop-only commits. Use the index to locate code and to recall prior structure, never to conclude
-what current `develop` does; re-read the checked-out file before acting.
+A stale index is reported, never repaired as a side effect of a repository task.
+
+### Refreshing the OpenDesigner index (external write, explicit authorization only)
+
+`ai-knowledge-update` is the supported way to move the OpenDesigner snapshot and its FTS5 index to a
+committed Git state:
+
+```bash
+# refresh from the current committed HEAD
+ai-knowledge-update
+
+# refresh from an explicit locally available Git ref
+ai-knowledge-update --ref origin/develop
+```
+
+The command resolves the ref inside `~/OpenDesigner-develop`, exports that commit's tracked in-scope
+text files into an immutable snapshot directory, builds a new FTS5 database, validates it (sha256
+file digests, `integrity_check`, `quick_check`, commit match, FTS5 probes) and only then switches
+`active-snapshot.json`; the previous database is archived under `index/previous/` and a lock file
+rejects concurrent runs. On success it prints the resolved commit, the indexed file and chunk counts,
+the index size and `OPENDESIGNER INDEX: PASS`.
+
+- The ref must already resolve locally (`git rev-parse --verify` in the repository); the updater does
+  not fetch, so pass a ref that exists in this clone.
+- This writes outside the repository, into the private knowledge base. Run it only with explicit
+  user authorization, never as part of normal development work and never to make a stale index
+  fresh mid-task. During a repository task the knowledge base is read-only: report the staleness
+  instead.
+- Re-indexing the other domains stays a separate, explicit step (`python3 ~/LocalAI/tools/knowledge-index.py`
+  and the domain index builders), also outside normal development work.
+
+### Index builders are not retrieval
+
+`occt-index.py`, `qt6-index.py`, `knowledge-index.py`, `reference-index.py` (cpp17 + cmake) and
+`opendesigner-index.py` rebuild the databases above and replace them in place. Never run them as part
+of normal development work; rebuilding an index requires explicit permission. For the OpenDesigner
+index do not call `opendesigner-index.py` directly: `ai-knowledge-update` (implemented by
+`opendesigner-snapshot.py`) is the route that also exports the snapshot, validates the new database
+and switches `active-snapshot.json` atomically. `knowledge-index-v01.py` and
+`knowledge/index/lessons-v01.sqlite` are superseded — use `knowledge-index.py` and
+`lessons.sqlite`. The remaining scripts in `~/LocalAI/tools/` (sandbox, verifier, ollama, review and
+`update-tiel-knowledge.sh`, which installs the agent profile into `~/.vibe-tiel/AGENTS.md`) are not
+knowledge-retrieval tools; their interfaces were not reviewed here.
 
 ### Continuous learning
 
@@ -401,4 +460,7 @@ what current `develop` does; re-read the checked-out file before acting.
 - Home-relative paths only (`~/LocalAI/...`, `$HOME/LocalAI/...`); do not hard-code another machine's
   absolute path into instructions or scripts.
 - The knowledge base is read-only during repository tasks, and its indexes are not rebuilt as a side
-  effect of development work.
+  effect of development work. Refreshing the OpenDesigner index is a separate action through
+  `ai-knowledge-update`, authorized explicitly by the user.
+- Instruction files carry no snapshot identity. Any statement about the OpenDesigner index must cite
+  the commit resolved from `active-snapshot.json` in the current session.

@@ -1,6 +1,10 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §67 (B7 MainWindow initialization: the 542-line constructor split into 15
+Current snapshot in §70 (knowledge-base instruction correction: the OpenDesigner snapshot identity is
+resolved at runtime from `~/LocalAI/knowledge/opendesigner/active-snapshot.json`, the `ai-knowledge-update`
+refresh route is documented, and the knowledge sections of both instruction files are byte-identical);
+§69 the offline knowledge-base integration into `AGENTS.md` and `CLAUDE.md`; §68 the B9.1 face-transform
+refusal tests and pinned-gate delivery; §67 (B7 MainWindow initialization: the 542-line constructor split into 15
 named stages plus four menu-action carrier structs, 18/18 MainWindow legs green, host quality
 gate 0 mandatory / 4 informational); §66 the Quality CI configuration-scope fix for integration
 PR #105: the changed Qt 6.11-only `tests/CommandPanelCrossScreenTest.cpp` is validated by a
@@ -17,6 +21,8 @@ the pinned-container gate and its one tier-M finding, and the HiDPI display root
 §58 records the B4 refusal-contract completion, §57 the B4 refactor itself, §56 the Source
 Independence invariant, §55 the B3-Q4.4 PR delivery, §54 B3-Q4.3 final acceptance and B1-F006
 closure, and §53 the B3-Q4.1 review round. Earlier entries record their session dates.
+
+**Snapshot:** 2026-12-24 (knowledge-base instruction correction) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `test/v0.5.7-b9-1-face-transform-refusals` @ `8d946ea` at task start (== `origin` tip, clean tree; §70 committed on top and pushed once to draft PR #116, not merged, still draft) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 70
 
 **Snapshot:** 2026-12-23 (B7 MainWindow initialization split) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b7-mainwindow-initialization` @ `176c129` (== `origin/develop` tip; B7 work uncommitted, no commit, push or PR in this session) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 67
 
@@ -8194,7 +8200,9 @@ replace databases in place and were **not** run; `knowledge-index-v01.py` and
 exported 2026-12-16T19:48:57Z). `git merge-base --is-ancestor` against `origin/develop` **fails**: merge-base
 `aeb847d` (2026-12-12), 16 snapshot-only commits, 11 develop-only commits. Indexed project knowledge is
 therefore a divergent-branch snapshot — a locator and a memory of prior structure, never evidence of what
-current `develop` does.
+current `develop` does. **Superseded by section 70:** these numbers are that session's measurement of a
+pointer that has since moved; section 70 removed every hardcoded snapshot commit, branch, file count and
+chunk count from the instruction files in favour of reading `active-snapshot.json` at runtime.
 
 **Consistency verdict.** The new section is byte-identical in both files: 130 lines, 8357 bytes, SHA-256
 `884bd82449ff53905a779d596c0e63144d063223780050b6a78ff68e2b819f47` for both extracted sections. The two files
@@ -8231,3 +8239,91 @@ changed. The pinned container route was not re-run for the same reason.
 **Exact next step.** A human reviews and commits `AGENTS.md` and `CLAUDE.md` together in one commit, as the
 file's own drift rule requires. Optional follow-ups, each needing explicit permission: add retrieval CLIs for
 the four CLI-less domains, add `knowledge/occt/version.txt`, and re-index after any new verified lesson.
+
+## 70. Knowledge-base instruction correction: runtime snapshot identity and the updater route (2026-12-24, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `test/v0.5.7-b9-1-face-transform-refusals`,
+baseline commit `8d946ea` (the §69 documentation commit, already on `origin`, clean tree). Task start captured
+before the first tool call as `2026-12-24T14:25:44.378Z`; end `2026-12-24T14:39:34.465Z`, 830.09 s. All claims
+below were produced by commands executed in this session.
+
+**Task objective and status.** Remove the hardcoded OpenDesigner snapshot identity from the knowledge-base
+section of both instruction files — snapshot `133d929`, branch `refactor/v0.5.7-b3q3-header-analysis`, 346
+snapshot files, 1440 chunks — and replace it with runtime inspection of
+`~/LocalAI/knowledge/opendesigner/active-snapshot.json` compared against the current repository HEAD; document
+the existing updater `ai-knowledge-update` and `ai-knowledge-update --ref <locally available ref>` as an
+explicitly authorized external write. **Complete.** Documentation-only: no production source, no `CMakeLists.txt`,
+no quality baseline, no build, no CTest leg, no index rebuilt, no knowledge-base file modified.
+
+**Root cause of the correction.** A snapshot identity written into an instruction file is stale the moment the
+updater runs. §69 shipped `133d929` on a divergent branch; by this session `active-snapshot.json` already pointed
+at `8d946ea`, so the instruction files contradicted the knowledge base they describe.
+
+**What changed**, inside `## Local offline knowledge base` only (both files, identical text):
+
+- Table row for the OpenDesigner domain: `snapshot 133d929` / `1440 chunks` → `active snapshot, resolved at
+  runtime` / `resolve at runtime`; the table lead-in no longer claims one measurement date, and a new paragraph
+  forbids hardcoding a snapshot commit, branch, file count or chunk count in instruction files, scripts or
+  reports, and requires the measured value to be reported instead.
+- Retrieval policy: "Check the OpenDesigner snapshot commit" → read `active-snapshot.json`, compare its commit
+  with HEAD, and state the outcome (covering, behind or diverged) in the report.
+- `OpenDesigner snapshot staleness check`: the `<SNAP>` placeholder and the pointer query replaced by
+  `SNAP=$(jq -r .commit ~/LocalAI/knowledge/opendesigner/active-snapshot.json)` plus four comparisons
+  (`log -1`, `merge-base --is-ancestor`, `rev-list --count HEAD.."$SNAP"`, `rev-list --count "$SNAP"..HEAD`);
+  the measured paragraph replaced by three outcome rules (ancestor and current / ancestor but behind / diverged)
+  and a read-only cross-check that the index `metadata.commit` equals `$SNAP`. A stale index is reported,
+  never repaired inside a repository task.
+- New subsection `Refreshing the OpenDesigner index (external write, explicit authorization only)` documenting
+  `ai-knowledge-update` (default: committed HEAD) and `ai-knowledge-update --ref origin/develop`, the local-ref
+  requirement, and the rule that it never runs as a side effect of development work.
+- `Index builders are not retrieval`: `opendesigner-index.py` must not be called directly for this domain;
+  `ai-knowledge-update` (implemented by `~/LocalAI/tools/opendesigner-snapshot.py`) is the route that also
+  exports the snapshot, validates the new database and switches the pointer.
+- `Constraints`: refresh is a separately authorized action, and instruction files carry no snapshot identity.
+
+**Updater behavior read from source** (`~/.local/bin/ai-knowledge-update` → `~/LocalAI/tools/opendesigner-snapshot.py`):
+`--ref` defaults to committed HEAD; the ref must match `[A-Za-z0-9_./-]{1,200}` and resolve through
+`git rev-parse --verify <ref>^{commit}` inside `~/OpenDesigner-develop`, so it must already be local — the
+updater does not fetch. Snapshots are immutable and reused per commit; a new FTS5 database is built and
+validated (sha256 file digests, `integrity_check`, `quick_check`, commit match, FTS5 probes) before
+`active-snapshot.json` is switched with `os.replace`; the previous database is archived under
+`index/previous/`; `.updater.lock` rejects concurrent runs; success prints the resolved commit, indexed file
+and chunk counts, index size and `OPENDESIGNER INDEX: PASS`, exit 1 on `UpdaterError` and exit 2 on an
+unexpected error.
+
+**Commands and results.**
+
+| Command | Result |
+|---|---|
+| `diff <(tail -n +275 AGENTS.md) <(tail -n +265 CLAUDE.md)` | no output; sections byte-identical, 192 lines / 11984 bytes / sha256 `7adaf628…` in both (was 130 lines / 8357 bytes) |
+| `git diff --check` | clean, exit 0 |
+| `git diff -U0` hunk headers | every hunk starts at or after the section heading (line 282 in `AGENTS.md`, 272 in `CLAUDE.md`); nothing before the section changed |
+| `grep -n "133d929\|1440 chunks\|346 files\|b3q3-header-analysis\|aeb847d" AGENTS.md CLAUDE.md` | no match in either instruction file |
+| the documented staleness block, verbatim | `SNAP=8d946eabd060144ada0c1207eb63c2754adb21ff`, `ancestor`, 0 snapshot-only, 0 missing from index |
+| `sqlite3 "file:…opendesigner.sqlite?mode=ro" "SELECT value FROM metadata WHERE key='commit';"` | `8d946ea…`, equal to the pointer |
+| `ai-knowledge-update --help` | exit 0, usage `[-h] [--ref REF]`; argparse exits before any directory, lock or database is touched, so no knowledge-base write |
+
+Not run: any build, any CTest leg, the quality gate, the pinned container route, and `ai-knowledge-update`
+itself — nothing compiled changed, and the updater writes outside the repository.
+
+**Delivery.** One documentation commit on the current branch, pushed once to
+`origin/test/v0.5.7-b9-1-face-transform-refusals` (draft PR #116, base `develop`, `isDraft=true` confirmed with
+`gh pr view 116 --json`). PR left draft, not merged, branch protection untouched.
+
+**Remaining problems and limitations.**
+
+- The active snapshot is now `8d946ea`, the tip of this **feature** branch, not a `develop` commit: indexed
+  project knowledge currently reflects this branch. Refreshing it onto merged `develop` requires an explicit
+  `ai-knowledge-update --ref origin/develop` with user authorization.
+- The staleness block uses `jq` (`/usr/bin/jq` on this host) and names `~/OpenDesigner-develop` as the repository
+  path, matching the updater's own `REPO` constant; a differently located clone needs the block edited.
+- The two instruction files still differ in three pre-existing places (title line, version-status wording,
+  quality-controls wording); only the knowledge-base section is required to be identical.
+- `docs/LOCAL_AI_PROGRESS.md` §69 and `docs/LOCAL_AI_HANDOVER.md` still name `133d929` and the old counts as
+  historical evidence; left as history, with §69 marked superseded here.
+- The malformed CSV row recorded in §68 is still present and still untouched.
+
+**Exact next recommended step.** B9.1 remains the open item on PR #116: the maintainer physical Fedora
+KDE/Wayland acceptance round is the gate before merge. For the knowledge base, the optional follow-up is one
+authorized `ai-knowledge-update --ref origin/develop` once `develop` advances past this branch, so the index
+covers merged code instead of a feature-branch tip.
