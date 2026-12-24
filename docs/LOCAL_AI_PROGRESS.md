@@ -7932,3 +7932,221 @@ CCN 51, nesting 9), a runtime context-menu handler rather than initialization.
    workplane state and window geometry must come back as before.
 8. Confirm the command panels (OK/Enter commits exactly one Undo step, Cancel/Escape none)
    still behave identically for move face, delete face, fillet and chamfer sessions.
+
+## 68. B9.1 — FaceTransformGeometry refusal-path tests (2026-12-24, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch
+`test/v0.5.7-b9-1-face-transform-refusals` created from `origin/develop` @
+`b8c4a49d9dd489ea5428a5df5ee11f6417503dc7` (fetched at session start; `develop` moved
+`176c129..b8c4a49`). Working tree at the end of the first session: three modified files
+(`tests/FaceTransformTest.cpp` +125 / −1, `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv`),
+uncommitted — that session was asked to report first. The follow-up session ran the pinned
+container gate, committed the work as two commits (test + handover), pushed the branch once and
+opened a **draft** PR against `develop`. No merge, no branch-protection change, no push to
+`develop` or `main`. Pre-existing `stash@{0}` ("On docs/synchronize-after-pr-79: rotation-pivot
+CI onderzoek na PR79") untouched; ignored private files `blocks.odc` and `revolveFail.odc`
+untouched; no production source, no `CMakeLists.txt`, no baseline file changed.
+
+**Delivery.** `tests/FaceTransformTest.cpp` is committed as `0f81f229f9188c755e59487d7d04e5ab508797f1`
+(`test(face-transform): cover refusal paths and source immutability`); the handover section and the
+task-time row follow in the next commit on the same branch, which is the PR head. The branch was pushed
+once to `origin` and opened as a **draft** PR against `develop`. Not merged; `develop` and `main` untouched.
+
+**Task objective.** Package B9.1 (`docs/REFACTORING_PLAN.md` §12.2): add focused
+refusal-path tests for `src/FaceTransformGeometry.cpp`, the least-covered geometry module
+in the recorded measurement (71.60 %). Acceptance criteria met: meaningful uncovered
+refusal arms identified; a small focused set of synthetic tests added; the specific refusal
+sentence asserted verbatim; rejected operations proven not to mutate the source B-Rep;
+existing assertions, tolerances and legs unchanged; no private `.odc` fixtures; no production
+behaviour change made for coverage's sake.
+
+**Refusal census of the module (read from source, 214 lines).** `draft()` is shared by
+`rotate()` and by `align()`'s non-coplanar rotation step, so one leg can cover both entries.
+Distinct arms: (A) `validTarget` → `"Face operation refused: " + <MoveFaceGeometry::reference
+sentence>`; (B) angle domain → `"enter a finite angle with magnitude below 179 degrees."`;
+(C) axis domain, two independent sub-predicates (`facePlane.Distance(axis.Location())>1.e-5`
+and `|axis.Direction().Dot(normal)|>1.e-6`) → one shared sentence; (D)
+`BRepReconstruction::prepare` failure; (E) the exhausted DraftAngle loop → the kernel-status
+sentence; (F) four in-loop reasons (`validResult`, missing rotated target plane,
+`supports`, `finish`, ambiguous normalized target) that are accumulated into `lastFailure`
+and only ever surface inside (E); (G) `"the reconstructed Align target has multiple
+patches."`, which is likewise folded into (E) and never returned standalone. `align()` adds
+(H) `"Align Face refused: " + <MoveFaceGeometry::move sentence>`, (I) `validResult(moved)`,
+(J) the `Standard_Failure` catch sentence. Non-refusal early returns: `|angle|<1.e-10`
+returns the source, and coplanar `|distance|<=1.e-7` returns the aligned result.
+
+**What was covered before this task.** Only the generic wrapper (A) with one sub-message,
+plus one assertion that 180 degrees is refused without checking the sentence. Arms B's
+wording, C's two sub-predicates, H, the 64-face budget sub-message, and every
+non-mutation guarantee were unasserted.
+
+**What was added.** `tests/FaceTransformTest.cpp` — one helper and one test function,
+called from `main()` after `geometry()`:
+
+- `exactMessage(actual,expected,context)` — compares the operator-facing sentence verbatim
+  and, on mismatch, prints the actual refusal text so a reworded message is diagnosable
+  rather than merely red.
+- `refusalPaths()` — 7 legs, all synthetic fixtures built in code:
+  1. Angle domain over `{NaN, +inf, −inf, 179, −179, 180, −180}` → exact arm-B sentence.
+  2. Axis location off the selected face plane (`gp_Ax1(gp_Pnt(50,40,0),gp_Dir(1,0,0))` on a
+     100×80×60 box top at z=60) → exact arm-C sentence.
+  3. Axis direction normal to the face (`gp_Ax1(gp_Pnt(50,40,60),gp_Dir(0,0,1))`) → the same
+     sentence, deliberately a separate leg so a change to either half of the `||` still fails.
+  4. Target ownership: a planar face from a *different* solid → exact
+     `"Face operation refused: Select one planar face that belongs to the solid."`, proving
+     the wrapper prefix composes.
+  5. `align()` on the cylindrical wall of `BRepPrimAPI_MakeCylinder(30.0,60.0)` → the same
+     sentence, which also proves the shared reference predicate refuses **before**
+     `BRepAdaptor_Surface::Plane()` can throw out of the entry point.
+  6. `align()` coplanar step delegating to Move Face: a Unite staircase riser against
+     `gp_Pln(gp_Pnt(180,0,0),gp_Dir(1,0,0))` with `coplanar=true` (a −120 mm collapse through
+     the far wall) → asserts the arm-H prefix is composed with a non-empty specific reason.
+  7. Topology budget: `BRepFeat_SplitShape` with 60 splits on the y=0 side face of the
+     staircase (74 faces) → exact `"Face operation refused: Move Face needs one valid
+     solid and shell (up to 64 faces)."`, a second, unrelated shared reason under the same
+     wrapper.
+- Every leg additionally asserts source immutability: `shapeStamp()` byte-identity of the
+  source solid (and of the foreign solid in leg 4) plus a `1.e-8` absolute volume guard on
+  the geometry-bearing legs. The fixture for leg 7 is built with `BRepBuilderAPI_Copy` so the
+  staircase solid is not mutated by the split.
+
+**Deliberate scope decisions.** No new CTest leg was registered: the refusal legs live inside
+the existing `face-transform-geometry` executable (leg #128, TIMEOUT 120), so the AGENTS.md
+test-count conventions (192 `add_test(` calls / 193 names, 190 host-registered) stay exact.
+No production source was touched — in particular arm E was **not** made reachable by loosening
+a predicate. New code follows the file's established compressed style (`auto x=`, `f(a,b)`,
+`if(!cond)`), used 86 times at HEAD with zero spaced variants.
+
+**Build and tests (executed).**
+
+- `cmake --build build-b3q4 --target OpenDesignerFaceTransformTests -j4` → exit 0, incremental
+  (one TU + link), 3.1 s, 0 compiler warnings. A re-run on the final tree reports
+  `ninja: no work to do` in 0.02 s, confirming the binary matches the source.
+- `ctest --test-dir build-b3q4 -R '^face-transform-geometry$' --output-on-failure` →
+  **1/1 Passed, 0 failed**, 7.32 s, exit 0.
+- Not run: the full CTest suite, the sanitizer suite, `ci/local-ci.sh quality` (pinned OCCT
+  7.9.3 container), and any other leg that links `src/FaceTransformGeometry.cpp`
+  (pull, boolean-operations, move-face, selection-context, delete-face, debug-model, edge
+  blends) — no production source changed, so per AGENTS.md only the directly relevant leg
+  was re-run.
+
+**Quality gates (executed, host toolchain, `--compile-db build-b3q4/compile_commands.json`).**
+
+- `quality.py warnings --only tests/FaceTransformTest.cpp` → exit 0, **0 warnings**.
+- `quality.py tidy --only tests/FaceTransformTest.cpp` → 63 findings, by_tier I=59 M=4:
+  `bugprone-exception-escape` ×1 (line 716, `main`) and `cppcoreguidelines-init-variables`
+  ×3 (line 206). Both checks are already baselined for this file (`docs/quality-baseline/tidy.json`
+  carries the same two signatures at baseline lines 592 and 197), so these are line-shift
+  artifacts of unchanged code, not new findings. The baseline's `cert-flp30-c` ×9 entries do
+  not fire on the host: host clang-tidy is 22.1.8 vs the baseline's pinned 18.1.3, so per-file
+  counts are not comparable to the committed baseline.
+- `quality.py check --changed-from origin/develop` → exit 0, **0 mandatory / 5 informational**.
+  Caveat to record: the engine scopes with `git diff --name-only <rev>...HEAD`, so with the
+  work uncommitted it printed "scoped against 0 changed files"; the corpus itself is read from
+  disk, so the findings are real. Informational items: `new_test_tolerance added=4 removed=25`
+  (the new `1.e-8` immutability guards; the removals are unchanged pre-existing test tolerances
+  re-keyed by line) and four `src/MainWindow.cpp` complexity breaches from merged B7 code,
+  all `version_sensitive=True`.
+- `quality.py format --only tests/FaceTransformTest.cpp` → advisory, 524 deviating lines of
+  719. Measured at HEAD with the same pinned config: 440 deviating lines of 595 (73.9 %); after
+  the change 513 of 719 (71.3 %). The added region is therefore *more* conformant than the
+  file average and adds no new formatting debt; the file was not reformatted (AGENTS.md region
+  rule; whole-tree adoption awaits maintainer approval, plan item S5).
+- `quality.py selftest` was not re-run (no analyzer change in this task).
+
+**Refusal paths still open (must be carried forward).**
+
+- Arm E, the kernel catch-all `"Open CASCADE could not rotate this face while constructing a
+  valid closed solid (kernel status %1: %2). Original geometry was kept."` — probed with four
+  fixtures (a coplanar x=0 patch on the notch solid, a cylinder cap fused into a box, the
+  staircase riser at 89°, and a concave L-shaped top face) and **all four were accepted** by
+  the DraftAngle loop or recovered by `rebuildPlanar`. **Scope of that result:** the arm was
+  not reached by the four fixtures tried in this session. It is not a claim that the arm is
+  unreachable — no exhaustive search was performed, and plausible routes that were not tested
+  include other fixture geometries, a kernel-specific defect, a newer OCCT kernel than 7.9.3,
+  or a production change. No proof of impossibility exists, and none was claimed.
+- Arm F's four in-loop reasons and arm G's `"the reconstructed Align target has multiple
+  patches."` — by construction only observable inside arm E's message, so they inherit the
+  same unreachability.
+- Arm D, `BRepReconstruction::prepare` failure inside `draft()`.
+- Arm I, `validResult(moved)` failure inside `align()`'s coplanar step.
+- Arm J, `align()`'s `Standard_Failure` catch sentence.
+- The remaining `MoveFaceGeometry::reference` sub-messages reached through wrapper A (only
+  two of its sentences are asserted here; the rest belong to MoveFaceGeometry's own coverage).
+
+**Environment facts.** `build/` remains unusable (configured from the capital-J path
+`/home/Jeroen/OpenDesigner-develop`); `build-b3q4` (Release, Ninja, tests ON, box-shadow and
+HiDPI-framebuffer options OFF, `REQUIRE_QUALITY_CONTEXTS=OFF`) is the working tree and holds
+the compile database. `quality.py` defaults to `build-audit/compile_commands.json`, which does
+not exist here, so pass `--compile-db` explicitly.
+
+**Pinned OCCT 7.9.3 container quality gate (executed 2026-12-24, PASS).**
+`OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest OPENDESIGNER_CI_SANITIZER_LOGS=/tmp/b91/quality-logs ci/local-ci.sh quality`
+on image `localhost/opendesigner-ci-occt793-q34d:latest` (`4d711e1527b5`), log `/tmp/b91/container-quality.log`
+(717 lines), reports under `/tmp/b91/quality-logs/`. The build tree `/tmp/opendesigner-ci-build` was empty at
+start, so this was a cold configure + compile + full-corpus measurement. `stage_source` rsyncs the **working
+tree** (excluding `.git`, `build/`, `*.odc`, `ci/`), so the uncommitted test changes were measured — confirmed
+by `refusalPaths`/`exactMessage` present in `/tmp/opendesigner-ci-src/tests/FaceTransformTest.cpp`.
+
+- Engine self-tests: **64 passed, 0 failed**. Toolchain: clang++ 18.1.3, clang-format 18.1.3, clang-tidy LLVM
+  18.1.3; the tidy run used the pinned `/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy`.
+- `check`: **0 mandatory / 5 informational** — `new_test_tolerance added=4 removed=25 line_shift_only=0` plus
+  four `src/MainWindow.cpp` complexity breaches from merged B7 code.
+- Compiler warnings: **0 mandatory / 0 new** (123 Open Designer warnings, 41 unique, `style_class=41`,
+  `correctness_class=0`).
+- clang-tidy: 150 files analysed, 25510 findings, 927 unique signatures, `by_tier I=24431 M=1079` → gate
+  **0 mandatory / 2 new informational**, both `readability-function-cognitive-complexity` in
+  `src/CylindricalMoveGeometry.cpp` and `src/MainWindow.cpp` (merged B4/B7 code, not this task).
+- Formatting advisory: 218 deviating files / 37805 deviating lines of 54933 corpus lines.
+- **`quality exit status: 0`**. One pre-existing analysis failure carried, not caused by this task:
+  `tests/CommandPanelCrossScreenTest.cpp: no compile-database entry` (that leg is gated out of the pinned
+  image, which runs Qt 6.4.2), plus one libclang parse diagnostic (`'QApplication' file not found`) in the
+  same file.
+
+**The host-vs-pinned tidy question is resolved.** For `tests/FaceTransformTest.cpp` the pinned run reports
+exactly the 7 identities the committed baseline carries, with identical occurrence counts:
+`bugprone-exception-escape` 1 (line 716), `cert-flp30-c` 9 (lines 121-123),
+`cppcoreguidelines-init-variables` 3 (line 206), `misc-const-correctness` 13,
+`modernize-use-std-numbers` 2, `readability-function-cognitive-complexity` 2,
+`readability-isolate-declaration` 4. Only line numbers shifted from the baseline (592→716, 197→206, etc.),
+and `cert-flp30-c` fires again under 18.1.3 where host clang-tidy 22.1.8 did not report it — which is why the
+host's 4 tier-M artifacts produced no new mandatory finding. **The added code introduces zero new clang-tidy
+findings under the pinned toolchain.** No baseline, gate, tolerance or test was weakened to obtain that.
+
+**Guard review (four standalone probes executed in `/tmp/b91` against OCCT 7.9.3).** The immutability guard is
+`shapeStamp()` — a `BRepTools::Write(shape, ostringstream)` byte comparison — plus a `1.e-8` absolute volume
+guard. The probes establish what the stamp actually discriminates, so the guard is known not to be a no-op:
+
+| Mutation vector | bbox / volume | stamp |
+|---|---|---|
+| `TopoDS_Shape::Move(TopLoc_Location(shift))` | xmax 100→110, volume unchanged | **changed** |
+| `TopoDS_Shape::Reverse()` | volume −480000 | **changed** |
+| `Geom_Plane::Transform` on the face's stored surface (`BRep_Tool::Surface` + DownCast) | volume unchanged (in-plane shift) | **changed** |
+| `BRepMesh_IncrementalMesh` adding tessellation (6 faces) | unchanged | **changed** |
+| `BRepBuilderAPI_Transform(shape, trsf, /*copyGeom=*/false)` | unchanged — **does not mutate its input**; for a direct isometric transform it returns a separate shape with a new location | unchanged |
+
+So the stamp covers placement, orientation, stored geometry and the cached display mesh — the placement row
+matters because the volume guard alone would miss a rigid motion. The volume guard is still worth keeping: it is
+an independent analytic oracle that catches material/size changes and orientation sign flips without depending
+on the serializer's coverage.
+
+**Leg 6 assertion strength (deliberate).** Leg 6 asserts the `Align Face refused: ` prefix plus a non-empty
+reason rather than the full composed sentence, because the tail is one of `MoveFaceGeometry::move`'s sentences
+and belongs to MoveFaceGeometry's own coverage; locking the exact tail would couple this module's test to another
+module's wording. `exactMessage` prints the actual refusal text, so the exact sentence is available if the
+maintainer wants that coupling.
+
+**Open coverage item found during review.** `draft()`'s `|angle|<1.e-10` early return (source returned unchanged
+with an empty error) is an acceptance path with no assertion in this leg set. It is not a refusal, so it stayed
+out of scope, but it is the nearest unasserted boundary in the module.
+
+**Data-quality finding retained, not fixed.** `docs/LOCAL_AI_TASK_TIMES.csv` line 24 (data row 23,
+`v0.5.7-b5-rotate-face-ci-green-and-delivery`) is malformed at HEAD: its `notes` field is unquoted, so the
+row parses to 34 fields instead of 10. Pre-existing and left untouched under the append-only rule ("never rewrite,
+reorder or delete existing rows"); it needs a human housekeeping commit.
+
+**Exact next step.** B9.1 is delivered as a draft PR against `develop`; the remaining acceptance work is the
+maintainer's physical Fedora KDE/Wayland round and review, then merge — not further test work in this module.
+If arm E's kernel-status sentence is ever needed as a regression guard, the route is a recorded OCCT defect
+fixture under a dedicated opt-in CTest leg, not a loosened predicate. `docs/ROADMAP.md` stays untouched: B9.1
+is not accepted or merged.
