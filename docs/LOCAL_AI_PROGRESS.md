@@ -7950,7 +7950,10 @@ untouched; no production source, no `CMakeLists.txt`, no baseline file changed.
 **Delivery.** `tests/FaceTransformTest.cpp` is committed as `0f81f229f9188c755e59487d7d04e5ab508797f1`
 (`test(face-transform): cover refusal paths and source immutability`); the handover section and the
 task-time row follow in the next commit on the same branch, which is the PR head. The branch was pushed
-once to `origin` and opened as a **draft** PR against `develop`. Not merged; `develop` and `main` untouched.
+once to `origin` (`-u`, new branch, no force) and opened as **draft** PR #116 against `develop`:
+`https://github.com/ProtonJeroen/OpenDesigner/pull/116`, verified by `gh pr view 116` as
+`draft=true base=develop head=test/v0.5.7-b9-1-face-transform-refusals files=3 +345/-1`. Not merged;
+`develop` and `main` untouched.
 
 **Task objective.** Package B9.1 (`docs/REFACTORING_PLAN.md` §12.2): add focused
 refusal-path tests for `src/FaceTransformGeometry.cpp`, the least-covered geometry module
