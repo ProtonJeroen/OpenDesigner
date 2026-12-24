@@ -8153,3 +8153,81 @@ maintainer's physical Fedora KDE/Wayland round and review, then merge — not fu
 If arm E's kernel-status sentence is ever needed as a regression guard, the route is a recorded OCCT defect
 fixture under a dedicated opt-in CTest leg, not a loosened predicate. `docs/ROADMAP.md` stays untouched: B9.1
 is not accepted or merged.
+
+## 69. Offline knowledge-base integration into AGENTS.md and CLAUDE.md (2026-12-24, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `test/v0.5.7-b9-1-face-transform-refusals`,
+baseline commit `ec7eb9a` (the B9.1 delivery head from section 68). Task start captured before the first tool
+call as `2026-12-24T13:08:47.007Z`; end `2026-12-24T13:30:22.075Z`, 1295.1 s. All claims below were produced
+by commands executed in this session.
+
+**Task objective and status.** Document the offline knowledge base at `~/LocalAI/knowledge/` and its
+retrieval tools in both instruction files, with a mandatory retrieval policy and a continuous-learning policy.
+**Complete.** Documentation-only: no production source, no tests, no `CMakeLists.txt`, no quality baseline,
+no knowledge-base file and no index rebuilt. The edits are **uncommitted** — this task was not given commit
+permission, and the B9.1 commits from section 68 are unchanged.
+
+**What was added.** One section appended at the end of each file, `## Local offline knowledge base`, with
+subsections: pinned-domain index table, `Mandatory knowledge retrieval policy`, `Verified retrieval commands`,
+`Index builders are not retrieval`, `OpenDesigner snapshot staleness check`, `Continuous learning`,
+`Constraints`. +131 lines per file, pure append: `diff` against the pre-edit copies shows **0** removed or
+changed lines in either file, so every existing instruction is preserved verbatim.
+
+**Retrieval surface (all executed, exit 0).**
+
+| Route | Backing index | Rows |
+|---|---|---|
+| `~/LocalAI/tools/occt-search.py <query…> [--limit N] [--content]` | `knowledge/occt/index/occt793.sqlite` | 7608 |
+| `~/LocalAI/tools/occt-api.py <Class> [methods…] [--context N]` | pinned 7.9.3 header text under `knowledge/occt/headers` | — |
+| `~/LocalAI/tools/qt6-search.py <query> [--limit N] [--content] [--module M] [--private]` | `knowledge/qt6/index/qt642.sqlite` | 2268 |
+| read-only `sqlite3 "file:…?mode=ro"` FTS5 queries | `lessons.sqlite` 34, `opendesigner.sqlite` 1440 chunks, `gcc133.sqlite` 814, `cmake3283.sqlite` 3190 | — |
+
+There is **no** CLI wrapper for the lessons, OpenDesigner, C++ or CMake indexes; those four domains are reached
+only through hand-written read-only `sqlite3` queries, and their FTS5 column sets differ per index.
+`--module QtWidgets` (not `Widgets`) is the verified filter value. The index builders
+(`occt-index.py`, `qt6-index.py`, `knowledge-index.py`, `reference-index.py`, `opendesigner-index.py`)
+replace databases in place and were **not** run; `knowledge-index-v01.py` and
+`knowledge/index/lessons-v01.sqlite` are superseded.
+
+**Snapshot staleness, measured.** The OpenDesigner index is built from commit
+`133d929166dcdea4494487f66cd1602334861aab` on branch `refactor/v0.5.7-b3q3-header-analysis` (346 files,
+exported 2026-12-16T19:48:57Z). `git merge-base --is-ancestor` against `origin/develop` **fails**: merge-base
+`aeb847d` (2026-12-12), 16 snapshot-only commits, 11 develop-only commits. Indexed project knowledge is
+therefore a divergent-branch snapshot — a locator and a memory of prior structure, never evidence of what
+current `develop` does.
+
+**Consistency verdict.** The new section is byte-identical in both files: 130 lines, 8357 bytes, SHA-256
+`884bd82449ff53905a779d596c0e63144d063223780050b6a78ff68e2b819f47` for both extracted sections. The two files
+still differ in three **pre-existing** places (title line, version-status wording, quality-controls wording);
+those hunks are unchanged, so the pair is consistent for the new content but not byte-identical overall.
+
+**Commands and results.**
+
+```bash
+python3 tools/quality/quality.py check --changed-from origin/develop \
+  --compile-db build-b3q4/compile_commands.json --workers 4   # RC 0, 0 mandatory / 5 informational, 3 changed files
+```
+
+Run twice with identical output. The first attempt without `--compile-db` failed on the default
+`build-audit/compile_commands.json` with an uncaught `FileNotFoundError` traceback and exit 1, although the
+documented convention is exit 2 for a measurement failure — recorded as an observation about the gate's error
+path, not fixed (out of scope for a documentation task). No build and no CTest leg was run: nothing compiled
+changed. The pinned container route was not re-run for the same reason.
+
+**Remaining problems and limitations.**
+
+- Retrieval CLIs exist for two of six domains; the other four require per-index SQL knowledge.
+- `knowledge/occt/` has no `version.txt`; the OCCT version is implied by the database name and the
+  `occt-api.py` banner, unlike qt6/cpp17/cmake which do carry one.
+- Two `known-pitfalls.backup-*.md` files sit in `knowledge/occt/`; `knowledge-index.py` globs the exact name
+  `known-pitfalls.md`, so backups are never indexed.
+- `knowledge-index.py` asserts unique lesson IDs and the presence of OCCT-001..023, CPP-001..003, QT-001..005
+  and WORKFLOW-001..003, so new lessons must extend the numbering rather than renumber it.
+- The knowledge base is machine-local; the section instructs agents to skip retrieval where `~/LocalAI` is
+  absent. Nothing in the repository depends on it.
+- The malformed `docs/LOCAL_AI_TASK_TIMES.csv` row from section 68 is still present and still untouched; this
+  task appended one new row at line 100, which parses to 10 fields.
+
+**Exact next step.** A human reviews and commits `AGENTS.md` and `CLAUDE.md` together in one commit, as the
+file's own drift rule requires. Optional follow-ups, each needing explicit permission: add retrieval CLIs for
+the four CLI-less domains, add `knowledge/occt/version.txt`, and re-index after any new verified lesson.
