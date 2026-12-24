@@ -29,8 +29,31 @@
 #include <algorithm>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
+    configureWindow();
+    integrateViewport();
+    buildStructureBrowser();
+    buildFileMenu();
+    const auto editActions = buildEditMenu();
+    auto* model = menuBar()->addMenu(tr("&Modeling"));
+    const auto sketchActions = build2DModelingMenu(model);
+    buildConstructionGeometryMenu(model);
+    const auto modelingActions = build3DModelingMenu(model);
+    const auto viewActions = buildViewMenu();
+    buildHelpMenu();
+    buildModelingToolbar(editActions, modelingActions, viewActions);
+    buildSketchToolbar(sketchActions);
+    connectViewportBrowserSignals();
+    connectStructureBrowserEditing();
+    connectStructureBrowserContextMenu();
+    connectStatusReporting();
+}
+
+void MainWindow::configureWindow() {
     setWindowTitle("OpenDesigner 0.5.5");
     resize(1280, 800);
+}
+
+void MainWindow::integrateViewport() {
     viewport_ = new CadViewport(this);
     connect(viewport_,&CadViewport::geometryOperationFailed,this,[this](const QString& operation,const QString& reason) {
         auto* dialog=findChild<QMessageBox*>(QStringLiteral("geometryErrorDialog"));
@@ -44,6 +67,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         dialog->open();
     });
     setCentralWidget(viewport_);
+}
+
+void MainWindow::buildStructureBrowser() {
     auto* dock = new QDockWidget(tr("Structure Browser"), this);
     structure_ = new QTreeWidget(dock);
     structure_->setColumnCount(2);
@@ -63,7 +89,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     root->setExpanded(true);
     dock->setWidget(structure_);
     addDockWidget(Qt::LeftDockWidgetArea, dock);
+}
 
+void MainWindow::buildFileMenu() {
     auto* file = menuBar()->addMenu(tr("&File"));
     auto* newAction = file->addAction(tr("&New"));
     newAction->setShortcut(QKeySequence::New);
@@ -95,12 +123,18 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     file->addSeparator();
     auto* exitAction = file->addAction(tr("E&xit"));
     connect(exitAction, &QAction::triggered, this, &QWidget::close);
+}
+
+MainWindow::EditMenuActions MainWindow::buildEditMenu() {
     auto* edit = menuBar()->addMenu(tr("&Edit"));
     auto* undoAction=viewport_->undoAction();
     auto* redoAction=viewport_->redoAction();
     edit->addAction(undoAction);
     edit->addAction(redoAction);
-    auto* model = menuBar()->addMenu(tr("&Modeling"));
+    return EditMenuActions{.undo = undoAction, .redo = redoAction};
+}
+
+MainWindow::SketchMenuActions MainWindow::build2DModelingMenu(QMenu* model) {
     auto* sketchMenu=model->addMenu(tr("2D Modeling"));sketchMenu->setObjectName("modeling2DMenu");
     auto* editSketch=sketchMenu->addAction(tr("Edit Sketch"));editSketch->setObjectName("sketch.edit");
     connect(editSketch,&QAction::triggered,viewport_,[this]{viewport_->activateSketchWorkplane();});
@@ -161,6 +195,17 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         finishSketch->setEnabled(!id.isEmpty());normalSketch->setEnabled(!id.isEmpty());overdraw->setEnabled(!id.isEmpty());
         offset2D->setEnabled(!id.isEmpty());tangent2D->setEnabled(!id.isEmpty());rebuildConstructionBrowser();rebuildSketchControls();
     });
+    return SketchMenuActions{
+        .editSketch = editSketch, .normalSketch = normalSketch, .finishSketch = finishSketch,
+        .construction2D = construction2D, .line2D = line2D, .infinite2D = infinite2D,
+        .horizontal2D = horizontal2D, .vertical2D = vertical2D, .circle2D = circle2D,
+        .arc2D = arc2D, .ellipse2D = ellipse2D, .ellipticalArc2D = ellipticalArc2D,
+        .overdraw = overdraw, .trim2D = trim2D, .extend2D = extend2D,
+        .axes2D = axes2D, .offset2D = offset2D, .tangent2D = tangent2D,
+        .projection2D = projection2D, .snap2D = snap2D};
+}
+
+void MainWindow::buildConstructionGeometryMenu(QMenu* model) {
     auto* constructionMenu=model->addMenu(tr("Construction Geometry"));
     for(const auto kind:{Construction::Kind::Workplane,Construction::Kind::Axis,Construction::Kind::Point}) {
         auto* group=constructionMenu->addMenu(Construction::kindName(kind));
@@ -170,6 +215,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             connect(action,&QAction::triggered,viewport_,[this,method=definition.method]{viewport_->startConstruction(method);});
         }
     }
+}
+
+MainWindow::ModelingMenuActions MainWindow::build3DModelingMenu(QMenu* model) {
     auto* model3D=model->addMenu(tr("3D Modeling"));model3D->setObjectName("modeling3DMenu");
     auto* extrude=model3D->addAction(tr("Extrude"));extrude->setObjectName("sketch.extrude");extrude->setEnabled(false);
     connect(extrude,&QAction::triggered,viewport_,&CadViewport::startProfileExtrusion);
@@ -246,6 +294,16 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             viewport_->setSnapStep(static_cast<double>(step));
         });
     }
+    return ModelingMenuActions{
+        .extrude = extrude, .revolve = revolve, .boxAction = boxAction,
+        .duplicateAction = duplicateAction, .pullAction = pullAction,
+        .moveFaceAction = moveFaceAction, .rotateFaceAction = rotateFaceAction,
+        .alignFaceAction = alignFaceAction, .movePartAction = movePartAction,
+        .rotatePartAction = rotatePartAction, .interactiveMove = interactiveMove,
+        .interactiveRotate = interactiveRotate, .directMove = directMove};
+}
+
+MainWindow::ViewMenuActions MainWindow::buildViewMenu() {
     auto* viewMenu = menuBar()->addMenu(tr("&View"));
     auto* fitAction = viewMenu->addAction(tr("&Fit All"));
     connect(fitAction, &QAction::triggered, viewport_, &CadViewport::fitAll);
@@ -279,10 +337,41 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(viewport_,&CadViewport::activeSketchWorkplaneChanged,lookAtWorkplane,updateLookAt);
     connect(viewport_,&CadViewport::constructionSelectionChanged,lookAtWorkplane,updateLookAt);
     connect(viewport_,&CadViewport::constructionsChanged,lookAtWorkplane,updateLookAt);
+    return ViewMenuActions{
+        .fitAction = fitAction, .shaded = shaded, .wireframe = wireframe,
+        .show3D = show3D, .showWorkplanes = showWorkplanes};
+}
+
+void MainWindow::buildHelpMenu() {
     auto* help = menuBar()->addMenu(tr("&Help"));
     connect(help->addAction(tr("&About")), &QAction::triggered, this, [this] {
         QMessageBox::about(this, tr("About OpenDesigner"), tr("OpenDesigner 0.5.5 — Advanced Sketch Curves."));
     });
+}
+
+void MainWindow::buildModelingToolbar(const EditMenuActions& editActions,
+                                      const ModelingMenuActions& modelingActions,
+                                      const ViewMenuActions& viewActions) {
+    auto* undoAction = editActions.undo;
+    auto* redoAction = editActions.redo;
+    auto* extrude = modelingActions.extrude;
+    auto* revolve = modelingActions.revolve;
+    auto* boxAction = modelingActions.boxAction;
+    auto* duplicateAction = modelingActions.duplicateAction;
+    auto* pullAction = modelingActions.pullAction;
+    auto* moveFaceAction = modelingActions.moveFaceAction;
+    auto* rotateFaceAction = modelingActions.rotateFaceAction;
+    auto* alignFaceAction = modelingActions.alignFaceAction;
+    auto* movePartAction = modelingActions.movePartAction;
+    auto* rotatePartAction = modelingActions.rotatePartAction;
+    auto* interactiveMove = modelingActions.interactiveMove;
+    auto* interactiveRotate = modelingActions.interactiveRotate;
+    auto* directMove = modelingActions.directMove;
+    auto* fitAction = viewActions.fitAction;
+    auto* shaded = viewActions.shaded;
+    auto* wireframe = viewActions.wireframe;
+    auto* show3D = viewActions.show3D;
+    auto* showWorkplanes = viewActions.showWorkplanes;
     auto* toolbar = addToolBar(tr("3D Modeling"));toolbar->setObjectName("modeling3DToolbar");
     connect(viewport_,&CadViewport::transformModesChanged,this,[interactiveMove,directMove,interactiveRotate](bool faceNormal,bool move,bool rotate) {
         const QSignalBlocker a(interactiveMove),b(directMove),c(interactiveRotate);
@@ -306,6 +395,29 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     toolbar->addSeparator();
     toolbar->addAction(undoAction);
     toolbar->addAction(redoAction);
+}
+
+void MainWindow::buildSketchToolbar(const SketchMenuActions& sketchActions) {
+    auto* editSketch = sketchActions.editSketch;
+    auto* normalSketch = sketchActions.normalSketch;
+    auto* finishSketch = sketchActions.finishSketch;
+    auto* construction2D = sketchActions.construction2D;
+    auto* line2D = sketchActions.line2D;
+    auto* infinite2D = sketchActions.infinite2D;
+    auto* horizontal2D = sketchActions.horizontal2D;
+    auto* vertical2D = sketchActions.vertical2D;
+    auto* circle2D = sketchActions.circle2D;
+    auto* arc2D = sketchActions.arc2D;
+    auto* ellipse2D = sketchActions.ellipse2D;
+    auto* ellipticalArc2D = sketchActions.ellipticalArc2D;
+    auto* overdraw = sketchActions.overdraw;
+    auto* trim2D = sketchActions.trim2D;
+    auto* extend2D = sketchActions.extend2D;
+    auto* axes2D = sketchActions.axes2D;
+    auto* offset2D = sketchActions.offset2D;
+    auto* tangent2D = sketchActions.tangent2D;
+    auto* projection2D = sketchActions.projection2D;
+    auto* snap2D = sketchActions.snap2D;
     addToolBarBreak();auto* sketchToolbar=addToolBar(tr("2D Modeling"));sketchToolbar->setObjectName("sketchToolbar");
     sketchToolbar->addAction(editSketch);
     sketchWorkplane_=new QComboBox(sketchToolbar);sketchWorkplane_->setObjectName("sketchWorkplane");sketchWorkplane_->setMinimumContentsLength(15);
@@ -325,7 +437,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* pixels=new QSpinBox(sketchToolbar);pixels->setObjectName("sketchSnapPixels");pixels->setRange(1,100);pixels->setValue(viewport_->sketchSnapPixels());pixels->setSuffix(tr(" px"));
     pixels->setToolTip(tr("2D snap radius in screen pixels; Shift temporarily bypasses snapping"));sketchToolbar->addWidget(pixels);
     connect(pixels,qOverload<int>(&QSpinBox::valueChanged),viewport_,&CadViewport::setSketchSnapPixels);rebuildSketchControls();
+}
 
+void MainWindow::connectViewportBrowserSignals() {
+    auto* root = root_;
     connect(viewport_, &CadViewport::partCreated, this, [this, root](const QString& name) {
         const QSignalBlocker blocker(structure_);
         auto* item = new QTreeWidgetItem(root, QStringList{name});
@@ -392,6 +507,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             item->setForeground(0,visible ? QBrush() : QBrush(QColor(Qt::gray)));
         }
     });
+}
+
+void MainWindow::connectStructureBrowserEditing() {
+    auto* root = root_;
     connect(structure_, &QTreeWidget::itemChanged, this, [this,root](QTreeWidgetItem* item,int column) {
         if(column==0 && item->data(0,Qt::UserRole+1).toString()=="sketch") {
             const auto id=item->data(0,Qt::UserRole).toString();
@@ -443,6 +562,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
                 root->child(static_cast<int>(index))->setSelected(true);
         }
     });
+}
+
+void MainWindow::connectStructureBrowserContextMenu() {
+    auto* root = root_;
     // Visibility is a one-click control. Apply it to all selected parts when
     // clicking the eye of an already selected part, otherwise to that part only.
     auto setVisibility = [this, root](const QList<QTreeWidgetItem*>& items, bool visible) {
@@ -564,6 +687,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             viewport_->fitSelection(indices);
         }
     });
+}
+
+void MainWindow::connectStatusReporting() {
     connect(viewport_, &CadViewport::statusMessage, this, [this](const QString& msg) {
         statusBar()->showMessage(msg, 5000);
     });

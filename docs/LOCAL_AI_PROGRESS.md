@@ -1,8 +1,10 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §66 (Quality CI configuration-scope fix for integration PR #105: the
-changed Qt 6.11-only `tests/CommandPanelCrossScreenTest.cpp` is validated by a dedicated Qt
-6.11.2 job, and the tidy leg gets 4 workers plus a 120-minute budget); §65 the B6 moveFeature
+Current snapshot in §67 (B7 MainWindow initialization: the 542-line constructor split into 15
+named stages plus four menu-action carrier structs, 18/18 MainWindow legs green, host quality
+gate 0 mandatory / 4 informational); §66 the Quality CI configuration-scope fix for integration
+PR #105: the changed Qt 6.11-only `tests/CommandPanelCrossScreenTest.cpp` is validated by a
+dedicated Qt 6.11.2 job, and the tidy leg gets 4 workers plus a 120-minute budget; §65 the B6 moveFeature
 input-validation extraction for readability: Design D step 1, host quality gate exit 0, 46/46
 move-face and source-independence legs green, draft PR against `develop`); §64 the B5 PR preparation (quality-baseline regeneration, pinned-container
 gate exit 0, draft PR against `develop`); §63 the B5 remaining extraction (orchestration +
@@ -15,6 +17,8 @@ the pinned-container gate and its one tier-M finding, and the HiDPI display root
 §58 records the B4 refusal-contract completion, §57 the B4 refactor itself, §56 the Source
 Independence invariant, §55 the B3-Q4.4 PR delivery, §54 B3-Q4.3 final acceptance and B1-F006
 closure, and §53 the B3-Q4.1 review round. Earlier entries record their session dates.
+
+**Snapshot:** 2026-12-23 (B7 MainWindow initialization split) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b7-mainwindow-initialization` @ `176c129` (== `origin/develop` tip; B7 work uncommitted, no commit, push or PR in this session) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 67
 
 **Snapshot:** 2026-12-22 (B6 moveFeature validation extraction) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b6-movefeature-readability` @ `f3072c0` (== `origin/develop` tip, B5 merged via PR #103; B6 work committed, draft PR opened) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 65
 
@@ -7691,3 +7695,240 @@ configuration that can.
 cross-screen leg on Fedora KDE/Wayland is the remaining manual check, since the hosted
 runner uses Qt's offscreen backend), then merge into `develop` and perform the PR #105
 head update above.
+
+## 67. B7 — MainWindow initialization split into named stages (2026-12-23, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b7-mainwindow-initialization` created from `origin/develop` @
+`176c1298daaefe5d04e3c415254feaeba8f3c996` ("docs: prepare OpenDesigner context for Codex
+(#28) (#113)"). Uncommitted at session end: `src/MainWindow.cpp`, `src/MainWindow.h`. No
+commit, push or PR was made (the task asked for a report first). Pre-existing `stash@{0}`
+untouched; no private `.odc` file touched.
+
+**Task objective.** Package B7 (`docs/REFACTORING_PLAN.md` §10): break the 542-line
+`MainWindow::MainWindow(QWidget*)` constructor into clearly named initialization functions,
+preserving the exact order of object creation, initialization and signal connection, plus
+menus, toolbars, shortcuts, Qt ownership and user-visible behaviour. No new UI framework,
+no broad architectural change.
+
+**What was done.**
+
+- `src/MainWindow.cpp` (876 lines): the constructor is now a 20-line ordered call list; the
+  wiring itself lives in 15 stage functions in the original order —
+  `configureWindow`, `integrateViewport`, `buildStructureBrowser`, `buildFileMenu`,
+  `buildEditMenu`, `build2DModelingMenu`, `buildConstructionGeometryMenu`, `build3DModelingMenu`,
+  `buildViewMenu`, `buildHelpMenu`, `buildModelingToolbar`, `buildSketchToolbar`,
+  `connectViewportBrowserSignals`, `connectStructureBrowserEditing`,
+  `connectStructureBrowserContextMenu`, `connectStatusReporting`. Every moved statement is
+  byte-identical (same 4-space indentation, no re-indentation).
+- `src/MainWindow.h`: `class QMenu;` forward declaration plus four private nested
+  wiring-carrier structs — `EditMenuActions`, `SketchMenuActions` (20 fields incl. `QMenu*
+  axes2D`), `ModelingMenuActions` (13), `ViewMenuActions` (5) — and the 15 stage declarations.
+  The 24 existing test friends were unchanged.
+- `menuBar()->addMenu(tr("&Modeling"))` stays inline in the constructor and the resulting
+  `QMenu* model` is passed to `build2DModelingMenu`, `buildConstructionGeometryMenu` and
+  `build3DModelingMenu`, so the menu-bar insertion point keeps its original position in the
+  sequence.
+- Menu-created actions reach the toolbar stages through the carrier structs; the toolbar and
+  sketch-toolbar functions unpack them into locals with the original names, so their bodies
+  are unchanged. Returns use C++20 designated initializers (order-safe by construction).
+- Struct-typed parameters were chosen over adjacent `QAction*` parameters deliberately: a
+  run of same-typed pointer parameters would have produced a new tier-M
+  `bugprone-easily-swappable-parameters` finding and turned the gate red.
+- `auto* root = root_;` is re-declared at the top of the three browser-wiring functions.
+  Verified equivalent: `rebuildStructureBrowser()` never reassigns `root_`.
+- Equivalence evidence: a multiset diff of the original constructor body (lines 31-572 of
+  `/tmp/b7_MainWindow.cpp.orig`) against the new section dropped **0 lines**; every added line
+  is scaffolding (stage signatures, carrier unpacking, designated-init returns, the `root`
+  alias, the call list). `git diff --stat` = 200 insertions / 1 deletion across the two files.
+- Out of scope, deliberately: the plan's §10 candidate list mentions `restoreSettings()` and
+  `buildCommandPanels()`; neither has any content in this constructor, so nothing was extracted
+  for them.
+
+**Build and tests (executed).**
+
+- `cmake --build build-b3q4 -j4` → exit 0, 50/50 steps, 0 compiler warnings, 37.918 s wall
+  (`src/MainWindow.cpp.o` rebuilt for SelectionContextTests, DeleteFaceTests, DebugModelTests).
+- One follow-up whitespace fix: the inline `auto* model = menuBar()->addMenu(tr("&Modeling"));`
+  line kept the constructor's original 8-space indent and was re-indented to 4 spaces to match
+  the call list. Re-verified: `cmake --build build-b3q4 -j4` exit 0, 19/19 steps, 11.85 s, 0
+  warnings, and the 18-leg ctest command below re-run gave 18/18 PASS in 56.10 s, exit 0.
+- `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build-b3q4 -C Release
+  -j2 --timeout 300 --output-on-failure -R '^(command-panel-positioning|command-panel-positioning-hidpi|command-panel-cross-screen|command-panel-sessions|command-session-invariants|command-sessions|active-part-sessions|selection-context|delete-part-sessions|native-document-sessions|profile-extrusion-sessions|profile-extrusion-sessions-hidpi|profile-revolution-sessions|profile-revolution-sessions-hidpi|sketch-trim-sessions|workplane-reference-sessions|workplane-visibility-sessions|debug-model-export)$'`
+  → **18/18 PASS, 0 failed**, total 56.65 s, exit 0. The legs that assert menu/toolbar sharing
+  (`modeling3DMenu`/`modeling3DToolbar` in `tests/ProfileExtrusionSessionTest.cpp:123`,
+  `tests/ProfileRevolutionSessionTest.cpp:187`, `modeling2DMenu`/`sketchToolbar` in
+  `tests/SketchTrimSessionTest.cpp:68`), the shortcut surfaces (`workplane-reference-sessions`,
+  `workplane-visibility-sessions`), the `deleteFaceAction` object name (`debug-model-export`) and
+  the command-panel/active-part/session invariants all passed.
+- Not run: the full CTest suite, the sanitizer suite, `ci/local-ci.sh quality` (pinned OCCT
+  7.9.3 container), CI on a PR, and the maintainer's physical Fedora KDE/Wayland round.
+
+**Quality gates (executed, host toolchain).**
+
+- `python3 tools/quality/quality.py check --changed-from origin/develop --compile-db
+  build-b3q4/compile_commands.json` → exit 0, **0 mandatory / 4 informational**
+  `new_complexity_breach`: `build3DModelingMenu` 85 lines (CCN 5, nesting 1),
+  `connectStructureBrowserContextMenu` 124 lines (CCN 51, nesting 9),
+  `connectStructureBrowserEditing` 54 lines (CCN 22), `connectViewportBrowserSignals` 69 lines
+  (CCN 18). Architecture side unchanged: cycles=0, upward_edges=52 (== baseline), protected-path
+  detector revision 2 (no mismatch), no new duplicate blocks, no boundary findings. The old
+  single 542-line / CCN-107 / nesting-9 breach is gone from the measurement.
+- `warnings --only src/MainWindow.cpp` → exit 0: 6 diagnostics, 1 unique signature, all
+  `-Wunused-variable 'spline2D'`, class `style`, `correctness_class=0`. Pre-existing: the same
+  byte-identical line is at `/tmp/b7_MainWindow.cpp.orig:129` and `src/MainWindow.cpp:164`.
+- `tidy --only src/MainWindow.cpp` → exit 0 (host clang-tidy 22.1.8, 290 checks enabled vs
+  baseline 18.1.3 / 243 checks, so per-file counts are not comparable to the committed baseline).
+  A raw clang-tidy run with the same config on the current TU shows the only tier-M checks firing
+  are `misc-no-recursion` on `saveDocument` (:723) and `saveDocumentAs` (:739) — untouched
+  functions — plus header-attributed `misc-override-with-different-visibility`; no M finding
+  points at new code.
+- `format --only src/MainWindow.cpp` → exit 0 advisory: 368 deviating lines of 875, pre-existing
+  file style; the region-changed rule in AGENTS.md means the file was not reformatted.
+- `selftest` → 64 passed, 0 failed.
+
+**Environment facts a fresh session needs.**
+
+- `build/` is unusable: its `CMakeCache.txt` was configured from `/home/Jeroen/OpenDesigner-develop`
+  (capital J) and that path no longer exists, so CMake refuses it. `build-b3q4` (Release, Ninja,
+  tests ON, `OPENDESIGNER_ENABLE_BOX_SHADOW=OFF`, `OPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`,
+  `REQUIRE_QUALITY_CONTEXTS=OFF`) is the working tree and carries
+  `build-b3q4/compile_commands.json`. Both directories were preserved.
+- `quality.py` defaults its compile DB to `build-audit/compile_commands.json`, which does not
+  exist here; pass `--compile-db build-b3q4/compile_commands.json` explicitly.
+- `check --changed-from origin/develop` prints "scoped against 0 changed files" while the work
+  is uncommitted (HEAD == `origin/develop`); the corpus measurement still reads the working tree
+  from disk, so the findings above are real, not vacuous.
+- Host clang-tidy arg order is `clang-tidy --config-file=<repo>/.clang-tidy <file> -- <flags>`;
+  `--compile-commands-dir=` and `-p<path>` are not accepted by this version, and a file outside
+  the compile database fails with "expected exactly one compiler job in ''".
+
+**Residual breaches and next step.** `connectStructureBrowserContextMenu` is a runtime
+context-menu handler that happened to live in the constructor; decomposing it (CCN 51, nesting 9)
+is behaviour work, not initialization, and is out of B7 scope — it is the natural follow-up
+package. `build3DModelingMenu` at 85 lines is one informational line-count breach over the 80-line
+threshold; splitting it further would need the "3D Modeling" `QMenu*` handed across two stages
+(the snapping submenus create no toolbar-shared actions), which was judged worse than leaving one
+85-line stage.
+
+### 67.1 Continuation: order-sensitive review, pinned-container gate, PR #115 (2026-12-23, verified by execution)
+
+**Snapshot.** Same worktree and branch; baseline was `origin/develop` @
+`176c1298daaefe5d04e3c415254feaeba8f3c996`. The four uncommitted files were reviewed,
+validated and then committed as `950074d` (source) plus a docs commit; the branch was
+pushed once and **draft PR #115** was opened against `develop`
+(https://github.com/ProtonJeroen/OpenDesigner/pull/115). Not merged; branch protection
+untouched. `stash@{0}` and all private `.odc` files untouched.
+
+**Order-sensitive equivalence review (the multiset diff was not treated as proof).**
+The scratchpad script `b7_review.py` splices every stage body back into the constructor at
+its call site and diffs that stream against the original constructor body from
+`git show origin/develop:src/MainWindow.cpp` with `difflib.SequenceMatcher`:
+
+- 538/538 original non-blank lines matched **in order**, 0 deleted lines — a reorder would
+  appear as delete + insert, so this is an order proof, not a bag comparison.
+- 62 inserted lines, all classified as scaffolding (carrier unpack, carrier return,
+  `auto* root = root_`), 0 unclassified.
+- The ordered stream of 92 behaviour-bearing calls is identical, and these verbatim
+  sub-streams are identical: 12 `new` expressions (Qt parenting), 5 `setShortcut`, 33
+  `setObjectName`, 13 `addMenu`, 14 `addSeparator`/`addToolBar`/`addToolBarBreak`, 107
+  `addAction`, 27 `setCheckable`/`setChecked`/`setEnabled` state calls, lambda capture
+  lists, `connect()` argument heads.
+- Carrier mapping check: 0 problems. Each producer returns exactly the header's field list
+  in declaration order (so no field can silently default), every returned source is a local
+  of that stage, and every unpacked field is used later. Constructor call order confirmed:
+  configureWindow → integrateViewport → buildStructureBrowser → buildFileMenu → buildEditMenu
+  → inline `auto* model = menuBar()->addMenu(tr("&Modeling"))` → build2DModelingMenu →
+  buildConstructionGeometryMenu → build3DModelingMenu → buildViewMenu → buildHelpMenu →
+  buildModelingToolbar → buildSketchToolbar → connectViewportBrowserSignals →
+  connectStructureBrowserEditing → connectStructureBrowserContextMenu →
+  connectStatusReporting. Header diff is additions only; member declaration order and the
+  24 test friends unchanged.
+
+**Pinned OCCT 7.9.3 container quality gate (executed).** The default image
+`opendesigner-ci-occt793:latest` **fails configure** at `QualityCoverage.cmake:17` because
+Boost.Multiprecision headers are missing — an actionable environment error, not a code
+finding. The documented route is
+`OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest ci/local-ci.sh quality` (that
+image has `/usr/include/boost/multiprecision`, the patched analyzer
+`/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy` first on `PATH`, and OCCT
+7.9.3 at `/opt/occt-7.9.3`). Result **exit 0**: OCCT 7.9.3 selected; quality-coverage
+attestation configured; self-tests 64 passed / 0 failed; metrics gate **0 mandatory / 4
+informational** `new_complexity_breach`; `warnings --gate` **0 mandatory / 0 new** (150
+files, 123 warnings, 41 unique signatures, `correctness_class=0`; 1 failed file =
+`tests/CommandPanelCrossScreenTest.cpp: no compile-database entry`, the Qt ≥ 6.11 leg gated
+out of the container); `tidy --gate` with the pinned nullguard1 binary, 243 enabled checks,
+25510 findings, 927 unique signatures → **0 mandatory / 2 new informational**
+`readability-function-cognitive-complexity` (`src/CylindricalMoveGeometry.cpp:86,134,429`
+and `src/MainWindow.cpp:442,512,567`); `format` advisory 218 deviating files of 54810 lines.
+No new mandatory findings, so nothing was fixed and **no baseline was edited**. Provenance
+of the CylindricalMoveGeometry finding: that file is byte-identical on this branch (last
+touched by merged B6/B4), so it pre-dates B7. The committed baseline still carries the old
+ctor breach identity `src/MainWindow.cpp:MainWindow:6f7b28389201` (CCN 107, nesting 9, 542
+lines) as before/after evidence.
+
+**Host display finding (important for any future GUI leg).** A re-run of the 18-leg
+selection with `xvfb-run -a` failed 16/18: `command-panel-positioning` and
+`command-panel-positioning-hidpi` printed `numeric input did not acquire focus`. The host
+now runs a live rootless `Xwayland :0` KDE compositor with `/run/user/1000/wayland-0`
+present, so Qt 6 auto-selects the Wayland backend regardless of `DISPLAY`. Control
+experiment: dedicated Xvfb on a verified-free display with `QT_QPA_PLATFORM` unset still
+fails 2/2; with the `ci/validation.sh` environment (`DISPLAY=:100
+QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1`, Xvfb started on the first free display in
+:100-:199 and stopped afterwards) the same selection gives **18/18 PASS**. Root cause is
+Qt platform-backend selection, not B7. **Use that environment for every native GUI leg on
+this host.**
+
+**Final-tree validation (executed).** One cosmetic fix first: a stray blank line after
+`#include <algorithm>` and a new blank line at EOF were removed, after which `git diff
+--check` is clean (it had reported `src/MainWindow.cpp:874: new blank line at EOF.`).
+`cmake --build build-b3q4 -j4` → exit 0, 19/19 steps, 0 warnings, 11.44 s. The 18-leg
+ctest selection under the environment above → **18/18 PASS**, 54.28 s, exit 0. Native
+`check --changed-from origin/develop --compile-db build-b3q4/compile_commands.json` → exit
+0, 0 mandatory / 4 informational, all `version_sensitive=True` (host clang 22.1.8 vs
+baseline 18.1.3, clang-tidy 22.1.8 vs 18.1.3, g++ 15.3.0 vs 13.3.0, Python 3.14.8 vs 3.12.3).
+Note: that route scopes to **committed** history, so it printed "scoped against 0 changed
+files" while the work was uncommitted; the container run stages the working tree
+(`stage_source` rsyncs it and builds the corpus manifest from host `git ls-files`), so it
+measured the uncommitted state.
+
+**GitHub Actions on PR #115 head `950074d76e8a38c682a99b97112ab163c71fd2da` (observed with
+`gh pr checks 115`).** All three checks **pass**: `Build/linux` 27m33s, `Quality/quality`
+23m18s, `Quality/quality-cross-screen` 1m41s; both workflow runs report `success`. A docs-only
+push re-triggers the same three checks, so re-read them with `gh pr checks <pr>` before
+marking any B7 PR ready.
+
+**Not run / remaining.** Full CTest suite, sanitizer suite, and the maintainer's physical
+Fedora KDE/Wayland acceptance round. **Exact next step:** run the acceptance steps in §67.2
+below on the PR head; if they pass, mark PR #115 ready and let the maintainer merge it. The
+follow-up package after B7 is decomposing `connectStructureBrowserContextMenu` (124 lines,
+CCN 51, nesting 9), a runtime context-menu handler rather than initialization.
+
+### 67.2 Manual Fedora KDE/Wayland acceptance steps for B7 (not yet run)
+
+1. Launch the app on the Fedora KDE/Wayland desktop (`./build-b3q4/OpenDesignerApp` or the
+   installed binary). Confirm the window title, minimum size and status bar appear.
+2. Walk the menu bar left to right and confirm the exact order and separators: **File**,
+   **Edit**, **Modeling**, **View**, **Help**. Under Modeling confirm the submenu order
+   **2D Modeling**, **Construction Geometry** (incl. the **Construction Axes** submenu),
+   **3D Modeling**, and that every item is enabled/checkable as before.
+3. Open the **2D Modeling** sketch toolbar and the **Modeling** toolbar; confirm each
+   toolbar button performs the same command as the matching menu item, that checkable
+   toggles stay in sync between menu and toolbar (same `QAction*` object), and that the
+   Workplane combo box and the snap-pixels spin box still work.
+4. Exercise the keyboard shortcuts on an empty document and on a loaded part: Ctrl+N (new),
+   Ctrl+O (open), Ctrl+S (save), Ctrl+Shift+S (save as), Ctrl+D (duplicate), Delete on a
+   Structure Browser selection and on a viewport selection, plus the modelling shortcuts
+   listed in the menus. Confirm each shortcut triggers the same action as clicking the
+   menu item, and that disabled items show no shortcut effect.
+5. Right-click the Structure Browser: confirm **Set/Clear Active Part**, **Rename (F2)**,
+   **Duplicate**, **Delete**, **Color**, **Hide/Show**, **Fit Selected** all appear and
+   work; confirm one-click eye visibility toggling applies to all selected parts when the
+   eye of an already-selected part is clicked, otherwise to that part only.
+6. Confirm the status bar reports the same messages as before (selection, operation
+   results, refusals) and that the dirty marker appears in the window title after an edit.
+7. Settings restore: **New** document, **Save**, **Save As** to a temporary path (never a
+   private `.odc`), quit and relaunch — the document, active part, colours, visibility,
+   workplane state and window geometry must come back as before.
+8. Confirm the command panels (OK/Enter commits exactly one Undo step, Cancel/Escape none)
+   still behave identically for move face, delete face, fillet and chamfer sessions.
