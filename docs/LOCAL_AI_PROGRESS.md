@@ -1,10 +1,13 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §70 (knowledge-base instruction correction: the OpenDesigner snapshot identity is
-resolved at runtime from `~/LocalAI/knowledge/opendesigner/active-snapshot.json`, the `ai-knowledge-update`
-refresh route is documented, and the knowledge sections of both instruction files are byte-identical);
-§69 the offline knowledge-base integration into `AGENTS.md` and `CLAUDE.md`; §68 the B9.1 face-transform
-refusal tests and pinned-gate delivery; §67 (B7 MainWindow initialization: the 542-line constructor split into 15
+Current snapshot in §71 (the knowledge-base section of both instruction files resolves the knowledge root
+through `LOCALAI_KNOWLEDGE_ROOT` with `~/LocalAI/knowledge` as the default, keeps the LocalAI tools in the
+platform-local checkout rather than beside the data, documents Fedora as the only writer and Windows as an
+unverified read-only consumer, and the two sections are byte-identical; the shared index that this session half-
+switched was restored from its archive and verified consistent again); §70 the knowledge-base instruction
+correction: runtime snapshot identity and the updater route; §69 the offline knowledge-base integration into
+`AGENTS.md` and `CLAUDE.md`; §68 the B9.1 face-transform refusal tests and pinned-gate delivery; §67 (B7 MainWindow
+initialization: the 542-line constructor split into 15
 named stages plus four menu-action carrier structs, 18/18 MainWindow legs green, host quality
 gate 0 mandatory / 4 informational); §66 the Quality CI configuration-scope fix for integration
 PR #105: the changed Qt 6.11-only `tests/CommandPanelCrossScreenTest.cpp` is validated by a
@@ -21,6 +24,8 @@ the pinned-container gate and its one tier-M finding, and the HiDPI display root
 §58 records the B4 refusal-contract completion, §57 the B4 refactor itself, §56 the Source
 Independence invariant, §55 the B3-Q4.4 PR delivery, §54 B3-Q4.3 final acceptance and B1-F006
 closure, and §53 the B3-Q4.1 review round. Earlier entries record their session dates.
+
+**Snapshot:** 2026-12-26 (shared knowledge base through `LOCALAI_KNOWLEDGE_ROOT`) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `docs/shared-knowledge-base` @ `dfdf0d8` (== `origin/develop` tip at task start; the documentation changes are **uncommitted** — no commit, push or PR until reviewed) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 71, Fedora reader paths only; the PowerShell blocks were not executed
 
 **Snapshot:** 2026-12-24 (knowledge-base instruction correction) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `test/v0.5.7-b9-1-face-transform-refusals` @ `8d946ea` at task start (== `origin` tip, clean tree; §70 committed on top and pushed once to draft PR #116, not merged, still draft) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 70
 
@@ -8326,4 +8331,206 @@ itself — nothing compiled changed, and the updater writes outside the reposito
 **Exact next recommended step.** B9.1 remains the open item on PR #116: the maintainer physical Fedora
 KDE/Wayland acceptance round is the gate before merge. For the knowledge base, the optional follow-up is one
 authorized `ai-knowledge-update --ref origin/develop` once `develop` advances past this branch, so the index
-covers merged code instead of a feature-branch tip.
+covers merged code instead of a feature-branch tip. Superseded by §71 for the knowledge-base route: the
+index now needs a repair, not a refresh (see §71).
+
+---
+
+## 71. Shared knowledge base resolved through `LOCALAI_KNOWLEDGE_ROOT` (2026-12-26, Fedora verified by execution, Windows unverified)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `docs/shared-knowledge-base` created from
+`origin/develop` @ `dfdf0d8` (2026-12-26, "Merge pull request #116"). Task start `2026-12-26T11:37:38.864Z`,
+end `2026-12-26T13:47:32.752Z`, 7793.89 s wall clock — that span includes the idle wait for the user's
+authorization answer, not only active work. The work is **uncommitted by instruction**: `AGENTS.md` and
+`CLAUDE.md` modified in the worktree, no commit, no push, no PR. Nothing compiled, so no build, no CTest
+leg, no quality gate and no pinned-container route was run.
+
+**Task objective and status.** Make the instruction files compatible with the shared LocalAI knowledge base
+on Fedora and Windows: resolve the knowledge root through `LOCALAI_KNOWLEDGE_ROOT` with `~/LocalAI/knowledge`
+preserved as the default fallback, keep the LocalAI tools in the platform-local Git checkout rather than beside
+the data, port every retrieval command, index path, SQLite URI, lesson path and staleness check to that root,
+give Bash and PowerShell equivalents, document Fedora as the only writer and Windows as a read-only consumer,
+keep the knowledge-base sections byte-identical, and validate the Fedora commands. **Complete pending review**
+— all ten requirements are implemented and the Fedora route is verified; the Windows route is documented and
+explicitly unverified.
+
+**Root cause of the change.** The instruction files named `~/LocalAI/knowledge/...` for every index, lesson and
+manifest and used `~/LocalAI/tools/...` for the scripts, which silently assumes data and tools share one parent
+directory. The shared operational knowledge base now lives on a separate volume selected by
+`LOCALAI_KNOWLEDGE_ROOT` (LocalAI `ProtonJeroen/LocalAI` PR #1, implementation commit
+`e69828387c3af0b3e10b28362b540a855e4653f2`), so a hardcoded `~/LocalAI/knowledge` path reads the private in-tree
+copy while the tools read the shared one — two different knowledge bases in one session.
+
+**What changed**, inside `## Local offline knowledge base` only, identical text in both files (247 insertions /
+61 deletions per file):
+
+- Two-location table: knowledge root (data) from `LOCALAI_KNOWLEDGE_ROOT` else `~/LocalAI/knowledge`; LocalAI
+  checkout (tools) as the platform-local checkout of `ProtonJeroen/LocalAI`, never derived from the root.
+- Resolver rules read from `engine/kbroot.py` (verified in source): unset/empty/whitespace → default built from
+  the user's home, not `$HOME`, because `ntpath.expanduser` consults `USERPROFILE`; a set value must be absolute
+  or `KnowledgeRootError`; a configured root that is missing is a non-zero exit naming the path, never a fallback;
+  readers resolve `engine/` from their own file (`Path(__file__).resolve().parents[1] / "engine"`), so the working
+  directory is irrelevant.
+- New `Shared knowledge base across platforms` subsection with a platform/role table, the `fcntl` writer rule read
+  from `tools/opendesigner-snapshot.py` (lines 28/33 import, 577 refuses when `fcntl is None`, 590 locks), and an
+  explicit statement that Windows support is unverified and that no PowerShell exists on the Fedora reference
+  host, so the PowerShell blocks were not even parsed locally.
+- Per-session preflight in Bash and PowerShell: `KB_ROOT=${LOCALAI_KNOWLEDGE_ROOT:-"$HOME/LocalAI/knowledge"}`,
+  `OD_KB_TOOLS="$HOME/LocalAI/tools"`, and a directory guard that exits 1 / throws rather than continuing.
+- Domain table now carries root-relative index paths (`occt/index/occt793.sqlite` etc.); pinned versions
+  unchanged (OCCT 7.9.3, Qt 6.4.2, GCC 13.3.0, CMake 3.28.3); a new loop measures the row counts instead of
+  trusting the table.
+- Retrieval commands invoke the scripts as `"$OD_KB_TOOLS/<script>.py"` / `"$KBTools\<script>.py"`; SQLite queries
+  use `sqlite3 "file://$KB_ROOT/...?mode=ro"`.
+- New `Portable read-only SQLite URIs` subsection: always `?mode=ro`; empty authority so the URI begins `file:///`;
+  PowerShell builds it as `'file:///' + ($KBRoot -replace '\\\\', '/')`; `engine/kbroot.py:read_only_uri()` uses
+  `Path.as_uri()` and is the authority, so the CLI form is equivalent only when the root needs no percent-encoding.
+- Staleness check reads `$KB_ROOT/opendesigner/active-snapshot.json`, resolves the manifest `path` root-relative
+  with legacy-absolute handling (`kbroot.resolve_ref`), and compares against `OD_WT=$(git rev-parse --show-toplevel)`
+  instead of a hardcoded repository directory; PowerShell equivalent added. The `metadata` cross-check paragraph
+  now says a manifest/index disagreement is a half-switched index, is what retrieval actually reads, and is a
+  blocker to report rather than a choice to make silently.
+- Updater subsection: Fedora-only writer, launcher resolves the updater at `$HOME/LocalAI/tools/opendesigner-snapshot.py`
+  regardless of the root, the updater snapshots a fixed checkout (`Path.home() / "OpenDesigner-develop"`) rather
+  than the calling worktree, and **never** run it to validate the retrieval commands.
+- `Continuous learning`: lessons are appended to `knowledge/<domain>/known-pitfalls.md` in the LocalAI checkout
+  (tracked source of truth, Fedora-only write), with the measured note that `knowledge-index.py` collects files by
+  `ROOT.rglob("known-pitfalls.md")` under the configured root, so a shared copy must carry the same text before
+  re-indexing.
+- `Constraints`: no hardcoded machine paths, a missing configured root is a reported blocker with no fallback,
+  Fedora-only writer, Windows unverified until executed, no snapshot identity in instruction files.
+
+**Updater-limitation verification (read from LocalAI `e698283` source, 2026-12-26).** The checkout was confirmed
+at `e69828387c3af0b3e10b28362b540a855e4653f2` with a clean tracked tree before reading it. Confirmed accurate as
+documented: the `fcntl` guard at line 577 raises `UpdaterError` **before** `DOMAIN.mkdir` and before the lock, so
+nothing is written on a host without POSIX locking; `.updater.lock` with `flock(LOCK_EX | LOCK_NB)` refuses a
+concurrent run; the ref must resolve through `git rev-parse --verify --quiet <ref>^{commit}` inside `REPO` and
+there is no `git fetch` anywhere in the tool; `REPO = Path.home() / "OpenDesigner-develop"` at line 35; the launcher
+resolves the updater at `$HOME/LocalAI/tools/opendesigner-snapshot.py` regardless of `LOCALAI_KNOWLEDGE_ROOT`; the
+defect description matches lines 25 / 126 / 513 / 544. Two statements were corrected in both instruction files:
+
+- "Index rebuilds and `ai-knowledge-update` require POSIX advisory locking" overstated the scope. Measured: `fcntl`
+  appears in `opendesigner-snapshot.py` only — `knowledge-index.py`, `occt-index.py`, `qt6-index.py`,
+  `reference-index.py` and `opendesigner-index.py` contain no `fcntl`, no `flock` and no lock file, so they would
+  run on Windows and replace a database without coordination. The wording now separates the updater's code-enforced
+  writer policy from the other builders' policy-only Fedora restriction.
+- The validation list conflated two checks. Measured order: `build_snapshot` reuses an existing immutable snapshot
+  and calls `verify_files` (sha256) at line 259, or records digests for a fresh one; `build_database` writes a
+  temporary file inside `index/`, runs `integrity_check`/`quick_check` on it (lines 437-439) and calls
+  `validate_database(temporary, …)` at line 444 — commit match, chunk count, distinct path count, no empty chunks,
+  FTS5 probes — **before** returning; only then does `activate()` archive the previous database, move the temporary
+  file into place and switch the manifest; `main()` calls `validate_database(INDEX_DB, …)` again afterwards to
+  produce the printed report. The wording now states that order, which matters because it is the pre-switch
+  validation that protects the knowledge base and the post-switch call that the defect bypassed.
+
+**Commands and results.**
+
+| Command | Result |
+|---|---|
+| `diff <(sed -n '275,$p' AGENTS.md) <(sed -n '265,$p' CLAUDE.md)` | no output; both sections 378 lines / 23619 bytes / sha256 `116e4b8b6f84` |
+| `git diff --numstat` | `247 61 AGENTS.md`, `247 61 CLAUDE.md`; `git diff --check` clean, exit 0 |
+| `git diff -U0` hunk headers | every hunk at or after the section heading (line 275 / 265); nothing before it changed |
+| `grep -n "file:\$HOME\|/mnt/AI-DATA\|file:~/LocalAI\|~/LocalAI/tools\|~/LocalAI/knowledge/" AGENTS.md CLAUDE.md` | no match: no hardcoded index path, no machine-specific volume path |
+| `python3 /tmp/openknowledge-kb/run_doc_blocks.py` with `LOCALAI_KNOWLEDGE_ROOT=/mnt/AI-DATA/LocalAI/knowledge` | 8 bash blocks found, 7 executed, session rc 0; the `ai-knowledge-update` block skipped as a writer action |
+| row-count block | lessons 34, occt 7608, qt6 2268, cpp17 814, cmake 3190, opendesigner 1506 |
+| `occt-search.py` / `occt-api.py` / `qt6-search.py` | exit 0 with relevant hits against the shared root |
+| four FTS5 queries | exit 0 with relevant rows (`OCCT-001`, `src/CadViewport.cpp` 241-340, numeric headers, `add_test.rst`) |
+| staleness block | `SNAP=0cfed28bd8883daabb39a36ab53c46102ce8de66`, `ancestor`, 0 snapshot-only, 1 commit missing from the index; snapshot directory resolves under the configured root |
+| `metadata` cross-check | printed `dfdf0d885a40b97138d668a17b29fcb29198b776` ≠ `$SNAP` — the half-switched state described below |
+| negative paths | preflight guard exits 1 with `FAIL: configured knowledge root is missing: …`; `occt-search.py` prints `OCCT index not found: <path>` exit 1; `qt6-search.py` raises `sqlite3.OperationalError: unable to open database file` exit 1; a relative root raises `KnowledgeRootError`; unset/empty root uses the default |
+| `PureWindowsPath('D:/AI-DATA/LocalAI/knowledge/index/lessons.sqlite').as_uri()` | `file:///D:/AI-DATA/LocalAI/knowledge/index/lessons.sqlite` — the documented Windows URI shape |
+| source greps in `~/LocalAI` | `engine/kbroot.py` (not `tools/engine/`): `ENV_VAR = "LOCALAI_KNOWLEDGE_ROOT"`, "must be an absolute path", `read_only_uri` → `as_uri() + "?mode=ro"`; `knowledge-index.py:83 ROOT.rglob("known-pitfalls.md")`; `opendesigner-snapshot.py` `fcntl` guard at 577/590 |
+
+Host `sqlite3` is 3.54.1; the instruction files were corrected from the stale 3.53.4.
+
+**Incident: an unauthorized knowledge-base write, caused by this session.** The first verbatim run of the
+documented blocks included the `ai-knowledge-update` block, so the updater executed against the **shared** root
+twice. Measured state now: shared `opendesigner/index/opendesigner.sqlite` `metadata.commit` = `dfdf0d8…`
+(1506 rows, generated 2026-12-26T12:00:18Z) while `opendesigner/active-snapshot.json` still names `0cfed28…`
+— a half-switched index. New artifacts: `opendesigner/snapshots/dfdf0d885a…/` (its `snapshot.json` records branch
+`docs/shared-knowledge-base`, repository `/home/jeroen/OpenDesigner-develop`, requested ref `HEAD`) and
+`opendesigner/index/previous/opendesigner-dfdf0d885a….sqlite`. The private in-tree copy `~/LocalAI/knowledge/opendesigner/`
+is untouched and self-consistent at `0cfed28…`. The archived `opendesigner-0cfed28….sqlite` is present and intact,
+so a restore needed no rebuild. The user authorized a restore in this session and it was executed and verified
+(see "Repair executed" below); the repair is the only knowledge-base write this task performed.
+
+**Defect found by execution** (LocalAI `e698283`, `tools/opendesigner-snapshot.py`): line 25 imports `resolve_ref`
+from `kbroot`, line 126 defines a module-level `def resolve_ref(ref)` that shadows it, and line 513 calls
+`resolve_ref(path, strict=True)` → `TypeError: resolve_ref() got an unexpected keyword argument 'strict'` **after**
+the new database has already replaced the active one. `activate()`'s rollback guard `not INDEX_DB.exists()` is
+false post-replacement, so the archived database is not restored. A non-zero exit therefore does not mean nothing
+changed. Fix belongs in LocalAI (rename the local helper or import it under an alias), not in this repository.
+`activate()` names the archive from the **live index's own** `metadata.commit`, not from the manifest, which is
+why the archived `opendesigner-0cfed28….sqlite` survived the second run intact (measured: its mtime and its
+`metadata.commit` both predate this session). The validation runner now skips any block containing
+`ai-knowledge-update`, and both instruction files carry a "never run the updater to validate the retrieval
+commands" rule plus the defect description.
+
+**Repair executed (authorized knowledge-base write, 2026-12-26).** The user chose to restore the archived
+`0cfed28` database rather than re-point the manifest or re-run the updater. Steps, all verified by execution:
+
+1. Read-only preflight on the archive: `PRAGMA integrity_check` and `quick_check` both `ok`,
+   `metadata.commit = 0cfed28…`, 1506 rows, `metadata.snapshot = opendesigner/snapshots/0cfed28…`, FTS5 probe
+   returns `src/CadViewport.cpp|241|340`. No `-wal`/`-journal` sidecar existed next to the live database.
+2. The live `dfdf0d8` database was copied to `index/previous/opendesigner-dfdf0d885a….sqlite-replaced.sqlite`
+   first, so the restore is itself reversible; the updater never lists or prunes `previous/`, so the suffixed
+   file is inert to it.
+3. `shutil.copy2` of the archive to a `.restore-0cfed28.sqlite.tmp` in the index directory, then `os.replace`
+   onto `opendesigner/index/opendesigner.sqlite` — the same atomic switch the updater uses. Mode `0600` preserved.
+4. Post-restore verification: live database sha256 `98b4e319c578…` equals the archived source exactly;
+   `integrity_check`/`quick_check` `ok`; `metadata` = commit `0cfed28…`, snapshot `opendesigner/snapshots/0cfed28…`,
+   `chunk_lines` 100, `overlap` 20, 1506 rows; FTS5 probe returns the expected chunks; no temp or sidecar file left.
+5. The documented staleness and cross-check blocks were re-run through `LOCALAI_KNOWLEDGE_ROOT`: manifest and
+   index both print `0cfed28bd8883daabb39a36ab53c46102ce8de66`, `ancestor`, 0 snapshot-only, 1 commit missing
+   from the index, session rc 0.
+
+Left in place deliberately as immutable artifacts: `opendesigner/snapshots/dfdf0d885a…/` and both
+`previous/opendesigner-dfdf0d885a…*.sqlite` files. The private in-tree copy `~/LocalAI/knowledge/opendesigner/`
+was never touched and remains consistent at `0cfed28…`.
+
+**Remaining problems and limitations.**
+
+- Windows execution is unverified: no PowerShell on the Fedora host, so the PowerShell blocks are reviewed text,
+  not tested commands.
+- The shared knowledge base was half-switched by this session (manifest `0cfed28…` vs index `dfdf0d8…`) and
+  is repaired: manifest and index both name `0cfed28…` and the live database is byte-identical to the archived
+  pre-session one. The index still lags this branch's HEAD by one commit (`dfdf0d8`, a merge whose tree matches
+  the snapshot's), which the staleness block reports as `1` commit missing from the index — staleness, not damage.
+- The LocalAI `resolve_ref` shadowing defect is unfixed: any future `ai-knowledge-update` run will half-switch
+  whichever knowledge root it is pointed at. Until LocalAI is patched, treat a non-zero updater exit as "state
+  may have changed" and run the manifest/index cross-check immediately.
+- The updater snapshots `Path.home() / "OpenDesigner-develop"` regardless of the calling worktree, so an index
+  refresh from this branch and one from another clone are not the same thing.
+- The three pre-existing differences between `AGENTS.md` and `CLAUDE.md` outside the knowledge-base section
+  (title line, version-status wording, quality-controls wording) are unchanged; only that section must match.
+- The malformed CSV row recorded in §68 is still present and still untouched.
+
+**Proposed lesson for human review** (not written to the knowledge base; re-indexing is a separate authorized
+step). Suggested ID `WORKFLOW-004`, title "A documentation block that runs a writer mutates the knowledge base".
+Root cause: instruction files that double as a command reference get executed verbatim during validation, so a
+writer block in them runs with the caller's intent ("validate") rather than its own ("refresh"). Applicable to
+LocalAI `e698283` and any tool with a CLI entry point. Solution: separate reader and writer blocks, skip any
+block naming a writer when replaying documentation, and never validate a knowledge base by mutating it. Limitations:
+does not cover an intentionally authorized refresh; the specific `TypeError` is LocalAI-side and fixed there.
+Validation evidence: the block run above produced the manifest/index disagreement measured in this section, and
+the guard `if "ai-knowledge-update" in block` in the runner plus the two new instruction rules prevented it on
+re-run (session rc 0, 7 of 8 blocks executed).
+
+**Delivery.** The user approved the documentation diff and the authorized restore, then asked for delivery.
+Executed on 2026-12-26: `git add AGENTS.md CLAUDE.md docs/LOCAL_AI_PROGRESS.md docs/LOCAL_AI_TASK_TIMES.csv` and
+`git commit` produced **`de02bffdc28ad9ae3091f54a32876d4e1a45ee71`** ("docs(instructions): resolve the knowledge
+base through LOCALAI_KNOWLEDGE_ROOT", 4 files changed, 718 insertions, 138 deletions) on `docs/shared-knowledge-base`
+on top of `dfdf0d8`. `git push -u origin docs/shared-knowledge-base` created the remote branch and
+`gh pr create --base develop` opened **PR #117** — https://github.com/ProtonJeroen/OpenDesigner/pull/117 — which
+was already attached to this session automatically. The PR is **open and unmerged**; branch protection was not
+touched and no merge was attempted. Pre-commit re-verification: `git diff --check` clean, the KB sections byte-identical
+(384 lines, sha256 `31465e9ecf1ca3a8b1bfb895f29ac961b3f2cb4a5fd80f3598d5aa7446944daf`), no forbidden path literals,
+CSV diff `1 0`, and the block harness re-run at session rc 0 with 7 of 8 blocks executed.
+
+**Exact next recommended step.** Documentation delivery is complete and under review as PR #117; the next step is
+the maintainer's review of that PR, then the engineering follow-up that prevents a repeat, which belongs in LocalAI
+rather than here: rename the module-level `resolve_ref` in `tools/opendesigner-snapshot.py` (or import the
+`kbroot` helper under an alias) and make `activate()`'s rollback guard compare the archived database against the
+live one instead of testing `not INDEX_DB.exists()`, so a failed manifest write restores the previous index.
+Windows-side validation of the PowerShell blocks is the other open item: they have never been executed, and
+closing that gap needs a Windows host with the shared knowledge base mounted read-only.
