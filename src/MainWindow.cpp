@@ -3,6 +3,7 @@
 #include <QApplication>
 #include "CadViewport.h"
 #include "NativeDocument.h"
+#include "ApplicationVersion.h"
 #include <QTreeWidget>
 #include <QSignalBlocker>
 #include <QAbstractItemView>
@@ -49,7 +50,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 }
 
 void MainWindow::configureWindow() {
-    setWindowTitle("OpenDesigner 0.5.5");
+    setWindowTitle(QStringLiteral("OpenDesigner ") + QString(OPENDESIGNER_VERSION_STRING));
     resize(1280, 800);
 }
 
@@ -345,7 +346,7 @@ MainWindow::ViewMenuActions MainWindow::buildViewMenu() {
 void MainWindow::buildHelpMenu() {
     auto* help = menuBar()->addMenu(tr("&Help"));
     connect(help->addAction(tr("&About")), &QAction::triggered, this, [this] {
-        QMessageBox::about(this, tr("About OpenDesigner"), tr("OpenDesigner 0.5.5 — Advanced Sketch Curves."));
+        QMessageBox::about(this, tr("About OpenDesigner"), tr("OpenDesigner %1 — Shared B-Rep Reconstruction.").arg(QString(OPENDESIGNER_VERSION_STRING)));
     });
 }
 
@@ -700,7 +701,7 @@ void MainWindow::connectStatusReporting() {
 void MainWindow::updateWindowTitle() {
     const QString name = documentPath_.isEmpty()
         ? tr("Untitled") : QFileInfo(documentPath_).fileName();
-    setWindowTitle(tr("OpenDesigner 0.5.5 — %1%2").arg(name, documentDirty_ ? QStringLiteral(" *") : QString()));
+    setWindowTitle(tr("OpenDesigner %1 — %2%3").arg(QString(OPENDESIGNER_VERSION_STRING)).arg(name).arg(documentDirty_ ? QStringLiteral(" *") : QString()));
 }
 
 void MainWindow::markDocumentDirty() {

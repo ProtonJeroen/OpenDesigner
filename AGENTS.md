@@ -21,7 +21,9 @@ architecture decisions when plans or architecture change.
 ## Version status
 - `develop` carries the merged v0.5.0-v0.5.6 milestones (#70-#78), the v0.5.7 PRs #79-#88 and
   Code Quality & Architecture Audit phases A1-A4 (#89-#92). `CMakeLists.txt` declares project
-  version `0.5.6`, which is the last released milestone number. Do not record `develop` HEAD
+  version `0.5.7`, the single authoritative application version: it is exported to the C++
+  sources as the generated `ApplicationVersion.h` header, so no version literal is added at
+  a call site. Do not record `develop` HEAD
   SHAs in this file: they change with every merge. Read them from `git log origin/develop` when
   a task needs them.
 - Complete and merged into `develop`: v0.5.0 (#70), v0.5.1 circular Fillets (#71), v0.5.2 conical

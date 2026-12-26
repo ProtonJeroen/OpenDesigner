@@ -1,4 +1,5 @@
 #include "DebugModel.h"
+#include "ApplicationVersion.h"
 #include <archive.h>
 #include <archive_entry.h>
 #include <QCryptographicHash>
@@ -161,7 +162,7 @@ bool DebugModel::write(const QString& path,const Snapshot& snapshot,QString& err
             if(!verified) metadata["roundTripMaterialNote"]="Boolean equivalence unavailable or inconclusive; exact payload and geometry metrics retained for diagnosis.";objects.append(metadata);files.insert(name,bytes);
         }
         auto manifest=snapshot.context;manifest["format"]="OpenDesigner diagnostic snapshot";manifest["schemaVersion"]=1;
-        manifest["applicationVersion"]="0.3.6";manifest["occtVersion"]=OCC_VERSION_COMPLETE;
+        manifest["applicationVersion"]=QString(OPENDESIGNER_VERSION_STRING);manifest["occtVersion"]=OCC_VERSION_COMPLETE;
         manifest["createdUtc"]=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
         manifest["faceIndexConvention"]="1-based TopExp::MapShapes(shape, TopAbs_FACE); local B-Rep frame";
         manifest["objects"]=objects;files.insert("manifest.json",QJsonDocument(manifest).toJson());
