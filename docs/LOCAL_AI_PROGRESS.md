@@ -1,6 +1,10 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §71 (the knowledge-base section of both instruction files resolves the knowledge root
+Current snapshot in §72 (release preparation: the application version is `0.5.7` from one authoritative
+definition — the CMake `project()` version, exported to the C++ sources as a generated `ApplicationVersion.h`
+header — so the window title, About dialog, Qt application metadata and the diagnostic manifest cannot drift;
+the native Fedora build plus the title and manifest legs are green, and the on-screen title could not be read
+on this host); §71 (the knowledge-base section of both instruction files resolves the knowledge root
 through `LOCALAI_KNOWLEDGE_ROOT` with `~/LocalAI/knowledge` as the default, keeps the LocalAI tools in the
 platform-local checkout rather than beside the data, documents Fedora as the only writer and Windows as an
 unverified read-only consumer, and the two sections are byte-identical; the shared index that this session half-
@@ -24,6 +28,8 @@ the pinned-container gate and its one tier-M finding, and the HiDPI display root
 §58 records the B4 refusal-contract completion, §57 the B4 refactor itself, §56 the Source
 Independence invariant, §55 the B3-Q4.4 PR delivery, §54 B3-Q4.3 final acceptance and B1-F006
 closure, and §53 the B3-Q4.1 review round. Earlier entries record their session dates.
+
+**Snapshot:** 2026-12-26 (v0.5.7 release preparation, §72) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `release/v0.5.7-version` @ `470acb0` (`origin/develop` tip at task start, clean tree before the change) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 72, native Fedora 45 host only; the quality gate exited 2 as a measurement failure here and the pinned container route was not run
 
 **Snapshot:** 2026-12-26 (shared knowledge base through `LOCALAI_KNOWLEDGE_ROOT`) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `docs/shared-knowledge-base` @ `dfdf0d8` (== `origin/develop` tip at task start; the documentation changes are **uncommitted** — no commit, push or PR until reviewed) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 71, Fedora reader paths only; the PowerShell blocks were not executed
 
@@ -8534,3 +8540,71 @@ rather than here: rename the module-level `resolve_ref` in `tools/opendesigner-s
 live one instead of testing `not INDEX_DB.exists()`, so a failed manifest write restores the previous index.
 Windows-side validation of the PowerShell blocks is the other open item: they have never been executed, and
 closing that gap needs a Windows host with the shared knowledge base mounted read-only.
+
+## 72. v0.5.7 release preparation: one authoritative application version (2026-12-26, verified by execution)
+
+**Branch and state.** `release/v0.5.7-version` created from `origin/develop` at `470acb0` (Merge pull request
+#117), clean tree at task start. Work is committed, pushed and open as a PR against `develop`; not merged,
+branch protection untouched.
+
+**Objective and completion status.** Move the application version to `0.5.7`, make the window title, About
+dialog, CMake version and package metadata consistent, prefer one authoritative definition, preserve historical
+version references, build natively on Fedora with two parallel jobs, verify the displayed version, then commit,
+push and open the PR. Complete, with one verification limitation recorded below.
+
+**Root cause of the inconsistency.** There was no single definition, and each release edited some surfaces and
+missed others, so three values coexisted: `CMakeLists.txt` `project(OpenDesigner VERSION 0.5.6)`, `src/main.cpp`
+`setApplicationVersion("0.5.6")`, `src/MainWindow.cpp` startup title `"OpenDesigner 0.5.5"`, the About dialog
+`"OpenDesigner 0.5.5 — Advanced Sketch Curves."` (still carrying the v0.5.5 milestone descriptor),
+`updateWindowTitle()` `"OpenDesigner 0.5.5 — %1%2"`, and the `src/DebugModel.cpp` diagnostic manifest
+`applicationVersion="0.3.6"`.
+
+**Technical decision.** `project(OpenDesigner VERSION 0.5.7)` is the single authoritative definition, which is
+also the CMake/CPack package metadata version. `configure_file` expands `src/ApplicationVersion.h.in` into
+`<build>/generated/ApplicationVersion.h` exposing `OPENDESIGNER_VERSION_STRING`; `include_directories()` is
+used at top level rather than a per-target call because `src/MainWindow.cpp` is compiled into the application
+plus six GUI test executables and the debug inspector. No version literal remains in C++ sources. The About
+descriptor became `Shared B-Rep Reconstruction`, the v0.5.7 headline in `docs/ROADMAP.md`. Capability versions
+were deliberately preserved: `NativeDocumentStorage::CurrentSchemaVersion` = 6 and the diagnostic `schemaVersion=1`
+are document formats, not releases, as are the `docs/` milestone prose, `README.md` status wording and the
+`tests/fixtures/*/README.md` provenance notes. The CI artifact README already read `v0.5.7`.
+
+**Files changed.** `CMakeLists.txt` (project version, `configure_file`, `include_directories`), `src/ApplicationVersion.h.in`
+(new template), `src/main.cpp`, `src/MainWindow.cpp` (three display sites), `src/DebugModel.cpp` (manifest stamp),
+`AGENTS.md` and `CLAUDE.md` (version-status sentence, same commit per the standing rule), this handover and the
+task-time CSV. No modeling source, tolerance or certification path changed.
+
+**Commands and results.** `cmake -S . -B build-v057 -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`
+exit 0 (OCCT 7.9.3, LibArchive 3.8.9 and Qt6 from `/usr/lib64`); `cmake -S . -B build-v057 -DOPENDESIGNER_BUILD_TESTS=ON`
+exit 0; `cmake --build build-v057 --target OpenDesigner -j 2` exit 0, 117 steps, 0 errors and 0 warnings; the
+same `-j 2` build for `OpenDesignerSelectionContextTests` and `OpenDesignerDebugModelTests` exit 0 with 0 errors
+and 0 warnings. Tests with `DISPLAY=:0 QT_QPA_PLATFORM=xcb ctest --test-dir build-v057 -j1 --output-on-failure`:
+`native-document-sessions` and `native-partless-documents` 2/2 PASS (6.56 s), `debug-model-export` 1/1 PASS (2.51 s).
+Not run: the full CTest suite, HiDPI legs, sanitizer suite and the pinned container route.
+
+**Version display verification.** `build-v057/generated/ApplicationVersion.h` contains
+`OPENDESIGNER_VERSION_STRING = "0.5.7"`; `strings build-v057/OpenDesigner` contains exactly one `0.5.7` literal,
+zero `0.5.5` or `0.5.6` literals, and the new `OpenDesigner %1` format strings plus `Shared B-Rep Reconstruction.`
+and `About OpenDesigner`. The title legs above assert the title pipeline (`documentLabel()` splits on the em dash,
+the ` *` dirty marker and the `Untitled` label), so the reformatted title is proven in-process.
+
+**Remaining problems.** The on-screen window title could not be read on this host: `Xvfb`, `xwininfo` and `xdotool`
+are absent, `xprop -name` found no window for the live application on the KDE/Wayland session, and the KDE
+compositor `windowmanager` D-Bus service returned no window ids. The displayed string is therefore proven through
+the in-process assertions and the compiled binary, not by reading the compositor. The quality gate is not runnable
+on this Fedora 45 host: `python3 tools/quality/quality.py check --changed-from origin/develop --compile-db
+build-v057/compile_commands.json` exited 2 as a measurement failure because `clang++`, `clang-tidy`, `clang-format`
+and the Python `clang` module are all missing (219 files unmeasured); it produced no findings, so it neither gates
+nor clears this change.
+
+**Environment findings a fresh session needs.** `build/CMakeCache.txt` is bound to `/home/Jeroen/OpenDesigner-develop`
+(capital `J`), a path that no longer exists, so CMake refuses it; `build-b3q4` was configured against Debian
+library paths (`/usr/lib/x86_64-linux-gnu/libarchive.so`) and fails natively with `ninja: error: ... missing and
+no known rule to make it`. A fresh native build directory is required, and `OPENDESIGNER_BUILD_TESTS` defaults to
+`OFF`, so test targets are absent until it is set `ON`. A build stopped by a tool timeout left a 0-byte test
+binary that `ctest` reported as `BAD_COMMAND` / `permission denied`; long builds belong in `tools.process.start`.
+`strings` splits the title format strings at the em dash, so grep patterns must not assume the whole line.
+
+**Exact next recommended step.** Have the maintainer run the quality gate and the GUI/HiDPI rounds in the pinned
+container (`ci/local-ci.sh quality`, `ci/local-ci.sh test`) where the clang tooling exists, then review and merge
+the PR; the release gates in `docs/ROADMAP.md` stay open until that round is complete.
