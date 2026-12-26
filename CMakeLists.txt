@@ -1,8 +1,22 @@
 cmake_minimum_required(VERSION 3.21)
-project(OpenDesigner VERSION 0.5.6 LANGUAGES CXX)
+project(OpenDesigner VERSION 0.5.7 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+
+# The application version has exactly one authoritative definition: the project()
+# version above, which is also the CMake/CPack package metadata version. It is
+# exported to the C++ sources as a generated header (src/ApplicationVersion.h.in)
+# so Qt's application metadata, the window title, the About dialog and the
+# diagnostic snapshot manifest cannot drift from it. include_directories() is
+# used rather than a per-target call because every target in this file — the
+# application, the GUI test executables and the debug inspector — compiles
+# sources that read the header.
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ApplicationVersion.h.in
+    ${CMAKE_CURRENT_BINARY_DIR}/generated/ApplicationVersion.h
+    @ONLY)
+include_directories(${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets)
 

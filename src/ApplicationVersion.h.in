@@ -1,0 +1,13 @@
+// Generated at configure time from the CMake project() version in CMakeLists.txt.
+//
+// The project() version is the single authoritative application version: it feeds
+// the CMake/CPack package metadata, Qt's application metadata, the window title,
+// the About dialog and the diagnostic snapshot manifest. Change the version by
+// editing project(OpenDesigner VERSION ...) — never by adding a literal here or
+// at a call site.
+#ifndef OPENDESIGNER_APPLICATION_VERSION_H
+#define OPENDESIGNER_APPLICATION_VERSION_H
+
+inline constexpr const char* OPENDESIGNER_VERSION_STRING = "@PROJECT_VERSION@";
+
+#endif
