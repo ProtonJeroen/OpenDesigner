@@ -8516,9 +8516,21 @@ Validation evidence: the block run above produced the manifest/index disagreemen
 the guard `if "ai-knowledge-update" in block` in the runner plus the two new instruction rules prevented it on
 re-run (session rc 0, 7 of 8 blocks executed).
 
-**Exact next recommended step.** The shared index is repaired, so the knowledge-base work is done except for
-review. Review the documentation diff; commit and push to `docs/shared-knowledge-base` only when the user asks
-(the user chose to leave it uncommitted in this session). The engineering follow-up that prevents a repeat is
-in LocalAI, not here: rename the module-level `resolve_ref` in `tools/opendesigner-snapshot.py` (or import the
+**Delivery.** The user approved the documentation diff and the authorized restore, then asked for delivery.
+Executed on 2026-12-26: `git add AGENTS.md CLAUDE.md docs/LOCAL_AI_PROGRESS.md docs/LOCAL_AI_TASK_TIMES.csv` and
+`git commit` produced **`de02bffdc28ad9ae3091f54a32876d4e1a45ee71`** ("docs(instructions): resolve the knowledge
+base through LOCALAI_KNOWLEDGE_ROOT", 4 files changed, 718 insertions, 138 deletions) on `docs/shared-knowledge-base`
+on top of `dfdf0d8`. `git push -u origin docs/shared-knowledge-base` created the remote branch and
+`gh pr create --base develop` opened **PR #117** — https://github.com/ProtonJeroen/OpenDesigner/pull/117 — which
+was already attached to this session automatically. The PR is **open and unmerged**; branch protection was not
+touched and no merge was attempted. Pre-commit re-verification: `git diff --check` clean, the KB sections byte-identical
+(384 lines, sha256 `31465e9ecf1ca3a8b1bfb895f29ac961b3f2cb4a5fd80f3598d5aa7446944daf`), no forbidden path literals,
+CSV diff `1 0`, and the block harness re-run at session rc 0 with 7 of 8 blocks executed.
+
+**Exact next recommended step.** Documentation delivery is complete and under review as PR #117; the next step is
+the maintainer's review of that PR, then the engineering follow-up that prevents a repeat, which belongs in LocalAI
+rather than here: rename the module-level `resolve_ref` in `tools/opendesigner-snapshot.py` (or import the
 `kbroot` helper under an alias) and make `activate()`'s rollback guard compare the archived database against the
 live one instead of testing `not INDEX_DB.exists()`, so a failed manifest write restores the previous index.
+Windows-side validation of the PowerShell blocks is the other open item: they have never been executed, and
+closing that gap needs a Windows host with the shared knowledge base mounted read-only.
