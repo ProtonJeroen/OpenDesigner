@@ -10,6 +10,7 @@
 #include <BRepFeat_SplitShape.hxx>
 #include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
+#include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepCheck_Analyzer.hxx>
@@ -33,11 +34,19 @@
 #include <iostream>
 #include <stdexcept>
 #include <sstream>
+#include <limits>
 
 namespace {
 void require(bool condition,const char* message) { if(!condition) throw std::runtime_error(message); }
 void near(double actual,double expected,const char* message) {
     require(std::abs(actual-expected)<1.e-5*std::max(1.0,std::abs(expected)),message);
+}
+// Refusal-path assertions compare the operator-facing sentence verbatim; the
+// actual text is reported so a reworded message is diagnosable, not just red.
+void exactMessage(const QString& actual,const QString& expected,const char* context) {
+    if(actual==expected) return;
+    std::ostringstream out;out<<context<<"; actual refusal: "<<actual.toStdString();
+    throw std::runtime_error(out.str());
 }
 int uniqueCount(const TopoDS_Shape& shape,TopAbs_ShapeEnum type) {
     TopTools_IndexedMapOfShape map;TopExp::MapShapes(shape,type,map);return map.Extent();
@@ -588,8 +597,123 @@ void geometry() {
     require(untouched.IsNull(),"unsupported rotation angle was accepted");
     require(std::abs(volume(box)-originalVolume)<1.e-8,"a refused operation mutated its source");
 }
+// B9.1 refusal-path coverage for the FaceTransformGeometry entry points. Each
+// arm below is reachable from a synthetic current B-Rep without touching
+// production behaviour: the input-domain guards, the shared target-reference
+// wrapper, the Align-to-Move composition and the kernel catch-all. Every leg
+// also re-asserts the invariant that a refused operation leaves its source
+// B-Rep byte-identical.
+void refusalPaths() {
+    const auto box=BRepPrimAPI_MakeBox(100,80,60).Shape();
+    const auto face=topFace(box);
+    const auto axis=straightAxis(face);
+    const auto boxStamp=shapeStamp(box);
+    const auto boxVolume=volume(box);
+    QString error;
+    // Reports the refusal sentence a leg actually produced when it differs.
+    auto refusalIs=[&](const QString& expected,const char* context) {
+        exactMessage(error,expected,context);
+    };
+    // 1. Angle domain: NaN, both infinities and the 179-degree boundary. The
+    // existing geometry() leg only asserts that 180 degrees is refused; the
+    // sentence and the non-finite cases were unasserted.
+    for(const double angle : {std::numeric_limits<double>::quiet_NaN(),
+                              std::numeric_limits<double>::infinity(),
+                              -std::numeric_limits<double>::infinity(),
+                              179.0,-179.0,180.0,-180.0}) {
+        error.clear();
+        require(FaceTransformGeometry::rotate(box,face,axis,angle,error).IsNull(),
+                "a non-finite or >=179 degree rotation was accepted");
+        refusalIs(QStringLiteral("enter a finite angle with magnitude below 179 degrees."),"angle-domain refusal");
+    }
+    require(shapeStamp(box)==boxStamp&&std::abs(volume(box)-boxVolume)<1.e-8,
+            "angle-domain refusal mutated its source");
+    // 2. Axis location off the selected face plane, direction still in it.
+    error.clear();
+    require(FaceTransformGeometry::rotate(box,face,gp_Ax1(gp_Pnt(50,40,0),gp_Dir(1,0,0)),10,error).IsNull(),
+            "a rotation axis outside the selected face plane was accepted");
+    refusalIs(QStringLiteral("the rotation axis must be a straight line in the selected planar face."),"axis-location refusal");
+    // 3. Axis direction normal to the selected face, location on the plane.
+    // Distinct predicate from leg 2: a change to either half must still fail.
+    error.clear();
+    require(FaceTransformGeometry::rotate(box,face,gp_Ax1(gp_Pnt(50,40,60),gp_Dir(0,0,1)),10,error).IsNull(),
+            "a rotation axis normal to the selected face was accepted");
+    refusalIs(QStringLiteral("the rotation axis must be a straight line in the selected planar face."),"axis-direction refusal");
+    require(shapeStamp(box)==boxStamp&&std::abs(volume(box)-boxVolume)<1.e-8,
+            "axis-domain refusal mutated its source");
+    // 4. Target ownership: a planar face taken from a different solid cannot
+    // be edited here. The wrapper must prefix the shared reference sentence.
+    const auto other=BRepPrimAPI_MakeBox(40,40,40).Shape();
+    const auto foreign=topFace(other);
+    const auto otherStamp=shapeStamp(other);
+    error.clear();
+    require(FaceTransformGeometry::rotate(box,foreign,axis,10,error).IsNull(),
+            "Rotate Face accepted a face that does not belong to the solid");
+    refusalIs(QStringLiteral("Face operation refused: Select one planar face that belongs to the solid."),"target-ownership refusal");
+    require(shapeStamp(box)==boxStamp&&shapeStamp(other)==otherStamp,"target-ownership refusal mutated a source B-Rep");
+    // 5. Align Face on a curved target: the shared reference predicate must
+    // refuse before any OCCT planar-surface query can throw out of the entry.
+    const auto pillar=BRepPrimAPI_MakeCylinder(30.0,60.0).Shape();
+    TopoDS_Face wall;
+    for(TopExp_Explorer it(pillar,TopAbs_FACE);it.More();it.Next())
+        if(BRepAdaptor_Surface(TopoDS::Face(it.Current())).GetType()==GeomAbs_Cylinder) wall=TopoDS::Face(it.Current());
+    require(!wall.IsNull(),"cylinder fixture has no cylindrical wall");
+    const auto pillarStamp=shapeStamp(pillar);
+    error.clear();
+    require(FaceTransformGeometry::align(pillar,wall,gp_Pln(gp_Pnt(0,0,60),gp_Dir(0,0,1)),true,error).IsNull(),
+            "Align Face accepted a non-planar target face");
+    refusalIs(QStringLiteral("Face operation refused: Select one planar face that belongs to the solid."),"align planar-target refusal");
+    require(shapeStamp(pillar)==pillarStamp,"Align Face target refusal mutated its source");
+    // 6. Align Face's coplanar step delegates to Move Face. A request that
+    // collapses the riser through the far wall must surface the Align prefix
+    // over a specific Move reason, not a partial solid.
+    const auto low=BRepPrimAPI_MakeBox(100,80,50).Shape();
+    const auto high=BRepPrimAPI_MakeBox(gp_Pnt(60,0,0),100,80,90).Shape();
+    BRepAlgoAPI_Fuse fuse(low,high); fuse.Build();
+    require(fuse.IsDone(),"Align refusal fixture Unite failed");
+    const auto boolean=fuse.Shape();
+    const auto booleanStamp=shapeStamp(boolean);
+    const auto booleanVolume=volume(boolean);
+    const auto riser=transitionFace(boolean);
+    require(!riser.IsNull(),"Align refusal fixture riser missing");
+    error.clear();
+    require(FaceTransformGeometry::align(boolean,riser,gp_Pln(gp_Pnt(180,0,0),gp_Dir(1,0,0)),true,error).IsNull(),
+            "Align Face accepted a riser collapse through the far wall");
+    require(error.startsWith(QStringLiteral("Align Face refused: "))
+           &&error.size()>QStringLiteral("Align Face refused: ").size(),
+           "Align Face move refusal did not compose its prefix with a specific reason");
+    require(shapeStamp(boolean)==booleanStamp&&std::abs(volume(boolean)-booleanVolume)<1.e-8,
+            "Align Face move refusal mutated its source");
+    // 7. Topology budget: a face on a heavily trimmed solid is refused by the
+    // shared reference predicate before any construction is attempted. This
+    // leg proves the wrapper composes with a second, unrelated shared reason.
+    BRepBuilderAPI_Copy trimmed(boolean,true,false);
+    TopoDS_Face wideSide;
+    for(TopExp_Explorer f(trimmed.Shape(),TopAbs_FACE);f.More();f.Next()) {
+        const BRepAdaptor_Surface s(TopoDS::Face(f.Current()));
+        GProp_GProps props;BRepGProp::SurfaceProperties(f.Current(),props);
+        if(s.GetType()==GeomAbs_Plane && std::abs(s.Plane().Axis().Direction().Y())>0.99
+           && std::abs(props.CentreOfMass().Y())<1.e-7 && props.CentreOfMass().X()<30.1) {wideSide=TopoDS::Face(f.Current());break;}
+    }
+    require(!wideSide.IsNull(),"topology-budget fixture side missing");
+    BRepFeat_SplitShape splitSide(trimmed.Shape());
+    for(int i=1;i<=60;++i)
+        splitSide.Add(BRepBuilderAPI_MakeEdge(gp_Pnt(0,0,i*0.8),gp_Pnt(60,0,i*0.8)).Edge(),wideSide);
+    splitSide.Build();
+    require(splitSide.IsDone(),"topology-budget splitting failed");
+    const auto budgetSolid=splitSide.Shape();
+    require(count(budgetSolid,TopAbs_FACE)>64,"topology-budget fixture stayed inside the 64-face limit");
+    const auto budgetTarget=transitionFace(budgetSolid);
+    require(!budgetTarget.IsNull(),"topology-budget target face missing");
+    const auto budgetStamp=shapeStamp(budgetSolid);
+    error.clear();
+    require(FaceTransformGeometry::rotate(budgetSolid,budgetTarget,yAxis(budgetTarget),5,error).IsNull(),
+            "a face on a solid beyond the 64-face budget was accepted");
+    refusalIs(QStringLiteral("Face operation refused: Move Face needs one valid solid and shell (up to 64 faces)."),"topology-budget refusal");
+    require(shapeStamp(budgetSolid)==budgetStamp,"topology-budget refusal mutated its source");
+}
 }
 int main() {
-    try { exactRotateMoveRegression();highSectionMaterialAndMesh();geometry();std::cout<<"Face transform geometry passed.\n";return 0; }
+    try { exactRotateMoveRegression();highSectionMaterialAndMesh();geometry();refusalPaths();std::cout<<"Face transform geometry passed.\n";return 0; }
     catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }
 }

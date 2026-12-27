@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QByteArray>
+#include "ApplicationVersion.h"
 #include "MainWindow.h"
 
 int main(int argc, char* argv[]) {
@@ -16,7 +17,7 @@ int main(int argc, char* argv[]) {
 #endif
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("OpenDesigner");
-    QCoreApplication::setApplicationVersion("0.5.6");
+    QCoreApplication::setApplicationVersion(QString(OPENDESIGNER_VERSION_STRING));
     MainWindow window;
     window.show();
     return app.exec();

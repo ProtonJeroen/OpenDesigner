@@ -1,8 +1,21 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §66 (Quality CI configuration-scope fix for integration PR #105: the
-changed Qt 6.11-only `tests/CommandPanelCrossScreenTest.cpp` is validated by a dedicated Qt
-6.11.2 job, and the tidy leg gets 4 workers plus a 120-minute budget); §65 the B6 moveFeature
+Current snapshot in §72 (release preparation: the application version is `0.5.7` from one authoritative
+definition — the CMake `project()` version, exported to the C++ sources as a generated `ApplicationVersion.h`
+header — so the window title, About dialog, Qt application metadata and the diagnostic manifest cannot drift;
+the native Fedora build plus the title and manifest legs are green, and the on-screen title could not be read
+on this host); §71 (the knowledge-base section of both instruction files resolves the knowledge root
+through `LOCALAI_KNOWLEDGE_ROOT` with `~/LocalAI/knowledge` as the default, keeps the LocalAI tools in the
+platform-local checkout rather than beside the data, documents Fedora as the only writer and Windows as an
+unverified read-only consumer, and the two sections are byte-identical; the shared index that this session half-
+switched was restored from its archive and verified consistent again); §70 the knowledge-base instruction
+correction: runtime snapshot identity and the updater route; §69 the offline knowledge-base integration into
+`AGENTS.md` and `CLAUDE.md`; §68 the B9.1 face-transform refusal tests and pinned-gate delivery; §67 (B7 MainWindow
+initialization: the 542-line constructor split into 15
+named stages plus four menu-action carrier structs, 18/18 MainWindow legs green, host quality
+gate 0 mandatory / 4 informational); §66 the Quality CI configuration-scope fix for integration
+PR #105: the changed Qt 6.11-only `tests/CommandPanelCrossScreenTest.cpp` is validated by a
+dedicated Qt 6.11.2 job, and the tidy leg gets 4 workers plus a 120-minute budget; §65 the B6 moveFeature
 input-validation extraction for readability: Design D step 1, host quality gate exit 0, 46/46
 move-face and source-independence legs green, draft PR against `develop`); §64 the B5 PR preparation (quality-baseline regeneration, pinned-container
 gate exit 0, draft PR against `develop`); §63 the B5 remaining extraction (orchestration +
@@ -15,6 +28,14 @@ the pinned-container gate and its one tier-M finding, and the HiDPI display root
 §58 records the B4 refusal-contract completion, §57 the B4 refactor itself, §56 the Source
 Independence invariant, §55 the B3-Q4.4 PR delivery, §54 B3-Q4.3 final acceptance and B1-F006
 closure, and §53 the B3-Q4.1 review round. Earlier entries record their session dates.
+
+**Snapshot:** 2026-12-26 (v0.5.7 release preparation, §72) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `release/v0.5.7-version` @ `470acb0` (`origin/develop` tip at task start, clean tree before the change) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 72, native Fedora 45 host only; the quality gate exited 2 as a measurement failure here and the pinned container route was not run
+
+**Snapshot:** 2026-12-26 (shared knowledge base through `LOCALAI_KNOWLEDGE_ROOT`) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `docs/shared-knowledge-base` @ `dfdf0d8` (== `origin/develop` tip at task start; the documentation changes are **uncommitted** — no commit, push or PR until reviewed) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 71, Fedora reader paths only; the PowerShell blocks were not executed
+
+**Snapshot:** 2026-12-24 (knowledge-base instruction correction) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `test/v0.5.7-b9-1-face-transform-refusals` @ `8d946ea` at task start (== `origin` tip, clean tree; §70 committed on top and pushed once to draft PR #116, not merged, still draft) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 70
+
+**Snapshot:** 2026-12-23 (B7 MainWindow initialization split) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b7-mainwindow-initialization` @ `176c129` (== `origin/develop` tip; B7 work uncommitted, no commit, push or PR in this session) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 67
 
 **Snapshot:** 2026-12-22 (B6 moveFeature validation extraction) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `refactor/v0.5.7-b6-movefeature-readability` @ `f3072c0` (== `origin/develop` tip, B5 merged via PR #103; B6 work committed, draft PR opened) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 65
 
@@ -7691,3 +7712,899 @@ configuration that can.
 cross-screen leg on Fedora KDE/Wayland is the remaining manual check, since the hosted
 runner uses Qt's offscreen backend), then merge into `develop` and perform the PR #105
 head update above.
+
+## 67. B7 — MainWindow initialization split into named stages (2026-12-23, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch
+`refactor/v0.5.7-b7-mainwindow-initialization` created from `origin/develop` @
+`176c1298daaefe5d04e3c415254feaeba8f3c996` ("docs: prepare OpenDesigner context for Codex
+(#28) (#113)"). Uncommitted at session end: `src/MainWindow.cpp`, `src/MainWindow.h`. No
+commit, push or PR was made (the task asked for a report first). Pre-existing `stash@{0}`
+untouched; no private `.odc` file touched.
+
+**Task objective.** Package B7 (`docs/REFACTORING_PLAN.md` §10): break the 542-line
+`MainWindow::MainWindow(QWidget*)` constructor into clearly named initialization functions,
+preserving the exact order of object creation, initialization and signal connection, plus
+menus, toolbars, shortcuts, Qt ownership and user-visible behaviour. No new UI framework,
+no broad architectural change.
+
+**What was done.**
+
+- `src/MainWindow.cpp` (876 lines): the constructor is now a 20-line ordered call list; the
+  wiring itself lives in 15 stage functions in the original order —
+  `configureWindow`, `integrateViewport`, `buildStructureBrowser`, `buildFileMenu`,
+  `buildEditMenu`, `build2DModelingMenu`, `buildConstructionGeometryMenu`, `build3DModelingMenu`,
+  `buildViewMenu`, `buildHelpMenu`, `buildModelingToolbar`, `buildSketchToolbar`,
+  `connectViewportBrowserSignals`, `connectStructureBrowserEditing`,
+  `connectStructureBrowserContextMenu`, `connectStatusReporting`. Every moved statement is
+  byte-identical (same 4-space indentation, no re-indentation).
+- `src/MainWindow.h`: `class QMenu;` forward declaration plus four private nested
+  wiring-carrier structs — `EditMenuActions`, `SketchMenuActions` (20 fields incl. `QMenu*
+  axes2D`), `ModelingMenuActions` (13), `ViewMenuActions` (5) — and the 15 stage declarations.
+  The 24 existing test friends were unchanged.
+- `menuBar()->addMenu(tr("&Modeling"))` stays inline in the constructor and the resulting
+  `QMenu* model` is passed to `build2DModelingMenu`, `buildConstructionGeometryMenu` and
+  `build3DModelingMenu`, so the menu-bar insertion point keeps its original position in the
+  sequence.
+- Menu-created actions reach the toolbar stages through the carrier structs; the toolbar and
+  sketch-toolbar functions unpack them into locals with the original names, so their bodies
+  are unchanged. Returns use C++20 designated initializers (order-safe by construction).
+- Struct-typed parameters were chosen over adjacent `QAction*` parameters deliberately: a
+  run of same-typed pointer parameters would have produced a new tier-M
+  `bugprone-easily-swappable-parameters` finding and turned the gate red.
+- `auto* root = root_;` is re-declared at the top of the three browser-wiring functions.
+  Verified equivalent: `rebuildStructureBrowser()` never reassigns `root_`.
+- Equivalence evidence: a multiset diff of the original constructor body (lines 31-572 of
+  `/tmp/b7_MainWindow.cpp.orig`) against the new section dropped **0 lines**; every added line
+  is scaffolding (stage signatures, carrier unpacking, designated-init returns, the `root`
+  alias, the call list). `git diff --stat` = 200 insertions / 1 deletion across the two files.
+- Out of scope, deliberately: the plan's §10 candidate list mentions `restoreSettings()` and
+  `buildCommandPanels()`; neither has any content in this constructor, so nothing was extracted
+  for them.
+
+**Build and tests (executed).**
+
+- `cmake --build build-b3q4 -j4` → exit 0, 50/50 steps, 0 compiler warnings, 37.918 s wall
+  (`src/MainWindow.cpp.o` rebuilt for SelectionContextTests, DeleteFaceTests, DebugModelTests).
+- One follow-up whitespace fix: the inline `auto* model = menuBar()->addMenu(tr("&Modeling"));`
+  line kept the constructor's original 8-space indent and was re-indented to 4 spaces to match
+  the call list. Re-verified: `cmake --build build-b3q4 -j4` exit 0, 19/19 steps, 11.85 s, 0
+  warnings, and the 18-leg ctest command below re-run gave 18/18 PASS in 56.10 s, exit 0.
+- `xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ctest --test-dir build-b3q4 -C Release
+  -j2 --timeout 300 --output-on-failure -R '^(command-panel-positioning|command-panel-positioning-hidpi|command-panel-cross-screen|command-panel-sessions|command-session-invariants|command-sessions|active-part-sessions|selection-context|delete-part-sessions|native-document-sessions|profile-extrusion-sessions|profile-extrusion-sessions-hidpi|profile-revolution-sessions|profile-revolution-sessions-hidpi|sketch-trim-sessions|workplane-reference-sessions|workplane-visibility-sessions|debug-model-export)$'`
+  → **18/18 PASS, 0 failed**, total 56.65 s, exit 0. The legs that assert menu/toolbar sharing
+  (`modeling3DMenu`/`modeling3DToolbar` in `tests/ProfileExtrusionSessionTest.cpp:123`,
+  `tests/ProfileRevolutionSessionTest.cpp:187`, `modeling2DMenu`/`sketchToolbar` in
+  `tests/SketchTrimSessionTest.cpp:68`), the shortcut surfaces (`workplane-reference-sessions`,
+  `workplane-visibility-sessions`), the `deleteFaceAction` object name (`debug-model-export`) and
+  the command-panel/active-part/session invariants all passed.
+- Not run: the full CTest suite, the sanitizer suite, `ci/local-ci.sh quality` (pinned OCCT
+  7.9.3 container), CI on a PR, and the maintainer's physical Fedora KDE/Wayland round.
+
+**Quality gates (executed, host toolchain).**
+
+- `python3 tools/quality/quality.py check --changed-from origin/develop --compile-db
+  build-b3q4/compile_commands.json` → exit 0, **0 mandatory / 4 informational**
+  `new_complexity_breach`: `build3DModelingMenu` 85 lines (CCN 5, nesting 1),
+  `connectStructureBrowserContextMenu` 124 lines (CCN 51, nesting 9),
+  `connectStructureBrowserEditing` 54 lines (CCN 22), `connectViewportBrowserSignals` 69 lines
+  (CCN 18). Architecture side unchanged: cycles=0, upward_edges=52 (== baseline), protected-path
+  detector revision 2 (no mismatch), no new duplicate blocks, no boundary findings. The old
+  single 542-line / CCN-107 / nesting-9 breach is gone from the measurement.
+- `warnings --only src/MainWindow.cpp` → exit 0: 6 diagnostics, 1 unique signature, all
+  `-Wunused-variable 'spline2D'`, class `style`, `correctness_class=0`. Pre-existing: the same
+  byte-identical line is at `/tmp/b7_MainWindow.cpp.orig:129` and `src/MainWindow.cpp:164`.
+- `tidy --only src/MainWindow.cpp` → exit 0 (host clang-tidy 22.1.8, 290 checks enabled vs
+  baseline 18.1.3 / 243 checks, so per-file counts are not comparable to the committed baseline).
+  A raw clang-tidy run with the same config on the current TU shows the only tier-M checks firing
+  are `misc-no-recursion` on `saveDocument` (:723) and `saveDocumentAs` (:739) — untouched
+  functions — plus header-attributed `misc-override-with-different-visibility`; no M finding
+  points at new code.
+- `format --only src/MainWindow.cpp` → exit 0 advisory: 368 deviating lines of 875, pre-existing
+  file style; the region-changed rule in AGENTS.md means the file was not reformatted.
+- `selftest` → 64 passed, 0 failed.
+
+**Environment facts a fresh session needs.**
+
+- `build/` is unusable: its `CMakeCache.txt` was configured from `/home/Jeroen/OpenDesigner-develop`
+  (capital J) and that path no longer exists, so CMake refuses it. `build-b3q4` (Release, Ninja,
+  tests ON, `OPENDESIGNER_ENABLE_BOX_SHADOW=OFF`, `OPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=OFF`,
+  `REQUIRE_QUALITY_CONTEXTS=OFF`) is the working tree and carries
+  `build-b3q4/compile_commands.json`. Both directories were preserved.
+- `quality.py` defaults its compile DB to `build-audit/compile_commands.json`, which does not
+  exist here; pass `--compile-db build-b3q4/compile_commands.json` explicitly.
+- `check --changed-from origin/develop` prints "scoped against 0 changed files" while the work
+  is uncommitted (HEAD == `origin/develop`); the corpus measurement still reads the working tree
+  from disk, so the findings above are real, not vacuous.
+- Host clang-tidy arg order is `clang-tidy --config-file=<repo>/.clang-tidy <file> -- <flags>`;
+  `--compile-commands-dir=` and `-p<path>` are not accepted by this version, and a file outside
+  the compile database fails with "expected exactly one compiler job in ''".
+
+**Residual breaches and next step.** `connectStructureBrowserContextMenu` is a runtime
+context-menu handler that happened to live in the constructor; decomposing it (CCN 51, nesting 9)
+is behaviour work, not initialization, and is out of B7 scope — it is the natural follow-up
+package. `build3DModelingMenu` at 85 lines is one informational line-count breach over the 80-line
+threshold; splitting it further would need the "3D Modeling" `QMenu*` handed across two stages
+(the snapping submenus create no toolbar-shared actions), which was judged worse than leaving one
+85-line stage.
+
+### 67.1 Continuation: order-sensitive review, pinned-container gate, PR #115 (2026-12-23, verified by execution)
+
+**Snapshot.** Same worktree and branch; baseline was `origin/develop` @
+`176c1298daaefe5d04e3c415254feaeba8f3c996`. The four uncommitted files were reviewed,
+validated and then committed as `950074d` (source) plus a docs commit; the branch was
+pushed once and **draft PR #115** was opened against `develop`
+(https://github.com/ProtonJeroen/OpenDesigner/pull/115). Not merged; branch protection
+untouched. `stash@{0}` and all private `.odc` files untouched.
+
+**Order-sensitive equivalence review (the multiset diff was not treated as proof).**
+The scratchpad script `b7_review.py` splices every stage body back into the constructor at
+its call site and diffs that stream against the original constructor body from
+`git show origin/develop:src/MainWindow.cpp` with `difflib.SequenceMatcher`:
+
+- 538/538 original non-blank lines matched **in order**, 0 deleted lines — a reorder would
+  appear as delete + insert, so this is an order proof, not a bag comparison.
+- 62 inserted lines, all classified as scaffolding (carrier unpack, carrier return,
+  `auto* root = root_`), 0 unclassified.
+- The ordered stream of 92 behaviour-bearing calls is identical, and these verbatim
+  sub-streams are identical: 12 `new` expressions (Qt parenting), 5 `setShortcut`, 33
+  `setObjectName`, 13 `addMenu`, 14 `addSeparator`/`addToolBar`/`addToolBarBreak`, 107
+  `addAction`, 27 `setCheckable`/`setChecked`/`setEnabled` state calls, lambda capture
+  lists, `connect()` argument heads.
+- Carrier mapping check: 0 problems. Each producer returns exactly the header's field list
+  in declaration order (so no field can silently default), every returned source is a local
+  of that stage, and every unpacked field is used later. Constructor call order confirmed:
+  configureWindow → integrateViewport → buildStructureBrowser → buildFileMenu → buildEditMenu
+  → inline `auto* model = menuBar()->addMenu(tr("&Modeling"))` → build2DModelingMenu →
+  buildConstructionGeometryMenu → build3DModelingMenu → buildViewMenu → buildHelpMenu →
+  buildModelingToolbar → buildSketchToolbar → connectViewportBrowserSignals →
+  connectStructureBrowserEditing → connectStructureBrowserContextMenu →
+  connectStatusReporting. Header diff is additions only; member declaration order and the
+  24 test friends unchanged.
+
+**Pinned OCCT 7.9.3 container quality gate (executed).** The default image
+`opendesigner-ci-occt793:latest` **fails configure** at `QualityCoverage.cmake:17` because
+Boost.Multiprecision headers are missing — an actionable environment error, not a code
+finding. The documented route is
+`OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest ci/local-ci.sh quality` (that
+image has `/usr/include/boost/multiprecision`, the patched analyzer
+`/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy` first on `PATH`, and OCCT
+7.9.3 at `/opt/occt-7.9.3`). Result **exit 0**: OCCT 7.9.3 selected; quality-coverage
+attestation configured; self-tests 64 passed / 0 failed; metrics gate **0 mandatory / 4
+informational** `new_complexity_breach`; `warnings --gate` **0 mandatory / 0 new** (150
+files, 123 warnings, 41 unique signatures, `correctness_class=0`; 1 failed file =
+`tests/CommandPanelCrossScreenTest.cpp: no compile-database entry`, the Qt ≥ 6.11 leg gated
+out of the container); `tidy --gate` with the pinned nullguard1 binary, 243 enabled checks,
+25510 findings, 927 unique signatures → **0 mandatory / 2 new informational**
+`readability-function-cognitive-complexity` (`src/CylindricalMoveGeometry.cpp:86,134,429`
+and `src/MainWindow.cpp:442,512,567`); `format` advisory 218 deviating files of 54810 lines.
+No new mandatory findings, so nothing was fixed and **no baseline was edited**. Provenance
+of the CylindricalMoveGeometry finding: that file is byte-identical on this branch (last
+touched by merged B6/B4), so it pre-dates B7. The committed baseline still carries the old
+ctor breach identity `src/MainWindow.cpp:MainWindow:6f7b28389201` (CCN 107, nesting 9, 542
+lines) as before/after evidence.
+
+**Host display finding (important for any future GUI leg).** A re-run of the 18-leg
+selection with `xvfb-run -a` failed 16/18: `command-panel-positioning` and
+`command-panel-positioning-hidpi` printed `numeric input did not acquire focus`. The host
+now runs a live rootless `Xwayland :0` KDE compositor with `/run/user/1000/wayland-0`
+present, so Qt 6 auto-selects the Wayland backend regardless of `DISPLAY`. Control
+experiment: dedicated Xvfb on a verified-free display with `QT_QPA_PLATFORM` unset still
+fails 2/2; with the `ci/validation.sh` environment (`DISPLAY=:100
+QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1`, Xvfb started on the first free display in
+:100-:199 and stopped afterwards) the same selection gives **18/18 PASS**. Root cause is
+Qt platform-backend selection, not B7. **Use that environment for every native GUI leg on
+this host.**
+
+**Final-tree validation (executed).** One cosmetic fix first: a stray blank line after
+`#include <algorithm>` and a new blank line at EOF were removed, after which `git diff
+--check` is clean (it had reported `src/MainWindow.cpp:874: new blank line at EOF.`).
+`cmake --build build-b3q4 -j4` → exit 0, 19/19 steps, 0 warnings, 11.44 s. The 18-leg
+ctest selection under the environment above → **18/18 PASS**, 54.28 s, exit 0. Native
+`check --changed-from origin/develop --compile-db build-b3q4/compile_commands.json` → exit
+0, 0 mandatory / 4 informational, all `version_sensitive=True` (host clang 22.1.8 vs
+baseline 18.1.3, clang-tidy 22.1.8 vs 18.1.3, g++ 15.3.0 vs 13.3.0, Python 3.14.8 vs 3.12.3).
+Note: that route scopes to **committed** history, so it printed "scoped against 0 changed
+files" while the work was uncommitted; the container run stages the working tree
+(`stage_source` rsyncs it and builds the corpus manifest from host `git ls-files`), so it
+measured the uncommitted state.
+
+**GitHub Actions on PR #115 head `950074d76e8a38c682a99b97112ab163c71fd2da` (observed with
+`gh pr checks 115`).** All three checks **pass**: `Build/linux` 27m33s, `Quality/quality`
+23m18s, `Quality/quality-cross-screen` 1m41s; both workflow runs report `success`. A docs-only
+push re-triggers the same three checks, so re-read them with `gh pr checks <pr>` before
+marking any B7 PR ready.
+
+**Not run / remaining.** Full CTest suite, sanitizer suite, and the maintainer's physical
+Fedora KDE/Wayland acceptance round. **Exact next step:** run the acceptance steps in §67.2
+below on the PR head; if they pass, mark PR #115 ready and let the maintainer merge it. The
+follow-up package after B7 is decomposing `connectStructureBrowserContextMenu` (124 lines,
+CCN 51, nesting 9), a runtime context-menu handler rather than initialization.
+
+### 67.2 Manual Fedora KDE/Wayland acceptance steps for B7 (not yet run)
+
+1. Launch the app on the Fedora KDE/Wayland desktop (`./build-b3q4/OpenDesignerApp` or the
+   installed binary). Confirm the window title, minimum size and status bar appear.
+2. Walk the menu bar left to right and confirm the exact order and separators: **File**,
+   **Edit**, **Modeling**, **View**, **Help**. Under Modeling confirm the submenu order
+   **2D Modeling**, **Construction Geometry** (incl. the **Construction Axes** submenu),
+   **3D Modeling**, and that every item is enabled/checkable as before.
+3. Open the **2D Modeling** sketch toolbar and the **Modeling** toolbar; confirm each
+   toolbar button performs the same command as the matching menu item, that checkable
+   toggles stay in sync between menu and toolbar (same `QAction*` object), and that the
+   Workplane combo box and the snap-pixels spin box still work.
+4. Exercise the keyboard shortcuts on an empty document and on a loaded part: Ctrl+N (new),
+   Ctrl+O (open), Ctrl+S (save), Ctrl+Shift+S (save as), Ctrl+D (duplicate), Delete on a
+   Structure Browser selection and on a viewport selection, plus the modelling shortcuts
+   listed in the menus. Confirm each shortcut triggers the same action as clicking the
+   menu item, and that disabled items show no shortcut effect.
+5. Right-click the Structure Browser: confirm **Set/Clear Active Part**, **Rename (F2)**,
+   **Duplicate**, **Delete**, **Color**, **Hide/Show**, **Fit Selected** all appear and
+   work; confirm one-click eye visibility toggling applies to all selected parts when the
+   eye of an already-selected part is clicked, otherwise to that part only.
+6. Confirm the status bar reports the same messages as before (selection, operation
+   results, refusals) and that the dirty marker appears in the window title after an edit.
+7. Settings restore: **New** document, **Save**, **Save As** to a temporary path (never a
+   private `.odc`), quit and relaunch — the document, active part, colours, visibility,
+   workplane state and window geometry must come back as before.
+8. Confirm the command panels (OK/Enter commits exactly one Undo step, Cancel/Escape none)
+   still behave identically for move face, delete face, fillet and chamfer sessions.
+
+## 68. B9.1 — FaceTransformGeometry refusal-path tests (2026-12-24, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch
+`test/v0.5.7-b9-1-face-transform-refusals` created from `origin/develop` @
+`b8c4a49d9dd489ea5428a5df5ee11f6417503dc7` (fetched at session start; `develop` moved
+`176c129..b8c4a49`). Working tree at the end of the first session: three modified files
+(`tests/FaceTransformTest.cpp` +125 / −1, `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv`),
+uncommitted — that session was asked to report first. The follow-up session ran the pinned
+container gate, committed the work as two commits (test + handover), pushed the branch once and
+opened a **draft** PR against `develop`. No merge, no branch-protection change, no push to
+`develop` or `main`. Pre-existing `stash@{0}` ("On docs/synchronize-after-pr-79: rotation-pivot
+CI onderzoek na PR79") untouched; ignored private files `blocks.odc` and `revolveFail.odc`
+untouched; no production source, no `CMakeLists.txt`, no baseline file changed.
+
+**Delivery.** `tests/FaceTransformTest.cpp` is committed as `0f81f229f9188c755e59487d7d04e5ab508797f1`
+(`test(face-transform): cover refusal paths and source immutability`); the handover section and the
+task-time row follow in the next commit on the same branch, which is the PR head. The branch was pushed
+once to `origin` (`-u`, new branch, no force) and opened as **draft** PR #116 against `develop`:
+`https://github.com/ProtonJeroen/OpenDesigner/pull/116`, verified by `gh pr view 116` as
+`draft=true base=develop head=test/v0.5.7-b9-1-face-transform-refusals files=3 +345/-1`. Not merged;
+`develop` and `main` untouched.
+
+**Task objective.** Package B9.1 (`docs/REFACTORING_PLAN.md` §12.2): add focused
+refusal-path tests for `src/FaceTransformGeometry.cpp`, the least-covered geometry module
+in the recorded measurement (71.60 %). Acceptance criteria met: meaningful uncovered
+refusal arms identified; a small focused set of synthetic tests added; the specific refusal
+sentence asserted verbatim; rejected operations proven not to mutate the source B-Rep;
+existing assertions, tolerances and legs unchanged; no private `.odc` fixtures; no production
+behaviour change made for coverage's sake.
+
+**Refusal census of the module (read from source, 214 lines).** `draft()` is shared by
+`rotate()` and by `align()`'s non-coplanar rotation step, so one leg can cover both entries.
+Distinct arms: (A) `validTarget` → `"Face operation refused: " + <MoveFaceGeometry::reference
+sentence>`; (B) angle domain → `"enter a finite angle with magnitude below 179 degrees."`;
+(C) axis domain, two independent sub-predicates (`facePlane.Distance(axis.Location())>1.e-5`
+and `|axis.Direction().Dot(normal)|>1.e-6`) → one shared sentence; (D)
+`BRepReconstruction::prepare` failure; (E) the exhausted DraftAngle loop → the kernel-status
+sentence; (F) four in-loop reasons (`validResult`, missing rotated target plane,
+`supports`, `finish`, ambiguous normalized target) that are accumulated into `lastFailure`
+and only ever surface inside (E); (G) `"the reconstructed Align target has multiple
+patches."`, which is likewise folded into (E) and never returned standalone. `align()` adds
+(H) `"Align Face refused: " + <MoveFaceGeometry::move sentence>`, (I) `validResult(moved)`,
+(J) the `Standard_Failure` catch sentence. Non-refusal early returns: `|angle|<1.e-10`
+returns the source, and coplanar `|distance|<=1.e-7` returns the aligned result.
+
+**What was covered before this task.** Only the generic wrapper (A) with one sub-message,
+plus one assertion that 180 degrees is refused without checking the sentence. Arms B's
+wording, C's two sub-predicates, H, the 64-face budget sub-message, and every
+non-mutation guarantee were unasserted.
+
+**What was added.** `tests/FaceTransformTest.cpp` — one helper and one test function,
+called from `main()` after `geometry()`:
+
+- `exactMessage(actual,expected,context)` — compares the operator-facing sentence verbatim
+  and, on mismatch, prints the actual refusal text so a reworded message is diagnosable
+  rather than merely red.
+- `refusalPaths()` — 7 legs, all synthetic fixtures built in code:
+  1. Angle domain over `{NaN, +inf, −inf, 179, −179, 180, −180}` → exact arm-B sentence.
+  2. Axis location off the selected face plane (`gp_Ax1(gp_Pnt(50,40,0),gp_Dir(1,0,0))` on a
+     100×80×60 box top at z=60) → exact arm-C sentence.
+  3. Axis direction normal to the face (`gp_Ax1(gp_Pnt(50,40,60),gp_Dir(0,0,1))`) → the same
+     sentence, deliberately a separate leg so a change to either half of the `||` still fails.
+  4. Target ownership: a planar face from a *different* solid → exact
+     `"Face operation refused: Select one planar face that belongs to the solid."`, proving
+     the wrapper prefix composes.
+  5. `align()` on the cylindrical wall of `BRepPrimAPI_MakeCylinder(30.0,60.0)` → the same
+     sentence, which also proves the shared reference predicate refuses **before**
+     `BRepAdaptor_Surface::Plane()` can throw out of the entry point.
+  6. `align()` coplanar step delegating to Move Face: a Unite staircase riser against
+     `gp_Pln(gp_Pnt(180,0,0),gp_Dir(1,0,0))` with `coplanar=true` (a −120 mm collapse through
+     the far wall) → asserts the arm-H prefix is composed with a non-empty specific reason.
+  7. Topology budget: `BRepFeat_SplitShape` with 60 splits on the y=0 side face of the
+     staircase (74 faces) → exact `"Face operation refused: Move Face needs one valid
+     solid and shell (up to 64 faces)."`, a second, unrelated shared reason under the same
+     wrapper.
+- Every leg additionally asserts source immutability: `shapeStamp()` byte-identity of the
+  source solid (and of the foreign solid in leg 4) plus a `1.e-8` absolute volume guard on
+  the geometry-bearing legs. The fixture for leg 7 is built with `BRepBuilderAPI_Copy` so the
+  staircase solid is not mutated by the split.
+
+**Deliberate scope decisions.** No new CTest leg was registered: the refusal legs live inside
+the existing `face-transform-geometry` executable (leg #128, TIMEOUT 120), so the AGENTS.md
+test-count conventions (192 `add_test(` calls / 193 names, 190 host-registered) stay exact.
+No production source was touched — in particular arm E was **not** made reachable by loosening
+a predicate. New code follows the file's established compressed style (`auto x=`, `f(a,b)`,
+`if(!cond)`), used 86 times at HEAD with zero spaced variants.
+
+**Build and tests (executed).**
+
+- `cmake --build build-b3q4 --target OpenDesignerFaceTransformTests -j4` → exit 0, incremental
+  (one TU + link), 3.1 s, 0 compiler warnings. A re-run on the final tree reports
+  `ninja: no work to do` in 0.02 s, confirming the binary matches the source.
+- `ctest --test-dir build-b3q4 -R '^face-transform-geometry$' --output-on-failure` →
+  **1/1 Passed, 0 failed**, 7.32 s, exit 0.
+- Not run: the full CTest suite, the sanitizer suite, `ci/local-ci.sh quality` (pinned OCCT
+  7.9.3 container), and any other leg that links `src/FaceTransformGeometry.cpp`
+  (pull, boolean-operations, move-face, selection-context, delete-face, debug-model, edge
+  blends) — no production source changed, so per AGENTS.md only the directly relevant leg
+  was re-run.
+
+**Quality gates (executed, host toolchain, `--compile-db build-b3q4/compile_commands.json`).**
+
+- `quality.py warnings --only tests/FaceTransformTest.cpp` → exit 0, **0 warnings**.
+- `quality.py tidy --only tests/FaceTransformTest.cpp` → 63 findings, by_tier I=59 M=4:
+  `bugprone-exception-escape` ×1 (line 716, `main`) and `cppcoreguidelines-init-variables`
+  ×3 (line 206). Both checks are already baselined for this file (`docs/quality-baseline/tidy.json`
+  carries the same two signatures at baseline lines 592 and 197), so these are line-shift
+  artifacts of unchanged code, not new findings. The baseline's `cert-flp30-c` ×9 entries do
+  not fire on the host: host clang-tidy is 22.1.8 vs the baseline's pinned 18.1.3, so per-file
+  counts are not comparable to the committed baseline.
+- `quality.py check --changed-from origin/develop` → exit 0, **0 mandatory / 5 informational**.
+  Caveat to record: the engine scopes with `git diff --name-only <rev>...HEAD`, so with the
+  work uncommitted it printed "scoped against 0 changed files"; the corpus itself is read from
+  disk, so the findings are real. Informational items: `new_test_tolerance added=4 removed=25`
+  (the new `1.e-8` immutability guards; the removals are unchanged pre-existing test tolerances
+  re-keyed by line) and four `src/MainWindow.cpp` complexity breaches from merged B7 code,
+  all `version_sensitive=True`.
+- `quality.py format --only tests/FaceTransformTest.cpp` → advisory, 524 deviating lines of
+  719. Measured at HEAD with the same pinned config: 440 deviating lines of 595 (73.9 %); after
+  the change 513 of 719 (71.3 %). The added region is therefore *more* conformant than the
+  file average and adds no new formatting debt; the file was not reformatted (AGENTS.md region
+  rule; whole-tree adoption awaits maintainer approval, plan item S5).
+- `quality.py selftest` was not re-run (no analyzer change in this task).
+
+**Refusal paths still open (must be carried forward).**
+
+- Arm E, the kernel catch-all `"Open CASCADE could not rotate this face while constructing a
+  valid closed solid (kernel status %1: %2). Original geometry was kept."` — probed with four
+  fixtures (a coplanar x=0 patch on the notch solid, a cylinder cap fused into a box, the
+  staircase riser at 89°, and a concave L-shaped top face) and **all four were accepted** by
+  the DraftAngle loop or recovered by `rebuildPlanar`. **Scope of that result:** the arm was
+  not reached by the four fixtures tried in this session. It is not a claim that the arm is
+  unreachable — no exhaustive search was performed, and plausible routes that were not tested
+  include other fixture geometries, a kernel-specific defect, a newer OCCT kernel than 7.9.3,
+  or a production change. No proof of impossibility exists, and none was claimed.
+- Arm F's four in-loop reasons and arm G's `"the reconstructed Align target has multiple
+  patches."` — by construction only observable inside arm E's message, so they inherit the
+  same unreachability.
+- Arm D, `BRepReconstruction::prepare` failure inside `draft()`.
+- Arm I, `validResult(moved)` failure inside `align()`'s coplanar step.
+- Arm J, `align()`'s `Standard_Failure` catch sentence.
+- The remaining `MoveFaceGeometry::reference` sub-messages reached through wrapper A (only
+  two of its sentences are asserted here; the rest belong to MoveFaceGeometry's own coverage).
+
+**Environment facts.** `build/` remains unusable (configured from the capital-J path
+`/home/Jeroen/OpenDesigner-develop`); `build-b3q4` (Release, Ninja, tests ON, box-shadow and
+HiDPI-framebuffer options OFF, `REQUIRE_QUALITY_CONTEXTS=OFF`) is the working tree and holds
+the compile database. `quality.py` defaults to `build-audit/compile_commands.json`, which does
+not exist here, so pass `--compile-db` explicitly.
+
+**Pinned OCCT 7.9.3 container quality gate (executed 2026-12-24, PASS).**
+`OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest OPENDESIGNER_CI_SANITIZER_LOGS=/tmp/b91/quality-logs ci/local-ci.sh quality`
+on image `localhost/opendesigner-ci-occt793-q34d:latest` (`4d711e1527b5`), log `/tmp/b91/container-quality.log`
+(717 lines), reports under `/tmp/b91/quality-logs/`. The build tree `/tmp/opendesigner-ci-build` was empty at
+start, so this was a cold configure + compile + full-corpus measurement. `stage_source` rsyncs the **working
+tree** (excluding `.git`, `build/`, `*.odc`, `ci/`), so the uncommitted test changes were measured — confirmed
+by `refusalPaths`/`exactMessage` present in `/tmp/opendesigner-ci-src/tests/FaceTransformTest.cpp`.
+
+- Engine self-tests: **64 passed, 0 failed**. Toolchain: clang++ 18.1.3, clang-format 18.1.3, clang-tidy LLVM
+  18.1.3; the tidy run used the pinned `/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy`.
+- `check`: **0 mandatory / 5 informational** — `new_test_tolerance added=4 removed=25 line_shift_only=0` plus
+  four `src/MainWindow.cpp` complexity breaches from merged B7 code.
+- Compiler warnings: **0 mandatory / 0 new** (123 Open Designer warnings, 41 unique, `style_class=41`,
+  `correctness_class=0`).
+- clang-tidy: 150 files analysed, 25510 findings, 927 unique signatures, `by_tier I=24431 M=1079` → gate
+  **0 mandatory / 2 new informational**, both `readability-function-cognitive-complexity` in
+  `src/CylindricalMoveGeometry.cpp` and `src/MainWindow.cpp` (merged B4/B7 code, not this task).
+- Formatting advisory: 218 deviating files / 37805 deviating lines of 54933 corpus lines.
+- **`quality exit status: 0`**. One pre-existing analysis failure carried, not caused by this task:
+  `tests/CommandPanelCrossScreenTest.cpp: no compile-database entry` (that leg is gated out of the pinned
+  image, which runs Qt 6.4.2), plus one libclang parse diagnostic (`'QApplication' file not found`) in the
+  same file.
+
+**The host-vs-pinned tidy question is resolved.** For `tests/FaceTransformTest.cpp` the pinned run reports
+exactly the 7 identities the committed baseline carries, with identical occurrence counts:
+`bugprone-exception-escape` 1 (line 716), `cert-flp30-c` 9 (lines 121-123),
+`cppcoreguidelines-init-variables` 3 (line 206), `misc-const-correctness` 13,
+`modernize-use-std-numbers` 2, `readability-function-cognitive-complexity` 2,
+`readability-isolate-declaration` 4. Only line numbers shifted from the baseline (592→716, 197→206, etc.),
+and `cert-flp30-c` fires again under 18.1.3 where host clang-tidy 22.1.8 did not report it — which is why the
+host's 4 tier-M artifacts produced no new mandatory finding. **The added code introduces zero new clang-tidy
+findings under the pinned toolchain.** No baseline, gate, tolerance or test was weakened to obtain that.
+
+**Guard review (four standalone probes executed in `/tmp/b91` against OCCT 7.9.3).** The immutability guard is
+`shapeStamp()` — a `BRepTools::Write(shape, ostringstream)` byte comparison — plus a `1.e-8` absolute volume
+guard. The probes establish what the stamp actually discriminates, so the guard is known not to be a no-op:
+
+| Mutation vector | bbox / volume | stamp |
+|---|---|---|
+| `TopoDS_Shape::Move(TopLoc_Location(shift))` | xmax 100→110, volume unchanged | **changed** |
+| `TopoDS_Shape::Reverse()` | volume −480000 | **changed** |
+| `Geom_Plane::Transform` on the face's stored surface (`BRep_Tool::Surface` + DownCast) | volume unchanged (in-plane shift) | **changed** |
+| `BRepMesh_IncrementalMesh` adding tessellation (6 faces) | unchanged | **changed** |
+| `BRepBuilderAPI_Transform(shape, trsf, /*copyGeom=*/false)` | unchanged — **does not mutate its input**; for a direct isometric transform it returns a separate shape with a new location | unchanged |
+
+So the stamp covers placement, orientation, stored geometry and the cached display mesh — the placement row
+matters because the volume guard alone would miss a rigid motion. The volume guard is still worth keeping: it is
+an independent analytic oracle that catches material/size changes and orientation sign flips without depending
+on the serializer's coverage.
+
+**Leg 6 assertion strength (deliberate).** Leg 6 asserts the `Align Face refused: ` prefix plus a non-empty
+reason rather than the full composed sentence, because the tail is one of `MoveFaceGeometry::move`'s sentences
+and belongs to MoveFaceGeometry's own coverage; locking the exact tail would couple this module's test to another
+module's wording. `exactMessage` prints the actual refusal text, so the exact sentence is available if the
+maintainer wants that coupling.
+
+**Open coverage item found during review.** `draft()`'s `|angle|<1.e-10` early return (source returned unchanged
+with an empty error) is an acceptance path with no assertion in this leg set. It is not a refusal, so it stayed
+out of scope, but it is the nearest unasserted boundary in the module.
+
+**Data-quality finding retained, not fixed.** `docs/LOCAL_AI_TASK_TIMES.csv` line 24 (data row 23,
+`v0.5.7-b5-rotate-face-ci-green-and-delivery`) is malformed at HEAD: its `notes` field is unquoted, so the
+row parses to 34 fields instead of 10. Pre-existing and left untouched under the append-only rule ("never rewrite,
+reorder or delete existing rows"); it needs a human housekeeping commit.
+
+**Exact next step.** B9.1 is delivered as a draft PR against `develop`; the remaining acceptance work is the
+maintainer's physical Fedora KDE/Wayland round and review, then merge — not further test work in this module.
+If arm E's kernel-status sentence is ever needed as a regression guard, the route is a recorded OCCT defect
+fixture under a dedicated opt-in CTest leg, not a loosened predicate. `docs/ROADMAP.md` stays untouched: B9.1
+is not accepted or merged.
+
+## 69. Offline knowledge-base integration into AGENTS.md and CLAUDE.md (2026-12-24, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `test/v0.5.7-b9-1-face-transform-refusals`,
+baseline commit `ec7eb9a` (the B9.1 delivery head from section 68). Task start captured before the first tool
+call as `2026-12-24T13:08:47.007Z`; end `2026-12-24T13:30:22.075Z`, 1295.1 s. All claims below were produced
+by commands executed in this session.
+
+**Task objective and status.** Document the offline knowledge base at `~/LocalAI/knowledge/` and its
+retrieval tools in both instruction files, with a mandatory retrieval policy and a continuous-learning policy.
+**Complete.** Documentation-only: no production source, no tests, no `CMakeLists.txt`, no quality baseline,
+no knowledge-base file and no index rebuilt. The edits are **uncommitted** — this task was not given commit
+permission, and the B9.1 commits from section 68 are unchanged.
+
+**What was added.** One section appended at the end of each file, `## Local offline knowledge base`, with
+subsections: pinned-domain index table, `Mandatory knowledge retrieval policy`, `Verified retrieval commands`,
+`Index builders are not retrieval`, `OpenDesigner snapshot staleness check`, `Continuous learning`,
+`Constraints`. +131 lines per file, pure append: `diff` against the pre-edit copies shows **0** removed or
+changed lines in either file, so every existing instruction is preserved verbatim.
+
+**Retrieval surface (all executed, exit 0).**
+
+| Route | Backing index | Rows |
+|---|---|---|
+| `~/LocalAI/tools/occt-search.py <query…> [--limit N] [--content]` | `knowledge/occt/index/occt793.sqlite` | 7608 |
+| `~/LocalAI/tools/occt-api.py <Class> [methods…] [--context N]` | pinned 7.9.3 header text under `knowledge/occt/headers` | — |
+| `~/LocalAI/tools/qt6-search.py <query> [--limit N] [--content] [--module M] [--private]` | `knowledge/qt6/index/qt642.sqlite` | 2268 |
+| read-only `sqlite3 "file:…?mode=ro"` FTS5 queries | `lessons.sqlite` 34, `opendesigner.sqlite` 1440 chunks, `gcc133.sqlite` 814, `cmake3283.sqlite` 3190 | — |
+
+There is **no** CLI wrapper for the lessons, OpenDesigner, C++ or CMake indexes; those four domains are reached
+only through hand-written read-only `sqlite3` queries, and their FTS5 column sets differ per index.
+`--module QtWidgets` (not `Widgets`) is the verified filter value. The index builders
+(`occt-index.py`, `qt6-index.py`, `knowledge-index.py`, `reference-index.py`, `opendesigner-index.py`)
+replace databases in place and were **not** run; `knowledge-index-v01.py` and
+`knowledge/index/lessons-v01.sqlite` are superseded.
+
+**Snapshot staleness, measured.** The OpenDesigner index is built from commit
+`133d929166dcdea4494487f66cd1602334861aab` on branch `refactor/v0.5.7-b3q3-header-analysis` (346 files,
+exported 2026-12-16T19:48:57Z). `git merge-base --is-ancestor` against `origin/develop` **fails**: merge-base
+`aeb847d` (2026-12-12), 16 snapshot-only commits, 11 develop-only commits. Indexed project knowledge is
+therefore a divergent-branch snapshot — a locator and a memory of prior structure, never evidence of what
+current `develop` does. **Superseded by section 70:** these numbers are that session's measurement of a
+pointer that has since moved; section 70 removed every hardcoded snapshot commit, branch, file count and
+chunk count from the instruction files in favour of reading `active-snapshot.json` at runtime.
+
+**Consistency verdict.** The new section is byte-identical in both files: 130 lines, 8357 bytes, SHA-256
+`884bd82449ff53905a779d596c0e63144d063223780050b6a78ff68e2b819f47` for both extracted sections. The two files
+still differ in three **pre-existing** places (title line, version-status wording, quality-controls wording);
+those hunks are unchanged, so the pair is consistent for the new content but not byte-identical overall.
+
+**Commands and results.**
+
+```bash
+python3 tools/quality/quality.py check --changed-from origin/develop \
+  --compile-db build-b3q4/compile_commands.json --workers 4   # RC 0, 0 mandatory / 5 informational, 3 changed files
+```
+
+Run twice with identical output. The first attempt without `--compile-db` failed on the default
+`build-audit/compile_commands.json` with an uncaught `FileNotFoundError` traceback and exit 1, although the
+documented convention is exit 2 for a measurement failure — recorded as an observation about the gate's error
+path, not fixed (out of scope for a documentation task). No build and no CTest leg was run: nothing compiled
+changed. The pinned container route was not re-run for the same reason.
+
+**Remaining problems and limitations.**
+
+- Retrieval CLIs exist for two of six domains; the other four require per-index SQL knowledge.
+- `knowledge/occt/` has no `version.txt`; the OCCT version is implied by the database name and the
+  `occt-api.py` banner, unlike qt6/cpp17/cmake which do carry one.
+- Two `known-pitfalls.backup-*.md` files sit in `knowledge/occt/`; `knowledge-index.py` globs the exact name
+  `known-pitfalls.md`, so backups are never indexed.
+- `knowledge-index.py` asserts unique lesson IDs and the presence of OCCT-001..023, CPP-001..003, QT-001..005
+  and WORKFLOW-001..003, so new lessons must extend the numbering rather than renumber it.
+- The knowledge base is machine-local; the section instructs agents to skip retrieval where `~/LocalAI` is
+  absent. Nothing in the repository depends on it.
+- The malformed `docs/LOCAL_AI_TASK_TIMES.csv` row from section 68 is still present and still untouched; this
+  task appended one new row at line 100, which parses to 10 fields.
+
+**Exact next step.** A human reviews and commits `AGENTS.md` and `CLAUDE.md` together in one commit, as the
+file's own drift rule requires. Optional follow-ups, each needing explicit permission: add retrieval CLIs for
+the four CLI-less domains, add `knowledge/occt/version.txt`, and re-index after any new verified lesson.
+
+## 70. Knowledge-base instruction correction: runtime snapshot identity and the updater route (2026-12-24, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `test/v0.5.7-b9-1-face-transform-refusals`,
+baseline commit `8d946ea` (the §69 documentation commit, already on `origin`, clean tree). Task start captured
+before the first tool call as `2026-12-24T14:25:44.378Z`; end `2026-12-24T14:39:34.465Z`, 830.09 s. All claims
+below were produced by commands executed in this session.
+
+**Task objective and status.** Remove the hardcoded OpenDesigner snapshot identity from the knowledge-base
+section of both instruction files — snapshot `133d929`, branch `refactor/v0.5.7-b3q3-header-analysis`, 346
+snapshot files, 1440 chunks — and replace it with runtime inspection of
+`~/LocalAI/knowledge/opendesigner/active-snapshot.json` compared against the current repository HEAD; document
+the existing updater `ai-knowledge-update` and `ai-knowledge-update --ref <locally available ref>` as an
+explicitly authorized external write. **Complete.** Documentation-only: no production source, no `CMakeLists.txt`,
+no quality baseline, no build, no CTest leg, no index rebuilt, no knowledge-base file modified.
+
+**Root cause of the correction.** A snapshot identity written into an instruction file is stale the moment the
+updater runs. §69 shipped `133d929` on a divergent branch; by this session `active-snapshot.json` already pointed
+at `8d946ea`, so the instruction files contradicted the knowledge base they describe.
+
+**What changed**, inside `## Local offline knowledge base` only (both files, identical text):
+
+- Table row for the OpenDesigner domain: `snapshot 133d929` / `1440 chunks` → `active snapshot, resolved at
+  runtime` / `resolve at runtime`; the table lead-in no longer claims one measurement date, and a new paragraph
+  forbids hardcoding a snapshot commit, branch, file count or chunk count in instruction files, scripts or
+  reports, and requires the measured value to be reported instead.
+- Retrieval policy: "Check the OpenDesigner snapshot commit" → read `active-snapshot.json`, compare its commit
+  with HEAD, and state the outcome (covering, behind or diverged) in the report.
+- `OpenDesigner snapshot staleness check`: the `<SNAP>` placeholder and the pointer query replaced by
+  `SNAP=$(jq -r .commit ~/LocalAI/knowledge/opendesigner/active-snapshot.json)` plus four comparisons
+  (`log -1`, `merge-base --is-ancestor`, `rev-list --count HEAD.."$SNAP"`, `rev-list --count "$SNAP"..HEAD`);
+  the measured paragraph replaced by three outcome rules (ancestor and current / ancestor but behind / diverged)
+  and a read-only cross-check that the index `metadata.commit` equals `$SNAP`. A stale index is reported,
+  never repaired inside a repository task.
+- New subsection `Refreshing the OpenDesigner index (external write, explicit authorization only)` documenting
+  `ai-knowledge-update` (default: committed HEAD) and `ai-knowledge-update --ref origin/develop`, the local-ref
+  requirement, and the rule that it never runs as a side effect of development work.
+- `Index builders are not retrieval`: `opendesigner-index.py` must not be called directly for this domain;
+  `ai-knowledge-update` (implemented by `~/LocalAI/tools/opendesigner-snapshot.py`) is the route that also
+  exports the snapshot, validates the new database and switches the pointer.
+- `Constraints`: refresh is a separately authorized action, and instruction files carry no snapshot identity.
+
+**Updater behavior read from source** (`~/.local/bin/ai-knowledge-update` → `~/LocalAI/tools/opendesigner-snapshot.py`):
+`--ref` defaults to committed HEAD; the ref must match `[A-Za-z0-9_./-]{1,200}` and resolve through
+`git rev-parse --verify <ref>^{commit}` inside `~/OpenDesigner-develop`, so it must already be local — the
+updater does not fetch. Snapshots are immutable and reused per commit; a new FTS5 database is built and
+validated (sha256 file digests, `integrity_check`, `quick_check`, commit match, FTS5 probes) before
+`active-snapshot.json` is switched with `os.replace`; the previous database is archived under
+`index/previous/`; `.updater.lock` rejects concurrent runs; success prints the resolved commit, indexed file
+and chunk counts, index size and `OPENDESIGNER INDEX: PASS`, exit 1 on `UpdaterError` and exit 2 on an
+unexpected error.
+
+**Commands and results.**
+
+| Command | Result |
+|---|---|
+| `diff <(tail -n +275 AGENTS.md) <(tail -n +265 CLAUDE.md)` | no output; sections byte-identical, 192 lines / 11984 bytes / sha256 `7adaf628…` in both (was 130 lines / 8357 bytes) |
+| `git diff --check` | clean, exit 0 |
+| `git diff -U0` hunk headers | every hunk starts at or after the section heading (line 282 in `AGENTS.md`, 272 in `CLAUDE.md`); nothing before the section changed |
+| `grep -n "133d929\|1440 chunks\|346 files\|b3q3-header-analysis\|aeb847d" AGENTS.md CLAUDE.md` | no match in either instruction file |
+| the documented staleness block, verbatim | `SNAP=8d946eabd060144ada0c1207eb63c2754adb21ff`, `ancestor`, 0 snapshot-only, 0 missing from index |
+| `sqlite3 "file:…opendesigner.sqlite?mode=ro" "SELECT value FROM metadata WHERE key='commit';"` | `8d946ea…`, equal to the pointer |
+| `ai-knowledge-update --help` | exit 0, usage `[-h] [--ref REF]`; argparse exits before any directory, lock or database is touched, so no knowledge-base write |
+
+Not run: any build, any CTest leg, the quality gate, the pinned container route, and `ai-knowledge-update`
+itself — nothing compiled changed, and the updater writes outside the repository.
+
+**Delivery.** One documentation commit on the current branch, pushed once to
+`origin/test/v0.5.7-b9-1-face-transform-refusals` (draft PR #116, base `develop`, `isDraft=true` confirmed with
+`gh pr view 116 --json`). PR left draft, not merged, branch protection untouched.
+
+**Remaining problems and limitations.**
+
+- The active snapshot is now `8d946ea`, the tip of this **feature** branch, not a `develop` commit: indexed
+  project knowledge currently reflects this branch. Refreshing it onto merged `develop` requires an explicit
+  `ai-knowledge-update --ref origin/develop` with user authorization.
+- The staleness block uses `jq` (`/usr/bin/jq` on this host) and names `~/OpenDesigner-develop` as the repository
+  path, matching the updater's own `REPO` constant; a differently located clone needs the block edited.
+- The two instruction files still differ in three pre-existing places (title line, version-status wording,
+  quality-controls wording); only the knowledge-base section is required to be identical.
+- `docs/LOCAL_AI_PROGRESS.md` §69 and `docs/LOCAL_AI_HANDOVER.md` still name `133d929` and the old counts as
+  historical evidence; left as history, with §69 marked superseded here.
+- The malformed CSV row recorded in §68 is still present and still untouched.
+
+**Exact next recommended step.** B9.1 remains the open item on PR #116: the maintainer physical Fedora
+KDE/Wayland acceptance round is the gate before merge. For the knowledge base, the optional follow-up is one
+authorized `ai-knowledge-update --ref origin/develop` once `develop` advances past this branch, so the index
+covers merged code instead of a feature-branch tip. Superseded by §71 for the knowledge-base route: the
+index now needs a repair, not a refresh (see §71).
+
+---
+
+## 71. Shared knowledge base resolved through `LOCALAI_KNOWLEDGE_ROOT` (2026-12-26, Fedora verified by execution, Windows unverified)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `docs/shared-knowledge-base` created from
+`origin/develop` @ `dfdf0d8` (2026-12-26, "Merge pull request #116"). Task start `2026-12-26T11:37:38.864Z`,
+end `2026-12-26T13:47:32.752Z`, 7793.89 s wall clock — that span includes the idle wait for the user's
+authorization answer, not only active work. The work is **uncommitted by instruction**: `AGENTS.md` and
+`CLAUDE.md` modified in the worktree, no commit, no push, no PR. Nothing compiled, so no build, no CTest
+leg, no quality gate and no pinned-container route was run.
+
+**Task objective and status.** Make the instruction files compatible with the shared LocalAI knowledge base
+on Fedora and Windows: resolve the knowledge root through `LOCALAI_KNOWLEDGE_ROOT` with `~/LocalAI/knowledge`
+preserved as the default fallback, keep the LocalAI tools in the platform-local Git checkout rather than beside
+the data, port every retrieval command, index path, SQLite URI, lesson path and staleness check to that root,
+give Bash and PowerShell equivalents, document Fedora as the only writer and Windows as a read-only consumer,
+keep the knowledge-base sections byte-identical, and validate the Fedora commands. **Complete pending review**
+— all ten requirements are implemented and the Fedora route is verified; the Windows route is documented and
+explicitly unverified.
+
+**Root cause of the change.** The instruction files named `~/LocalAI/knowledge/...` for every index, lesson and
+manifest and used `~/LocalAI/tools/...` for the scripts, which silently assumes data and tools share one parent
+directory. The shared operational knowledge base now lives on a separate volume selected by
+`LOCALAI_KNOWLEDGE_ROOT` (LocalAI `ProtonJeroen/LocalAI` PR #1, implementation commit
+`e69828387c3af0b3e10b28362b540a855e4653f2`), so a hardcoded `~/LocalAI/knowledge` path reads the private in-tree
+copy while the tools read the shared one — two different knowledge bases in one session.
+
+**What changed**, inside `## Local offline knowledge base` only, identical text in both files (247 insertions /
+61 deletions per file):
+
+- Two-location table: knowledge root (data) from `LOCALAI_KNOWLEDGE_ROOT` else `~/LocalAI/knowledge`; LocalAI
+  checkout (tools) as the platform-local checkout of `ProtonJeroen/LocalAI`, never derived from the root.
+- Resolver rules read from `engine/kbroot.py` (verified in source): unset/empty/whitespace → default built from
+  the user's home, not `$HOME`, because `ntpath.expanduser` consults `USERPROFILE`; a set value must be absolute
+  or `KnowledgeRootError`; a configured root that is missing is a non-zero exit naming the path, never a fallback;
+  readers resolve `engine/` from their own file (`Path(__file__).resolve().parents[1] / "engine"`), so the working
+  directory is irrelevant.
+- New `Shared knowledge base across platforms` subsection with a platform/role table, the `fcntl` writer rule read
+  from `tools/opendesigner-snapshot.py` (lines 28/33 import, 577 refuses when `fcntl is None`, 590 locks), and an
+  explicit statement that Windows support is unverified and that no PowerShell exists on the Fedora reference
+  host, so the PowerShell blocks were not even parsed locally.
+- Per-session preflight in Bash and PowerShell: `KB_ROOT=${LOCALAI_KNOWLEDGE_ROOT:-"$HOME/LocalAI/knowledge"}`,
+  `OD_KB_TOOLS="$HOME/LocalAI/tools"`, and a directory guard that exits 1 / throws rather than continuing.
+- Domain table now carries root-relative index paths (`occt/index/occt793.sqlite` etc.); pinned versions
+  unchanged (OCCT 7.9.3, Qt 6.4.2, GCC 13.3.0, CMake 3.28.3); a new loop measures the row counts instead of
+  trusting the table.
+- Retrieval commands invoke the scripts as `"$OD_KB_TOOLS/<script>.py"` / `"$KBTools\<script>.py"`; SQLite queries
+  use `sqlite3 "file://$KB_ROOT/...?mode=ro"`.
+- New `Portable read-only SQLite URIs` subsection: always `?mode=ro`; empty authority so the URI begins `file:///`;
+  PowerShell builds it as `'file:///' + ($KBRoot -replace '\\\\', '/')`; `engine/kbroot.py:read_only_uri()` uses
+  `Path.as_uri()` and is the authority, so the CLI form is equivalent only when the root needs no percent-encoding.
+- Staleness check reads `$KB_ROOT/opendesigner/active-snapshot.json`, resolves the manifest `path` root-relative
+  with legacy-absolute handling (`kbroot.resolve_ref`), and compares against `OD_WT=$(git rev-parse --show-toplevel)`
+  instead of a hardcoded repository directory; PowerShell equivalent added. The `metadata` cross-check paragraph
+  now says a manifest/index disagreement is a half-switched index, is what retrieval actually reads, and is a
+  blocker to report rather than a choice to make silently.
+- Updater subsection: Fedora-only writer, launcher resolves the updater at `$HOME/LocalAI/tools/opendesigner-snapshot.py`
+  regardless of the root, the updater snapshots a fixed checkout (`Path.home() / "OpenDesigner-develop"`) rather
+  than the calling worktree, and **never** run it to validate the retrieval commands.
+- `Continuous learning`: lessons are appended to `knowledge/<domain>/known-pitfalls.md` in the LocalAI checkout
+  (tracked source of truth, Fedora-only write), with the measured note that `knowledge-index.py` collects files by
+  `ROOT.rglob("known-pitfalls.md")` under the configured root, so a shared copy must carry the same text before
+  re-indexing.
+- `Constraints`: no hardcoded machine paths, a missing configured root is a reported blocker with no fallback,
+  Fedora-only writer, Windows unverified until executed, no snapshot identity in instruction files.
+
+**Updater-limitation verification (read from LocalAI `e698283` source, 2026-12-26).** The checkout was confirmed
+at `e69828387c3af0b3e10b28362b540a855e4653f2` with a clean tracked tree before reading it. Confirmed accurate as
+documented: the `fcntl` guard at line 577 raises `UpdaterError` **before** `DOMAIN.mkdir` and before the lock, so
+nothing is written on a host without POSIX locking; `.updater.lock` with `flock(LOCK_EX | LOCK_NB)` refuses a
+concurrent run; the ref must resolve through `git rev-parse --verify --quiet <ref>^{commit}` inside `REPO` and
+there is no `git fetch` anywhere in the tool; `REPO = Path.home() / "OpenDesigner-develop"` at line 35; the launcher
+resolves the updater at `$HOME/LocalAI/tools/opendesigner-snapshot.py` regardless of `LOCALAI_KNOWLEDGE_ROOT`; the
+defect description matches lines 25 / 126 / 513 / 544. Two statements were corrected in both instruction files:
+
+- "Index rebuilds and `ai-knowledge-update` require POSIX advisory locking" overstated the scope. Measured: `fcntl`
+  appears in `opendesigner-snapshot.py` only — `knowledge-index.py`, `occt-index.py`, `qt6-index.py`,
+  `reference-index.py` and `opendesigner-index.py` contain no `fcntl`, no `flock` and no lock file, so they would
+  run on Windows and replace a database without coordination. The wording now separates the updater's code-enforced
+  writer policy from the other builders' policy-only Fedora restriction.
+- The validation list conflated two checks. Measured order: `build_snapshot` reuses an existing immutable snapshot
+  and calls `verify_files` (sha256) at line 259, or records digests for a fresh one; `build_database` writes a
+  temporary file inside `index/`, runs `integrity_check`/`quick_check` on it (lines 437-439) and calls
+  `validate_database(temporary, …)` at line 444 — commit match, chunk count, distinct path count, no empty chunks,
+  FTS5 probes — **before** returning; only then does `activate()` archive the previous database, move the temporary
+  file into place and switch the manifest; `main()` calls `validate_database(INDEX_DB, …)` again afterwards to
+  produce the printed report. The wording now states that order, which matters because it is the pre-switch
+  validation that protects the knowledge base and the post-switch call that the defect bypassed.
+
+**Commands and results.**
+
+| Command | Result |
+|---|---|
+| `diff <(sed -n '275,$p' AGENTS.md) <(sed -n '265,$p' CLAUDE.md)` | no output; both sections 378 lines / 23619 bytes / sha256 `116e4b8b6f84` |
+| `git diff --numstat` | `247 61 AGENTS.md`, `247 61 CLAUDE.md`; `git diff --check` clean, exit 0 |
+| `git diff -U0` hunk headers | every hunk at or after the section heading (line 275 / 265); nothing before it changed |
+| `grep -n "file:\$HOME\|/mnt/AI-DATA\|file:~/LocalAI\|~/LocalAI/tools\|~/LocalAI/knowledge/" AGENTS.md CLAUDE.md` | no match: no hardcoded index path, no machine-specific volume path |
+| `python3 /tmp/openknowledge-kb/run_doc_blocks.py` with `LOCALAI_KNOWLEDGE_ROOT=/mnt/AI-DATA/LocalAI/knowledge` | 8 bash blocks found, 7 executed, session rc 0; the `ai-knowledge-update` block skipped as a writer action |
+| row-count block | lessons 34, occt 7608, qt6 2268, cpp17 814, cmake 3190, opendesigner 1506 |
+| `occt-search.py` / `occt-api.py` / `qt6-search.py` | exit 0 with relevant hits against the shared root |
+| four FTS5 queries | exit 0 with relevant rows (`OCCT-001`, `src/CadViewport.cpp` 241-340, numeric headers, `add_test.rst`) |
+| staleness block | `SNAP=0cfed28bd8883daabb39a36ab53c46102ce8de66`, `ancestor`, 0 snapshot-only, 1 commit missing from the index; snapshot directory resolves under the configured root |
+| `metadata` cross-check | printed `dfdf0d885a40b97138d668a17b29fcb29198b776` ≠ `$SNAP` — the half-switched state described below |
+| negative paths | preflight guard exits 1 with `FAIL: configured knowledge root is missing: …`; `occt-search.py` prints `OCCT index not found: <path>` exit 1; `qt6-search.py` raises `sqlite3.OperationalError: unable to open database file` exit 1; a relative root raises `KnowledgeRootError`; unset/empty root uses the default |
+| `PureWindowsPath('D:/AI-DATA/LocalAI/knowledge/index/lessons.sqlite').as_uri()` | `file:///D:/AI-DATA/LocalAI/knowledge/index/lessons.sqlite` — the documented Windows URI shape |
+| source greps in `~/LocalAI` | `engine/kbroot.py` (not `tools/engine/`): `ENV_VAR = "LOCALAI_KNOWLEDGE_ROOT"`, "must be an absolute path", `read_only_uri` → `as_uri() + "?mode=ro"`; `knowledge-index.py:83 ROOT.rglob("known-pitfalls.md")`; `opendesigner-snapshot.py` `fcntl` guard at 577/590 |
+
+Host `sqlite3` is 3.54.1; the instruction files were corrected from the stale 3.53.4.
+
+**Incident: an unauthorized knowledge-base write, caused by this session.** The first verbatim run of the
+documented blocks included the `ai-knowledge-update` block, so the updater executed against the **shared** root
+twice. Measured state now: shared `opendesigner/index/opendesigner.sqlite` `metadata.commit` = `dfdf0d8…`
+(1506 rows, generated 2026-12-26T12:00:18Z) while `opendesigner/active-snapshot.json` still names `0cfed28…`
+— a half-switched index. New artifacts: `opendesigner/snapshots/dfdf0d885a…/` (its `snapshot.json` records branch
+`docs/shared-knowledge-base`, repository `/home/jeroen/OpenDesigner-develop`, requested ref `HEAD`) and
+`opendesigner/index/previous/opendesigner-dfdf0d885a….sqlite`. The private in-tree copy `~/LocalAI/knowledge/opendesigner/`
+is untouched and self-consistent at `0cfed28…`. The archived `opendesigner-0cfed28….sqlite` is present and intact,
+so a restore needed no rebuild. The user authorized a restore in this session and it was executed and verified
+(see "Repair executed" below); the repair is the only knowledge-base write this task performed.
+
+**Defect found by execution** (LocalAI `e698283`, `tools/opendesigner-snapshot.py`): line 25 imports `resolve_ref`
+from `kbroot`, line 126 defines a module-level `def resolve_ref(ref)` that shadows it, and line 513 calls
+`resolve_ref(path, strict=True)` → `TypeError: resolve_ref() got an unexpected keyword argument 'strict'` **after**
+the new database has already replaced the active one. `activate()`'s rollback guard `not INDEX_DB.exists()` is
+false post-replacement, so the archived database is not restored. A non-zero exit therefore does not mean nothing
+changed. Fix belongs in LocalAI (rename the local helper or import it under an alias), not in this repository.
+`activate()` names the archive from the **live index's own** `metadata.commit`, not from the manifest, which is
+why the archived `opendesigner-0cfed28….sqlite` survived the second run intact (measured: its mtime and its
+`metadata.commit` both predate this session). The validation runner now skips any block containing
+`ai-knowledge-update`, and both instruction files carry a "never run the updater to validate the retrieval
+commands" rule plus the defect description.
+
+**Repair executed (authorized knowledge-base write, 2026-12-26).** The user chose to restore the archived
+`0cfed28` database rather than re-point the manifest or re-run the updater. Steps, all verified by execution:
+
+1. Read-only preflight on the archive: `PRAGMA integrity_check` and `quick_check` both `ok`,
+   `metadata.commit = 0cfed28…`, 1506 rows, `metadata.snapshot = opendesigner/snapshots/0cfed28…`, FTS5 probe
+   returns `src/CadViewport.cpp|241|340`. No `-wal`/`-journal` sidecar existed next to the live database.
+2. The live `dfdf0d8` database was copied to `index/previous/opendesigner-dfdf0d885a….sqlite-replaced.sqlite`
+   first, so the restore is itself reversible; the updater never lists or prunes `previous/`, so the suffixed
+   file is inert to it.
+3. `shutil.copy2` of the archive to a `.restore-0cfed28.sqlite.tmp` in the index directory, then `os.replace`
+   onto `opendesigner/index/opendesigner.sqlite` — the same atomic switch the updater uses. Mode `0600` preserved.
+4. Post-restore verification: live database sha256 `98b4e319c578…` equals the archived source exactly;
+   `integrity_check`/`quick_check` `ok`; `metadata` = commit `0cfed28…`, snapshot `opendesigner/snapshots/0cfed28…`,
+   `chunk_lines` 100, `overlap` 20, 1506 rows; FTS5 probe returns the expected chunks; no temp or sidecar file left.
+5. The documented staleness and cross-check blocks were re-run through `LOCALAI_KNOWLEDGE_ROOT`: manifest and
+   index both print `0cfed28bd8883daabb39a36ab53c46102ce8de66`, `ancestor`, 0 snapshot-only, 1 commit missing
+   from the index, session rc 0.
+
+Left in place deliberately as immutable artifacts: `opendesigner/snapshots/dfdf0d885a…/` and both
+`previous/opendesigner-dfdf0d885a…*.sqlite` files. The private in-tree copy `~/LocalAI/knowledge/opendesigner/`
+was never touched and remains consistent at `0cfed28…`.
+
+**Remaining problems and limitations.**
+
+- Windows execution is unverified: no PowerShell on the Fedora host, so the PowerShell blocks are reviewed text,
+  not tested commands.
+- The shared knowledge base was half-switched by this session (manifest `0cfed28…` vs index `dfdf0d8…`) and
+  is repaired: manifest and index both name `0cfed28…` and the live database is byte-identical to the archived
+  pre-session one. The index still lags this branch's HEAD by one commit (`dfdf0d8`, a merge whose tree matches
+  the snapshot's), which the staleness block reports as `1` commit missing from the index — staleness, not damage.
+- The LocalAI `resolve_ref` shadowing defect is unfixed: any future `ai-knowledge-update` run will half-switch
+  whichever knowledge root it is pointed at. Until LocalAI is patched, treat a non-zero updater exit as "state
+  may have changed" and run the manifest/index cross-check immediately.
+- The updater snapshots `Path.home() / "OpenDesigner-develop"` regardless of the calling worktree, so an index
+  refresh from this branch and one from another clone are not the same thing.
+- The three pre-existing differences between `AGENTS.md` and `CLAUDE.md` outside the knowledge-base section
+  (title line, version-status wording, quality-controls wording) are unchanged; only that section must match.
+- The malformed CSV row recorded in §68 is still present and still untouched.
+
+**Proposed lesson for human review** (not written to the knowledge base; re-indexing is a separate authorized
+step). Suggested ID `WORKFLOW-004`, title "A documentation block that runs a writer mutates the knowledge base".
+Root cause: instruction files that double as a command reference get executed verbatim during validation, so a
+writer block in them runs with the caller's intent ("validate") rather than its own ("refresh"). Applicable to
+LocalAI `e698283` and any tool with a CLI entry point. Solution: separate reader and writer blocks, skip any
+block naming a writer when replaying documentation, and never validate a knowledge base by mutating it. Limitations:
+does not cover an intentionally authorized refresh; the specific `TypeError` is LocalAI-side and fixed there.
+Validation evidence: the block run above produced the manifest/index disagreement measured in this section, and
+the guard `if "ai-knowledge-update" in block` in the runner plus the two new instruction rules prevented it on
+re-run (session rc 0, 7 of 8 blocks executed).
+
+**Delivery.** The user approved the documentation diff and the authorized restore, then asked for delivery.
+Executed on 2026-12-26: `git add AGENTS.md CLAUDE.md docs/LOCAL_AI_PROGRESS.md docs/LOCAL_AI_TASK_TIMES.csv` and
+`git commit` produced **`de02bffdc28ad9ae3091f54a32876d4e1a45ee71`** ("docs(instructions): resolve the knowledge
+base through LOCALAI_KNOWLEDGE_ROOT", 4 files changed, 718 insertions, 138 deletions) on `docs/shared-knowledge-base`
+on top of `dfdf0d8`. `git push -u origin docs/shared-knowledge-base` created the remote branch and
+`gh pr create --base develop` opened **PR #117** — https://github.com/ProtonJeroen/OpenDesigner/pull/117 — which
+was already attached to this session automatically. The PR is **open and unmerged**; branch protection was not
+touched and no merge was attempted. Pre-commit re-verification: `git diff --check` clean, the KB sections byte-identical
+(384 lines, sha256 `31465e9ecf1ca3a8b1bfb895f29ac961b3f2cb4a5fd80f3598d5aa7446944daf`), no forbidden path literals,
+CSV diff `1 0`, and the block harness re-run at session rc 0 with 7 of 8 blocks executed.
+
+**Exact next recommended step.** Documentation delivery is complete and under review as PR #117; the next step is
+the maintainer's review of that PR, then the engineering follow-up that prevents a repeat, which belongs in LocalAI
+rather than here: rename the module-level `resolve_ref` in `tools/opendesigner-snapshot.py` (or import the
+`kbroot` helper under an alias) and make `activate()`'s rollback guard compare the archived database against the
+live one instead of testing `not INDEX_DB.exists()`, so a failed manifest write restores the previous index.
+Windows-side validation of the PowerShell blocks is the other open item: they have never been executed, and
+closing that gap needs a Windows host with the shared knowledge base mounted read-only.
+
+## 72. v0.5.7 release preparation: one authoritative application version (2026-12-26, verified by execution)
+
+**Branch and state.** `release/v0.5.7-version` created from `origin/develop` at `470acb0` (Merge pull request
+#117), clean tree at task start. Work is committed, pushed and open as a PR against `develop`; not merged,
+branch protection untouched.
+
+**Objective and completion status.** Move the application version to `0.5.7`, make the window title, About
+dialog, CMake version and package metadata consistent, prefer one authoritative definition, preserve historical
+version references, build natively on Fedora with two parallel jobs, verify the displayed version, then commit,
+push and open the PR. Complete, with one verification limitation recorded below.
+
+**Root cause of the inconsistency.** There was no single definition, and each release edited some surfaces and
+missed others, so three values coexisted: `CMakeLists.txt` `project(OpenDesigner VERSION 0.5.6)`, `src/main.cpp`
+`setApplicationVersion("0.5.6")`, `src/MainWindow.cpp` startup title `"OpenDesigner 0.5.5"`, the About dialog
+`"OpenDesigner 0.5.5 — Advanced Sketch Curves."` (still carrying the v0.5.5 milestone descriptor),
+`updateWindowTitle()` `"OpenDesigner 0.5.5 — %1%2"`, and the `src/DebugModel.cpp` diagnostic manifest
+`applicationVersion="0.3.6"`.
+
+**Technical decision.** `project(OpenDesigner VERSION 0.5.7)` is the single authoritative definition, which is
+also the CMake/CPack package metadata version. `configure_file` expands `src/ApplicationVersion.h.in` into
+`<build>/generated/ApplicationVersion.h` exposing `OPENDESIGNER_VERSION_STRING`; `include_directories()` is
+used at top level rather than a per-target call because `src/MainWindow.cpp` is compiled into the application
+plus six GUI test executables and the debug inspector. No version literal remains in C++ sources. The About
+descriptor became `Shared B-Rep Reconstruction`, the v0.5.7 headline in `docs/ROADMAP.md`. Capability versions
+were deliberately preserved: `NativeDocumentStorage::CurrentSchemaVersion` = 6 and the diagnostic `schemaVersion=1`
+are document formats, not releases, as are the `docs/` milestone prose, `README.md` status wording and the
+`tests/fixtures/*/README.md` provenance notes. The CI artifact README already read `v0.5.7`.
+
+**Files changed.** `CMakeLists.txt` (project version, `configure_file`, `include_directories`), `src/ApplicationVersion.h.in`
+(new template), `src/main.cpp`, `src/MainWindow.cpp` (three display sites), `src/DebugModel.cpp` (manifest stamp),
+`AGENTS.md` and `CLAUDE.md` (version-status sentence, same commit per the standing rule), this handover and the
+task-time CSV. No modeling source, tolerance or certification path changed.
+
+**Commands and results.** `cmake -S . -B build-v057 -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`
+exit 0 (OCCT 7.9.3, LibArchive 3.8.9 and Qt6 from `/usr/lib64`); `cmake -S . -B build-v057 -DOPENDESIGNER_BUILD_TESTS=ON`
+exit 0; `cmake --build build-v057 --target OpenDesigner -j 2` exit 0, 117 steps, 0 errors and 0 warnings; the
+same `-j 2` build for `OpenDesignerSelectionContextTests` and `OpenDesignerDebugModelTests` exit 0 with 0 errors
+and 0 warnings. Tests with `DISPLAY=:0 QT_QPA_PLATFORM=xcb ctest --test-dir build-v057 -j1 --output-on-failure`:
+`native-document-sessions` and `native-partless-documents` 2/2 PASS (6.56 s), `debug-model-export` 1/1 PASS (2.51 s).
+Not run: the full CTest suite, HiDPI legs, sanitizer suite and the pinned container route.
+
+**Version display verification.** `build-v057/generated/ApplicationVersion.h` contains
+`OPENDESIGNER_VERSION_STRING = "0.5.7"`; `strings build-v057/OpenDesigner` contains exactly one `0.5.7` literal,
+zero `0.5.5` or `0.5.6` literals, and the new `OpenDesigner %1` format strings plus `Shared B-Rep Reconstruction.`
+and `About OpenDesigner`. The title legs above assert the title pipeline (`documentLabel()` splits on the em dash,
+the ` *` dirty marker and the `Untitled` label), so the reformatted title is proven in-process.
+
+**Remaining problems.** The on-screen window title could not be read on this host: `Xvfb`, `xwininfo` and `xdotool`
+are absent, `xprop -name` found no window for the live application on the KDE/Wayland session, and the KDE
+compositor `windowmanager` D-Bus service returned no window ids. The displayed string is therefore proven through
+the in-process assertions and the compiled binary, not by reading the compositor. The quality gate is not runnable
+on this Fedora 45 host: `python3 tools/quality/quality.py check --changed-from origin/develop --compile-db
+build-v057/compile_commands.json` exited 2 as a measurement failure because `clang++`, `clang-tidy`, `clang-format`
+and the Python `clang` module are all missing (219 files unmeasured); it produced no findings, so it neither gates
+nor clears this change.
+
+**Environment findings a fresh session needs.** `build/CMakeCache.txt` is bound to `/home/Jeroen/OpenDesigner-develop`
+(capital `J`), a path that no longer exists, so CMake refuses it; `build-b3q4` was configured against Debian
+library paths (`/usr/lib/x86_64-linux-gnu/libarchive.so`) and fails natively with `ninja: error: ... missing and
+no known rule to make it`. A fresh native build directory is required, and `OPENDESIGNER_BUILD_TESTS` defaults to
+`OFF`, so test targets are absent until it is set `ON`. A build stopped by a tool timeout left a 0-byte test
+binary that `ctest` reported as `BAD_COMMAND` / `permission denied`; long builds belong in `tools.process.start`.
+`strings` splits the title format strings at the em dash, so grep patterns must not assume the whole line.
+
+**Exact next recommended step.** Have the maintainer run the quality gate and the GUI/HiDPI rounds in the pinned
+container (`ci/local-ci.sh quality`, `ci/local-ci.sh test`) where the clang tooling exists, then review and merge
+the PR; the release gates in `docs/ROADMAP.md` stay open until that round is complete.
