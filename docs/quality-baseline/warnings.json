@@ -27,7 +27,7 @@
    "flag": "-Wmisleading-indentation",
    "identity": "src/CadViewport.cpp:-Wmisleading-indentation:misleading indentation; statement is not part of the previous 'else'",
    "lines": [
-    3234
+    3610
    ],
    "message": "misleading indentation; statement is not part of the previous 'else'"
   },
@@ -38,11 +38,11 @@
    "flag": "-Wmissing-field-initializers",
    "identity": "src/CadViewport.cpp:-Wmissing-field-initializers:missing field 'beforeShape' initializer",
    "lines": [
-    351,
-    1276,
-    1333,
-    1409,
-    2030
+    394,
+    1652,
+    1709,
+    1785,
+    2406
    ],
    "message": "missing field 'beforeShape' initializer"
   },
@@ -64,7 +64,7 @@
    "flag": "-Wunused-variable",
    "identity": "src/MainWindow.cpp:-Wunused-variable:unused variable 'spline2D'",
    "lines": [
-    129
+    164
    ],
    "message": "unused variable 'spline2D'"
   },
@@ -112,7 +112,7 @@
    "flag": "-Wmissing-field-initializers",
    "identity": "src/SketchCurveEditor.cpp:-Wmissing-field-initializers:missing field 'startTangent' initializer",
    "lines": [
-    22
+    23
    ],
    "message": "missing field 'startTangent' initializer"
   },

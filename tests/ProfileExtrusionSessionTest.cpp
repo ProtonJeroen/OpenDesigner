@@ -31,6 +31,18 @@ namespace {
 void check(bool b,const char* m){if(!b)throw std::runtime_error(m);}
 double volume(const TopoDS_Shape& s){GProp_GProps p;BRepGProp::VolumeProperties(s,p);return p.Mass();}
 void key(QWidget* w,int k){QKeyEvent e(QEvent::KeyPress,k,Qt::NoModifier);QApplication::sendEvent(w,&e);QApplication::processEvents();}
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+// The platform layer delivers keys to the window and Qt routes them to that
+// window's focus widget, so a keystroke aimed at a panel field must survive
+// the routing. key() above injects the event into the field itself.
+// This route is exercised only in the native Wayland build: on X11 the
+// compositor owns the focus and an offscreen test process cannot claim it.
+void keyAtWindow(QWidget* window,int k,const QString& text={},Qt::KeyboardModifiers modifiers=Qt::NoModifier) {
+    QKeyEvent press(QEvent::KeyPress,k,modifiers,text);QApplication::sendEvent(window,&press);
+    QKeyEvent release(QEvent::KeyRelease,k,modifiers,text);QApplication::sendEvent(window,&release);
+    QApplication::processEvents();
+}
+#endif
 }
 struct ProfileExtrusionSessionTest {
  static void operation(CadViewport& v,ModelingOperation mode) {
@@ -111,6 +123,51 @@ struct ProfileExtrusionSessionTest {
     check(!v.isPartVisible(0) && v.boxes_[1].shape.IsSame(second.shape),"Cancel restored a hidden target or modified another Part");
     window.documentDirty_=false;window.close();
  }
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+ // Compositor-level keystrokes for the Extrude panel's own parameter field.
+ // The scenario is self-contained on purpose: the Undo of a New Solid deactivates
+ // the Part and clears the history selection, so running this route inside the
+ // session leg would leave the later legs without their sketch source.
+ // The route itself is compiled only into the native Wayland build, where
+ // CadViewport::eventFilter forwards keys sent at the window to the session
+ // field; on X11 the compositor owns the focus and a test process cannot claim
+ // it.
+ static void keyboardInput() {
+    MainWindow w;w.resize(1400,1000);w.show();QApplication::processEvents();auto& v=*w.viewport_;v.initializeViewer();
+    Construction::Object wp;wp.id="extrude-keyboard-wp";wp.name="WP1";wp.kind=Construction::Kind::Workplane;
+    v.restoreConstructions({wp});
+    const Sketch::Point p[]{{0,0},{100,0},{100,50},{0,50}};std::vector<Sketch::Entity> sketch;
+    for(size_t i=0;i<4;++i){Sketch::Entity e;e.id="keyboard-profile-"+QString::number(i);e.workplaneId=wp.id;e.geometry=Sketch::Segment{p[i],p[(i+1)%4]};sketch.push_back(e);}
+    v.restoreSketchEntities(sketch);(v.activateSketchWorkplane(wp.id)&&v.lookAtWorkplane(wp.id));v.selectSketchEntities({sketch.front().id});
+    v.startProfileExtrusion();
+    check(v.commandSession_&&v.sweepControls_,"keyboard scenario could not open an Extrude session");
+    v.setFocus();
+    auto* depth=v.sweepControls_->findChild<QLineEdit*>("extrusionDistance");
+    check(depth&&QApplication::focusWidget()!=depth,"keyboard leg lost its unfocused precondition");
+    depth->selectAll();
+    keyAtWindow(&v,Qt::Key_3,"3");keyAtWindow(&v,Qt::Key_5,"5");
+    check(depth->text()==QString("35"),"viewport keystrokes did not reach the Extrude distance field");
+    check(std::abs(volume(v.commandSession_->candidate)-175000)<1.e-6,"Extrude preview did not follow keyboard input");
+    keyAtWindow(&v,Qt::Key_A,QString(),Qt::ControlModifier);
+    check(depth->selectionStart()==0&&depth->selectionEnd()==2,"Ctrl+A did not select the Extrude distance");
+    keyAtWindow(&v,Qt::Key_Backspace);keyAtWindow(&v,Qt::Key_1,"1");
+    check(depth->text()==QString("1")&&std::abs(volume(v.commandSession_->candidate)-5000)<1.e-6,"corrected keyboard distance not applied");
+    keyAtWindow(&v,Qt::Key_Return);
+    check(!v.commandSession_&&v.boxes_.size()==1&&std::abs(volume(v.boxes_[0].shape)-5000)<1.e-6,"Enter did not commit the keyboard-edited Extrude distance");
+    check(v.undoStack_.size()==1&&w.documentDirty_,"keyboard confirmation did not record one Undo step and a dirty document");
+    const auto id=v.boxes_[0].persistentId;check(!id.isEmpty()&&v.isPartActive(0),"keyboard-committed Part lost identity or activation");
+    v.undoPull();check(!v.isPartActive(0)&&v.undoStack_.empty(),"Undo did not remove the keyboard-committed Part");
+    v.redoPull();check(v.isPartActive(0)&&v.boxes_[0].persistentId==id&&std::abs(volume(v.boxes_[0].shape)-5000)<1.e-6,"Redo did not restore the keyboard-edited solid");
+    // Cancel commits nothing, exactly as the mouse route does.
+    (v.activateSketchWorkplane(wp.id)&&v.lookAtWorkplane(wp.id));v.selectSketchEntities({sketch.front().id});
+    v.startProfileExtrusion();
+    check(v.commandSession_&&v.sweepControls_,"keyboard scenario could not reopen an Extrude session");
+    keyAtWindow(&v,Qt::Key_7,"7");keyAtWindow(&v,Qt::Key_Escape);
+    check(!v.commandSession_&&v.boxes_.size()==1&&std::abs(volume(v.boxes_[0].shape)-5000)<1.e-6&&v.undoStack_.size()==1,"Escape committed a keyboard edit");
+    w.documentDirty_=false;w.close();
+    std::cout<<"Extrude keyboard routing, Ctrl+A selection, Backspace correction, Enter confirmation and Undo/Redo passed\n";
+ }
+#endif
  static void run(){
     MainWindow w;w.resize(1400,1000);w.show();QApplication::processEvents();auto& v=*w.viewport_;v.initializeViewer();
     Construction::Object wp;wp.id="extrude-wp";wp.name="WP1";wp.kind=Construction::Kind::Workplane;
@@ -123,7 +180,14 @@ struct ProfileExtrusionSessionTest {
     check(w.findChild<QMenu*>("modeling3DMenu")->actions().count(action)==1
         && w.findChild<QToolBar*>("modeling3DToolbar")->actions().count(action)==1,"Extrude action not shared by menu and toolbar");
     auto* operations=v.sweepControls_->findChild<QComboBox*>("extrusionOperation");
-    check(operations->count()==3 && operations->isEnabled() && v.commandPanel_->windowTitle()=="Extrude","unified operation selector missing");
+    // A panel that owns a window carries the operation name in its title bar;
+    // an embedded overlay panel has none, so its title is the drag-handle label
+    // the positioner draws (setCommandPanelTitle deliberately leaves the window
+    // title alone there, to avoid renaming the application window).
+    auto* panelTitle=v.commandPanel_->findChild<QLabel*>("commandPanelDragHandle");
+    check(operations->count()==3 && operations->isEnabled()
+        && (v.commandPanel_->isWindow() ? v.commandPanel_->windowTitle()==QString("Extrude")
+            : panelTitle && panelTitle->text()==QString("Extrude")),"unified operation selector missing");
     check(v.commandSession_ && v.commandSession_->valid && !v.commandSession_->preview.IsNull(),"New Solid preview missing");
     check(v.boxes_.empty() && v.undoStack_.empty() && !w.documentDirty_,"preview changed document/history");
     TColStd_ListOfInteger modes;v.context_->ActivatedModes(v.commandSession_->preview,modes);check(modes.IsEmpty(),"preview is selectable");
@@ -246,3 +310,6 @@ struct ProfileExtrusionSessionTest {
  }
 };
 void runProfileExtrusionSessions(){ProfileExtrusionSessionTest::run();}
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+void runProfileExtrusionKeyboardSessions(){ProfileExtrusionSessionTest::keyboardInput();}
+#endif

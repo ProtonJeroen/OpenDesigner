@@ -1,4 +1,5 @@
 #include "ConstructionPanel.h"
+#include "CommandLineEdit.h"
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -9,7 +10,7 @@ ConstructionPanel::ConstructionPanel(const Construction::Definition& d,QWidget* 
     : QDialog(parent,Qt::Tool),method_(d.method) {
     setObjectName("constructionPanel");setWindowTitle(d.name);setModal(false);
     auto* layout=new QVBoxLayout(this);auto* form=new QFormLayout;layout->addLayout(form);
-    name=new QLineEdit(this);name->setObjectName("constructionName");form->addRow(tr("Name"),name);
+    name=new CommandLineEdit(this);name->setObjectName("constructionName");form->addRow(tr("Name"),name);
     for(size_t i=0;i<d.roles.size();++i) {
         auto* row=new QWidget(this);auto* line=new QHBoxLayout(row);line->setContentsMargins(0,0,0,0);
         auto* combo=new QComboBox(row);combo->setObjectName(QString("constructionRole%1").arg(i));

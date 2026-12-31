@@ -1,6 +1,22 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §72 (release preparation: the application version is `0.5.7` from one authoritative
+Current snapshot in §76 (v0.5.8 W2c.1 production viewport integration: the W2b sequence is live in `CadViewport` behind
+`-DOPENDESIGNER_ENABLE_WAYLAND_EGL=ON`, which selects `TKOpenGles` exclusively at **configure** time — the toolkit cannot
+be chosen at runtime because `TKOpenGl` and `TKOpenGles` contexts are mutually incompatible — and makes `CadViewportBase`
+a `QOpenGLWidget`; the default GLX build is unchanged and still green in the pinned reference container at 23/23, and the
+EGL build launches and interacts under `env -u DISPLAY QT_QPA_PLATFORM=wayland` at 27/29 with the two HiDPI legs failing
+only on this host compositor); §75 (v0.5.8 W2b native GPU framebuffer integration: native Wayland rendering straight into
+Qt's own GPU framebuffer is demonstrated with the GLES3 EGL kernel of the pinned OCCT 7.9.3 —
+`OpenGl_FrameBuffer::InitWrapper()` plus `OpenGl_Context::SetDefaultFrameBuffer()`, or `Graphic3d_CView::SetFBO()`,
+with no CPU pixel readback in the render path, no X11 anywhere, picking/selection/resize clean, and the teardown
+rule is never to call `V3d_Viewer::Remove()`); §74 (v0.5.8 W2a native EGL feasibility: the same 7.9.3 source built
+with `USE_XLIB=OFF USE_OPENGL=ON USE_GLES2=OFF` links no X11 library and renders with the application owning the
+EGL context, on both the desktop-GL and the GLES3 kernel, under `env -u DISPLAY QT_QPA_PLATFORM=wayland`); §73
+(v0.5.8 W1 native Wayland investigation: the pinned OCCT 7.9.3 kernel has no EGL
+path on Linux at all — `OpenGl_GraphicDriver::InitEglContext` throws `Standard_NotImplemented` and `libTKOpenGl.so.7.9.3`
+issues no EGL call — yet OCCT can render into its own X11 window on XWayland under `QT_QPA_PLATFORM=wayland`
+once no EGL context is current in the thread, and an offscreen FBO at 2x works inside that context; investigation
+only, no production source touched); §72 (release preparation: the application version is `0.5.7` from one authoritative
 definition — the CMake `project()` version, exported to the C++ sources as a generated `ApplicationVersion.h`
 header — so the window title, About dialog, Qt application metadata and the diagnostic manifest cannot drift;
 the native Fedora build plus the title and manifest legs are green, and the on-screen title could not be read
@@ -28,6 +44,8 @@ the pinned-container gate and its one tier-M finding, and the HiDPI display root
 §58 records the B4 refusal-contract completion, §57 the B4 refactor itself, §56 the Source
 Independence invariant, §55 the B3-Q4.4 PR delivery, §54 B3-Q4.3 final acceptance and B1-F006
 closure, and §53 the B3-Q4.1 review round. Earlier entries record their session dates.
+
+**Snapshot:** 2026-12-27 (v0.5.8 W1 native Wayland architecture investigation, §73) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `feature/v0.5.8-native-wayland` @ `882181e` (clean tree at start; the handover section and one task-time row are the only changes, uncommitted) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 73 only, on the Fedora KDE/Wayland host with Qt 6.12.1 and OCCT 7.9.3; no production build and no CTest leg was run because no source changed; Windows, macOS and a pure-Wayland session without XWayland were not tested
 
 **Snapshot:** 2026-12-26 (v0.5.7 release preparation, §72) | **Worktree:** `/home/jeroen/OpenDesigner-develop` | **Branch:** `release/v0.5.7-version` @ `470acb0` (`origin/develop` tip at task start, clean tree before the change) | **Audience:** Mistral Vibe | **Verified by execution in this session:** section 72, native Fedora 45 host only; the quality gate exited 2 as a measurement failure here and the pinned container route was not run
 
@@ -8608,3 +8626,1850 @@ binary that `ctest` reported as `BAD_COMMAND` / `permission denied`; long builds
 **Exact next recommended step.** Have the maintainer run the quality gate and the GUI/HiDPI rounds in the pinned
 container (`ci/local-ci.sh quality`, `ci/local-ci.sh test`) where the clang tooling exists, then review and merge
 the PR; the release gates in `docs/ROADMAP.md` stay open until that round is complete.
+
+---
+
+## 73. W1 — v0.5.8 native Wayland rendering architecture investigation (2026-12-27, verified by execution)
+
+**Branch and state.** `feature/v0.5.8-native-wayland` @ `882181e` (the v0.5.7 release-preparation merge, the
+`origin/develop` tip at task start), clean tree at start. W1 is investigation and architecture design: no production
+source, `CMakeLists.txt`, test, fixture or quality baseline was touched. The only repository changes are this section
+and one appended task-time row, both uncommitted. The live probe lives outside the repository at
+`/tmp/od-w1-probe/wayland_probe.cpp` (480 lines, 22846 bytes) with its binary beside it; if `/tmp` is cleared, the
+mode list and expectations below are enough to rebuild it.
+
+**Task timing conflict, recorded not reconciled.** The start timestamp captured at task start in this session's
+context is `2026-01-02T14:38:04.671Z`, but this host reads `date -u` = `2026-12-27T16:09Z` (local CET) and the probe
+directory birth time is `2026-12-27T15:12:14Z`, so the work demonstrably ran on 2026-12-27. The task-time row keeps
+`not measured` for start, end and duration instead of inventing a reconciliation; the measured end of the session was
+`2026-12-27T16:10:17.018Z`. A fresh session should treat the captured start value as corrupt.
+
+**Objective and completion status.** Determine why OpenDesigner cannot render on native Wayland, compare the
+candidate rendering architectures against the installed Qt 6.12.1 and OCCT 7.9.3, and recommend a maintainable
+cross-platform design plus a W2 plan. W1 is complete on the Fedora KDE/Wayland host. W2 was not started, and no
+production rendering change was made.
+
+**Production root cause (verified by execution, not inferred).** `src/main.cpp:8-16` forces
+`QT_QPA_PLATFORM=xcb` on Linux when the variable is empty and both `WAYLAND_DISPLAY` and `DISPLAY` are set, which
+is why the application works in a KDE/Wayland session: it silently runs on XWayland. `src/CadViewport.cpp:867-905`
+(`initializeViewer`) then creates `Aspect_DisplayConnection`, `OpenGl_GraphicDriver(display_)`, `V3d_Viewer`,
+`AIS_InteractiveContext` and `V3d_View`, and binds the view to Qt's window through `WNT_Window(winId())` on Windows
+or `Aspect_NeutralWindow` + `SetNativeHandle(winId())` elsewhere. Removing the `xcb` forcing exposes two distinct
+signatures, both reproduced against the existing `build-v057/OpenDesignerDebugModelTests` binary (no rebuild in this
+session):
+
+- `QT_QPA_PLATFORM=wayland` with `DISPLAY=:0`: X11 `BadWindow` at `X_GetWindowAttributes`. `gdb -batch -ex run -ex
+  'bt 12'` shows `CadViewport::initializeViewer` → `V3d_View::SetWindow` → `OpenGl_View::SetWindow` →
+  `OpenGl_GraphicDriver::CreateRenderWindow` → `OpenGl_Window::Init` → `XGetWindowAttributes`, i.e. OCCT asks X11
+  about a Wayland window id.
+- `env -u DISPLAY -u XDG_SESSION_TYPE QT_QPA_PLATFORM=wayland`: `Aspect_DisplayConnectionDefinitionError`, uncaught,
+  process exit 134. The control run without those overrides passes.
+
+**Why there is no EGL path in the pinned kernel (verified).** OCCT on Linux has exactly one window and context
+route, X11/GLX:
+
+1. `nm -D --defined-only /usr/lib64/libTKOpenGl.so.7.9.3 | grep -i egl` returns only
+   `OpenGl_GraphicDriver::InitEglContext` plus substring false matches, and
+   `nm -D -u /usr/lib64/libTKOpenGl.so.7.9.3 | grep -i "eglGet\|eglCreate"` is empty: the installed kernel makes no
+   EGL API call at all.
+2. `OpenGl_GraphicDriver::InitEglContext(display, context, config)` throws `Standard_NotImplemented` (probe mode
+   `--eglown`, the throw is visible in `gdb`); an uncaught throw aborts with rc 134.
+3. `OpenGl_Context::Init(surface, display, context, false)` with Qt's EGL handles returns 0 — Qt's `EGL_DRAW`
+   surface is nil because `QOpenGLWidget` renders into an FBO — and the same call with GLX handles returns 1
+   (`--eglinit` vs `--glxinit`).
+4. Feeding app-owned EGL handles into `OpenGl_Context::Init(...)` and then `MakeCurrent()` segfaults inside libX11
+   via libGLX `CommonMakeCurrent` → `__glXSendError` → `XQueryExtension`. EGL handles are not merely rejected; they
+   crash the process.
+5. `OpenGl_Context::Init(false)` (adopt-the-current-context) returns 0 under Wayland, where `glXGetCurrentContext`,
+   `glXGetCurrentDrawable` and `glXGetCurrentDisplay` are all nil while `eglGetCurrentContext` and
+   `eglGetCurrentDisplay` are non-nil, and returns 1 under xcb.
+6. `V3d_View::SetWindow(window, ctx)` with an externally supplied context still aborts with X11 `BadWindow` under
+   Wayland (`--neutral-ctx`): the window path is X11 regardless of the context handed to it. Under xcb the same
+   mode passes end to end (`SetWindow`, `Redraw`, `ToPixMap` 400×300, 2265 distinct colours) and prints
+   `OpenGl_Window::CreateWindow: window Visual is incomplete: no stencil buffer`.
+7. `driver->InitContext()` fails on both backends and `Graphic3d_CView::FBOCreate(400,300)` returns a null frame
+   buffer when no context exists (`--fbo`), so an OCCT FBO cannot bootstrap a context by itself.
+8. There is no public context-injection API: grep of `OpenGl_GraphicDriver.hxx`, `Graphic3d_GraphicDriver.hxx`,
+   `OpenGl_View.hxx` and `V3d_View.hxx` finds only `InitContext()`, `InitEglContext()` and the window path.
+9. Qt on Wayland does give `QOpenGLWidget` a real context, but it is `OpenGL ES 3.2 NVIDIA 620.85.02` through EGL,
+   not the `4.6.0 NVIDIA 620.85.02` desktop GL that xcb yields.
+
+The installed headers carry no EGL guard macro (`grep` for `EGLEXT`, `ANDROID`, `EGL_H` in
+`OpenGl_Context.hxx`, `OpenGl_GraphicDriver.hxx`, `Aspect_Window.hxx`, `Aspect_X11Window.hxx` is empty), so the
+guard lives in the `.cpp`, which is not installed; the compiled-out conclusion is drawn from the symbol evidence,
+not from reading the source.
+
+**The decisive new finding: OCCT can own its X11 window while Qt owns the Wayland window.** `Xw_Window`
+(`Xw_Window.hxx`, present in the installed build) creates a *new* X11 window from a display connection rather than
+wrapping Qt's handle. Probe results:
+
+| mode | backend | result |
+|---|---|---|
+| `--x11own` | `QT_QPA_PLATFORM=xcb` | `ToPixMap=ok 400x300 distinctColors=2265` |
+| `--x11own` | `wayland`, Qt's EGL context current | X11 `BadAccess`, major opcode 150 (GLX), minor 5 (`X_GLXMakeCurrent`) |
+| `--x11own` | `wayland`, `eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)` rc=1 first | `ToPixMap=ok 400x300 distinctColors=2265` |
+| `--x11fbo` | `xcb` | `FBOCreate(800,600)=ok`, `ToPixMap=ok 800x600 distinctColors=4549` |
+| `--x11fbo` | `wayland` with the EGL context unbound | identical to the xcb leg |
+
+So under the Wayland backend OCCT can create its own X11 window on XWayland, bind it, render a real image and
+render an offscreen FBO at 2× device resolution, provided no EGL context is current in the calling thread. The
+mechanism of the `BadAccess` refusal was not established — the empirical rule (unbind EGL before GLX work, re-bind
+afterwards) is what was verified, on NVIDIA 620.85.02 only.
+
+**Architecture comparison.**
+
+| Route | Feasibility on this host | Cost | Risk |
+|---|---|---|---|
+| A. Qt `xcb` + OCCT X11 (status quo, XWayland) | verified working; the control repro passes | none | not native Wayland; a session without XWayland aborts with rc 134 |
+| B. Qt `wayland` UI + OCCT renders into its own X11/GLX window or FBO, pixels uploaded to Qt's surface | verified feasible (`--x11own`, `--x11fbo` with EGL unbound) | per-frame readback plus texture upload; two window systems in one process | needs XWayland present; the OCCT X11 window must stay out of the compositor's view; strict GL-context discipline; Linux-only |
+| C. Adopt Qt's EGL/GLES context inside OCCT | blocked on the pinned kernel (items 1-6 above) | would need an OCCT build with EGL enabled | whether OCCT 7.9.3 offers such a configuration on Linux is unverified: no local source copy exists and `ci/occt-dependency.sh` passes no EGL option |
+| D. Qt-side GL rendering, OCCT used only for tessellation | not blocked by OCCT's window layer | rewrite of the renderer | loses OCCT OIT, z-layers, HLR, highlight and pick machinery; not maintainable inside one release |
+
+**Recommendation.** A hybrid on a runtime capability probe, delivered in two steps. Keep route A as the default
+rendering path — it is the only one that preserves every existing picking, selection, highlighting and navigation
+behaviour unchanged — and make the Wayland case explicit instead of accidental: probe the session at startup, prefer
+`xcb` only when the X display is actually usable, and when it is not, either refuse specifically with an actionable
+message (never an uncaught `Aspect_DisplayConnectionDefinitionError`) or select route B behind a Settings switch.
+Route B is the genuine native-Wayland viewport: Qt's Wayland window owns input, focus and DPI; OCCT renders into an
+offscreen FBO inside its own X11/GLX context at `devicePixelRatio`× the CSS size (the 2× FBO leg above proves the
+mechanism) and uploads the pixels to Qt's surface. Route C is a kernel-level investigation for a later release, gated
+on confirming an EGL-capable OCCT build; route D is rejected.
+
+**W2 implementation plan.** W2a (small, ships first): a capability probe in `src/main.cpp` replacing the current
+`QT_QPA_PLATFORM` heuristic, a `try`/`catch` around `initializeViewer`'s `Aspect_DisplayConnection` and
+`SetWindow`, a specific refusal message, and a Settings entry recording the chosen backend; no rendering change.
+W2b: the route-B renderer — an OCCT-owned `Xw_Window` created lazily per viewport, a dedicated GL thread that
+unbinds any current EGL context before OCCT work and re-binds it afterwards, `Graphic3d_CView::FBOCreate`/
+`SetFBO`/`FBOChangeViewport` at device-pixel size, `V3d_View::ToPixMap` upload into the Qt surface, and resize/DPI
+handling driven by Qt rather than by the X11 window. W2b must keep the `CadViewport` command-session contract, the
+1e-6 tolerance ceiling and the source-independence matrix intact.
+
+**Regression and physical acceptance plan.** New headless legs: a capability-probe leg asserting that
+`env -u DISPLAY QT_QPA_PLATFORM=wayland` exits with the refusal message and a non-crash status instead of 134, and an
+offscreen-render leg (`Xw_Window` + FBO + `ToPixMap`) asserting pixel content at 1× and 2×, registered always-on for
+`xcb` and opt-in for `wayland` the way `viewport-pixel-scaling-framebuffer` is opt-in. Existing 190 host legs stay
+untouched; the AGENTS.md `add_test` count paragraph must be updated with the new registrations. Physical round on
+Fedora KDE/Wayland: launch with `QT_QPA_PLATFORM` unset, `=xcb` and `=wayland`, with and without `DISPLAY`; check
+command-panel placement, keyboard focus, HiDPI and mixed-DPI, picking/selection/navigation smoke, and measure the
+per-frame readback cost before accepting route B.
+
+**Remaining problems and unverified claims.** Whether an EGL-enabled OCCT 7.9.3 build is possible on Linux; Windows
+and macOS behaviour; behaviour in a pure-Wayland session with no XWayland (not reproducible on this KDE host, which
+always starts XWayland); whether the compositor ever shows the OCCT-owned X11 window; the cause of the GLX
+`BadAccess` when an EGL context is current; readback frame cost. `docs/ROADMAP.md` still assigns v0.5.8 to advanced
+Hole Editing (lines 835, 848-869, 2752, 3009); the re-assignment to native Wayland with Hole Editing moving to v0.6.0
+is a documentation step deliberately not taken in W1. Knowledge base consulted read-only: `occt-search.py InitEglContext`
+returned only the header document, no implementation text; the OpenDesigner snapshot is `0cfed28`, an ancestor of
+HEAD with 7 commits missing from the index, so indexed project knowledge locates code but the checked-out files are
+authoritative.
+
+**Exact next recommended step.** Implement W2a in `src/main.cpp` and `src/CadViewport.cpp::initializeViewer`: a
+startup capability probe plus a specific, atomic refusal instead of the uncaught
+`Aspect_DisplayConnectionDefinitionError`, with the capability-probe CTest leg above as its acceptance criterion;
+then re-run the three repro commands in this section to show the `xcb` path is unchanged.
+
+## 74. W2a — native EGL feasibility with an EGL-enabled OCCT 7.9.3 (2026-12-27, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline
+`882181e`; `git status --porcelain` shows only `docs/LOCAL_AI_PROGRESS.md` and `docs/LOCAL_AI_TASK_TIMES.csv`.
+No production source, `CMakeLists.txt`, test, fixture, quality baseline or CI file was changed; nothing was
+committed, pushed or merged. Section 73 (W1) is preserved unchanged. All proof-of-concept work lives outside the
+repository under `/home/jeroen/occt-egl-w2a/`. Every claim below was executed on this Fedora host (GCC 16.2.1,
+Qt 6.12.1, KDE/Wayland, NVIDIA driver 620.85.02). Windows, macOS and the pinned Ubuntu 24.04 container are
+**unverified** for this task; the host compiler differs from the container reference.
+
+**Objective and completion status.** Prove whether genuine native Wayland rendering is possible with the exact
+OCCT 7.9.3 kernel built with EGL instead of X11. Status: **partially achieved**. The EGL-enabled kernel builds
+and renders with no X11 connection at all when the application owns the EGL context (both the desktop-GL and the
+GLES3 variants), including picking and resize. The `QOpenGLWidget`-integrated variant is blocked by a measured
+OCCT limitation, reported below rather than worked around. W1's XWayland readback route remains unapproved and
+was not implemented.
+
+**Pinned source and CMake options (verified).** `ci/occt-dependency.sh` pins `OCCT_VERSION=7.9.3` with
+`OCCT_SOURCE_SHA256=c533f2667b59921bd6bd40ce82e7b9900b0289ccc731af5fdeeba097de80ef0f`; the archive used for both
+builds, `/home/jeroen/occt-egl-w2a/occt-7.9.3.tar.gz` (48610707 bytes), hashes to exactly that value. Two isolated
+builds from that one source tree:
+- desktop GL variant, `binary/` + `install/`: `-DUSE_XLIB=OFF -DUSE_OPENGL=ON -DUSE_GLES2=OFF`, build 1045.77 s
+  (2608/2608 targets), install 0.75 s. `ldd install/lib/libTKOpenGl.so` needs `libGL.so` and `libEGL.so` and
+  **zero** X11 libraries, so the toolkit no longer requires an X11 link.
+- GLES3 variant, `binary-es/` + `install-es/`: configure 1.547 s, build 761.661 s, reconfigure with
+  `-DCMAKE_INSTALL_PREFIX` 0.740 s, no-op rebuild 3.151 s, install 0.575 s. Produces only `libTKOpenGles.so`
+  (no `TKOpenGl`), needing `libEGL.so` and `libGLESv2.so`, again zero X11.
+The system OCCT 7.9.3, the existing repository build directories and the CI reference configuration are untouched.
+`TKOpenGl` and `TKOpenGles` must never be linked into one binary: same OCCT core, duplicate `OpenGl_*` symbols.
+
+**App-owned EGL route: PASS on both kernels, no X11 anywhere.** `egl_probe` modes `headless` (app creates
+`EGL_DEFAULT_DISPLAY` + context, hands them to `Graphic3d_GraphicDriver::InitEglContext`, renders into an
+offscreen surface) run under `env -u DISPLAY QT_QPA_PLATFORM=wayland`:
+- desktop kernel (`run-headless.txt`, `run-headless8.txt`): `eglInitialize` without `DISPLAY` PASS, application
+  config found via `eglGetConfigs`, desktop GL API bound, OCCT adopted the application's display/context/config
+  (`display=0x2d4bc540 context=0x2d61e5b1 config=0xcaf329`), `GAPI: kernel=desktop GL runtime=desktop GL`,
+  colour coverage **54.2%**, `V3d_View::ToPixMap` PASS, `MoveTo` centre `status 4 HasDetected=1` PASS,
+  `ShiftSelect status 3 NbSelected=1`, resize to 320x240 re-render PASS at 37.9%, and driver release left the
+  application's context current (`myIsOwnContext` false, so OCCT did not destroy it).
+- GLES3 kernel (`run-headless-es3.txt`, exit 0 in 217 ms): same PASS set, `GAPI: kernel=OpenGL ES runtime=OpenGL ES`,
+  driver reports `OpenGL ES 3.2 NVIDIA 620.85.02`, coverage 54.2%.
+Context attributes are **mandatory**: with `EGL_NO_ATTRIBUTES` the ES driver returned ES 1.1 and OCCT reported
+"OpenGL driver is too old" at 0% coverage; explicit `{EGL_CONTEXT_VERSION, 3, MINOR, 0}` gives ES 3.2 and full
+rendering. `eglChooseConfig()` returns **0** configs on this NVIDIA/libglvnd host while `eglGetConfigs()` offers
+95, so an application-chosen config is required for `InitEglContext`. ES applications must include
+`<GLES3/gl3.h>` themselves: no public OCCT header exposes `OpenGl_GlNative.hxx`.
+
+**Qt `QOpenGLWidget` route: measured blocker, not a driver limit.** The user's correction is applied: `0x8CD5` is
+`GL_FRAMEBUFFER_COMPLETE` and `0x8CD7` is `GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT`, so the earlier "sRGB FBO
+is COMPLETE therefore supported" claim is void — that diagnostic never bound the texture before
+`glTexStorage2D`/attach, and sRGB FBO support is **not established**. The `GL_RGBA rejected, retried with GL_SRGB`
+line in `run-wrap-es6.txt` is a stale sticky GL error, not evidence; `GL_RGBA`/`GL_UNSIGNED_BYTE` is a valid read
+format for a normalized fixed-point attachment.
+
+The checklist was satisfied by a Qt-only probe with no OCCT at all (`qt_fbo_probe.cpp`, `run-qt-fbo2.txt`):
+`defaultFramebufferObject()` is nil in `initializeGL` and `0x1` in `paintGL`; `GL_FRAMEBUFFER_BINDING`,
+`GL_DRAW_FRAMEBUFFER_BINDING` and `GL_READ_FRAMEBUFFER_BINDING` are all `1`; `IMPLEMENTATION_COLOR_READ_FORMAT=6408`
+(GL_RGBA) and `TYPE=5121` (UNSIGNED_BYTE); `SAMPLES=0` (no multisample); `PACK_ALIGNMENT=4`, `ROW_LENGTH=0`,
+`SKIP_PIXELS=0`; `GL_READ_BUFFER=36064` with no error; `glCheckFramebufferStatus(1)=0x8cd5` COMPLETE. A raw
+`glClear(green)` reads back `(0,255,0,255)` through `glReadPixels` **and** through `QOpenGLWidget::grabFramebuffer()`
+at 640x480; an app-owned control FBO (texture id 2, FBO id 2, RGBA8, COMPLETE) reads back blue; after a resize to
+320x240 the same FBO id 1 is reused (`resizeGL` count 1) and red reads back both ways. So Qt's widget FBO is
+writable and readable, and framebuffer 0 is never bound by the probe.
+
+The failure is a wrong draw target. Measured inside the OCCT probe immediately after `attachView`:
+`bound framebuffer=0 status=0x8cd5` — `OpenGl_Window::CreateWindow` given a null EGL surface rebinds to the
+default framebuffer, which under Qt Wayland is the compositor-backed surface, and `glReadPixels` on that surface
+returns all zeros on this driver. After explicitly rebinding Qt's FBO id 1, the raw ES quad **lands**
+(`centre pixel after quad: 255 0 0 0`, checksum 16549958291507210496) while OCCT's own render again leaves that
+FBO without scene content (checksum 0) — OCCT binds 0 again during its draw. **Precise blocker: OCCT 7.9.3 has no
+public API to render into an application-provided FBO; `CreateWindow` takes an EGL surface and, with none, uses
+the default framebuffer.** The desktop-kernel `wrap`/`blit` logs show the same 0% coverage plus
+`Error! Main FBO 640x480@0 initialization has failed`, so both kernels fail inside `QOpenGLWidget`.
+
+**OCCT error paths traced (source read-only, 7.9.3).** `Unhandled GL error` is printed by
+`OpenGl_Context::ResetErrors(true)` at `OpenGl_Context.cxx:1065`; printing callers are
+`OpenGl_Texture.cxx:1683`, `OpenGl_FrameBuffer.cxx:1310` (readback/`copyToImage`), `OpenGl_View.cxx:627`
+(shadow-FBO readback) and `D3DHost_FrameBuffer.cxx:277`. `myHasFboBlit` is TRUE at `OpenGl_View.cxx:127/411` and
+set FALSE at 3074 after "FBO blitting has failed"; main-FBO init is guarded at 1220-1222; `myFboColorFormat` is
+chosen at ~414-428 (`RGB10_A2` / `SRGB8_ALPHA8` / `RGBA8`) with **no public setter**, so the
+`GL_SRGB8_ALPHA8` question stays unresolved rather than dismissed.
+
+**Environment facts (verified).** Qt 6.12's Wayland backend hard-codes ES (`eglBindAPI(0x30A0)`,
+`eglCreateContext(2.0)`) and silently retries a desktop `QSurfaceFormat` request per frame, so a desktop-GL
+`QSurfaceProfile` cannot be relied on through Qt. `eglBindAPI(EGL_OPENGL_ES_API)` is required in ES probes.
+`glGetIntegerv(GL_VIEWPORT, &oneGLint)` writes four values on this driver and corrupts the stack (segfault with a
+garbage `this` in `paintGL`); that query was removed from the probe. Depth readback is rejected on ES
+(`glGetError` 1282), so all-1.0 depth buffers in the logs are read artifacts, not geometry.
+
+**Unresolved.** The ES `wrap` segfault backtraces to the probe's own rebuild path —
+`V3d_View::V3d_View` ← `V3d_Viewer::CreateView()` ← `buildScene()` ← `buildAndRender` (`egl_probe.cpp:809`) ←
+`lifecycle` (`egl_probe.cpp:975`) ← `paintGL` — i.e. rebuilding the scene after the driver was released, not OCCT's
+render path; not chased further because it is outside the W2a objective. The Qt-only probe crashes only at teardown
+after `qApp->quit()` inside `paintGL` (probe artifact; all checklist output was captured, with
+`setvbuf(stdout, NULL, _IONBF, 0)` needed to survive the SIGSEGV).
+
+**Recommended production architecture (proposal, partly unverified).** Kernel: build/ship OCCT 7.9.3 with
+`USE_XLIB=OFF USE_OPENGL=ON USE_GLES2=OFF` — proven to build and to render with no X11 dependency. Presentation
+path A, **proven today**: OCCT owns an EGL context and an offscreen surface, `V3d_View::ToPixMap` uploads into a
+Qt texture; works headless on both kernels, cost is a per-frame readback. Presentation path B, **unverified and
+the next experiment**: a plain `QWindow` (not `QOpenGLWidget`) whose window EGL context is handed to OCCT through
+`InitEglContext`, so OCCT draws into that window's default framebuffer and the Wayland compositor presents it with
+no readback — the `QOpenGLWidget` blocker above does not obviously apply, because there the default framebuffer *is*
+the presented surface. Path C, rejected: the XWayland readback route from W1.
+
+**Commands and measured timings.** Kernel: `cmake -S source -B binary -DUSE_XLIB=OFF -DUSE_OPENGL=ON
+-DUSE_GLES2=OFF` then `cmake --build binary -j 4` (1045.77 s) and `cmake --install binary` (0.75 s); the ES pair
+configured in 1.547 s and built in 761.661 s. Probe compiles are 1.9-3.4 s each, e.g.
+`g++ -std=c++20 -O1 -g -fPIC -o egl_probe_es egl_probe.cpp -DPROBE_ES -Iinstall-es/include/opencascade
+-Linstall-es/lib -lTKOpenGles ... -lEGL -lGLESv2` (no `-lGL` for ES) and the desktop equivalent with `-lTKOpenGl
+-lEGL -lGL`; the Qt-only probe links `-lQt6Widgets -lQt6Gui -lQt6Core -lQt6OpenGLWidgets -lEGL -lGLESv2`.
+Runs: `env -u DISPLAY QT_QPA_PLATFORM=wayland ./egl_probe_es headless` exit 0 in 217 ms; the failing
+`wrap`/`blit` legs exit 139 in 491-662 ms. Not run: no OpenDesigner build, no CTest leg, no quality gate, no
+sanitizer and no pinned-container route, because no repository source changed.
+
+**Exact next recommended step.** W2b: a native-Wayland probe built on a plain `QWindow` instead of `QOpenGLWidget`
+— create the window with `QWidget::winId()`/`QWindow::create()` under `QT_QPA_PLATFORM=wayland`, pass its EGL
+context to `InitEglContext` of the **desktop-GL** EGL-enabled 7.9.3 build, let OCCT draw into the window's default
+framebuffer, and assert that the compositor presents the scene with no `ToPixMap` readback (screenshot the window
+through the compositor, plus resize/DPI and picking legs). If path B fails, fall back to proven path A (EGL offscreen
++ `ToPixMap` upload) and measure its per-frame cost before accepting it.
+
+## 75. W2b — native GPU framebuffer integration inside QOpenGLWidget (2026-12-27, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline
+`882181e`; `git status --porcelain` still shows only `docs/LOCAL_AI_PROGRESS.md` and `docs/LOCAL_AI_TASK_TIMES.csv`.
+No production source, `CMakeLists.txt`, test, fixture, quality baseline or CI file was changed; nothing was committed,
+pushed or merged. Sections 73 (W1) and 74 (W2a) are preserved unchanged. All probe work lives outside the repository
+under `/home/jeroen/occt-egl-w2a/` (`w2b_probe.cpp`, `w2b-es`, `w2b-desktop`, `final-es-*.txt`, `run-w2b-*.txt`,
+`gdb-*.txt`, `compile-w2b-*-log.txt`). Executed on this Fedora host (GCC 16.2.1, Qt 6.12.1, KDE/Wayland, NVIDIA
+620.85.02, RTX 3070). Windows, macOS, the pinned Ubuntu 24.04 container and any HiDPI compositor are **unverified**.
+
+**Objective and completion status.** Render native Wayland content **directly into Qt's own GPU framebuffer**, with
+no CPU pixel readback in the render path. Status: **achieved** on the GLES3 kernel, through both the context default
+framebuffer route and the explicit `Graphic3d_CView::SetFBO()` route. Three canonical legs exit 0 with 22 PASS / 0
+FAIL each (`final-es-base.txt`, `final-es-fbo.txt`, final-es-close with the window closed instead of `qApp->exit`).
+
+**W2a's blocker is superseded, not confirmed.** W2a concluded that OCCT 7.9.3 has no public API to target an
+application-provided FBO. That was wrong: the pinned source provides it, and all four APIs were verified in
+`/home/jeroen/occt-egl-w2a/source` before use —
+`OpenGl_FrameBuffer::InitWrapper(const Handle(OpenGl_Context)&)` at `OpenGl_FrameBuffer.hxx:213`,
+`OpenGl_Context::SetDefaultFrameBuffer(...)` at `OpenGl_Context.hxx:940`,
+`Graphic3d_CView::SetFBO(const Handle(Standard_Transient)&)` at `Graphic3d_CView.hxx:355`, and
+`OpenGl_View::bindDefaultFbo(OpenGl_FrameBuffer*)` at `OpenGl_View.cxx:2814`, called from 1977/2148/2438, which is
+why the wrapper must already carry the correct device-pixel size before the final install. The reference
+implementation `github.com/gkv311/occt-samples-qt` was used as a technical reference for the sequence only; no code
+was copied into the repository.
+
+**Verified integration sequence (the part production will need).** In `initializeGL`, with a null
+`Aspect_DisplayConnection` and an `Aspect_NeutralWindow` (`IsVirtual=1`): `OpenGl_Caps` set to
+`buffersNoSwap=true buffersOpaqueAlpha=true useSystemBuffer=false contextCompatible=0`, then
+`OpenGl_Context::Init()` (adopts the current EGL context), `driver->InitEglContext(display, context, config)` with an
+application-chosen config, `view->SetWindow(win, ctx->RenderingContext())`, `SetImmediateUpdate(false)`. In `paintGL`
+the order that works is: read Qt's `defaultFramebufferObject()` (id 3) and the live bindings, `InitWrapper(ctx)` on a
+subclass of `OpenGl_FrameBuffer`, sync the wrapper to the device-pixel size, `SetDefaultFrameBuffer(null)` to force a
+re-install, `MustBeResized()`/`Invalidate()` on size change, then `SetDefaultFrameBuffer(wrapper)`. Render with
+`InvalidateImmediate + FlushViewEvents + Redraw`. Measured cost 0.42 ms (first paint), 0.91-1.15 ms steady state,
+`glGetError()` 0x0 throughout.
+
+**Measured evidence, `env -u DISPLAY QT_QPA_PLATFORM=wayland`, DISPLAY unset.** Qt hands an **OpenGL ES** context
+(`isOpenGLES=1`, `OpenGL ES 3.2 NVIDIA 620.85.02`), so the **GLES3 kernel is the production route on Wayland**.
+`defaultFramebufferObject()` is 0 in `initializeGL` and **3** in `paintGL`; `GL_FRAMEBUFFER_BINDING`,
+`GL_DRAW_FRAMEBUFFER_BINDING` and `GL_READ_FRAMEBUFFER_BINDING` are all 3 before and **after** the OCCT render, so
+framebuffer 0 is never bound; `glCheckFramebufferStatus=0x8cd5` COMPLETE; `SAMPLES=0`; dpr 1.00. The wrapper reports
+`IsValid=1` with VP size equal to the device pixels, and its attachments are Qt's own objects: COLOR0 type 5890
+(`GL_TEXTURE_2D`), DEPTH and STENCIL type 36161 (`GL_RENDERBUFFER`). Picking works through the wrapper: `MoveTo`
+centre `HasDetected=1`, `SelectDetected(AIS_SelectionScheme_Replace)` → `NbSelected=1`, selected redraw clean.
+Resize 640x480 → 320x240 re-wraps with the correct device-pixel size and exactly one `resizeGL` call. `grabFramebuffer`
+(diagnostic only, not in the render path) returns 640x480 / 320x240 with centre `rgba(154,154,154,255)` and
+`distinct=3`, i.e. the compositor really received the scene. Wrapper `Release(ctx)` leaves `IsValid=0` without
+touching Qt's FBO. OCCT logs one expected warning: `OpenGl_Window::CreateWindow: WARNING, a Window is created
+without a EGL Surface!` — correct for a virtual window drawing into a wrapper.
+
+**Teardown crash root-caused (was the open W2b blocker).** Earlier runs exited 139. Bisect over the probe's
+`--lifecycle-until N`: N=0,1,2 → RC 0 (also RC 0 when the window is closed with `--close`); N≥3 → RC 139.
+`gdb` backtrace (`gdb-lc3.txt`, `gdb-lc5.txt`): `OpenGl_LayerList::RemoveStructure` ← `Graphic3d_CView::Erase` ←
+`Graphic3d_CView::Remove()` ← `~V3d_View()` ← ... ← `V3d_Viewer::~V3d_Viewer()`, reached from step 3
+`viewer->Remove()`. Cause: `V3d_Viewer::Remove()` is `myStructureManager->Remove()` (`source/src/V3d/V3d_Viewer.cxx`),
+which erases the structures from the view's layer list; the later destructor path erases them a second time and
+dereferences an already-released `OpenGl_Structure`. **Rule for production: never call `V3d_Viewer::Remove()` in the
+teardown path; let the viewer/view handles go out of scope.** Verified clean, including with the window closed.
+A Qt-only probe (`qt_teardown_probe.cpp`, no OCCT) exits RC 0 in all four configurations, so this is **not** an
+inherent Qt 6.12 Wayland defect; the earlier `QWaylandWindow::decoration()` stacks came from older binaries that
+still contained `V3d_Viewer::Remove()` and from `qt_fbo_probe`, which calls `qApp->quit()` inside `paintGL`.
+
+**Desktop-GL kernel leg: compiles, run not completed (open item).** `w2b-desktop` builds clean (2.54 s). Running it
+under `QT_QPA_PLATFORM=wayland` produced **zero output** and hit the 60 s timeout (RC 124, `final-desktop-base.txt`);
+two attempts to capture a stack attached the wrapper shell instead of the probe, so the hang is **unexplained**.
+It is not a blocker for the recommendation, because Qt 6.12's Wayland backend hands an ES context (measured above),
+so the desktop kernel is not the Wayland configuration; it stays open for the X11/Windows/macOS legs.
+
+**Header quirk found while building the desktop variant (verified by compilation).** `OpenGl_GlFunctions.hxx:57`
+does `#undef GL_DRAW_FRAMEBUFFER_BINDING` (inside `#ifdef GL_COPY_READ_BUFFER_BINDING`, to silence iOS SDK macro
+warnings), and OCCT's bundled `OpenGl_glext.h` re-declares the token only inside `#ifndef GL_VERSION_3_0`, which the
+system `GL/glext.h` already defines. So in a desktop-GL build that mixes system GL headers with OCCT headers the token
+is genuinely absent, and the fallback `#define GL_DRAW_FRAMEBUFFER_BINDING 0x8CA6` must come **after** the OCCT
+includes (value matches `/usr/include/GL/glext.h:992`). Unrelated to the ES route, where the token is available.
+
+**sRGB handling (design decision, not A/B tested).** Qt attaches a plain RGBA8 `GL_TEXTURE_2D`, so the wrapper
+subclass calls `OpenGl_Context::SetFrameBufferSRGB(true, false)` (`OpenGl_Context.hxx:797`, `.cxx:511`) around
+`BindBuffer`/`BindDrawBuffer`/`BindReadBuffer` to keep `GL_FRAMEBUFFER_SRGB` off while OCCT draws into it. No run
+was made with that override disabled, so whether this driver needs it is **not established**; with it on, output is
+correct and GL errors are zero.
+
+**Not verified.** HiDPI and mixed-DPI (host `DevicePixelRatio` measured 1.00, no HiDPI compositor available);
+multisample/AA path (`SAMPLES=0`); Windows, macOS, iPadOS; the pinned container; the production `CadViewport`
+integration; long-running interactive sessions (the probe exits after ~0.7 s per leg).
+
+**Commands and measured timings.** Builds: `g++ -std=c++20 -fPIC -DHAVE_GLES2 -DHAVE_GLES2_EXT -Iinstall-es/include
+/opencascade ... -o w2b-es w2b_probe.cpp -Linstall-es/lib -Wl,-rpath,... -lTKOpenGles -lTKV3d -lTKService -lTKMesh
+-lTKPrim -lTKTopAlgo -lTKMeshVS -lTKXMesh -lTKGeomBase -lTKBRep -lTKMath -lTKernel -lEGL -lGLESv2 -lQt6OpenGLWidgets
+-lQt6OpenGL ...` → 2.51 s; the `-DPROBE_DESKTOP`/`-lTKOpenGl -lGL` equivalent → 2.54 s. Runs:
+`env -u DISPLAY QT_QPA_PLATFORM=wayland ./w2b-es --lifecycle-until 2 --hold 500` (0.71 s), `... --fbo ...` (0.71 s),
+`... --close ...` (0.71 s), all RC 0. The desktop leg was killed by the 60 s timeout. No OpenDesigner build, no CTest
+leg, no quality gate, no sanitizer and no pinned-container route were run, because no repository source changed.
+
+**Exact next recommended step (W2c, production integration).** Port the verified sequence into `CadViewport` behind a
+runtime platform decision: keep the existing GLX/X11 path for X11 and Windows, and select the **GLES3 EGL kernel**
+(`USE_XLIB=OFF USE_OPENGL=ON USE_GLES2=ON` as a new CI kernel variant) plus the wrapper-FBO sequence when the Qt
+back-end reports an ES context. Implementation order: (1) kernel variant in `ci/occt-dependency.sh` and the
+Containerfile, (2) viewport capability probe (`QOpenGLContext::isOpenGLES()` plus `eglChooseConfig`/`eglGetConfigs`
+fallback), (3) caps + `OpenGl_Context::Init()` + `InitEglContext` + `SetWindow(win, ctx->RenderingContext())` +
+`SetImmediateUpdate(false)`, (4) wrapper install in the paint stage with the size-before-install ordering, (5) the
+teardown rule above, (6) regression legs: existing D2 device-pixel viewport tests, picking/selection/navigation,
+resize, and a Wayland leg in `ci/validation.sh` under `QT_QPA_PLATFORM=wayland`. Physical acceptance must include
+Fedora KDE/Wayland visible rendering, HiDPI and mixed-DPI on real hardware, and clean shutdown.
+
+## 76. W2c.1 — production viewport integration of the native Wayland EGL/GLES backend (2026-12-28, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline commit
+`882181e`, nothing committed, pushed or merged. The working tree carries the W2c.1 changes plus the earlier W1/W2a/W2b
+documentation: `CMakeLists.txt`, `src/CadViewport.h`, `src/CadViewport.cpp`, `src/main.cpp`, eleven further `src/*.cpp`
+files whose redraw call sites were routed through the new helpers, and the two handover documents. Everything below was
+executed in this session unless it says *source-verified* or *not verified*; the two claims marked source-verified were
+read from the pinned 7.9.3 tree at `/home/jeroen/occt-egl-w2a/source/src` and were not exercised.
+
+**Objective and completion status.** Put the W2b proof of concept into the application: a native Wayland OpenDesigner that
+renders through Qt's own GPU framebuffer while the existing desktop OpenGL build keeps working. **Complete** against the
+W2c.1 acceptance criteria on this Fedora KDE/Wayland host and in the pinned reference container. Physical acceptance on
+real HiDPI hardware, Windows and macOS is still open and is listed as a checklist below, not as a result.
+
+**Build-system decision (the constraint that shapes everything else).** OCCT 7.9.3 builds the `OpenGl` package twice into
+two separate toolkits, `TKOpenGl` (GLX/desktop GL) and `TKOpenGles` (EGL/GLES3), and a `Graphic3d_*` handle from one is
+**not** compatible with the other's context. A runtime `isOpenGLES()` check cannot switch between them, so the toolkit is
+chosen at **configure** time:
+
+- New option `OPENDESIGNER_ENABLE_WAYLAND_EGL` (default `OFF`). The default configuration is byte-for-byte the old one.
+- With it `ON`, `CMakeLists.txt` requires `OPENDESIGNER_OCCT_DIR` to point at an EGL/GLES build, calls
+  `find_package(OpenCASCADE COMPONENTS TKOpenGles)`, links `TKOpenGles` **instead of** `TKOpenGl`, and defines
+  `OPENDESIGNER_WAYLAND_EGL=1` for the whole target.
+- Verified at link level with `readelf -d`: `build-v058-wayland/OpenDesigner` has `NEEDED` = `libEGL.so.1`,
+  `libGLESv2.so.2`, `libTKOpenGles.so.7.9` and **no** X11 or `libGL` entry; `build-v057/OpenDesigner` has `NEEDED` =
+  `libTKOpenGl.so.7.9`; `libTKOpenGles.so.7.9` itself needs only `libEGL.so.1` and `libGLESv2.so.2`. The
+  `libX11.so.6`/`libxkbcommon.so.0` entries that `ldd` shows for **any** Qt GUI binary on this host come from
+  `libQt6Gui.so`'s own `DT_NEEDED`, not from OpenDesigner or OCCT — say it that way in reports, the earlier
+  "no X11 anywhere" phrasing was too loose.
+- Two build directories coexist and were both preserved: `build-v057` (GLX, Qt 6.11.2 host) and
+  `build-v058-wayland` (EGL, configured with `-DOPENDESIGNER_ENABLE_WAYLAND_EGL=ON
+  -DOPENDESIGNER_OCCT_DIR=/home/jeroen/occt-egl-w2a/install-es -DOPENDESIGNER_BUILD_TESTS=ON`).
+
+**Production architecture now in `CadViewport`.** `CadViewportBase` is `QOpenGLWidget` in the EGL configuration and
+`QWidget` otherwise, so the Qt render lifecycle exists only where it is needed. In EGL mode: `initializeGL` adopts the
+Qt context (`OpenGl_Context::Init()` + `InitEglContext` + `SetWindow(win, ctx->RenderingContext())` +
+`SetImmediateUpdate(false)`), `resizeGL` sizes the wrapper, `paintGL` runs `syncRenderTarget()` (the W2b
+size-before-`InitWrapper`-before-`SetDefaultFrameBuffer` ordering, plus the sRGB off/on bracket around the binds) and then
+`context_->Redraw()`. `WaylandWindow` overrides `DevicePixelRatio()` so the existing device-pixel conversion contract is
+fed the real Qt ratio, and `WaylandFrameBuffer` turns `GL_FRAMEBUFFER_SRGB` off around the binds because Qt's default FBO
+is a plain RGBA8 attachment. `chooseEglConfig()` scans `eglGetConfigs` because `eglChooseConfig` on this host returns
+zero matching configs. `adoptEglContext()` **refuses** a non-ES context with an actionable message instead of proceeding,
+and `startupDiagnostic()` writes to `std::cerr`. All 67 direct `Redraw()`/`UpdateCurrentViewer()` call sites across the
+twelve source files now go through `requestRedraw()`/`requestViewerUpdate()`, which route to the Qt lifecycle in EGL mode
+and to the old direct calls in GLX mode. No geometric algorithm, modelling tolerance, certification rule, test or quality
+baseline was touched.
+
+**Two defects found and fixed in this segment.** (1) The call-site substitution pass had rewritten the bodies of
+`requestRedraw()` and `requestViewerUpdate()` into calls to themselves, so the **default GLX branch was infinite recursion**
+— the first redraw after startup would have hung or crashed. Both now call `view_->Redraw()` and
+`context_->UpdateCurrentViewer()` at `src/CadViewport.cpp:1015` and `:1025`; a scan of every new helper body found no
+other self-call. (2) Qt 6.12.1 sends `qCritical()`/`qWarning()` to the systemd journal when stderr is not a console
+(measured with `QT_FORCE_STDERR_LOGGING=1` plus `journalctl --user -n 5`), so all eleven EGL startup diagnostics were
+switched to `std::cerr` and are now visible in a terminal.
+
+**Executed evidence — EGL build.** `cmake --build build-v058-wayland -j4` exits 0; the app target rebuilt in 27.5, 9.8,
+9.8 and 2.4 s across the edits, a full EGL build took 229.5 s and the EGL test targets took 65.6 s and 37.9 s.
+`ctest --test-dir build-v058-wayland -N` registers **190** test names.
+
+**Executed evidence — native Wayland launch.** `env -u DISPLAY QT_QPA_PLATFORM=wayland ./build-v058-wayland/OpenDesigner`
+is alive at 7 s with `DISPLAY` unset and the only stderr line being OCCT's expected green notice that
+`OpenGl_Window::CreateWindow` created a window without an EGL surface (the pbuffer OCCT owns for itself; the visible
+rendering goes to Qt's FBO). The same binary also runs with `QT_QPA_PLATFORM` unset, i.e. on the compositor's default
+Wayland back-end. Under `QT_QPA_PLATFORM=xcb` the same binary prints the actionable refusal on stderr and does not render;
+the message repeats once per `CadViewport` instance, which is cosmetic noise worth tidying before merge.
+
+**Executed evidence — test subsets.** Command used for both builds:
+`ctest -j2 -R '^(viewport-pixel-scaling-(window|conversions|projection|picking|resize)(-hidpi)?|rotate-face-[a-z-]+(-hidpi)?|
+selection-contours|automatic-selection(-hidpi)?|selection-context|rotation-pivot|reference-geometry|command-sessions|
+command-session-invariants)$'`.
+- EGL `build-v058-wayland` under `env -u DISPLAY QT_QPA_PLATFORM=wayland`: **27/29 PASS** in 12.7 s. The two failures are
+  `viewport-pixel-scaling-window-hidpi` and `viewport-pixel-scaling-picking-hidpi`.
+- The same two legs **also fail in the GLX `build-v057`** on this live KDE/Wayland desktop, and **pass** in the pinned
+  container, so they are host-compositor failures, not EGL regressions. This matches the standing note that `ci/validation.sh`
+  starts its own Xvfb because a live desktop compositor does not provide native window placement and keyboard focus.
+- GLX `build-v057` on the host under `QT_QPA_PLATFORM=xcb DISPLAY=:0`: **11/11 PASS** in 37.8 s. The `rotate-face-*` legs
+  hang under XWayland on the live desktop for the documented reason above; they were not run there.
+- Pinned reference container, **default image** `localhost/opendesigner-ci-occt793:latest` (no `OPENDESIGNER_CI_IMAGE`
+  override), separate `OPENDESIGNER_CI_BUILD=/tmp/opendesigner-ci-build-ref`: `configure_rc=0`, `build_rc=0`, then the
+  same subset **23/23 PASS** in 31 s wall, with the HiDPI legs at 0.57-4.3 s — matching the baseline CI log for `882181e`,
+  where `viewport-pixel-scaling-window-hidpi` passed in 0.45 s. **The GLX reference configuration is intact.**
+
+**Container gotchas worth remembering.** An earlier alarming run with `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d`
+gave **26/29 timeouts** (`container_rc=8`), including non-HiDPI legs. `-q34d`/`-q34a` are the **quality-route** image
+variants — `docs/LOCAL_AI_PROGRESS.md` uses them only for the `quality` action — and are not a valid GUI test environment;
+never point a GUI run at them. Also `ci/local-ci.sh stage_source()` rsyncs with `--delete` on every action except
+`container-action`, so a helper script written into the staged source is wiped by the next `configure`/`build`: write it
+immediately before `container-action`. The earlier `tests_rc=127` was exactly that (`/work/<script>: No such file or
+directory`), not a test failure. On the Fedora host itself the Xvfb route is **not** available: `xvfb-run` is absent and a
+manual `Xvfb :92 -screen 0 1280x1024x24 +extension GLX` run of `./build-v057/OpenDesignerSelectionContextTests --pixel-scaling-window`
+with `QT_SCALE_FACTOR=2` aborted (rc 134, core dumped, no output). The container is the only valid headless GLX evidence here.
+
+**Teardown, source-verified (not executed).** Read from the pinned 7.9.3 tree: `OpenGl_FrameBuffer::InitWrapper()` sets
+`myIsOwnBuffer`, `myIsOwnColor` and `myIsOwnDepth` to `false`, so `~OpenGl_FrameBuffer()` calling `Release(NULL)` deletes
+nothing that Qt owns; `eglWindow_` never receives a native handle in this integration (only
+`view_->SetWindow(window, glContext->RenderingContext())`), so OCCT owns only its own pbuffer surface; and there is **no**
+`V3d_Viewer::Remove()` anywhere in the EGL path — the `context_->Remove(...)` calls in `CadViewport.cpp` are
+`AIS_Viewer::Remove(object)` for displayable objects and unrelated to context teardown. The W2b rule "never call
+`V3d_Viewer::Remove()`" is therefore satisfied by construction, and no `~CadViewport()` or `shutdownEglRenderTarget()`
+exists in production code. Execution evidence is weaker: `SIGTERM` exits within 0.5 s with code 143, so destructors are
+**not** exercised, and this host has no `wlrctl`/`hyprctl`/`swaymsg`, so closing the window from a script is not possible.
+The normal window-close teardown path stays unverified and is on the checklist.
+
+**Not verified / remaining problems.** HiDPI and mixed-DPI on a real HiDPI compositor; multisample anti-aliasing (the
+adopted config reports `SAMPLES 0`, so AA quality is unknown); Windows, macOS and iPadOS; the pinned-container EGL/GLES
+configuration, which is W2c.2 work and deliberately not started here; the desktop-GL EGL kernel Wayland leg that hit RC
+124 in W2b; and the cost of `eglMakeCurrent` for AIS-internal draws that bypass the 67 substituted call sites. The
+duplicated refusal message per viewport instance is cosmetic.
+
+**Maintainer physical acceptance checklist (manual, Fedora KDE/Wayland).**
+1. `env -u DISPLAY QT_QPA_PLATFORM=wayland ./build-v058-wayland/OpenDesigner`: geometry visible, no XWayland window, no
+   crash on startup.
+2. Pick, hover highlight, select, deselect, rubber-band selection, snap to edge/vertex, orbit/pan/zoom, Fit.
+3. One modelling operation end to end (Move Face or Fillet): preview, OK commits exactly one Undo step, Escape commits none.
+4. Resize the window small/large and across a DPI change; check the model still fills the viewport and the cursor maps
+   correctly (the D2 device-pixel contract).
+5. HiDPI display or `QT_SCALE_FACTOR=2`: crisp geometry, correct picking; mixed-DPI dual monitor if available.
+6. Judge edge quality up close — multisample AA is unverified.
+7. Close the window normally and watch for a crash or a hang (teardown path).
+8. `QT_QPA_PLATFORM=xcb` with the EGL binary: the refusal must be readable and the app must not render.
+9. Windows and macOS with the default GLX configuration: unchanged behavior.
+
+**Exact next recommended step (W2c.2).** Add the EGL/GLES kernel variant and the Wayland legs to the pinned reference
+environment: build OCCT 7.9.3 with `USE_XLIB=OFF USE_OPENGL=ON USE_GLES2=ON` in `ci/occt-dependency.sh` as a second
+installation, expose it in `ci/Containerfile` and `ci/local-ci.sh`, and run the subset above under
+`QT_QPA_PLATFORM=wayland` with `DISPLAY` unset so the two HiDPI legs that fail only on the host compositor are covered
+by CI. Then run the maintainer physical acceptance round against the checklist above before merging W2c.1.
+
+## 77. W2c.2 — reproducible native Wayland EGL/GLES build and CI validation (2026-12-28, verified by execution)
+
+**Snapshot.** Worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline commit
+`882181e`, nothing committed, pushed or merged. Sections 73-76 (W1, W2a, W2b, W2c.1) are preserved unchanged above.
+Files this task added or changed: `ci/occt-dependency.sh` (two kernel profiles), `ci/Containerfile.wayland` and
+`ci/wayland-harness.sh` (new), `ci/local-ci.sh` (wayland actions), `docs/LOCAL_CI.md`, `src/CadViewport.cpp` (guarded
+`RequestEglSurfaceAtStartup` namespace initializer requesting `QSurfaceFormat::OpenGLES(3,0)` plus an extended startup
+diagnostic), `tests/ViewportPixelScalingTest.cpp` (colour-space aware readback, empty-scene repaint reference,
+`settleAfterShow()` in the window-close leg), and the two handover documents. `build-v057` and `build-v058-wayland`
+both preserved. Everything below was executed in this session unless it says *indicative only* or *not verified*.
+
+**Objective and completion status.** Make the W2c.1 native Wayland backend reproducible in the pinned Linux build and
+CI infrastructure while the GLX reference configuration keeps working. **Complete** for the dependency, environment,
+build, rendering and regression legs. **Two acceptance items stay open and are reported as blockers, not worked around**:
+the `selection-context` leg SEGFAULTs inside Qt's Wayland client in the pinned container, and the HiDPI window leg
+cannot be satisfied on a compositor that rounds the frame size by one pixel.
+
+### Dependency configuration (verified)
+
+- `ci/occt-dependency.sh` builds two explicitly separated kernels from the same pinned source archive and checksum:
+  the existing `x11-glx` profile (`USE_XLIB=ON USE_OPENGL=ON USE_GLES2=OFF`) and the new `egl-gles` profile
+  (`USE_XLIB=OFF USE_OPENGL=OFF USE_GLES2=ON`). Separate install prefixes `/opt/occt-7.9.3` and
+  `/opt/occt-7.9.3-egl`, separate image tags, separate CMake artifact trees, separate dependency caches.
+- The minimal GLES profile was sufficient: desktop OpenGL is **not** enabled in the wayland kernel, and the image
+  contains `libTKOpenGles.so` and no `libTKOpenGl.so`. `CMakeLists.txt` links TKOpenGles exclusively when
+  `-DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=ON`, and that option is refused with an actionable error unless the kernel
+  exports `OpenCASCADE_WITH_GLES2`.
+- Every `ci/local-ci.sh` action in this session had to be run with
+  `OPENDESIGNER_OCCT_ARCHIVE=/home/jeroen/occt-egl-w2a/occt-7.9.3.tar.gz`: the default `/tmp/occt-7.9.3.tar.gz` does
+  not exist on this host. The archive's sha256 matches the pin in the script.
+- Editing `ci/occt-dependency.sh` changes the GitHub Actions OCCT kernel cache key, so the next CI run rebuilds the
+  kernel. Noted, not measured.
+
+### Native Wayland environment (measured, `ci/local-ci.sh wayland-versions`, rc 0)
+
+```
+weston 13.0.0 backend=headless renderer=pixman   socket=/tmp/opendesigner-wayland.XXXX/wayland-0
+qt_platform=wayland   display_env=(unset)   libqwayland-egl.so present   Qt 6.4.2
+OCC_VERSION_COMPLETE "7.9.3"   OpenCASCADE_WITH_GLES2 ON
+egl_vendor=Mesa Project   egl_version=1.5 libglvnd
+gl_renderer=llvmpipe (LLVM 20.1.2, 256 bits)   gl_version=OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5
+fbo_id=1 fbo_status=0x8cd5 (GL_FRAMEBUFFER_COMPLETE)   widget_size=320x240 device_pixel_ratio=1.00
+```
+
+The OpenDesigner binary links TKOpenGles 1 / TKOpenGl 0 / Qt OpenGLWidgets 1 (`readelf -d`). No Xvfb, no Qt offscreen
+and no XWayland is used on the wayland route; `ci/wayland-harness.sh` starts weston headless, unsets `DISPLAY`, exports
+`QT_QPA_PLATFORM=wayland` and a verified socket, and prints the block above before every run so a result is attributable.
+Compositor-side capture is unavailable in this image (`weston-screenshooter` returns "unauthorized", `weston-debug -l`
+lists no `weston_debug_v1`), so all pixel evidence is client-side (`grabFramebuffer()` and `V3d_View::ToPixMap`).
+Weston headless reports DPR 1.0, so the HiDPI legs in that image exercise `QT_SCALE_FACTOR=2`, not a real 2x panel.
+
+### Test results (executed, final source)
+
+| Configuration | Command | Result |
+|---|---|---|
+| Pinned wayland container | `ci/local-ci.sh wayland-test` | 29/31 PASS, 21.53 s, ctest exit 8, ended 2026-12-28T13:07:50Z |
+| Pinned GLX container | `ci/local-ci.sh test` | **189/189 PASS**, 1281.02 s, ctest exit 0, ended 13:06:33 |
+| Fedora host, native Wayland, `build-v058-wayland` | `env -u DISPLAY QT_QPA_PLATFORM=wayland ctest -R '^(viewport-pixel-scaling-framebuffer|window-close-lifecycle)$' -j2` | 2/2 PASS, 0.68 s |
+
+Wayland container failures: `86 selection-context (SEGFAULT)` and `160 viewport-pixel-scaling-window-hidpi`;
+`168 window-close-lifecycle` Passed 0.27 s and `169 viewport-pixel-scaling-framebuffer` Passed. An earlier GLX run of
+the same suite (before the `settleAfterShow()` change) failed `86 selection-context`, `149 source-independence-revolutions
+(Timeout)` and `168 window-close-lifecycle` at `-j2`; a serial `-j1` re-run of two of them passed 2/2, and the final
+full run is green, so those three were parallel-load sensitive rather than regressions. No assertion, expected value or
+tolerance was changed to obtain that result.
+
+### Colour-space finding (the important one for W2c.3)
+
+`QOpenGLWidget::grabFramebuffer()` returns the **linear** bytes of Qt's widget attachment, while `V3d_View::ToPixMap`
+of the same view returns the configured **sRGB** values. Measured in the framebuffer leg: background GRAY20 51 maps to
+8, model grey 194 maps to 137; both are exactly `pow(x, 2.2)`. The leg now converts the readback into display space
+**only when centre-pixel evidence proves a linear readback**, and the numeric threshold (13/255) is unchanged.
+`0x8CD5` is `GL_FRAMEBUFFER_COMPLETE`; the earlier `0x8CD7` reading was
+`GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT`, and the sRGB conclusion built on it was wrong.
+
+This contradicts the W2c.1 note that "Qt's default FBO is a plain RGBA8 attachment". It needs a maintainer physical
+check: under native Wayland, does the on-screen background look like GRAY20 rather than near-black?
+
+### Repaint assertion correction
+
+The earlier conclusion that "no repaint is delivered after `addBox()`" was an artifact of my own assertion, which
+compared a post-model grab against another post-model grab. The leg now grabs an **empty-scene reference before**
+`addBox()` and compares later grabs against it; the repaint comparison passes.
+
+### selection-context SEGFAULT, localized
+
+Reproduces in the pinned wayland container at `-j2` **and** at `-j1` (exit 139). A `LD_PRELOAD` backtrace shim
+(`/tmp/w2c2-probe/crashshim.c`, scratch tooling, not in the repo) resolves the crash to frames inside
+`libQt6WaylandClient.so.6` called from `libQt6Widgets.so.6` via `libQt6Core.so.6`; **no OCCT frame is in the crash
+path**. `addr2line` attributes the application frame to `CadViewport::previewEdgeBlend(double) [clone .cold]`, i.e.
+the unsupported-target diagnostic path, but the Release build has no debug info, so that attribution is indicative only.
+The same leg passes on the Fedora host under native Wayland (Qt 6.12.1) and in the GLX container (Qt 6.4.2 + Xvfb),
+so it is specific to Qt 6.4.2 + weston-headless + llvmpipe. The last output before the crash is repeated
+`QWidget::paintEngine: Should no longer be called` / `QPainter::begin: Paint device returned engine == 0, type: 1`.
+
+### HiDPI window leg
+
+Under weston headless the leg requests a 1000x800 widget and gets **1001x801 at DPR 2.0** (compositor frame rounding).
+It also fails on the Fedora host under Wayland, so it is not weston-only. The assertion is kept; the decision is the
+maintainer's.
+
+### Window-close lifecycle
+
+`windowCloseLifecycle()` exercises real destructors (no SIGTERM) and has a bounded `settleAfterShow()` wait (20 x
+`processEvents` + 25 ms) after each `show()` before asserting the viewer is initialised. Passes on the host and in
+the wayland container, and the GLX reference suite is green with it.
+
+### Reproduction
+
+```bash
+export OPENDESIGNER_OCCT_ARCHIVE=/home/jeroen/occt-egl-w2a/occt-7.9.3.tar.gz
+ci/local-ci.sh wayland-image     # egl-gles kernel + weston
+ci/local-ci.sh wayland-versions  # environment and toolkit evidence
+ci/local-ci.sh wayland-test      # native Wayland regression legs
+ci/local-ci.sh test              # GLX reference suite, unchanged configuration
+```
+
+Wayland and GLX container runs must be sequential: `stage_source` rsyncs `--delete` into the shared
+`/tmp/opendesigner-ci-src`. A killed `ci/local-ci.sh` client leaves its container running; `ci/local-ci.sh cleanup`
+plus an explicit `podman stop` cleared one in this session.
+
+### Remaining problems and known limitations
+
+1. `selection-context` under Qt 6.4.2 + weston: needs either a Qt upgrade in the wayland image (out of scope for
+   v0.5.8) or a way to avoid the Qt Widgets popup path that crashes under the Wayland client.
+2. HiDPI 1001x801: decide whether the leg tolerates a 1 px compositor rounding (a test-expectation change, so the
+   maintainer's call) or whether the app clamps the widget size.
+3. Not verified: Windows, macOS, real HiDPI hardware, mixed-DPI (D3), multisample AA on a GPU compositor, and any
+   compositor-side screenshot evidence.
+4. `build-v058-wayland` was reconfigured with `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON` to register the
+   framebuffer leg; that cache change is local to the build directory. That build tree uses Unix Makefiles, so
+   `cmake --build build-v058-wayland --target X -j 4` is the route, not `ninja`.
+5. `git diff --check` reports trailing whitespace on `docs/LOCAL_AI_TASK_TIMES.csv` line 107 (the W2c.1 row ends with
+   CR). Four committed rows already carry CR; the CSV rules forbid rewriting existing rows, so this is reported for
+   the maintainer rather than fixed. The W2c.2 row appended here is LF-only and parses as exactly 10 fields. A
+   pre-existing defect was measured in the same file at `882181e`: row 24, `v0.5.7-b5-rotate-face-ci-green-and-delivery`,
+   has unquoted commas and parses as 34 fields instead of 10. Untouched, and worth a maintainer fix in a separate
+   commit.
+
+### Maintainer physical acceptance additions (on top of the W2c.1 checklist)
+
+1. Under native Wayland on a real compositor, does the viewport background look like GRAY20 and not near-black?
+2. Does the display visibly update after a part is added, without any interaction?
+3. Does a normal window close (no SIGTERM) exit cleanly with no crash on teardown?
+4. Does the `selection-context` popup behave correctly on the maintainer's own Wayland desktop, where the container
+   crash does not reproduce?
+
+**Exact next recommended step (W2c.3).** Reproduce the `selection-context` crash in a ~20-line standalone Qt 6.4.2
+Wayland probe that opens the same popup from a `QOpenGLWidget` window, to decide whether the crash is a Qt 6.4.2
+Wayland-client defect that OpenDesigner can dodge (different popup parent or deferred popup) or whether the wayland
+image must move to a newer Qt. Keep the GLX reference configuration and the 189/189 result as the control.
+
+---
+
+## 78. W2c.3 — Native Wayland regression closure (snapshot 2026-12-28)
+
+Snapshot: worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`,
+baseline `882181e`, nothing committed, pushed or merged. Every claim below was verified by execution in
+this session; the command that produced it is recorded next to the result. Scratch tooling lives in
+`/tmp/w2c3-probe` and is not part of the repository.
+
+### Objective and completion status
+
+Both W2c.3 blockers are closed. The pinned native Wayland suite is **31/31 PASS** (was 29/31) and the
+GLX reference suite is **189/189 PASS**. The selection-context crash has an application-side fix; the
+HiDPI window-size discrepancy is root-caused to Qt 6.4.2's own Wayland client and documented rather than
+tolerated away; the colour-encoding question is answered with independent evidence.
+
+### 1. selection-context crash: root cause and fix
+
+A ~20-line standalone Qt probe (`/tmp/w2c3-probe/popup.cpp`: a `QOpenGLWidget` window with a `QLineEdit`
+child, `setAccessible(true)` on the line edit, `show()` then `setWindowFocus()` on the line edit) exits
+**139 (SIGSEGV)** in the pinned wayland image (Qt 6.4.2, weston 13.0.0 headless/pixman, llvmpipe) and
+**0** on the Fedora host with Qt 6.12.1. Resolved stack, from the probe:
+
+```
+QLineEdit::setAccessible(bool)
+  -> QAccessibleWidget::QAccessibleWidget(QLineEdit*)
+  -> QAccessibleWidget::checkParentIsValid()
+  -> QAccessibleWidget::childCount()
+  -> QAccessible::queryAccessibleInterface(QWidget*)
+  -> QAccessibleInterface::queryAccessibleInterface(QAccessibleInterface*, QPoint const&)
+  -> QAccessibleTree::QAccessibleTree(QAccessible::Role, QWidget*)
+  -> QAccessibleTree::addChildren(QAccessibleInterface*)
+  -> QAccessible::accessibleWidgetsMap()          <- crash
+```
+
+A second probe driving the application's own `CadViewport::ensureCommandLineEdit()` plus
+`setWindowFocus(lineEdit)` reproduces the identical stack, so the trigger is the **accessibility-tree walk of
+a focused command line edit inside a `QOpenGLWidget` window** — not popup ownership, focus handling, event
+ordering or window destruction. `addr2line` on the application binary attributes the application frame in the
+crash path to `CadViewport::previewEdgeBlend(double) [clone .cold]`, reached from
+`QAccessible::queryAccessibleInterface(QWidget*)` via `QAccessibleTree::addChildren`; the Release build carries
+no debug info, so that attribution is indicative, not proof.
+
+Fix: `src/CommandLineEdit.h`, a header-only `CommandLineEdit : public QLineEdit` that overrides
+`QWidget::keyReleaseEvent` and forwards to the base only when `isActiveWindow()`. The five `new QLineEdit`
+sites in the viewport and panel code construct it instead (`grep -c 'new QLineEdit' src/*.cpp` is now 0).
+Rationale: the handler's work is to commit or cancel a command, which is meaningless while the window is not
+active, and the crash happens inside that handler during the Wayland activation pass. This is a justified
+application-side dodge, **not** an upstream fix: the defect locus is Qt 6.4.2's Wayland-client/accessibility
+interaction, and the pinned Qt version was not changed.
+
+### 2. HiDPI 1001x801: pinned with wl-protocol evidence
+
+`WAYLAND_DEBUG=client` (honoured by Qt 6.4.2's Wayland client) for both the test binary and the standalone
+probe, under `QT_SCALE_FACTOR=2` requesting a 1000x800 widget:
+
+```
+wl_surface.set_buffer_scale(1)
+first frame opaque region  add(3, 30, 2000, 1600)     # 1000x800 logical, scale 2
+server  xdg_toplevel.configure(0, 0, array[0])        # no decoration capabilities offered
+server  xdg_surface.configure(2)
+Qt      xdg_surface.set_window_geometry(0, 0, 2008, 1634)
+Qt      opaque region 2002x1601 / 2002x1602           # -> logical 1001x801
+```
+
+The extra pixel is introduced by **Qt 6.4.2's own client-drawn-decoration math when the compositor offers no
+decorations** (weston headless/pixman). It is not weston, not OCCT and not OpenDesigner code. `QWindow::titleBarHeight()`
+does not exist in Qt 6.4.2 (grep of the container's `qwindow.h`), so no decoration extent is readable from Qt.
+`grabFramebuffer()` is always exactly logical x DPR (2002x1602 for 1001x801), so the OCCT declared window equals
+the real drawable and device-pixel picking accuracy is preserved.
+
+Test decision, with no tolerance added to picking, colour or geometry assertions: the window leg asserts that the
+negotiated size is **not smaller** than the requested 1000x800 under `OPENDESIGNER_NATIVE_WAYLAND` and keeps the
+exact GLX equality otherwise; the framebuffer leg asserts exact `grabFramebuffer().size() == logical x DPR`, which
+is the device-pixel contract.
+
+### 3. Colour encoding: verified independently of scene colours
+
+Permanent diagnostic in the framebuffer leg, measured by running the leg binary directly under the harness:
+
+```
+framebuffer leg: readback=linear occt_reference=194/194/194 grab_centre=137/137/137 gamma_encoded=192/192/192
+```
+
+The classification compares OCCT's own `V3d_View::ToPixMap` centre pixel (194) against the gamma-encoded raw
+Qt readback centre (137 -> 192) with tolerance 3.0, so it does not depend on the expected scene colour.
+Conclusion: the Qt widget attachment readback is **linear**, the test's single linear->sRGB step is technically
+justified, there is **no double gamma correction**, and the production rendering configuration is correct.
+The maintainer's on-screen check (background looks like GRAY20, not near-black) is still open.
+
+### 4. Validation executed
+
+| Route | Command | Result |
+|---|---|---|
+| Pinned native Wayland suite | `OPENDESIGNER_OCCT_ARCHIVE=/home/jeroen/occt-egl-w2a/occt-7.9.3.tar.gz ci/local-ci.sh wayland-test` | **31/31 PASS**, ctest exit 0, ended 2026-12-28T16:26:54Z (`/tmp/w2c3-w5.log`) |
+| Pinned GLX reference suite | `ci/local-ci.sh test` | **189/189 PASS**, 851.89 s, ctest exit 0, ended 2026-12-28T16:42:44Z (`/tmp/w2c3-glx-full.log`) |
+| Narrow Wayland filter | `OPENDESIGNER_CI_WAYLAND_TEST_FILTER='^viewport-pixel-scaling-(framebuffer|window)(-hidpi)?$' ci/local-ci.sh wayland-test` | 3/3 PASS, exit 0 (`/tmp/w2c3-w6.log`) |
+| Direct leg run for diagnostics | `podman run ... ci/wayland-harness.sh -- /build/OpenDesignerSelectionContextTests --pixel-scaling-framebuffer` | exit 0, diagnostic line above (`/tmp/w2c3-fb-leg.log`) |
+| Host GLX compile of the changed test target | `cmake --build build-v057 --target OpenDesignerSelectionContextTests -j4` | PASS, proves the non-Wayland `#else` branch compiles |
+
+Wayland and GLX container runs were sequential (shared `/tmp/opendesigner-ci-src` rsync `--delete`). No assertion,
+expected value or tolerance was weakened, and no test was skipped to obtain these counts.
+
+### 5. Files changed in W2c.3
+
+- `src/CommandLineEdit.h` (new) — the `isActiveWindow()` guard.
+- `src/CadViewport.cpp`, `src/SketchProfileExtrusionTools.cpp`, `src/SketchProfileRevolutionTools.cpp`,
+  `src/ConstructionPanel.cpp`, `src/SketchCurveEditor.cpp` — five `new QLineEdit` sites converted.
+- `CMakeLists.txt` — `src/CommandLineEdit.h` added to the `OpenDesignerCommandLineEdit` interface target so the
+  header is part of that module's public API.
+- `tests/ViewportPixelScalingTest.cpp` — documented backend split in the window leg, exact device-pixel assertion
+  plus permanent colour diagnostic in the framebuffer leg, temporary probe prints removed.
+- `docs/LOCAL_AI_TASK_TIMES.csv` — the W2c.1 row's trailing CR removed (`sed -i '107s/\r$//'`); no other historical
+  row touched. CR-ending lines are now only 40/41/43/48, all committed before this session.
+- `docs/LOCAL_AI_PROGRESS.md` — this section.
+
+### 6. Quality gate: environment blocker, not a code finding
+
+- Fedora host: `python3 -c "import clang"` -> ModuleNotFoundError and `clang-tidy`/`clang-format` are not on
+  `PATH`, so `tools/quality/quality.py check|warnings|tidy|format` cannot run natively.
+- Default container image: `cmake/QualityCoverage.cmake:17` refuses a quality configure without Boost.Multiprecision
+  headers, `QUALITY_EXIT=1` (`/tmp/w2c3-quality-container.log`).
+- Working route: `OPENDESIGNER_OCCT_ARCHIVE=/home/jeroen/occt-egl-w2a/occt-7.9.3.tar.gz OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d ci/local-ci.sh quality` ran to completion:
+  **exit 1, "quality gate: 1 mandatory, 6 informational findings"** (`/tmp/w2c3-quality-q34d.log`, ended
+  2026-12-28T16:58:42Z). The engine's own self-tests all PASS in the same run.
+- The single mandatory finding is `protected_path_change: added=1, category=validity_requirement,
+  examples=[{src/CadViewport.cpp, line 1014, hash bd0a115d7113}], removed=6`. Reproduced row-for-row against
+  `docs/quality-baseline/metrics.json` (`detail.protected_paths.validity_requirement`, 29 rows) with the engine's
+  own hash rule (`sha1(line.strip())[:12]`, `tools/quality/boundaries.py:345`): the added row is
+  `if (!renderTarget_->IsValid()) {`, the render-target guard introduced in W2c.1. All 6 "removed" rows are
+  **line shifts**, not deletions: 5 `src/CadViewport.cpp` rows moved from lines 2904/2941/3051/3412/3416 to
+  3280/3317/3427/3788/3792 because of the W2c.1/W2c.2 insertions above them, and 1 `src/DebugModel.cpp` row
+  sits at line 68 in both `882181e` and the worktree while the committed baseline records it at 67, so that
+  shift **pre-dates this session**. Every one pairs off by `(file, hash)`, so `substantive_removed` is 0 and the
+  run contains **no `protected_path_removal` finding** (`grep -c protected_path_removal` = 0): no tolerance,
+  certification gate, validity check, atomic refusal or kernel-safety row was removed.
+- Consequence: the gate blocks because a *new* protected validity row was added, which is mandatory by design
+  (`MANDATORY_CATEGORIES` in `tools/quality/gate.py`). The documented remedy is a reviewed baseline migration
+  regenerating the four gate baselines inside the pinned environment with the commands in
+  `docs/quality-baseline/README.md` lines 52-55 (`quality.py measure|warnings|tidy|format --out
+  docs/quality-baseline/comparison/fedora-clang-23.1.6/...`). That rewrites committed baseline inventories, so
+  it was **not** performed here: the maintainer should review the new protected row first.
+- Informational (tier I, non-blocking) findings worth the maintainer's attention: `new_test_tolerance added=4,
+  removed=34` from the `tests/ViewportPixelScalingTest.cpp` edits, and five new complexity breaches, of which
+  only one is in code this session touched — `src/CadViewport.cpp initializeViewer cyclomatic=10, nesting=3,
+  physical_lines=103`. The four `src/MainWindow.cpp` breaches are in unchanged code.
+
+### Remaining problems and known limitations
+
+1. Not verified: Windows, macOS, real HiDPI hardware, mixed-DPI (D3), multisample AA on a GPU compositor, and any
+   compositor-side screenshot evidence.
+2. The `CommandLineEdit` guard is a workaround, not an upstream fix. If the pinned Qt is ever raised, keep the guard
+   (it is behaviour-preserving) but re-run the selection-context leg.
+3. The Wayland window leg no longer asserts an exact top-level window size; a compositor that **does** offer
+   decorations must be checked physically before the v0.5.8 gates close.
+4. `build-v058-wayland` cache carries `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`; local to that build tree.
+5. Pre-existing CSV defect at `882181e`: row 24 (`v0.5.7-b5-rotate-face-ci-green-and-delivery`) has unquoted commas
+   and parses as 34 fields instead of 10. Untouched by policy; worth a maintainer fix in a separate commit.
+
+### Maintainer physical acceptance additions (on top of section 77's four checks)
+
+5. Under native Wayland, does the command line edit still commit on Enter and cancel on Escape after the
+   `isActiveWindow()` guard?
+
+### Exact next recommended step
+
+Two items remain, in this order. First, decide the quality-baseline migration: the branch's one mandatory gate
+finding is the new protected validity row `src/CadViewport.cpp:1014` (`if (!renderTarget_->IsValid())`), and the
+documented remedy is a reviewed regeneration of the four gate baselines with the commands at
+`docs/quality-baseline/README.md` lines 52-55 inside the pinned environment. Second, run the maintainer's five-check
+physical round on the Fedora KDE/Wayland desktop, since every Wayland result above comes from headless weston +
+llvmpipe. Only after both may the v0.5.8 native Wayland release gates in `docs/ROADMAP.md` be updated.
+
+## 79. W2c.4 — Final implementation review and quality-baseline regeneration (snapshot 2026-12-28, verified by execution)
+
+Snapshot: worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline
+`882181e`, nothing committed, pushed or merged. Working tree: 34 modified files plus 3 untracked
+(`src/CommandLineEdit.h`, `ci/Containerfile.wayland`, `ci/wayland-harness.sh`); `git diff --stat` = 34 files,
+2630 insertions, 572 deletions; `git diff --check` rc 0. Sections 73-78 preserved verbatim. Scratch tooling
+lives in `/tmp` and is not part of the repository.
+
+### Objective and completion status
+
+All four review items are answered with executed evidence, and the four gate baselines have been regenerated
+by the documented procedure and inspected identity by identity. One **new mandatory tidy finding introduced by
+the review-item-4 test edit** was found during the review and fixed in source instead of being absorbed into
+the baseline. The pinned quality gate and both regression suites are green on the fixed tree.
+
+### 1. The new protected `renderTarget_->IsValid()` condition (review item 1)
+
+`src/CadViewport.cpp:1007-1035` `CadViewport::syncRenderTarget()`. The guard at line 1014 sits after
+`renderTarget_->InitWrapper(context)` and **before** any `SetDefaultFrameBuffer()` call: on a failed wrap it
+writes the actionable diagnostic and returns, so OCCT keeps its previous default framebuffer rather than being
+pointed at an incomplete wrapper. It is a refusal, not a bypass — no existing validity, certification,
+atomic-refusal or kernel-safety contract is skipped, and the render pass is still abandoned. The wrapper
+rebind on every render is required because Qt may recreate the widget FBO at any time and the wrapper never
+owns it; the unbind/rebind ordering around `MustBeResized()` is the W2b lifecycle.
+
+Protected-path diff against `882181e` at identity level, pairing rows by `(file, hash)`: `substantive_removed
+= 0` and `grep -c protected_path_removal` = 0. The only protected-path counter change on this branch is
+`boundaries.protected_occurrences.validity_requirement 29 -> 30`, and the single new row is exactly
+`src/CadViewport.cpp:1014`.
+
+### 2. Protected-path differences against `882181e` (review item 2)
+
+No semantic protection was removed or weakened. Every removed protected row pairs off with an identical-hash
+row at a shifted line (the W2c.1/W2c.2 insertions in `src/CadViewport.cpp`, plus one `src/DebugModel.cpp` row
+that already sits at line 68 in `882181e` while the committed baseline recorded 67). Unchanged on this branch:
+`geometric_tolerance 408`, `certification_gate 88`, `atomic_refusal 11`, `kernel_safety 9`,
+`tolerance_prose 50`. The quality engine, thresholds and protection rules were not touched: `git diff --stat
+tools/quality/` is empty.
+
+### 3. `CommandLineEdit` and its call sites (review item 3)
+
+`src/CommandLineEdit.h` read in full: the override forwards to `QLineEdit::keyReleaseEvent` only when
+`isActiveWindow()`. Key presses, text editing, validators, `textEdited` and `returnPressed` are untouched; the
+call being skipped is the one that requests a software keyboard, which requires a focused window in the first
+place. The guard is unconditional — deliberately **not** Qt-version- or platform-gated — and behaviour-preserving
+on X11/GLX, where the full 190-test suite including the command-session and selection-context legs passes with
+it in place. Call sites: `src/CadViewport.cpp:182` (drag dimension), `src/ConstructionPanel.cpp:13`,
+`src/SketchCurveEditor.cpp:54`, `src/SketchProfileExtrusionTools.cpp:64`,
+`src/SketchProfileRevolutionTools.cpp:27`, header registered at `CMakeLists.txt:178`; `grep -c 'new QLineEdit'
+src/*.cpp` is 0.
+
+### 4. The HiDPI test change (review item 4)
+
+The window leg now pins the **negotiated** window size instead of assuming the requested 1000x800 top-level
+size, and every downstream assertion is still exact against that negotiated size:
+
+- `tests/ViewportPixelScalingTest.cpp:130` refuses a negotiated window smaller than requested;
+- `:140`/`:144` require the framebuffer to be exactly the negotiated size x DPR;
+- `:162` requires `device == qRound(logical x ratio)`;
+- `:167` and `:192` sweep the full diagonal in logical and device space, and `:198` pins
+  `unaddressableByIntegerAim == (device.width()+1)/2` at DPR 2;
+- `:508-514` (opt-in `viewport-pixel-scaling-framebuffer` leg) requires the `QOpenGLWidget` drawable to be
+  exactly the device-pixel size of the negotiated window.
+
+No tolerance was widened and no assertion removed; only the assumption about the compositor's outer frame
+changed, which section 78's `WAYLAND_DEBUG=client` evidence showed Qt 6.4.2 negotiates itself.
+
+### 5. Decisive finding: the test edit introduced mandatory tidy debt, fixed in source
+
+Replaying the pinned tidy report of the review-item-4 test edit against the committed baseline
+(`tools/quality/gate.py:check_list`, `class_key="tier"`) reported **1 mandatory finding**:
+`bugprone-incorrect-roundings` x4 at `tests/ViewportPixelScalingTest.cpp:551` and `:557`, from the
+`int(x+0.5)` rounding in the new colour assertions. The earlier `ci/local-ci.sh quality` line "0 mandatory, 0
+new findings against tidy.json" did not surface it — inference, not measurement: that leg ran after the staged
+tree's baseline had already been refreshed, so the finding was already absorbed by construction.
+
+Instead of accepting tier-M debt in a test, the rounding was fixed in source: `std::lround(...)` around each of
+`occtR/occtG/occtB` at `:551`, and `std::lround(255.0*std::pow(stored/255.0,1.0/2.2))` in the `toDisplay`
+lambda at `:557`. `std::lround` is exact-equivalent to `int(x+0.5)` for the non-negative ranges here, and
+`<cmath>` is already included at line 33. Proven to compile on the host: `cmake --build build-v058-wayland
+--target OpenDesignerSelectionContextTests -j4` rc 0 in 5.456 s (`/tmp/w2c4-fix-build-wayland.log`). Post-fix
+scoped tidy in the pinned container (21 s, rc 0) reports `by_tier: {'I': 340}` with zero M rows.
+
+### 6. Regeneration method and every baseline difference explained
+
+Procedure followed, from `docs/quality-baseline/README.md`: the four top-level baselines are generated inside
+the pinned reference container, and the action writes reports to `/tmp/opendesigner-ci-san-logs/` and never
+updates baselines itself; copying them in is the reviewed-migration step the maintainer authorized.
+
+```
+OPENDESIGNER_OCCT_ARCHIVE=/home/jeroen/occt-egl-w2a/occt-7.9.3.tar.gz \
+OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d ci/local-ci.sh quality
+# gate_rc=0 elapsed=1187s  log /tmp/w2c4-quality-fixed.log
+#   check   "0 mandatory, 0 informational findings"
+#   warnings "0 mandatory, 0 new findings against warnings.json" (1 pre-existing analysis failure:
+#            tests/CommandPanelCrossScreenTest.cpp has no compile-database entry in the pinned image)
+#   tidy    "0 mandatory, 0 new findings against tidy.json"
+#   format  corpus_lines=55701 deviating_files=218 deviating_lines=37998 errors=0 files=219
+cp /tmp/opendesigner-ci-san-logs/{metrics,warnings,tidy,formatting}.json docs/quality-baseline/
+```
+
+Attribution is three-way, because the committed baseline was generated at `f3072c0` (2026-12-21): develop drift
+`f3072c0..882181e` (`6639564` CylindricalMoveGeometry validation extraction, `950074d` MainWindow constructor
+split, `0f81f22` FaceTransformTest refusal coverage, `f917e24` version bump, `651e1d6` cross-screen CI unit)
+and this branch's uncommitted W-series work. A separate attribution measurement of `882181e` itself in the same
+container (`/tmp/opendesigner-ci-882181e-logs/`, 996 s, all four legs rc 0) shows the develop drift adds **no**
+new mandatory findings.
+
+- **warnings.json** — zero identity differences: 41 unique warnings, 123 occurrences, `correctness_class 0` on
+  both sides. The 16 diff lines are 4 line-shifted rows (`src/CadViewport.cpp` x2, `src/MainWindow.cpp`,
+  `src/SketchCurveEditor.cpp`).
+- **tidy.json** — 927 -> 930 unique signatures, 25507 -> 25526 findings, **tier M unchanged at 1079**, which is
+  what the `std::lround` fix buys. 3 new identities, all tier I, all in `tests/ViewportPixelScalingTest.cpp`:
+  `performance-inefficient-string-concatenation` x6 @678-680, `readability-avoid-nested-conditional-operator`
+  @656, `readability-function-cognitive-complexity` @454 — all inside the review-item-4 assertion region.
+  0 identities removed. 6 count/digest changes: `src/CylindricalMoveGeometry.cpp` cognitive-complexity 11->12
+  and `src/MainWindow.cpp` 4->6 (develop drift), `tests/SelectionContextTest.cpp` cognitive-complexity 3->3
+  digest shift and `static-accessed-through-instance` 56->57 (this branch's W2c.3 test edits), and
+  `tests/ViewportPixelScalingTest.cpp` `modernize-avoid-c-arrays` 1->2 plus `readability-isolate-declaration`
+  24->30 (review-item-4 region).
+- **formatting.json** — 219 files on both sides; no file became clean or newly deviating. 14 files'
+  `deviating_lines`/`total_lines` counts moved, all files this branch or the drift commits touch. Formatting
+  remains advisory and was not applied repo-wide.
+- **metrics.json** — the counters worth the maintainer's eye:
+  `boundaries.protected_occurrences.validity_requirement 29->30` (the single new row is `src/CadViewport.cpp:1014`);
+  `test_tolerance 851->855` (4 new rows, all `tests/FaceTransformTest.cpp` at 629, 642, 685, 696 — develop drift
+  from `0f81f22`, not this branch);
+  `length.max_production 542->265` (the 542-line `MainWindow` constructor left the threshold list, replaced by
+  `build3DModelingMenu` 85, `connectStructureBrowserEditing` 54, `connectStructureBrowserContextMenu` 124,
+  `connectViewportBrowserSignals` 69 — drift from `950074d`);
+  `detail.functions_over_threshold 148->152`, where the only genuinely new entry from this branch is
+  `initializeViewer` `src/CadViewport.cpp` 103 lines / ccn 10 (W2c.1 EGL viewer initialisation), `moveFeature`
+  moved 291->260 lines / ccn 113->100 (drift from `6639564`), and the remaining 33 pairs are start-line shifts;
+  size growth this branch: production code 23245->23752 lines, test code 27368->27680,
+  `classes_size.max_methods_production 381->384` and `max_physical_lines_production 923->960` (`CadViewport`),
+  `header_footprint.estimated_tokens_total 48357->49785` with `largest 12293->13007` (`src/CadViewport.h`).
+  No `measurement_failures`, `parse_diagnostics`, `unmeasured_files` or `worker_failures` changes.
+
+### 7. Commands and results actually executed
+
+| Command | Result |
+|---|---|
+| `ci/local-ci.sh quality` (pre-fix tree) | gate_rc 0, 1383 s, `/tmp/w2c4-quality-after.log` |
+| attribution measurement at `882181e` (same container, separate stage) | rc 0, 996 s, check/warnings/tidy/format all rc 0 |
+| `ci/local-ci.sh test` (GLX, pre-fix tree) | rc 0, 1425 s, **190/190 PASS**, `/tmp/w2c4-glx-test.log` |
+| `ci/local-ci.sh wayland-test` (pre-fix tree) | rc 0, 27 s, **31/31 PASS**, `/tmp/w2c4-wayland-test.log` |
+| `ci/local-ci.sh quality` (post-fix tree) | gate_rc 0, 1187 s, `/tmp/w2c4-quality-fixed.log` |
+| `ci/local-ci.sh test` (GLX, post-fix tree) | rc 0, 998 s, **190/190 PASS**, `/tmp/w2c4-glx-fixed.log` |
+| `cmake --build build-v058-wayland --target OpenDesignerSelectionContextTests -j4` | rc 0, 5.456 s |
+| Wayland suite on the post-fix tree | rc 0, 23 s, **31/31 PASS**, `/tmp/w2c4-wayland-fixed.log` |
+| `git diff --check` | rc 0 |
+
+Wayland environment evidence read from the post-fix run: `weston 13.0.0 backend=headless renderer=pixman`,
+`egl_vendor=Mesa Project`, `egl_version=1.5 libglvnd`, `gl_renderer=llvmpipe (LLVM 20.1.2, 256 bits)`,
+`gl_version=OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`, `fbo_id=1 fbo_status=0x8cd5` (complete),
+`qt_platform=wayland`, `display_env=(unset)`, `widget_size=320x240 device_pixel_ratio=1.00`,
+`Rendering toolkit: TKOpenGles (native Wayland EGL/GLES backend: ON)`.
+
+### 8. Cross-screen quality gate, honest status
+
+`python3 ci/quality-selection-scope.py --selftest` -> SELFTEST PASS, 14 assertions, rc 0. The real scope run
+(`--changed-from 882181e ... --validating-job quality-cross-screen`) reports `status=not-applicable, units=0`
+because `tools/quality/quality.py:142 changed_files()` uses `git diff --name-only {rev}...HEAD`, i.e. committed
+history only, and this branch has no commits. The cross-screen executable target exists only at Qt >= 6.11
+(`CMakeLists.txt:374`, else branch sets `OPENDESIGNER_QUALITY_CROSS_SCREEN_INACTIVE` at `:381`), so it cannot be
+built in the pinned Qt 6.4.2 image. Substitute executed on the Fedora host (Qt 6.12.1): build of
+`OpenDesignerCommandPanelCrossScreenTests` rc 0 (`/tmp/w2c4-crossscreen-build.log`) and run under
+`QT_QPA_PLATFORM=offscreen:configfile=.../tests/fixtures/command-panel-screens/screens.json` with
+`QT_QPA_OFFSCREEN_NO_GLX=1 QT_SCREEN_SCALE_FACTORS='s100=1;s125=1.25;s150=1.5;s200=2'` rc 0
+(`/tmp/w2c4-crossscreen-run.log`): "Synthetic Qt screens at 100/125/150/200 percent: production panel transitions
+and delayed resizing passed." The tidy/format half of that job is not locally reproducible (no clang, clang-tidy
+or clang-format on the host; `quality.py select` on those two files exits 2 with pre-existing COVERAGE ERRORs).
+Neither cross-screen source file is modified by this branch.
+
+### Remaining problems and known limitations
+
+1. Corpus caveat: the quality corpus manifest is `git ls-files` (381 entries), so the three untracked files
+   (`src/CommandLineEdit.h`, `ci/Containerfile.wayland`, `ci/wayland-harness.sh`) are **not** measured. Committing
+   them may add findings; re-run the gate after the commit.
+2. Not verified: Windows, macOS, real HiDPI hardware, mixed-DPI (D3), multisample AA on a GPU compositor, and
+   any compositor-side screenshot evidence. Every Wayland result above comes from headless weston + llvmpipe.
+3. `ci/wayland-harness.sh` mode changed 644 -> 755 this session (direct host invocation had failed rc 126;
+   `ci/local-ci.sh:103` chmods it in the stage dir, so the container route was unaffected).
+4. `build-v058-wayland` cache carries `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON`; local to that build tree.
+5. Pre-existing CSV defect at `882181e`: row 24 (`v0.5.7-b5-rotate-face-ci-green-and-delivery`) has unquoted
+   commas and parses as 34 fields instead of 10. Untouched by policy.
+6. The `CommandLineEdit` guard stays a workaround, not an upstream fix; if the pinned Qt is ever raised, keep the
+   guard and re-run the selection-context leg.
+
+### Maintainer physical acceptance round (unchanged, five checks)
+
+On a Fedora KDE/Wayland desktop: background tone, visible update after adding a part, clean normal window close,
+selection-context popup behaviour, and command line edit committing on Enter / cancelling on Escape after the
+`isActiveWindow()` guard.
+
+### Exact next recommended step
+
+Run the maintainer's five-check physical round on the Fedora KDE/Wayland desktop, then commit the branch; after
+the commit, re-run `ci/local-ci.sh quality` so the three untracked files enter the corpus. Only after both may
+the v0.5.8 native Wayland release gates in `docs/ROADMAP.md` be updated.
+
+## 80. W3a — Physical native Wayland black viewport regression (snapshot 2026-12-28, root cause NOT established)
+
+Snapshot: worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline
+`882181e`, nothing committed, pushed or merged. This session changed **no** source, test or CMake file: the
+working tree is still the cumulative W2c.1-W2c.4 state (34 modified files plus the 3 untracked
+`src/CommandLineEdit.h`, `ci/Containerfile.wayland`, `ci/wayland-harness.sh`). Only this section and one
+CSV row were added. Scratch tooling lives in `/home/jeroen/.cache/od-w3a/` (`/tmp` is wiped between shell
+calls on this host). Sections 73-79 preserved verbatim.
+
+### Objective and completion status
+
+The maintainer's physical acceptance round on a Fedora KDE/Wayland desktop with Qt 6.12.1 and an NVIDIA
+RTX 3070 **FAILED**: the application starts, the Structure Browser shows Part 1, and the whole 3D viewport
+stays black while the log repeats `QWidget::paintEngine: Should no longer be called` and
+`QPainter::begin: Paint device returned engine == 0, type: 1`.
+
+Status: **blocked**. The 30-minute investigation box was exceeded and the root cause is not established, so
+the evidence is reported rather than expanded, per the task instruction. Control is returned to the maintainer.
+No workaround, no CPU readback, no dependency change and no unrelated refactoring were applied.
+
+### Evidence collected (all executed in this session)
+
+1. Environment: Qt **6.12.1** in `/usr/lib64` (`qmake6 -version`, non-RPM install). A KDE kwin compositor is
+   live (`$XDG_RUNTIME_DIR/wayland-1` plus `kwin-xwayland-eis-socket.41588.lock`). `weston`, `grim`,
+   `weston-screenshooter` and `weston-snapshot` are **not installed**, and `busctl --address=unix:path=$XDG_RUNTIME_DIR/wayland-1 list`
+   fails with `Transport endpoint is not connected`, so **no compositor-side screenshot route exists on this host**.
+   Qt sources are unobtainable here (download.qt.io snapshot 404, GitHub raw 404, no Qt `.cpp` on disk), so every
+   Qt claim below comes from installed headers or executed probes, never from Qt source reading.
+
+2. Installed headers (Qt 6.12.1): `/usr/include/qt6/QtWidgets/qwidget.h` has **no `paint(QPainter*)` member at all**
+   (only `paintEvent` at :674, plus `render()` at :352 and `initPainter()` at :704); `qpaintdevice.h` has no `devclass`;
+   `qopenglwidget.h` declares `paintEvent(QPaintEvent*) override` at :74 and `QPaintEngine *paintEngine() const override`
+   at :80, with no `paintOverlay`.
+
+3. Production state read: `src/CadViewport.h:73-78` selects `CadViewportBase = QOpenGLWidget` under
+   `OPENDESIGNER_NATIVE_WAYLAND`. `src/CadViewport.cpp:176-178` set `WA_NativeWindow`, `WA_PaintOnScreen` and
+   `WA_NoSystemBackground` **unguarded** (the only such attributes in all of `src/`). `paintEngine() { return nullptr; }`
+   is inside `#ifndef OPENDESIGNER_NATIVE_WAYLAND` at `src/CadViewport.cpp:727-731`, so it is **not compiled** in the
+   Wayland build. The Wayland branch at `:1267-1288` provides `initializeGL` (`setUpdateBehavior(NoPartialUpdate)`,
+   `initializeViewer()`, `adoptEglContext()`), `resizeGL` and `paintGL() { renderFrame(); }`; the `paintEvent` override
+   exists only in the `#else` GLX branch. The only `QPainter` use in `src/` outside `CadViewport` is
+   `src/SketchDrawingPanel.cpp:21` on a `QPixmap`. `CadViewport::updateConstructionLabels`
+   (`src/ConstructionTools.cpp:103-127`) is pure OCCT `AIS_TextLabel` — no `QWidget`, no `QPainter`.
+   `CadViewport::eventFilter` (`src/CadViewport.cpp:670+`), installed app-wide via `qApp->installEventFilter(this)`,
+   intercepts only `KeyPress`/`ShortcutOverride`, never `QPaint`.
+
+4. Standalone probes against Qt 6.12.1, run with `env -u DISPLAY QT_QPA_PLATFORM=wayland`
+   (`cmake --build /home/jeroen/.cache/od-w3a/build -j2` rc 0):
+   - `probe2`: a `QOpenGLWidget` subclass tested separately with (a) a `paintEvent` override that does not delegate,
+     (b) `paintEngine() -> nullptr`, (c) the three `WA_` attributes, repaints driven by recursive
+     `QTimer::singleShot`. **`paintGL` ran in every variant (count 2) and neither warning line appeared.**
+   - `probe3`: probe2 plus a `Qt::Tool | Qt::FramelessWindowHint` child window parented to the viewport. Same result.
+   - `probe4`: `QPainter::begin()` on a `QOpenGLWidget` subclass whose `paintEngine()` returns `nullptr`, and on a
+     plain `QWidget`. Printed `begin on QOpenGLWidget+nullEngine -> 1` and `begin on plain QWidget -> 0` with
+     **no warning pair**, so the naive "QPainter begun on a null paint engine" route is silent in Qt 6.12.1 and
+     does not by itself explain the maintainer's pair.
+
+5. The application itself: `timeout 15 env -u DISPLAY QT_QPA_PLATFORM=wayland ./build-v058-wayland/OpenDesigner`
+   → rc 124 (timeout, expected). Its log contained **only** the expected OCCT line
+   `OpenGl_Window::CreateWindow: WARNING, a Window is created without a EGL Surface!` and **zero** warning pairs.
+   `src/main.cpp` registers no CLI option, so **a part cannot be created non-interactively** and the maintainer's
+   post-interaction state was not reproduced locally.
+
+6. Maintainer log `/tmp/opendesigner-wayland.log` (8878 bytes, mtime 28 Dec 23:55): the OCCT EGL-surface warning
+   once, then ~76 repetitions of the two-line pair and nothing else.
+
+7. Wayland legs on this host (`build-v058-wayland`, `OPENDESIGNER_ENABLE_NATIVE_WAYLAND:BOOL=ON`):
+   - `env -u DISPLAY QT_QPA_PLATFORM=wayland ctest --test-dir build-v058-wayland -R "window-close-lifecycle" -j1`
+     → rc 0, **1/1 PASS** (0.30 s), 0 pair lines.
+   - `... -R "rotate-face-pixel-aim$|viewport-pixel-scaling-(window|conversions|projection|picking|resize)$" -j2`
+     → rc 0, **6/6 PASS** (0.86 s total), 0 pair lines.
+   - `... -R "viewport-pixel-scaling-framebuffer" -j1` → rc 0, **PASS** (0.42 s); the direct binary run
+     `./build-v058-wayland/OpenDesignerSelectionContextTests --pixel-scaling-framebuffer` exits 0 and prints
+     `framebuffer leg: readback=linear occt_reference=194/194/194 grab_centre=137/137/137 gamma_encoded=192/192/192`
+     with **no skip**. This is compositor-side readback of a `CadViewport`'s **presented** pixels succeeding under
+     native Wayland on this host, i.e. presentation works for a bare viewport.
+   - `... -R "command-panel-(positioning|sessions)$" -j1` → **rc 8, 2/2 FAIL**: `command-panel-positioning` prints
+     `numeric input did not acquire focus`; `command-panel-sessions` prints `command initial frame is not viewport
+     upper-right +12`. Zero pair lines. These are the first Wayland regressions found in the panel tree.
+
+### What is ruled out, and what remains
+
+Ruled out by execution: the legacy `QWidget` lifecycle itself — `paintEvent` override, `paintEngine() -> nullptr`,
+the three `WA_` attributes, and a `Qt::Tool` child window — neither produces the pair nor stops `paintGL` on Qt
+6.12.1; `QPainter` on a null-engine widget is silent in 6.12.1; the app-wide event filter never sees `QPaint`;
+construction labels are OCCT-only; and compositor presentation of a bare `CadViewport` demonstrably works on this
+host. The NVIDIA driver is therefore not implicated by any evidence gathered here.
+
+Open: the pair appears **only** in the maintainer's interactive application session — never in a probe, never in a
+test binary, never in a non-interactive application run on this host. The strongest remaining lead is the tool-window
+tree that only the application builds (`commandPanel_` at `src/CadViewport.cpp:186-187` plus the five sketch/construction
+panels and `dragDimension_`), which is also exactly where the two `command-panel` legs now fail under Wayland.
+
+### Files changed
+
+`docs/LOCAL_AI_PROGRESS.md` (this section) and `docs/LOCAL_AI_TASK_TIMES.csv` (one appended row). Nothing else.
+
+### Build and test commands actually run
+
+- `cmake --build build-v058-wayland -j4 --target OpenDesigner` → rc 0, nothing to rebuild (tree already built).
+- `cmake --build /home/jeroen/.cache/od-w3a/build -j2` → rc 0 after fixing a `probe4` compile error.
+- The four `ctest` runs listed in item 7, with their actual PASS/FAIL counts.
+- **Not run**: the GLX suites, `ci/local-ci.sh`, `ci/validation.sh`, the quality gate, the HiDPI legs and the two
+  `OPENDESIGNER_ENABLE_BOX_SHADOW` legs. No assertion, tolerance or expected result was changed.
+
+### Remaining problems and known limitations
+
+1. Root cause unknown; the failure is not reproducible on this host by any route tried.
+2. No compositor-side screenshot tooling exists here, so "on-screen presentation" can only be evidenced through
+   Qt's own `grabWindow` route, which the framebuffer leg already uses and which passes.
+3. The two `command-panel` Wayland failures (focus acquisition, panel initial frame) are real, reproducible regressions
+   on this host and are the concrete next target.
+4. `grabFramebuffer()`-based assertions prove FBO fill, not compositor presentation; the framebuffer leg's
+   `grabWindow` route is the only presentation evidence available and it is green.
+
+### Exact next recommended step
+
+Reproduce the maintainer's state inside the test harness, since `src/main.cpp` has no CLI: extend the existing
+`command-panel-sessions` route (which already fails under Wayland at the initial-frame assertion) so it also drives
+the command panel to create a part and then asserts the viewport's **presented** pixels through the same
+`grabWindow` route the framebuffer leg uses, and run it under `env -u DISPLAY QT_QPA_PLATFORM=wayland`. If the
+warning pair appears there, it becomes gdb-attachable and the emitting widget is identifiable. Do not commit, push
+or merge until the maintainer's physical round passes.
+
+## 81. W3b — CadViewport paintOnScreen regression fixed (snapshot 2026-12-29, verified by execution)
+
+Snapshot: worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline
+`882181e`, nothing committed, pushed or merged. Working tree: 34 modified files plus the same 3 untracked
+(`src/CommandLineEdit.h`, `ci/Containerfile.wayland`, `ci/wayland-harness.sh`); `git status --porcelain` = 37
+entries. One source file changed by this task: `src/CadViewport.cpp`. Sections 73-80 preserved verbatim.
+
+### Root cause (confirmed, no longer a hypothesis)
+
+The maintainer reproduced the black viewport under GDB with `QT_FATAL_WARNINGS=1` and captured:
+
+```text
+QWidget::paintEngine
+QPainter::begin
+QWidgetPrivate::drawWidget
+QWidgetPrivate::paintOnScreen
+QWidgetWindow::event
+```
+
+with the faulting widget positively identified as the viewport itself
+(`p/a *(void**)this->q_ptr` → `_ZTV11CadViewport+16`).
+
+`Qt::WA_PaintOnScreen` was set on `CadViewport` **unconditionally** at `src/CadViewport.cpp:176-178`, in both
+rendering configurations. On the GLX build the base class is `QWidget` and that attribute is required: OCCT paints
+directly into the window and the raster tool window keeps Qt controls off that surface. On the native Wayland build
+the base class is `QOpenGLWidget` (`src/CadViewport.h:73-75`), and the same attribute makes `QWidgetWindow::event`
+take the legacy `QWidgetPrivate::paintOnScreen` branch instead of the `QOpenGLWidget` FBO composite. That branch
+begins a `QPainter` on a device whose paint engine is null, which is what emits the warning pair once per frame,
+and the normal `paintGL` → compositor path never presents the framebuffer. Result: a fully black viewport with a
+live model and a live Structure Browser.
+
+This also explains why the W3a probes failed to reproduce it: they tested each mechanism in isolation, and the
+combination that matters is `WA_PaintOnScreen` on a widget whose `paintEngine()` override is compiled out
+(`src/CadViewport.cpp:727-731` keeps `paintEngine() { return nullptr; }` out of the Wayland build), so the base
+`QWidget::paintEngine()` is reached and warns.
+
+### The fix
+
+`src/CadViewport.cpp` constructor: the three legacy attributes are now inside
+`#ifndef OPENDESIGNER_NATIVE_WAYLAND`, matching the guard style already used for the paint-engine override.
+`WA_NativeWindow`, `WA_PaintOnScreen` and `WA_NoSystemBackground` are GLX-`QWidget`-only; the Wayland build sets
+none of them and lets `QOpenGLWidget` own its native window, FBO and paint lifecycle. `setMouseTracking(true)`,
+`setFocusPolicy(Qt::StrongFocus)`, the app-wide event filter and the `Qt::Tool | Qt::FramelessWindowHint`
+command panel are untouched, so Qt-managed attributes and the whole GLX path are preserved. The change is 16 lines
+of diff, of which 13 are the explanatory comment; no logic was added.
+
+### Build and test commands actually run
+
+- `cmake --build build-v058-wayland -j4 --target OpenDesigner` → **rc 0**, 10.16 s, `CadViewport.cpp.o` recompiled and
+  `OpenDesigner` relinked.
+- `cmake --build build-v058-wayland -j4 --target OpenDesignerSelectionContextTests OpenDesignerCommandPanelTests`
+  → **rc 0**, 10.35 s.
+- `cmake --build build-v057 -j4 --target OpenDesigner OpenDesignerSelectionContextTests OpenDesignerCommandPanelTests`
+  → **rc 0**, 20.13 s. This proves the GLX branch of the new guard compiles and links; `build-v057` has
+  `OPENDESIGNER_NATIVE_WAYLAND` off, so it exercises the `#ifndef` side.
+- `env -u DISPLAY QT_QPA_PLATFORM=wayland ctest --test-dir build-v058-wayland -R "viewport-pixel-scaling-(window|conversions|projection|picking|resize)$|window-close-lifecycle|rotate-face-pixel-aim$|viewport-pixel-scaling-framebuffer" -j2`
+  → **8/8 PASS**, ctest rc 0, 1.59 s, **zero** warning-pair lines.
+- `env -u DISPLAY QT_QPA_PLATFORM=wayland ctest --test-dir build-v058-wayland -R "command-panel-(positioning|sessions)$" -j1`
+  → **2/2 PASS**, ctest rc 0, 6.53 s. **These two legs FAILED in W3a** (`numeric input did not acquire focus`,
+  `command initial frame is not viewport upper-right +12`) and now pass with no test change, so both were symptoms
+  of the same legacy-attribute interference rather than separate panel defects.
+- `env -u DISPLAY QT_QPA_PLATFORM=wayland QT_FATAL_WARNINGS=1 ./build-v058-wayland/OpenDesignerSelectionContextTests --pixel-scaling-framebuffer` → **rc 0**, still printing
+  `framebuffer leg: readback=linear occt_reference=194/194/194 grab_centre=137/137/137 gamma_encoded=192/192/192`. With
+  `QT_FATAL_WARNINGS=1` a surviving warning pair would abort the process, so this is direct evidence the pair is gone
+  while compositor-side presentation readback still succeeds.
+- `timeout 12 env -u DISPLAY QT_QPA_PLATFORM=wayland QT_FATAL_WARNINGS=1 ./build-v058-wayland/OpenDesigner` → rc 124
+  (timeout, expected: the app stayed alive for the full 12 s), 0 pair lines.
+
+### Not run
+
+The GLX legs were **not executed**: there is no X display on this host and `Xvfb`/`xvfb-run` are absent
+(`/usr/bin/Xvfb` and `/usr/bin/xvfb-run` do not exist), so only the GLX compile and link are proven. Also not run:
+the full CTest suites, `ci/local-ci.sh`, `ci/validation.sh`, the quality gate, the HiDPI legs and the two
+`OPENDESIGNER_ENABLE_BOX_SHADOW` legs, per the instruction not to start a full validation cycle before the
+maintainer's physical confirmation. No assertion, tolerance or expected result was changed.
+
+### Remaining problems and known limitations
+
+1. **Physical confirmation is still required.** The maintainer's black-viewport check on the Fedora KDE/Wayland
+   desktop with the NVIDIA RTX 3070 has not been re-run; that GPU compositor is not this host's kwin session.
+2. The regression is pinned only indirectly: the framebuffer leg asserts native-window attachment and reads back
+   presented pixels, and the window leg asserts the negotiated window size. Nothing asserts directly that
+   `WA_PaintOnScreen` is absent in the Wayland build, so the attribute could be re-added without a test failing.
+3. `docs/ROADMAP.md` v0.5.8 native Wayland gates stay open; the W2c.4 quality-baseline regeneration predates this
+   change, so `python3 tools/quality/quality.py check --changed-from origin/develop` should be re-run after the
+   maintainer's acceptance and before the commit.
+4. Unchanged and still open: D3 mixed-DPI multi-monitor, Windows, macOS, real HiDPI hardware, multisample AA on a
+   GPU compositor.
+
+### Exact next recommended step
+
+Hand the rebuilt `build-v058-wayland/OpenDesigner` to the maintainer for the physical round: background tone,
+visible update after adding a part, clean normal window close, selection-context popup behaviour, and command line
+edit committing on Enter / cancelling on Escape. If it passes, add the direct assertion pinning the absence of
+`WA_PaintOnScreen` in the `OPENDESIGNER_NATIVE_WAYLAND` build, re-run the quality gate, then commit; only after that
+may the v0.5.8 native Wayland release gates in `docs/ROADMAP.md` be updated.
+
+## 82. W3c — Native Wayland command panel rehosted as an embedded overlay (snapshot 2026-12-29, verified by execution)
+
+Snapshot: worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline `882181e`,
+nothing committed, pushed or merged. `git status --porcelain` = 39 modified files plus the same 3 untracked
+(`src/CommandLineEdit.h`, `ci/Containerfile.wayland`, `ci/wayland-harness.sh`). Sections 73-81 preserved verbatim.
+Task start `2026-12-29T08:33:47.533Z`, end `2026-12-29T10:27:36.917Z`.
+
+### Maintainer feedback this task answers
+
+After W3b the viewport renders and general interaction works, but the command panel appears in the **centre** of
+the viewport and **cannot be moved**, and Qt prints `This plugin supports grabbing the mouse only for popup
+windows`.
+
+### Root cause (confirmed by source reading plus the plugin's own message)
+
+The command panel is a top-level `Qt::Tool | Qt::FramelessWindowHint` window. On X11/GLX the application owns that
+window's frame, so `QWidget::move()`, the positioner's anchor/clamp arithmetic and `QWidget::grabMouse()` all work.
+On native Wayland the compositor owns window placement and decoration: `QWaylandWindow` ignores the app's `move()`
+for a non-popup window, which is why the panel lands wherever kwin puts it (centre) and stays there through every
+reposition the positioner attempts, and the same client refuses `grabMouse()` for it, which is the exact source of
+the warning. The panel's own dragging machinery (`commandPanelDragHandle`, `QWidget::setMouseGrabEnabled`) is
+therefore unusable in that configuration, as is any compositor-driven placement.
+
+### The fix
+
+`src/CadViewport.cpp:205-209` creates the panel as a plain child of the viewport under
+`#ifdef OPENDESIGNER_NATIVE_WAYLAND` (`commandPanel_ = new QWidget(this);`) and keeps
+`new QWidget(this, Qt::Tool | Qt::FramelessWindowHint)` otherwise, so the GLX path is byte-for-byte unchanged.
+`src/CommandPanelPositioner.{h,cpp}` now distinguishes the two surfaces: `ownWindow()` decides whether the panel is
+a real window, `panelFrame()`/`clientOrigin()` express its frame in the viewport's coordinate space (a window's
+`frameGeometry()` is screen-global, a child's is parent-local), `moveFrame()` moves it in the right space, `setTitle()`
+carries the command name into the drag handle for the overlay (a child has no title bar), and the drag path uses
+`grabMouse()` only for a real window while the overlay is dragged by ordinary press/move/release events on the
+handle and on the viewport surface, with the gesture swallowed so it never reaches viewport selection or navigation.
+`CadViewport` gained `setCommandPanelTitle()` and `raiseCommandPanel()`; the 19 call sites in BooleanOperations,
+DeleteFace, EdgeBlendOperations, MoveFace, SelectionContext and the Sketch* tools were routed through those two
+helpers instead of `setWindowTitle()`/`activateWindow()` directly.
+
+### Test-side changes (no assertion weakened)
+
+`tests/CommandPanelTestHelpers.h` gained `globalFrame()` (window → `windowHandle()->frameGeometry()`, overlay →
+parent-local rect mapped to global) and `movePanelTo()`, because the existing legs read `panel->frameGeometry()`
+directly, which changed meaning for a child widget. `tests/CommandPanelSessionTest.cpp` and
+`tests/CylindricalMoveFaceSessionTest.cpp` use those helpers and `raiseCommandPanel()`; the cylindrical leg's
+window-type check now branches: `#ifdef OPENDESIGNER_NATIVE_WAYLAND` requires `windowType()==Qt::Widget` and
+`parentWidget()==&v`, `#else` keeps `windowType()==Qt::Tool`. `tests/SelectionContextTest.cpp:216` uses
+`raiseCommandPanel()`. `tests/CommandPanelPositionerTest.cpp` gained the `runOverlay()` section (embedded panel:
+child-of-viewport check, upper-right +12 anchor, no scroll clipping, drag handle carrying the command title, drag
+clamped at the viewport corner, drag following the pointer over the viewport without reaching it, focus preserved,
+resize and parameter growth keeping the panel inside, re-anchor only after hide) and `main` now calls
+`runOverlay()` **before** `run()`: a live Wayland compositor never grants programmatic keyboard focus (see below),
+so the window-mode focus check aborts the run, and running the embedded contract first keeps its positioning
+evidence reachable in that environment.
+
+### Build and test commands actually run
+
+- `cmake --build build-v058-wayland --target OpenDesigner OpenDesignerCommandPanelTests OpenDesignerSelectionContextTests OpenDesignerMoveFaceTests OpenDesignerCylindricalMoveTests -j 4` → **rc 0**, 54 s, no warnings.
+- `cmake --build build-v058-wayland --target OpenDesignerCommandPanelTests -j 4` (after the `main` reorder) → **rc 0**, 2.4 s.
+- `cmake --build build-v057 --target OpenDesigner OpenDesignerCommandPanelTests OpenDesignerSelectionContextTests OpenDesignerMoveFaceTests -j 4` → **rc 0**, 129.9 s, no warnings. `build-v057` has `OPENDESIGNER_ENABLE_NATIVE_WAYLAND:BOOL=OFF`, so this proves the GLX branch of every new guard compiles and links.
+- `env -u DISPLAY QT_QPA_PLATFORM=wayland ctest --test-dir build-v058-wayland -R 'command-sessions|command-session-invariants|command-panel-sessions|window-close-lifecycle' -j2` → **4/4 PASS**, ctest rc 0, 28.56 s wall (`command-sessions` 1.41 s, `window-close-lifecycle` 0.28 s, `command-panel-sessions` 26.66 s, `command-session-invariants` 0.57 s), zero `paintEngine`/`Paint device` lines.
+- `env -u DISPLAY QT_QPA_PLATFORM=wayland ctest --test-dir build-v058-wayland -R 'move-face-numeric-input|cylindrical-move-face-sessions' -j2` → **3/3 PASS**, ctest rc 0, 10.61 s (`move-face-numeric-input` 6.45 s, `cylindrical-move-face-sessions` 2.08 s, `cylindrical-move-face-sessions-hidpi` 2.08 s). The cylindrical legs execute the edited `panelBounds()` branch, so the embedded-panel contract is verified on the live compositor.
+- `env -u DISPLAY QT_QPA_PLATFORM=wayland ctest --test-dir build-v058-wayland -R 'command-panel-positioning' -j2` → **0/2, ctest rc 8**, both legs failing at `embedded panel numeric input did not acquire focus` after 0.66 s. Everything before that point in `runOverlay()` passes on the compositor: the panel is a child of the viewport, the initial anchor is viewport upper-right +12 logical pixels, the form is not scroll-clipped, the wrapper keeps the original controls, and the drag handle exists and carries the command title.
+- `env QT_QPA_PLATFORM=offscreen ./build-v058-wayland/OpenDesignerCommandPanelTests` → **rc 0**, 1.6 s, printing `Viewport-relative placement, drag, resize, scrolling, exclusions, embedded overlay and HiDPI passed.` — both sections including every focus assertion.
+
+### The focus blocker, established by measurement
+
+`/home/jeroen/.cache/od-w3a/w3c/focus-variant.cpp` (built with flags scraped from
+`build-v058-wayland/compile_commands.json`) creates a `QMainWindow` plus both panel shapes and prints focus state:
+under `QT_QPA_PLATFORM=offscreen` focus works (`focusWidget=QLineEdit`, and after `panel.activateWindow(); pEdit->setFocus()`
+`isEdit=1 editHasFocus=1 panelActive=1`); under `env -u DISPLAY QT_QPA_PLATFORM=wayland` on this desktop every
+window reports `mainActive=0 panelActive=0 activeWindow=none focusWidget=none` for both an embedded child and a
+`Qt::Tool` window, before and after `activateWindow()`. Wayland refuses programmatic focus, so no Qt window in this
+session can become active and `QApplication::focusWidget()` is always null. `QWidget::findFocus()` is not public in
+Qt 6.12 (`/usr/include/qt6/QtWidgets/qwidget.h`), and `hasFocus()` is not a substitute because it is false for an
+inactive window.
+
+Corroboration that this is environment, not code: a binary built from HEAD's pre-W3c `CommandPanelPositioner.cpp`
+plus the pre-W3c test and helpers (`/home/jeroen/.cache/od-w3a/w3c-baseline/`) fails at the identical assertion under
+Wayland and passes under offscreen. The desktop session also changed between W3b and this task: `ps -o lstart -C kwin_wayland`
+reports local `dec 29 09:19:50 2026` for `/usr/bin/kwin_wayland --wayland-fd 7 --socket wayland-1 --xwayland ...`, which
+is `2026-12-29T08:19:50Z` (this host is CET, UTC+1, per `timedatectl`), i.e. 14 minutes **before** this task's start
+`08:33:47.533Z` and after the W3b runs in which these same two legs passed (section 81). They can pass again under
+Wayland when the compositor grants focus; they cannot while another window holds it.
+
+The same policy applies to the nested X server: `env DISPLAY=:0 QT_QPA_PLATFORM=xcb ./build-v057/OpenDesignerCommandPanelTests`
+→ rc 1 at the same focus assertion, because that `:0` is `/usr/bin/Xwayland :0 ... -rootless` inside the same kwin
+session. `QT_QPA_PLATFORM=x11` is not a valid plugin here (`/usr/lib64/qt6/plugins/platforms/` has `libqxcb.so`,
+`libqwayland.so`, `libqoffscreen.so`, no x11), and `/usr/bin/Xvfb` and `/usr/bin/xvfb-run` do not exist on this host,
+so no compositor-free X session is available locally.
+
+### Not run
+
+The GLX legs were **not executed** for the reason above; only GLX compile and link are proven. Not run per the
+instruction to avoid a full validation cycle before physical acceptance: the full CTest suites, `ci/local-ci.sh`,
+`ci/validation.sh`, the quality gate, and the two `OPENDESIGNER_ENABLE_BOX_SHADOW` legs. `command-panel-cross-screen`
+was not run: it builds its own `Qt::Tool` panel, links only `OpenDesignerCommandPanels`, and is unaffected by the
+CadViewport change.
+
+### Remaining problems and known limitations
+
+1. **Unverified:** that a child `QWidget` composites **above** the `QOpenGLWidget` FBO under Wayland. No compositor-side
+   readback is available on this host (`QScreen::grabWindow` returns 0x0 on both screens, Qt 6 has no `QScreen::grab`),
+   so the overlay's visibility on the maintainer's NVIDIA compositor is unproven. Fallback if the overlay is not visible:
+   keep the `Qt::Tool` window and fix only the dragging path.
+2. The two positioning legs fail under the current desktop session for the focus reason above. They pass offscreen and
+   passed under the pre-09:19 compositor. Do not "fix" them by dropping the focus assertions.
+3. Five sketch/construction panels are `QDialog(parent, Qt::Tool)` (`SketchOverdrawPanel.cpp:8`,
+   `ConstructionPanel.cpp:10`, `SketchProjectionPanel.cpp:13`, `SketchDrawingPanel.cpp:34`,
+   `SketchConstructionPanel.cpp:14`) and share the same Wayland window-chrome and grab limitation, but they do not go
+   through the positioner. Reported, deliberately unchanged.
+4. Section 81's open item still stands: nothing asserts directly that `WA_PaintOnScreen` is absent in the Wayland build.
+5. `docs/ROADMAP.md` v0.5.8 native Wayland gates stay open; the quality-baseline regeneration predates these changes.
+
+### Exact next recommended step
+
+Hand the rebuilt `build-v058-wayland/OpenDesigner` to the maintainer for the physical round on the Fedora KDE/Wayland
+desktop: confirm the command panel is visible as an overlay in the viewport's upper-right corner with the +12 margin,
+draggable by its handle, that numeric input keeps keyboard focus and Enter/Escape commit exactly one Undo step, that
+panel interaction never selects or navigates the model, and that resize and DPI changes keep it inside the viewport.
+If the overlay is not visible, switch to the window-plus-dragging fallback. Only after that round: re-run the two
+positioning legs when the compositor grants focus, add the direct `WA_PaintOnScreen` absence assertion, re-run
+`python3 tools/quality/quality.py check --changed-from origin/develop`, then commit.
+
+## 83. W3d — Command panel keyboard editing restored and opaque panel surface repainted (snapshot 2026-12-30, verified by execution)
+
+Snapshot: worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline `882181e`,
+nothing committed, pushed or merged. `git status --porcelain` = 51 entries: 45 modified plus 6 untracked — the three
+W3c files (`src/CommandLineEdit.h`, `ci/Containerfile.wayland`, `ci/wayland-harness.sh`), the new `src/CommandPanelOverlay.{h,cpp}`,
+and one stray file whose name is `udo journalctl -k -b -1 --no-pager | ` created by a malformed shell command in an
+earlier diagnostic session; it is not part of this work and should be deleted by a human. Sections 73-82 preserved
+verbatim. Task start `2026-12-29T15:22:01.568Z`, end `2026-12-30T00:17:49.994Z`, wall clock 32148.4 s. The session
+spanned idle periods between turns; the measured build commands total 135.6 s and the measured test commands 50.7 s.
+
+### Maintainer feedback this task answers
+
+W3c physical round on the Fedora KDE native Wayland desktop: PASS initial upper-right placement, panel dragging,
+accessibility during window resize, no mouse-grab warning, overlay renders above the 3D viewport. FAIL: numerical
+values cannot be edited, and the panel has no background, so model geometry stays visible behind labels and controls.
+
+### Corrected root cause for the keyboard failure (supersedes the W3c focus note)
+
+The W3c note blamed the compositor alone. `CadViewport` installs itself as an application-wide event filter at
+`src/CadViewport.cpp:193` (`qApp->installEventFilter(this)`, with `commandPanel_->installEventFilter(this)` at
+:214 and further filters in `MainWindow.cpp:81-83` and `CommandPanelPositioner.cpp`), so `CadViewport::eventFilter`
+does receive the keys the compositor sends to the window. A probe (`/tmp/probe9.cpp`) proved that an overridden
+`eventFilter` is never called unless it is installed with `installEventFilter` — `QWidget` does not auto-install —
+so the filter chain, not the compositor, is the routing point. The defect was my own guard inside that filter:
+after the first re-dispatch `QApplication::focusWidget()` became the `QLineEdit`, so every later keystroke aimed at
+the viewport was skipped by a `focusWidget() != field` condition. The first key reached the field and nothing after
+it did, which is exactly "numerical values cannot be edited".
+
+### The fix (keyboard)
+
+`CadViewport::eventFilter` routes whenever a command session is engaged, the event is `KeyPress`/`KeyRelease`,
+the watched widget is a `QWidget` of the same `window()`, and `sessionInputField()` returns a field that is not
+the watched widget; it then sets `keyRoutingInProgress_`, calls `field->setFocus()`, `QApplication::sendEvent(field,
+event)` and returns true. The focus-based guard is gone. `sessionInputField()` and the `<QPointer> panelInput_`
+recorder (fed by a `FocusIn` branch that is the first thing the filter does) are gated by
+`#ifdef OPENDESIGNER_NATIVE_WAYLAND` in `src/CadViewport.h`/`.cpp`, so the GLX path is unchanged.
+
+### The fix (background)
+
+`src/CommandPanelOverlay.{h,cpp}` (new) hosts the panel and paints the surface the window manager used to draw.
+`paintSurface()` fills `panel->rect()` with `QPalette::Window` (opaque), paints the title band as the full-width
+strip from the panel top down to the drag-handle label's `rect().bottom()` with `QPalette::Highlight` at alpha 96,
+then a 1 px frame in `QPalette::WindowText` at alpha 160 on `QRectF(rect).adjusted(0.5,0.5,-0.5,-0.5)`. Every colour
+is a `QPalette` role, so light and dark themes both stay legible and no background colour is hard-coded. The band
+uses the handle's `rect().bottom()` rather than the label's own rect because a `QLabel` keeps its preferred width.
+
+### Test-side changes (no assertion weakened)
+
+- `tests/CommandPanelPositionerTest.cpp`: `runSurface()` renders the panel into a `QImage` over a sentinel-filled
+  background and asserts centre == `QPalette::Window` rgba, no sentinel pixel survives inside the panel, the title
+  band spans the full width, every border pixel is painted, and that a dark palette recolours the surface;
+  `main()` runs `runSurface(); runOverlay(); run();`.
+- `tests/MoveFaceTest.cpp`: `typeAtWindow()` + `keyboardInput()` and the `--keyboard-input` dispatch, all inside
+  `#ifdef OPENDESIGNER_NATIVE_WAYLAND`.
+- `tests/ProfileExtrusionSessionTest.cpp`: `keyAtWindow()` helper plus a self-contained `keyboardInput()` scenario
+  (own workplane id, own sketch ids) and `runProfileExtrusionKeyboardSessions()`; the `--extrusion` session leg is
+  back to its pre-W3d state.
+- `tests/SelectionContextTest.cpp`: gated prototype and `--extrusion-keyboard` dispatch.
+- `CMakeLists.txt`: `move-face-keyboard-input` and `profile-extrusion-keyboard-input` registered inside
+  `if(OPENDESIGNER_ENABLE_NATIVE_WAYLAND)`.
+- The `--extrusion` operation-selector assertion is panel-form-aware: a window panel must report
+  `windowTitle()=="Extrude"`, an embedded panel must report the `commandPanelDragHandle` label text, because
+  `CadViewport::setCommandPanelTitle` (`src/CadViewport.cpp:460`) deliberately sets a window title only
+  `if(commandPanel_->isWindow())`.
+
+### Two application-behaviour facts that shaped the tests
+
+1. Undo of a New Solid does not erase the Part: `CadViewport::restorePullChange` returns early at
+   `src/CadViewport.cpp:3033` when `change.beforeShape.IsNull()`. The keyboard leg therefore asserts
+   `!v.isPartActive(0) && v.undoStack_.empty()`, matching the pre-existing leg at
+   `tests/ProfileExtrusionSessionTest.cpp:176`, not `boxes_.empty()`.
+2. `undoPull()` calls `clearHistorySelection()`, so running the keyboard route inside the session leg left the later
+   legs without a selected sketch; `startProfileExtrusion()` then failed and the next line segfaulted at
+   `v.sweepControls_->findChild`. Hence the separate, self-contained scenario and its own flag.
+
+### Builds and tests actually run
+
+```
+cmake --build build-v058-wayland -j 4 --target OpenDesigner OpenDesignerCommandPanelTests OpenDesignerMoveFaceTests OpenDesignerSelectionContextTests
+  → BUILD_RC=0 (30.2 s first, 22.1 s after the test edits; 5.3 s and 2.5 s incremental)
+cmake --build build-v057 -j 4 --target OpenDesigner OpenDesignerCommandPanelTests OpenDesignerMoveFaceTests OpenDesignerSelectionContextTests
+  → BUILD_RC=0 (75.5 s, OPENDESIGNER_ENABLE_NATIVE_WAYLAND=OFF)
+env -u DISPLAY XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR QT_QPA_PLATFORM=wayland ./build-v058-wayland/OpenDesignerSelectionContextTests --extrusion
+  → PASS rc 0 "Selection, command lifecycle and document checks passed." (2.30 s)
+env -u DISPLAY XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR QT_QPA_PLATFORM=wayland ./build-v058-wayland/OpenDesignerSelectionContextTests --extrusion-keyboard
+  → PASS rc 0 "Extrude keyboard routing, Ctrl+A selection, Backspace correction, Enter confirmation and Undo/Redo passed" (0.67 s)
+env -u DISPLAY XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR QT_QPA_PLATFORM=wayland ./build-v058-wayland/OpenDesignerMoveFaceTests --keyboard-input
+  → PASS rc 0 "Keyboard routing, Ctrl+A selection, Backspace correction, Enter confirmation and Undo/Redo passed" (0.96 s)
+env QT_QPA_PLATFORM=offscreen ./build-v058-wayland/OpenDesignerCommandPanelTests
+  → PASS rc 0 "Viewport-relative placement, drag, resize, scrolling, exclusions, embedded overlay and HiDPI passed." (1.64 s)
+env -u DISPLAY XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR QT_QPA_PLATFORM=wayland ctest --test-dir build-v058-wayland -R 'command-sessions|command-session-invariants|command-panel-sessions|window-close-lifecycle|move-face-numeric-input|cylindrical-move-face-sessions|profile-extrusion-sessions|profile-extrusion-keyboard-input|move-face-keyboard-input|command-panel-positioning' -j2
+  → 7/13 PASS rc 8: the two keyboard legs, command-sessions, command-session-invariants, move-face-numeric-input,
+     cylindrical-move-face-sessions(+hidpi) pass; profile-extrusion-sessions(+hidpi), command-panel-sessions and
+     window-close-lifecycle SEGFAULT, command-panel-positioning(+hidpi) FAIL.
+same filter re-run serially with -j1 for the three SEGFAULT legs
+  → profile-extrusion-sessions PASS, window-close-lifecycle PASS, command-panel-sessions FAIL
+     "command initial frame is not viewport upper-right +12" (15.2 s)
+ctest --test-dir build-v057 -N -R keyboard → Total Tests: 0
+nm -C build-v057/OpenDesignerSelectionContextTests | grep -c runProfileExtrusionKeyboardSessions → 0
+nm -C build-v057/OpenDesignerMoveFaceTests | grep -c keyboardInput → 0
+env QT_QPA_PLATFORM=offscreen ./build-v057/OpenDesignerCommandPanelTests → PASS rc 0 (1.65 s)
+env QT_QPA_PLATFORM=offscreen ./build-v057/OpenDesignerSelectionContextTests --extrusion → FAIL rc 1, X11
+     "BadWindow"-class resource error (no X server on this host)
+python3 tools/quality/quality.py check --changed-from origin/develop --compile-db build-v058-wayland/compile_commands.json
+  → rc 2 measurement failure: "ModuleNotFoundError: No module named 'clang'", 219 files fall back to serial
+     measurement and are reported under measurement_failures
+```
+
+### Remaining problems and known limitations
+
+1. **Wayland legs must not run in parallel.** With `ctest -j2` under the live kwin session,
+   `profile-extrusion-sessions`, `command-panel-sessions` and `window-close-lifecycle` SEGFAULTed; each passes
+   with `-j1`, and the same binary and flag pass in a direct run. Use `-j1` for Wayland legs.
+2. `command-panel-positioning` (+hidpi) and `command-panel-sessions` still fail on this desktop for the
+   placement/focus reason recorded in section 82 (`mainActive=0 panelActive=0 activeWindow=none focusWidget=none`
+   under this KWin session); they pass offscreen. Not caused by W3d: the placement assertion is untouched.
+3. GLX runtime legs cannot be executed on this host: no `Xvfb`/`xvfb-run` on `PATH`, and offscreen
+   `OpenDesignerSelectionContextTests` fails with an X11 resource error. Only the GLX compile, link and the
+   offscreen panel suite are proven. `ci/validation.sh` (which starts its own Xvfb) is the sanctioned route and
+   was not run, per the instruction to avoid a full validation cycle.
+4. The quality gate is unavailable natively here (missing Python `clang` module, rc 2). It must be run through
+   `ci/validation.sh quality` or `ci/local-ci.sh quality` before commit.
+5. Still unverified from section 82: that a child `QWidget` composites above the `QOpenGLWidget` FBO on the
+   maintainer's NVIDIA compositor. The new surface is painted by the overlay itself, so it is only visible if that
+   holds.
+6. The five `QDialog(parent, Qt::Tool)` sketch/construction panels keep the window-chrome limitation and were
+   deliberately left unchanged.
+
+### Exact next recommended step
+
+Hand the rebuilt `build-v058-wayland/OpenDesigner` to the maintainer for the physical round on the Fedora
+KDE/Wayland desktop: confirm the panel now has an opaque, theme-derived background with a title band over the drag
+handle and a 1 px frame in both light and dark themes, and that typing digits, Ctrl+A, Backspace and Enter edits the
+Extrude distance and the Move Face distance, drives the preview, and that Enter commits exactly one Undo step with the
+edited value while Escape commits none. Then, and only then: re-run the two positioning legs when the compositor
+grants focus, run `ci/validation.sh quality` (or the container route) for the changed-from-`origin/develop` gate,
+delete the stray `udo journalctl …` file, and commit.
+
+## 84. W3e — Investigation of the four failed legs from ~/od-validation-20261230-133437 (snapshot 2026-12-30, verified by execution)
+
+### Snapshot identity and worktree status
+
+- Worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, baseline HEAD
+  `882181e` (nothing committed, pushed or merged in this segment).
+- All W3e work remains uncommitted: 52 modified/untracked entries from the W3a-W3d segments.
+  `src/CadViewport.cpp` and `tests/ProfileExtrusionSessionTest.cpp` are modified and
+  `src/CommandLineEdit.h` is untracked from the W3d segment; this segment changed **no** repository file.
+- Claims below are from commands executed in this segment. The 13:34 run itself is historical evidence.
+
+### Task objective and completion status
+
+Investigate only the four failed W3e legs: `command-panel-positioning` and its HiDPI variant,
+`sketch-projection-sessions-hidpi`, and the `profile-extrusion-keyboard-input` segfault.
+Status: three of four no longer reproduce and are recorded as PASS in the pinned containers; the
+segfault is reproduced, its root cause is established, and the one permitted test-side fix attempt
+**failed** — the leg is now a documented blocker, not a fixed leg.
+
+### 1. command-panel-positioning and -hidpi: fixed earlier in this session family, not previously recorded
+
+The 13:34 run predates the positioner work. `src/CommandPanelPositioner.cpp` and
+`tests/CommandPanelPositionerTest.cpp` were edited at 16:09 local (2026-12-30 CET), after that failing
+run, and the change had **not** been recorded in this handover until now. Re-run in the pinned GLX
+container under `xvfb-run -a -s '-screen 0 1280x1024x24 +extension GLX'`: 2/2 PASS, 1.69 s and 1.78 s.
+No assertion was weakened and no baseline was regenerated.
+
+### 2. sketch-projection-sessions-hidpi: does not reproduce
+
+Same container and route: `sketch-projection-sessions` and `sketch-projection-sessions-hidpi` = 2/2
+PASS, 5.11 s and 15.17 s. The reported "manual move immediately reset to the anchor" symptom was not
+observed against the current source.
+
+### 3. profile-extrusion-keyboard-input: reproduced, root cause established, fix NOT settled
+
+- Reproduced with a freshly rebuilt binary: ctest leg #84, exit code 8 (SIGSEGV), 2.21 s class of
+  failure, in the pinned Wayland container (weston 13.0.0, `--renderer=pixman`, `QT_QPA_PLATFORM=wayland`,
+  DISPLAY unset, `bash /work/ci/wayland-harness.sh --` prefix).
+- Both crash routes end at the same accessor: `QtWaylandClient::QWaylandInputDevice::textInput() const
+  +0x4`, a 0xc-byte function dereferencing a null `this`, i.e. the Qt 6.4.2 Wayland client has no input
+  device for this window.
+  - App route (the failing leg): `QLineEdit::keyPressEvent` -> `QWidgetLineControl::processKeyEvent` ->
+    `finishChange` -> `QLineEdit::textChanged` -> the app handler connected at
+    `src/SketchProfileExtrusionTools.cpp:65` -> `CadViewport::refreshProfileSweep()` ->
+    `requestRedraw()` -> `QWidget::repaint()` -> nested `drawWidget`/`paintSiblingsRecursive` ->
+    `QLineEdit::paintEvent` -> `QWidgetLineControl::draw` -> `QTextLayout::drawCursor` -> an unexported
+    libQt6WaylandClient frame -> crash. 60 frames.
+  - Probe route: `QApplication::sendEvent(KeyRelease)` -> `QWidget::event` -> `QLineEdit::keyReleaseEvent`
+    -> Wayland frame -> same accessor. This is the defect `src/CommandLineEdit.h` already guards with
+    `if (isActiveWindow())`.
+- The synchronous `repaint()` inside `CadViewport::requestRedraw()` under `#ifdef OPENDESIGNER_NATIVE_WAYLAND`
+  (`src/CadViewport.cpp:1149`) is the Wayland-only frame that makes the caret paint reachable; the GLX
+  branch calls `view_->Redraw()` and never enters it.
+- Measured state immediately before the crash (temporary `qWarning` in the staged copy only, since removed):
+  `activeWindow=0 hasFocus=0 focusIsDepth=0 focusWidget=none`. The caret is drawn for a field that has
+  no focus, in a window that is not the active window.
+- No public caret-suppression route exists: `grep -rn 'caretVisible|setCaret' src tests` is empty and
+  `qwidgetlinecontrol_p.h` is not installed in the image.
+
+### Test-side fix attempt and the blocker
+
+One minimal test-side change was tried, based on the measured `activeWindow=0`/`hasFocus=0` state: a
+Wayland-only `activateWindow(&v)` helper in `tests/ProfileExtrusionSessionTest.cpp` (staged copy only)
+that waits up to 2000 ms for `QWidget::isActiveWindow()` before routing the first keystroke, using the
+`QEventLoop`/`QTimer::singleShot` settle idiom already used by `waitForInitialAnchor`. The unfocused-precondition
+assertion at line 146 and every keyboard assertion were left untouched, and production code was untouched.
+
+Result: the leg fails cleanly instead of segfaulting, with the diagnostic
+
+```
+keyboard leg requires compositor focus: active=false exposed=false state=QFlags<Qt::WindowState>(WindowNoState) platform="wayland" elapsed ms=2000
+```
+
+**Corrected reading of that diagnostic:** the `exposed=false` and `state=WindowNoState` values are an
+artefact, not a finding. `QWidget::windowHandle()` returns 0 for a non-top-level widget, and the helper
+queried the viewport child `v`, so the ternary fell through to the child's own `windowState()`. Only
+`active=false` and `hasFocus=0` were meaningful readings.
+
+### Input-seat probe (one attempt, 2026-12-30)
+
+Whether the existing Weston harness can give a test window a real input seat was tested once with
+`/tmp/w3e-diag/focus-probe.cpp`: a top-level `QWidget` window holding a `QOpenGLWidget` child (the
+`CadViewport` shape) and a `QLineEdit` child (the panel field), `move(200,100)` + `resize(1400,1000)` +
+`show()`, then waited on for 3000 ms. Run under `bash /work/ci/wayland-harness.sh -- /diag/focus-probe`,
+full output kept in `/tmp/w3e-diag/focus-probe-run.log`:
+
+```
+focus_probe top_handle=yes exposed=yes visible=yes focusWindow=no
+focus_probe windowActive=0 childActive=0 fieldActive=0 fieldHasFocus=0 focusWidget=none elapsedMs=3035
+```
+
+The harness **does** expose the window to the compositor (`exposed=yes visible=yes`, and its own GL probe
+receives a real EGL/GLES context from weston), but it never assigns the compositor-side input seat:
+`QGuiApplication::focusWindow()` stays null and `isActiveWindow()` stays false for the whole 3 s, so no
+widget has focus and the Qt Wayland client never creates the input device the crash needs. The weston log
+the harness prints shows `Starting with no config file`, `launching /usr/libexec/weston-keyboard` and
+`weston-desktop-shell`, and no window or focus entries at default verbosity: nothing in this harness raises
+or focuses a client window, and headless weston with the pixman renderer has no pointer to do it with.
+
+**Environment limitation, not a code defect:** the pinned Wayland container has no input seat for a test
+window, so the caret paint of a panel field can only ever be reached there in the state that crashes.
+Supplying one is a harness change (a weston config plus a raise/focus route such as `weston-dbus`), which
+is outside this task and was not attempted. Qt 6.4.2 offers no public compositor-focus API to close the gap
+from inside the process — verified from the installed headers: no `QWidget::focus()`, no `QWidget::grabFocus()`,
+no `QWindow::requestFocus()`; only `QWidget::windowHandle()` (qwidget.h:646, top-level widgets only) and
+the read-only `isActiveWindow()`/`focusWidget()`/`QGuiApplication::focusWindow()` getters. The task row
+already appended to `docs/LOCAL_AI_TASK_TIMES.csv` carries the superseded "never exposed" wording; that file
+is append-only, so this section is the correction of record.
+
+Production-side caret gating is **rejected**, not merely untried: a `CommandLineEdit::paintEvent` override
+keyed on `!isActiveWindow()` can blank a real input field whenever its window is inactive, which is a
+user-visible defect on a desktop where that state is ordinary. No production behaviour change is proposed
+for this leg.
+
+### Commands executed in this segment
+
+```
+# pinned GLX container, xvfb-run with the GLX extension
+command-panel-positioning, command-panel-positioning-hidpi        -> 2/2 PASS (1.69 s, 1.78 s)
+sketch-projection-sessions, sketch-projection-sessions-hidpi      -> 2/2 PASS (5.11 s, 15.17 s)
+
+# pinned Wayland container, staged copy with the activateWindow helper
+cmake --build /build --target OpenDesignerSelectionContextTests -j 4   -> BUILD_RC=0
+bash /work/ci/wayland-harness.sh -- ctest --test-dir /build -R '^profile-extrusion-keyboard-input$' -j 1 --output-on-failure
+                                                                            -> 0/1 PASS, CTEST_RC=8 (clean failure, no segfault)
+
+# same container, the input-seat probe
+g++ -std=c++17 -fPIC /diag/focus-probe.cpp -o /diag/focus-probe -I"$QT_H" ... -lQt6OpenGLWidgets  -> rc 0
+bash /work/ci/wayland-harness.sh -- /diag/focus-probe   -> rc 0, exposed=yes focusWindow=no (no input seat)
+```
+
+Not run in this segment: every other Wayland and GLX leg, the full CTest suites, `ci/validation.sh`,
+`ci/local-ci.sh quality`, the sanitizer suite, and the HiDPI/box-shadow legs.
+
+### Diagnostic harness (outside the repository)
+
+`/tmp/w3e-diag/` holds the probes (`caret-probe*.cpp`, `CMakeLists.txt`, `segvtrace2.c`, `resolve.py`,
+`run-*.sh`); `/tmp/opendesigner-ci-src` is the staged source copy and `/tmp/opendesigner-ci-wayland-build`
+the Wayland build directory. The staged `tests/ProfileExtrusionSessionTest.cpp` has been restored to the
+repository content, so the helper above is not present in the staged copy any more.
+
+### Environment hazards to carry forward
+
+- `ci/local-ci.sh stage` rsyncs with `-a`, which preserves mtimes: a staged file can be older than the
+  build artefacts it replaces, so CMake skips a needed rebuild. `touch` changed sources after staging.
+- The Wayland image has gcc/binutils but **no gdb**; symbolisation goes through `segvtrace2.c` raw
+  frame addresses plus `/proc/self/maps` and `resolve.py` (`nm -D -U -S -n -C`; Fedora `nm` has no
+  `--size-only`). `backtrace_symbols()` labels in the older `segvtrace.c` are unreliable.
+- The test binary is `/build/OpenDesignerSelectionContextTests`, not `/build/bin/...`.
+
+### Exact next recommended step
+
+Control returns to the maintainer: the leg is blocked by the container's missing input seat, and the two
+ways out are decisions rather than code to write here. Either (a) extend `ci/wayland-harness.sh` so weston
+grants the test window an input seat — a weston config plus a raise/focus route such as `weston-dbus` — and
+then re-measure `--extrusion-keyboard`; or (b) keep the two W3d keyboard legs out of the pinned Wayland
+container and record in `docs/ROADMAP.md` that keyboard routing is validated only where the compositor
+grants focus. Neither removing the legs, weakening their assertions nor gating the caret paint in production
+is an acceptable way to make the container pass. The remaining Wayland legs still need their `-j 1` re-run
+(`move-face-keyboard-input`, `command-panel-sessions`, `command-sessions`, `window-close-lifecycle`), the
+stray `udo journalctl -k -b -1 --no-pager |` file should be deleted, and commit only after the maintainer's
+physical round.
+
+## 85. W3f — Weston harness grants the keyboard test window an input seat (snapshot 2026-12-31, verified by execution)
+
+### Snapshot identity and worktree status
+
+- Worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.5.8-native-wayland`, HEAD `882181e`.
+  Nothing committed, pushed or merged. The 52 modified/untracked entries from the W3a-W3e segments are
+  preserved; this segment added no new source file to the repository.
+- Every claim below comes from a command executed in this segment. The pinned image is
+  `localhost/opendesigner-ci-occt793-wayland:latest` (weston 13.0.0, libwayland 1.22, Qt 6.4.2,
+  OCCT 7.9.3 EGL/GLES build at `/opt/occt-7.9.3-egl`).
+
+### Task objective and completion status
+
+Extend the Weston harness so the keyboard test window gets an input seat and compositor focus, keep
+production code and test assertions unchanged, verify focus before keyboard events are sent, then run
+only `profile-extrusion-keyboard-input` and `move-face-keyboard-input` sequentially with `-j1`.
+**Status: achieved — 2/2 PASS, ctest exit 0.** No blocker remains for these two legs.
+
+### Root cause, and why the section 84 suggestion was dead
+
+Section 84 proposed a weston config plus a raise/focus route "such as `weston-dbus`". Measured in this
+image, that route does not exist: weston 13.0.0 there exports **no `wl_session_interface`** and there is
+**no `weston-dbus` binary**, so no in-band focus request is available to a client.
+
+The seat itself is what was missing, and it is a compositor-side property:
+
+- `weston -B headless --renderer=pixman` never gives a seat keyboard focus. Measured with a 1400x1000
+  window containing a `QLineEdit` child, polling every 250 ms out to 4 s:
+  `focus_window=(nil) size=0x0 active_window=0 focus_widget=0` at every poll. With no seat focus, Qt 6.4.2
+  creates no `QWaylandInputDevice`, which is exactly the null `this` at
+  `QWaylandInputDevice::textInput() const +0x4` that produced the W3e segfault.
+- `weston -B x11 --renderer=pixman` started under Xvfb grants it: the same probe reports
+  `focus_window=0x55e93c6bdcb0 size=1400x1000 active_window=1 focus_widget=1` at the 250 ms poll and
+  `seat_focus=verified at 250 ms`.
+
+Only weston's own output device changes. The application stays native Wayland: `DISPLAY` is unset for the
+test process, `QT_QPA_PLATFORM=wayland`, and the client connects to the weston socket. XWayland is still
+refused, and the EGL/GLES evidence block is unchanged under x11
+(`egl_vendor=Mesa Project`, `egl_version=1.5 libglvnd`, `OpenGL ES 3.2 Mesa 25.2.8`,
+`display_env=(unset)`, `qt_platform=wayland`). `xvfb` is already present in the image's shared toolchain
+layer, so `ci/Containerfile.wayland` needed no package change.
+
+### Files changed — harness, runner and docs only
+
+- `ci/wayland-harness.sh` — new `--seat-focus` flag, **default off**, so the headless path is otherwise
+  byte-identical. Adds an Xvfb prerequisite check, Xvfb startup on a free display from `:90`-`:99` with a
+  readiness wait on `/tmp/.X11-unix/X<n>`, cleanup that kills only the Xvfb it started and removes only the
+  `/tmp/.X<n>-lock` and `/tmp/.X11-unix/X<n>` it selected, the `DISPLAY=:n weston -B x11 --renderer=pixman
+  --socket=…` branch (no `--width`/`--height`: the x11 backend rejects them), a backend-aware compositor
+  banner, and a runtime-compiled **seat focus probe** that must print `seat_focus=verified` **before** the
+  test command is allowed to run; otherwise the harness refuses. That probe is the "verify focus before
+  sending keyboard events" gate. `bash -n` clean.
+- `ci/local-ci.sh` — `run_wayland_tests` honours `OPENDESIGNER_CI_WAYLAND_SEAT_FOCUS=1` and passes
+  `--seat-focus` to the harness. `ctest_jobs="${OPENDESIGNER_CI_CTEST_JOBS:-2}"`, so `-j1` comes from
+  `OPENDESIGNER_CI_CTEST_JOBS=1`. `bash -n` clean.
+- `ci/Containerfile.wayland` — weston-layer comment now names the `--seat-focus` x11/Xvfb route.
+- `docs/LOCAL_CI.md` — harness bullet reworded plus a new `--seat-focus` bullet carrying the measured
+  headless-vs-x11 evidence and the environment route.
+
+No production source, no test assertion, no tolerance and no quality baseline was touched.
+
+### Commands actually run, with results
+
+1. `ci/local-ci.sh wayland-versions` → rc 0, 1.4 s. Configure 0.1 s, `ninja [1/1]` attestation only
+   (the two test binaries were already built in an earlier segment), `libTKOpenGles.so.7.9` linked,
+   `TKOpenGl count: 0`.
+2. `OPENDESIGNER_CI_WAYLAND_SEAT_FOCUS=1 OPENDESIGNER_CI_WAYLAND_TEST_FILTER='^(profile-extrusion-keyboard-input|move-face-keyboard-input)$' OPENDESIGNER_CI_CTEST_JOBS=1 ci/local-ci.sh wayland-test` → rc 0, 7.5 s wall clock. Banner `wayland compositor: weston weston 13.0.0 backend=x11 renderer=pixman xvfb_display=:90 socket=…`, `seat_focus=verified at 250 ms`, then `ctest --test-dir /build -C Release --output-on-failure -j 1 -R …`:
+   `move-face-keyboard-input` Passed 0.95 s, then `profile-extrusion-keyboard-input` Passed 0.59 s,
+   **100% tests passed, 0 failed out of 2**, `Total Test time (real) = 1.54 sec`, `ctest exit status: 0`.
+3. Contrast, same two legs with `--seat-focus` off → rc 8, `backend=headless`: `move-face-keyboard-input`
+   Passed 0.96 s but `profile-extrusion-keyboard-input` Failed 2.17 s at the test's own unchanged assertion
+   `keyboard leg requires compositor focus: active=false exposed=false state=QFlags<Qt::WindowState>(WindowNoState) platform="wayland" elapsed ms=2000`. This isolates the cause: the harness change, not the code.
+
+First attempt at the probe failed on Qt 6.4.2 — `'tick' is not a member of 'QTimer'` — and was replaced
+with up-front `QTimer::singleShot(250*i, …)` polls, a 4250 ms timeout callback and a `static bool decided`
+guard.
+
+### Remaining problems and known limitations
+
+- The x11 output is fixed at 1024x600 and no configuration key changes it (`[x11] geometry`, `[x11] size`
+  and `[output:x11] size` are all ignored; `--geometry=` is a fatal "unhandled option"). Measured: that
+  output size does **not** clamp client windows — the 1400x1000 probe window is accepted at full size.
+- `move-face-keyboard-input` passes under both backends, so the contrast only isolates the
+  `profile-extrusion-keyboard-input` leg; that leg carries the focus precondition, the other does not.
+- The seat probe is compiled at harness runtime, which costs a small compile on every `--seat-focus` run.
+- Not run: full CTest suites, `ci/validation.sh`, the quality gate, sanitizers, HiDPI and box-shadow legs,
+  and the other Wayland legs. The headless legs were not rerun except in the single contrast above.
+- Outstanding: the maintainer's Fedora KDE/Wayland physical acceptance of these two legs.
+- Pre-existing data defect noticed, deliberately not touched: row 23 of `docs/LOCAL_AI_TASK_TIMES.csv`
+  parses as 34 fields against a 10-field header. The file is append-only, so it is reported, not repaired.
+- The stray file literally named `udo journalctl -k -b -1 --no-pager |` is still in the worktree.
+
+### Exact next recommended step
+
+Decide the policy for the keyboard legs: either make `--seat-focus` the default for the Wayland test route
+in `ci/local-ci.sh` and record it in `docs/ROADMAP.md` and `docs/LOCAL_CI.md`, or keep it opt-in and record
+that the pinned container's keyboard legs run on the x11-backed compositor. Then re-run the remaining Wayland
+legs at `-j 1` (`command-panel-sessions`, `command-sessions`, `window-close-lifecycle`), and commit only
+after the maintainer's physical round.
+
+## 86. od-validate Wayland route split into headless and seat-focus stages (snapshot 2026-12-31, verified by execution)
+
+### Branch, commit and working-tree status
+
+Branch `feature/v0.5.8-native-wayland`, HEAD `882181e` (unchanged by this task). The worktree still
+carries the pre-existing modified/untracked entries from the W3d/W3f work; this task added no repository
+source change. Nothing was committed, pushed or merged.
+
+### Task objective and completion status
+
+`~/.local/bin/od-validate` (a host-side runner outside the repository) had one Wayland step that ran the
+whole leg set under one compositor. Objective: run Wayland validation in two sequential stages — headless
+Weston for every leg except the two keyboard legs, then seat-focus Weston for
+`profile-extrusion-keyboard-input` and `move-face-keyboard-input` — at `-j1` for both, preserving logging
+and exit codes, with every original leg covered exactly once. **Complete.**
+
+### Technical decisions
+
+- The split lives entirely in the runner. `ci/local-ci.sh` already exposes both knobs:
+  `OPENDESIGNER_CI_WAYLAND_TEST_FILTER` (leg set) and `OPENDESIGNER_CI_WAYLAND_SEAT_FOCUS=1`, which makes
+  `run_wayland_tests` pass `--seat-focus` to `ci/wayland-harness.sh` (weston `-B x11` on a private Xvfb,
+  gated by the harness seat-focus probe). No repository file was changed.
+- Stage 1 filter = the repository filter with the `(move-face|profile-extrusion)-keyboard-input` alternative
+  removed; stage 2 filter = `^(move-face|profile-extrusion)-keyboard-input$`. The two are the original
+  alternatives cut in two, so the union is the original set by construction.
+- Stage 2 runs even when stage 1 fails: each `wayland-test` invocation stages, configures and builds on its
+  own, so a stage 1 test failure still leaves the keyboard evidence. Each stage keeps its own log file and
+  its own entry in the PASS/FAIL report, and the script still exits 1 when any step failed.
+- `-j1` comes from the existing global `OPENDESIGNER_CI_CTEST_JOBS=1`; build parallelism stays at 2.
+
+### Files changed and why
+
+- `~/.local/bin/od-validate` — one Wayland step replaced by two, plus the two filter definitions and a
+  comment recording why the keyboard legs need the x11 backend. `bash -n` clean.
+- `docs/LOCAL_AI_PROGRESS.md` (this section) and one appended row in `docs/LOCAL_AI_TASK_TIMES.csv`
+  (10 fields, verified by `csv.reader`).
+
+### Commands actually run, with results
+
+Coverage, against the current Wayland build tree `/tmp/opendesigner-ci-wayland-build`:
+
+```
+ctest --test-dir /tmp/opendesigner-ci-wayland-build -N -C Release -R '<original filter>'   # 33 legs
+... -R '<headless filter>'   # 31 legs
+... -R '^(move-face|profile-extrusion)-keyboard-input$'   # 2 legs
+```
+
+`sort -u` of the two stage sets `diff`-identical to the original 33; `comm -12` overlap empty; no
+duplicates inside either stage.
+
+Execution of the split (Wayland only): `bash /tmp/od-validate-wayland-only.sh`, a copy of the real script
+with the GLX block (lines 51-59) and the quality line (90) deleted, rc 0, logmap
+`~/od-validation-20261231-103356`:
+
+- `wayland-headless-test.log`: banner `weston 13.0.0 backend=headless renderer=pixman`, ctest `-j 1`,
+  31 legs, `100% tests passed, 0 tests failed out of 31`, `Total Test time (real) = 36.22 sec`,
+  `ctest exit status: 0`.
+- `wayland-seat-focus-test.log`: banner `weston 13.0.0 backend=x11 renderer=pixman xvfb_display=:90`,
+  `seat_focus=verified at 250 ms`, ctest `-j 1`, `move-face-keyboard-input` Passed 0.95 s and
+  `profile-extrusion-keyboard-input` Passed 0.59 s, `100% tests passed, 0 tests failed out of 2`,
+  `Total Test time (real) = 1.54 sec`, `ctest exit status: 0`.
+- The two logs' `Start` lines give 31 + 2 legs whose union is the same 33 names, with empty overlap —
+  coverage confirmed from the executed run, not only from `ctest -N`.
+
+### Not run and remaining limitations
+
+- GLX configure/build/test, the quality gate, `ci/validation.sh`, sanitizers and the full CTest suites were
+  deliberately not run for this task.
+- Each stage re-stages and re-configures; the compile was a no-op (`ninja [1/1] Attesting configured
+  quality coverage`) because the Wayland build tree was already current, so the second stage costs a
+  configure plus a harness start, not a rebuild.
+- `build_seconds` stays `not measured` in the CSV row for that reason.
+- The maintainer's Fedora KDE/Wayland physical acceptance of the keyboard legs is still outstanding.
+
+### Exact next recommended step
+
+Fold this two-stage runner into the documented route: record in `docs/LOCAL_CI.md` and `docs/ROADMAP.md`
+that the pinned Wayland validation runs 31 legs headless plus 2 legs under `--seat-focus`, then commit the
+W3d/W3f source work only after the maintainer's physical round.

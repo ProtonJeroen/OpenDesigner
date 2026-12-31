@@ -1,4 +1,5 @@
 #include "CadViewport.h"
+#include "CommandPanelTestHelpers.h"
 #include "MainWindow.h"
 #include "ConstructionPanel.h"
 #include "CommandPanelPositioner.h"
@@ -35,7 +36,7 @@ struct CommandPanelSessionTest {
     static QRect bounds(CadViewport& v) {return {v.mapToGlobal(QPoint()),v.size()};}
     static void anchored(CadViewport& v,QWidget* panel) {
         settle();check(panel && panel->isVisible() && panel->findChild<QScrollArea*>(),"command panel was not registered/shown");
-        const auto b=bounds(v),p=panel->frameGeometry();
+        const auto b=bounds(v),p=CommandPanelTest::globalFrame(*panel);
         check(b.contains(p) && std::abs(b.right()-p.right()-12)<=1 && std::abs(p.top()-b.top()-12)<=1,"command initial frame is not viewport upper-right +12");
     }
     static void completeForm(QWidget* panel) {
@@ -55,17 +56,18 @@ struct CommandPanelSessionTest {
         check(panel->size()==size,"command repeatedly shrank while processing resize events");
     }
     static QPoint place(CadViewport& v,QWidget* panel) {
-        const auto b=bounds(v);const auto frame=panel->frameGeometry();
+        const auto b=bounds(v);const auto frame=CommandPanelTest::globalFrame(*panel);
         const auto at=b.topLeft()+QPoint(std::min(35,b.width()-frame.width()),std::min(30,b.height()-frame.height()));
-        panel->move(panel->pos()+at-frame.topLeft());
-        for(int i=0;i<30;++i) {settle();if(panel->frameGeometry().topLeft()==at) return at;}
+        CommandPanelTest::movePanelTo(*panel,at);
+        for(int i=0;i<30;++i) {settle();if(CommandPanelTest::globalFrame(*panel).topLeft()==at) return at;}
         check(false,"native manual placement did not settle at the requested position");return at;
     }
     static void retained(CadViewport& v,QWidget* panel,QPoint at) {
-        settle();if(!bounds(v).contains(panel->frameGeometry()) || panel->frameGeometry().topLeft()!=at) {
-            const auto p=panel->frameGeometry(),b=bounds(v);std::cerr<<panel->windowTitle().toStdString()<<" expected "<<at.x()<<','<<at.y()<<" actual "<<p.x()<<','<<p.y()<<' '<<p.width()<<'x'<<p.height()<<" bounds "<<b.x()<<','<<b.y()<<' '<<b.width()<<'x'<<b.height()<<'\n';
+        settle();const auto p=CommandPanelTest::globalFrame(*panel);
+        if(!bounds(v).contains(p) || p.topLeft()!=at) {
+            const auto b=bounds(v);std::cerr<<panel->windowTitle().toStdString()<<" expected "<<at.x()<<','<<at.y()<<" actual "<<p.x()<<','<<p.y()<<' '<<p.width()<<'x'<<p.height()<<" bounds "<<b.x()<<','<<b.y()<<' '<<b.width()<<'x'<<b.height()<<'\n';
         }
-        check(bounds(v).contains(panel->frameGeometry()) && panel->frameGeometry().topLeft()==at,"preview update moved a visible user-placed panel");
+        check(bounds(v).contains(p) && p.topLeft()==at,"preview update moved a visible user-placed panel");
     }
     static void run() {
         MainWindow window;window.show();settle();auto& v=*window.viewport_;v.addBox();
@@ -104,7 +106,7 @@ struct CommandPanelSessionTest {
         }
         v.beginCommandSession(CadViewport::CommandSession::Kind::Move,{0},gp_Dir(1,0,0));anchored(v,v.commandPanel_);
         const auto history=v.undoStack_.size();window.documentDirty_=false;auto at=place(v,v.commandPanel_);
-        v.commandPanel_->activateWindow();v.dragDimension_->setFocus();settle();const auto* focus=QApplication::focusWidget();
+        v.raiseCommandPanel();v.dragDimension_->setFocus();settle();const auto* focus=QApplication::focusWidget();
         check(v.previewCommand(12),"3D preview failed");v.showCommandControls(QPoint(5,5));retained(v,v.commandPanel_,at);
         check(QApplication::focusWidget()==focus && !window.documentDirty_ && v.undoStack_.size()==history,"position/preview changed focus, dirty state or history");
         v.dragDimension_->setText("12");key(*v.dragDimension_,Qt::Key_Return);

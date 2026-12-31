@@ -143,7 +143,7 @@ void CadViewport::rebuildConstructionPresentations() {
         }
     }
     updateConstructionLabels();
-    if(!view_.IsNull()) {view_->Invalidate();view_->Redraw();}
+    if(!view_.IsNull()) {view_->Invalidate();requestRedraw();}
 }
 void CadViewport::restoreConstructions(const std::vector<Object>& objects) {
     constructions_=objects;validateActiveSketchContext();advanceNameCounters(objects,constructionNameCounters_);rebuildConstructionPresentations();rebuildSketchPresentations();emit constructionsChanged();emit sketchEntitiesChanged();
@@ -183,7 +183,7 @@ void CadViewport::selectConstructions(const QStringList& ids) {
         selectedConstructionIds_.push_back(id);
         if(constructionShown(*object) && object->selectable) context_->AddOrRemoveSelected(constructionPresentations_.at(id),Standard_False);
     }
-    emit partSelectionChanged({});emit constructionSelectionChanged(selectedConstructionIds_);refreshSketchPicking();view_->Redraw();
+    emit partSelectionChanged({});emit constructionSelectionChanged(selectedConstructionIds_);refreshSketchPicking();requestRedraw();
 }
 bool CadViewport::updateConstruction(const Object& object) {
     QString error;if(!constructionObject(object.id) || !valid(object,error)) {emit statusMessage(error);return false;}
@@ -204,7 +204,7 @@ void CadViewport::fitConstructions(const QStringList& ids) {
             bounds.Add(gp_Pnt(p.X()-e,p.Y()-e,p.Z()-e));bounds.Add(gp_Pnt(p.X()+e,p.Y()+e,p.Z()+e));
         }
     }
-    if(!bounds.IsVoid()) {view_->FitAll(bounds,0.05,Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();view_->Redraw();}
+    if(!bounds.IsVoid()) {view_->FitAll(bounds,0.05,Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();requestRedraw();}
 }
 void CadViewport::populateConstructionMenu(QMenu& menu) {
     const auto ids=selectedConstructionIds_;
@@ -440,7 +440,7 @@ bool CadViewport::previewConstruction() {
         displayConstructionHandles();
     }
     constructionPanel_->setValid(validCandidate,validCandidate?tr("Preview — OK/Enter confirms; Cancel/Esc discards."):error);
-    updateConstructionLabels();view_->Invalidate();view_->Redraw();return validCandidate;
+    updateConstructionLabels();view_->Invalidate();requestRedraw();return validCandidate;
 }
 void CadViewport::closeConstructionSession(bool confirm) {
     auto* live=activeSession("closeConstructionSession");
@@ -475,7 +475,7 @@ void CadViewport::closeConstructionSession(bool confirm) {
         selectedPartIndices_=session.selection;emit partSelectionChanged(selectionContext().parts);emit constructionSelectionChanged(selectedConstructionIds_);
         emit sketchSelectionChanged(selectedSketchIds_);
     }
-    resetModelingTools();view_->Invalidate();view_->Redraw();setFocus();
+    resetModelingTools();view_->Invalidate();requestRedraw();setFocus();
 }
 void CadViewport::clearConstructionHandles() {
     for(const auto& handle:constructionHandles_) if(!context_.IsNull()) context_->Remove(handle,Standard_False);

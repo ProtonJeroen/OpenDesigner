@@ -1,5 +1,6 @@
 #include "CadViewport.h"
 #include "ProfileSweepSelection.h"
+#include "CommandLineEdit.h"
 #include <QComboBox>
 #include <QCheckBox>
 #include <QFormLayout>
@@ -23,7 +24,7 @@ void CadViewport::createRevolutionControls(QFormLayout* form) {
         axis->addItem(tr("Axis: %1").arg(object.name),object.id);
     form->addRow(tr("Rotation axis"),axis);
     auto* pick=new QPushButton(tr("Pick rotation axis"),sweepControls_);pick->setObjectName("pickRevolutionAxis");form->addRow(pick);
-    auto* angle=new QLineEdit(QLocale().toString(360.0,'f',2),sweepControls_);angle->setObjectName("revolutionAngle");form->addRow(tr("Angle (degrees)"),angle);
+    auto* angle=new CommandLineEdit(QLocale().toString(360.0,'f',2),sweepControls_);angle->setObjectName("revolutionAngle");form->addRow(tr("Angle (degrees)"),angle);
     auto* reverse=new QCheckBox(tr("Reverse direction"),sweepControls_);reverse->setObjectName("revolutionReverse");form->addRow(reverse);
     connect(axis,qOverload<int>(&QComboBox::currentIndexChanged),this,[this,axis]{chooseRevolutionAxisId(axis->currentData().toString());});
     connect(pick,&QPushButton::clicked,this,[this]{beginRevolutionAxisPick();setFocus();});

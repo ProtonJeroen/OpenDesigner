@@ -1255,7 +1255,7 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:bugprone-branch-clone",
    "lines": [
-    668
+    711
    ],
    "message_digests": [
     "c2babd4718cf"
@@ -1269,7 +1269,7 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:bugprone-easily-swappable-parameters",
    "lines": [
-    810
+    1077
    ],
    "message_digests": [
     "9f033b38c49a"
@@ -1283,9 +1283,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:bugprone-implicit-widening-of-multiplication-result",
    "lines": [
-    1268,
-    2162,
-    2192
+    1644,
+    2538,
+    2568
    ],
    "message_digests": [
     "0def0d419951"
@@ -1299,9 +1299,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:bugprone-narrowing-conversions",
    "lines": [
-    2306,
-    2306,
-    2306
+    2682,
+    2682,
+    2682
    ],
    "message_digests": [
     "29f4c9bfdf01"
@@ -1315,9 +1315,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    1742,
-    1742,
-    1742
+    2118,
+    2118,
+    2118
    ],
    "message_digests": [
     "02a325c0f25f",
@@ -1360,9 +1360,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:misc-const-correctness",
    "lines": [
-    191,
-    212,
-    268
+    234,
+    255,
+    311
    ],
    "message_digests": [
     "0adf02608d10",
@@ -1385,9 +1385,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-avoid-c-arrays",
    "lines": [
-    1228,
-    1385,
-    1946
+    1604,
+    1761,
+    2322
    ],
    "message_digests": [
     "a14f409fcd65"
@@ -1401,9 +1401,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-return-braced-init-list",
    "lines": [
-    778,
-    802,
-    805
+    825,
+    1069,
+    1072
    ],
    "message_digests": [
     "dfaecabc9f9e"
@@ -1417,9 +1417,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-use-auto",
    "lines": [
-    1971,
-    1972,
-    2017
+    2347,
+    2348,
+    2393
    ],
    "message_digests": [
     "7c8b5bee6331"
@@ -1433,7 +1433,7 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-use-nodiscard",
    "lines": [
-    689
+    736
    ],
    "message_digests": [
     "114e4cc0d362"
@@ -1447,9 +1447,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:modernize-use-std-numbers",
    "lines": [
-    1328,
-    2702,
-    2751
+    1704,
+    3078,
+    3127
    ],
    "message_digests": [
     "bc90798a1d24"
@@ -1463,9 +1463,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-avoid-nested-conditional-operator",
    "lines": [
-    357,
-    358,
-    359
+    400,
+    401,
+    402
    ],
    "message_digests": [
     "2721915c6214"
@@ -1479,8 +1479,8 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-convert-member-functions-to-static",
    "lines": [
-    1416,
-    1680
+    1792,
+    2056
    ],
    "message_digests": [
     "32b829c98f9a",
@@ -1495,9 +1495,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-duplicate-include",
    "lines": [
-    51,
-    70,
-    84
+    69,
+    88,
+    102
    ],
    "message_digests": [
     "6560db18a214"
@@ -1511,9 +1511,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-function-cognitive-complexity",
    "lines": [
-    122,
-    332,
-    455
+    165,
+    375,
+    498
    ],
    "message_digests": [
     "05d7ca6ea7d7",
@@ -1545,9 +1545,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-isolate-declaration",
    "lines": [
-    788,
-    812,
-    1687
+    835,
+    1079,
+    2063
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -1561,9 +1561,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-named-parameter",
    "lines": [
-    383,
-    906,
-    939
+    426,
+    1287,
+    1314
    ],
    "message_digests": [
     "8ae84f8302e6"
@@ -1577,9 +1577,9 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-redundant-casting",
    "lines": [
-    1971,
-    1972,
-    2017
+    2347,
+    2348,
+    2393
    ],
    "message_digests": [
     "d123cf77836e"
@@ -1593,7 +1593,7 @@
    "file": "src/CadViewport.cpp",
    "identity": "src/CadViewport.cpp:readability-use-anyofallof",
    "lines": [
-    883
+    1197
    ],
    "message_digests": [
     "0c373d930340"
@@ -1607,9 +1607,9 @@
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:misc-no-recursion",
    "lines": [
-    465,
-    465,
-    465
+    524,
+    524,
+    524
    ],
    "message_digests": [
     "a11e8ef2ecbd",
@@ -1624,9 +1624,9 @@
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:misc-non-private-member-variables-in-classes",
    "lines": [
-    488,
-    489,
-    490
+    547,
+    548,
+    549
    ],
    "message_digests": [
     "19ab58a5f7ae",
@@ -1700,9 +1700,9 @@
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:modernize-use-nodiscard",
    "lines": [
-    64,
-    65,
-    66
+    86,
+    87,
+    88
    ],
    "message_digests": [
     "0a2467debf07",
@@ -1788,9 +1788,9 @@
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:performance-enum-size",
    "lines": [
-    111,
-    152,
-    175
+    133,
+    174,
+    197
    ],
    "message_digests": [
     "1e38e108e317",
@@ -1812,9 +1812,9 @@
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:readability-inconsistent-declaration-parameter-name",
    "lines": [
-    269,
-    275,
-    281
+    328,
+    334,
+    340
    ],
    "message_digests": [
     "08f590d8555c",
@@ -1839,9 +1839,9 @@
    "file": "src/CadViewport.h",
    "identity": "src/CadViewport.h:readability-named-parameter",
    "lines": [
-    211,
-    212,
-    213
+    244,
+    245,
+    247
    ],
    "message_digests": [
     "8ae84f8302e6"
@@ -2173,9 +2173,9 @@
    "file": "src/ConstructionPanel.cpp",
    "identity": "src/ConstructionPanel.cpp:misc-const-correctness",
    "lines": [
-    65,
-    68,
-    72
+    66,
+    69,
+    73
    ],
    "message_digests": [
     "050c2ad7fb63"
@@ -2189,7 +2189,7 @@
    "file": "src/ConstructionPanel.cpp",
    "identity": "src/ConstructionPanel.cpp:readability-function-cognitive-complexity",
    "lines": [
-    8
+    9
    ],
    "message_digests": [
     "046a2967b5a8"
@@ -2203,7 +2203,7 @@
    "file": "src/ConstructionPanel.cpp",
    "identity": "src/ConstructionPanel.cpp:readability-make-member-function-const",
    "lines": [
-    68
+    69
    ],
    "message_digests": [
     "fa66cd6c39da"
@@ -2400,9 +2400,9 @@
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    667,
-    667,
-    667
+    700,
+    700,
+    700
    ],
    "message_digests": [
     "8c4d60f744ad",
@@ -2421,9 +2421,9 @@
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:misc-const-correctness",
    "lines": [
-    151,
-    215,
-    247
+    184,
+    248,
+    280
    ],
    "message_digests": [
     "2a152e7b58fe",
@@ -2445,7 +2445,7 @@
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:misc-use-anonymous-namespace",
    "lines": [
-    1651
+    1684
    ],
    "message_digests": [
     "5c29d228d3fd"
@@ -2459,9 +2459,9 @@
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:performance-no-automatic-move",
    "lines": [
-    400,
-    409,
-    411
+    433,
+    442,
+    444
    ],
    "message_digests": [
     "2269249feab4",
@@ -2485,9 +2485,9 @@
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:readability-avoid-nested-conditional-operator",
    "lines": [
-    106,
-    234,
-    350
+    124,
+    267,
+    383
    ],
    "message_digests": [
     "2721915c6214"
@@ -2497,25 +2497,26 @@
   },
   {
    "check": "readability-function-cognitive-complexity",
-   "count": 11,
+   "count": 12,
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:readability-function-cognitive-complexity",
    "lines": [
-    70,
-    396,
-    569
+    86,
+    134,
+    429
    ],
    "message_digests": [
     "010297ef4419",
     "04d48b2cb98b",
     "0e257ceac2e6",
     "247c3e99488c",
+    "2ad16c65318e",
     "2e010e4e1283",
     "3b3003349b74",
     "55ab36149189",
-    "a3d16116fbcd",
     "a40769484431",
     "b068dd19f0f6",
+    "c95679824547",
     "e7bf245e8913"
    ],
    "sample_message": "",
@@ -2527,9 +2528,9 @@
    "file": "src/CylindricalMoveGeometry.cpp",
    "identity": "src/CylindricalMoveGeometry.cpp:readability-isolate-declaration",
    "lines": [
-    116,
-    151,
-    160
+    149,
+    184,
+    193
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -2646,7 +2647,7 @@
    "file": "src/DebugModel.cpp",
    "identity": "src/DebugModel.cpp:bugprone-easily-swappable-parameters",
    "lines": [
-    172
+    173
    ],
    "message_digests": [
     "36acd9ccded0"
@@ -2660,7 +2661,7 @@
    "file": "src/DebugModel.cpp",
    "identity": "src/DebugModel.cpp:bugprone-narrowing-conversions",
    "lines": [
-    173
+    174
    ],
    "message_digests": [
     "35425f10e873"
@@ -2674,9 +2675,9 @@
    "file": "src/DebugModel.cpp",
    "identity": "src/DebugModel.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    95,
-    95,
-    95
+    96,
+    96,
+    96
    ],
    "message_digests": [
     "1425e7fef9f0",
@@ -2696,9 +2697,9 @@
    "file": "src/DebugModel.cpp",
    "identity": "src/DebugModel.cpp:misc-const-correctness",
    "lines": [
-    50,
-    95,
-    104
+    51,
+    96,
+    105
    ],
    "message_digests": [
     "14d895608ae4",
@@ -2721,7 +2722,7 @@
    "file": "src/DebugModel.cpp",
    "identity": "src/DebugModel.cpp:modernize-avoid-c-arrays",
    "lines": [
-    132
+    133
    ],
    "message_digests": [
     "a14f409fcd65"
@@ -2735,7 +2736,7 @@
    "file": "src/DebugModel.cpp",
    "identity": "src/DebugModel.cpp:readability-function-cognitive-complexity",
    "lines": [
-    118
+    119
    ],
    "message_digests": [
     "38c2cb94d556"
@@ -2749,9 +2750,9 @@
    "file": "src/DebugModel.cpp",
    "identity": "src/DebugModel.cpp:readability-isolate-declaration",
    "lines": [
-    58,
-    60,
-    89
+    59,
+    61,
+    90
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -3324,7 +3325,7 @@
    "file": "src/MainWindow.cpp",
    "identity": "src/MainWindow.cpp:misc-const-correctness",
    "lines": [
-    613
+    740
    ],
    "message_digests": [
     "cda8e08f553c"
@@ -3338,8 +3339,8 @@
    "file": "src/MainWindow.cpp",
    "identity": "src/MainWindow.cpp:misc-no-recursion",
    "lines": [
-    596,
-    612
+    723,
+    739
    ],
    "message_digests": [
     "13d35ed83314",
@@ -3350,19 +3351,21 @@
   },
   {
    "check": "readability-function-cognitive-complexity",
-   "count": 4,
+   "count": 6,
    "file": "src/MainWindow.cpp",
    "identity": "src/MainWindow.cpp:readability-function-cognitive-complexity",
    "lines": [
-    31,
-    480,
-    683
+    443,
+    513,
+    568
    ],
    "message_digests": [
     "0a9abe57cec1",
     "22f42206fef1",
     "6b875c91a932",
-    "b388b7b41201"
+    "967caaf47e9f",
+    "af4044b906cc",
+    "c519e03160bd"
    ],
    "sample_message": "",
    "tier": "I"
@@ -3373,8 +3376,8 @@
    "file": "src/MainWindow.cpp",
    "identity": "src/MainWindow.cpp:readability-isolate-declaration",
    "lines": [
-    269,
-    288
+    328,
+    378
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -4445,8 +4448,8 @@
    "file": "src/SketchCurveEditor.cpp",
    "identity": "src/SketchCurveEditor.cpp:readability-function-cognitive-complexity",
    "lines": [
-    18,
-    64
+    19,
+    65
    ],
    "message_digests": [
     "5e5c65734b5b",
@@ -4461,9 +4464,9 @@
    "file": "src/SketchCurveEditor.cpp",
    "identity": "src/SketchCurveEditor.cpp:readability-isolate-declaration",
    "lines": [
-    69,
     70,
-    76
+    71,
+    77
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -5549,9 +5552,9 @@
    "file": "src/SketchProfileExtrusionTools.cpp",
    "identity": "src/SketchProfileExtrusionTools.cpp:bugprone-unchecked-optional-access",
    "lines": [
-    227,
-    227,
-    233
+    228,
+    228,
+    234
    ],
    "message_digests": [
     "746370c5dcf9"
@@ -5565,7 +5568,7 @@
    "file": "src/SketchProfileExtrusionTools.cpp",
    "identity": "src/SketchProfileExtrusionTools.cpp:performance-no-automatic-move",
    "lines": [
-    89
+    90
    ],
    "message_digests": [
     "813d9b605c9c"
@@ -5579,9 +5582,9 @@
    "file": "src/SketchProfileExtrusionTools.cpp",
    "identity": "src/SketchProfileExtrusionTools.cpp:readability-function-cognitive-complexity",
    "lines": [
-    27,
-    154,
-    220
+    28,
+    155,
+    221
    ],
    "message_digests": [
     "26678d558eed",
@@ -5597,7 +5600,7 @@
    "file": "src/SketchProfileExtrusionTools.cpp",
    "identity": "src/SketchProfileExtrusionTools.cpp:readability-simplify-boolean-expr",
    "lines": [
-    182
+    183
    ],
    "message_digests": [
     "d7dad794462f"
@@ -5689,8 +5692,8 @@
    "file": "src/SketchProfileRevolutionTools.cpp",
    "identity": "src/SketchProfileRevolutionTools.cpp:readability-function-cognitive-complexity",
    "lines": [
-    33,
-    85
+    34,
+    86
    ],
    "message_digests": [
     "20bc5529630a",
@@ -6329,7 +6332,7 @@
    "file": "src/main.cpp",
    "identity": "src/main.cpp:misc-const-correctness",
    "lines": [
-    17
+    28
    ],
    "message_digests": [
     "56c377d6085d"
@@ -6343,7 +6346,7 @@
    "file": "src/main.cpp",
    "identity": "src/main.cpp:readability-static-accessed-through-instance",
    "lines": [
-    22
+    33
    ],
    "message_digests": [
     "daac3dc8168c"
@@ -8317,7 +8320,7 @@
    "file": "tests/FaceTransformTest.cpp",
    "identity": "tests/FaceTransformTest.cpp:bugprone-exception-escape",
    "lines": [
-    592
+    716
    ],
    "message_digests": [
     "512797a9934d"
@@ -8331,9 +8334,9 @@
    "file": "tests/FaceTransformTest.cpp",
    "identity": "tests/FaceTransformTest.cpp:cert-flp30-c",
    "lines": [
-    112,
-    113,
-    114
+    121,
+    122,
+    123
    ],
    "message_digests": [
     "56c9ce209734"
@@ -8347,9 +8350,9 @@
    "file": "tests/FaceTransformTest.cpp",
    "identity": "tests/FaceTransformTest.cpp:cppcoreguidelines-init-variables",
    "lines": [
-    197,
-    197,
-    197
+    206,
+    206,
+    206
    ],
    "message_digests": [
     "90695b0e859b",
@@ -8365,9 +8368,9 @@
    "file": "tests/FaceTransformTest.cpp",
    "identity": "tests/FaceTransformTest.cpp:misc-const-correctness",
    "lines": [
-    123,
-    160,
-    188
+    132,
+    169,
+    197
    ],
    "message_digests": [
     "1bee07d7752c",
@@ -8391,8 +8394,8 @@
    "file": "tests/FaceTransformTest.cpp",
    "identity": "tests/FaceTransformTest.cpp:modernize-use-std-numbers",
    "lines": [
-    235,
-    246
+    244,
+    255
    ],
    "message_digests": [
     "57c47bd93306"
@@ -8406,8 +8409,8 @@
    "file": "tests/FaceTransformTest.cpp",
    "identity": "tests/FaceTransformTest.cpp:readability-function-cognitive-complexity",
    "lines": [
-    149,
-    268
+    158,
+    277
    ],
    "message_digests": [
     "708f9e4903e4",
@@ -8422,9 +8425,9 @@
    "file": "tests/FaceTransformTest.cpp",
    "identity": "tests/FaceTransformTest.cpp:readability-isolate-declaration",
    "lines": [
-    141,
-    197,
-    210
+    150,
+    206,
+    219
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -9779,12 +9782,12 @@
    "lines": [
     186,
     298,
-    532
+    533
    ],
    "message_digests": [
     "2c6a28310ebd",
-    "8e00c540ccf7",
-    "bc1b8c0ee3dc"
+    "774bcdc1f679",
+    "8e00c540ccf7"
    ],
    "sample_message": "",
    "tier": "I"
@@ -9807,13 +9810,13 @@
   },
   {
    "check": "readability-static-accessed-through-instance",
-   "count": 56,
+   "count": 57,
    "file": "tests/SelectionContextTest.cpp",
    "identity": "tests/SelectionContextTest.cpp:readability-static-accessed-through-instance",
    "lines": [
-    539,
     540,
-    541
+    541,
+    542
    ],
    "message_digests": [
     "daac3dc8168c"
@@ -13281,8 +13284,8 @@
    "file": "tests/ViewportPixelScalingTest.cpp",
    "identity": "tests/ViewportPixelScalingTest.cpp:misc-const-correctness",
    "lines": [
-    265,
-    282
+    317,
+    334
    ],
    "message_digests": [
     "2a152e7b58fe",
@@ -13293,11 +13296,12 @@
   },
   {
    "check": "modernize-avoid-c-arrays",
-   "count": 1,
+   "count": 2,
    "file": "tests/ViewportPixelScalingTest.cpp",
    "identity": "tests/ViewportPixelScalingTest.cpp:modernize-avoid-c-arrays",
    "lines": [
-    427
+    580,
+    581
    ],
    "message_digests": [
     "a14f409fcd65"
@@ -13306,14 +13310,58 @@
    "tier": "I"
   },
   {
+   "check": "performance-inefficient-string-concatenation",
+   "count": 6,
+   "file": "tests/ViewportPixelScalingTest.cpp",
+   "identity": "tests/ViewportPixelScalingTest.cpp:performance-inefficient-string-concatenation",
+   "lines": [
+    678,
+    679,
+    680
+   ],
+   "message_digests": [
+    "1eec976381aa"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-avoid-nested-conditional-operator",
+   "count": 1,
+   "file": "tests/ViewportPixelScalingTest.cpp",
+   "identity": "tests/ViewportPixelScalingTest.cpp:readability-avoid-nested-conditional-operator",
+   "lines": [
+    656
+   ],
+   "message_digests": [
+    "2721915c6214"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
+   "check": "readability-function-cognitive-complexity",
+   "count": 1,
+   "file": "tests/ViewportPixelScalingTest.cpp",
+   "identity": "tests/ViewportPixelScalingTest.cpp:readability-function-cognitive-complexity",
+   "lines": [
+    454
+   ],
+   "message_digests": [
+    "1b4cad9362b3"
+   ],
+   "sample_message": "",
+   "tier": "I"
+  },
+  {
    "check": "readability-isolate-declaration",
-   "count": 24,
+   "count": 30,
    "file": "tests/ViewportPixelScalingTest.cpp",
    "identity": "tests/ViewportPixelScalingTest.cpp:readability-isolate-declaration",
    "lines": [
-    90,
-    165,
-    169
+    142,
+    217,
+    221
    ],
    "message_digests": [
     "dc8faba9417f"
@@ -15395,7 +15443,7 @@
  "summary": {
   "binary": "/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy",
   "by_tier": {
-   "I": 24428,
+   "I": 24447,
    "M": 1079
   },
   "checks_configured": 30,
@@ -15403,8 +15451,8 @@
   "config": ".clang-tidy",
   "failed_files": 1,
   "files_analysed": 150,
-  "findings": 25507,
-  "unique_signatures": 927
+  "findings": 25526,
+  "unique_signatures": 930
  },
  "tiers": {
   "bugprone-*": "M",

@@ -132,7 +132,7 @@ void CadViewport::rebuildSketchPresentations() {
     selectedSketchIds_=retained;emit sketchSelectionChanged(retained);
     workplaneDisplayRectangles_.clear();updateConstructionLabels();
     refreshSketchPicking();
-    if(!view_.IsNull()) {view_->ZFitAll();view_->Redraw();}
+    if(!view_.IsNull()) {view_->ZFitAll();requestRedraw();}
 }
 void CadViewport::restoreSketchEntities(const std::vector<Sketch::Entity>& entities) {
     sketchEntities_=entities;rebuildSketchPresentations();emit sketchEntitiesChanged();
@@ -145,7 +145,7 @@ void CadViewport::startSketchAxes(bool localX,bool localY) {
     if(missing.empty()) {emit statusMessage(tr("The requested Construction axes already exist; no duplicate was added."));return;}
     auto candidate=sketchEntities_;candidate.insert(candidate.end(),missing.begin(),missing.end());QString error;
     if(!previewSketchEntities(candidate,error)) {emit statusMessage(error);return;}
-    commandPanel_->setWindowTitle(tr("Construction Axes"));
+    setCommandPanelTitle(tr("Construction Axes"));
     emit statusMessage(tr("Blue Construction axes are temporary. OK confirms one operation; Cancel discards them."));setFocus();
 }
 void CadViewport::populateSketchAxesMenu(QMenu& menu) {
@@ -177,10 +177,10 @@ bool CadViewport::previewSketchEntities(const std::vector<Sketch::Entity>& entit
     for(const auto& e:entities) displaySketchPresentation(e,*constructionObject(e.workplaneId),sketchPreviews_.at(e.id),true);
     session->state=CommandSession::State::Preview;
     if(showControls) {
-        commandPanel_->setWindowTitle(tr("2D Geometry Preview"));commandButtons_->show();
+        setCommandPanelTitle(tr("2D Geometry Preview"));commandButtons_->show();
         showCommandPanel(commandPanel_);
     }
-    updateConstructionLabels();view_->Redraw();error.clear();return true;
+    updateConstructionLabels();requestRedraw();error.clear();return true;
 }
 void CadViewport::finishSketchEdit(bool confirm) {
     auto* session = activeSession("finishSketchEdit");
@@ -237,7 +237,7 @@ void CadViewport::finishSketchEdit(bool confirm) {
     }
     refreshSketchPicking(activeSketchWorkplaneId_.isEmpty());
     if(curveCommand) {context_->ClearDetected(Standard_False);context_->MainSelector()->ClearPicked();}
-    view_->Redraw();
+    requestRedraw();
 }
 void CadViewport::selectSketchEntities(const QStringList& ids) {
     if(commandSession_ && commandSession_->kind==CommandSession::Kind::Revolve) {
@@ -259,7 +259,7 @@ void CadViewport::selectSketchEntities(const QStringList& ids) {
         selectedSketchIds_.push_back(id);
         if(sketchPickable(e)) context_->AddOrRemoveSelected(sketchPresentations_.at(id),Standard_False);
     }
-    emit partSelectionChanged({});emit constructionSelectionChanged({});emit sketchSelectionChanged(selectedSketchIds_);refreshSketchPicking();view_->Redraw();
+    emit partSelectionChanged({});emit constructionSelectionChanged({});emit sketchSelectionChanged(selectedSketchIds_);refreshSketchPicking();requestRedraw();
 }
 bool CadViewport::updateSketchEntity(const Sketch::Entity& entity,QString& error) {
     auto entities=sketchEntities_;
@@ -307,7 +307,7 @@ void CadViewport::populateSketchMenu(QMenu& menu) {
     connect(fit,&QAction::triggered,this,[this,ids] {
         Bnd_Box bounds;
         for(const auto& id:ids) if(sketchPresentations_.contains(id)) BRepBndLib::Add(sketchPresentations_.at(id)->Shape(),bounds);
-        if(!bounds.IsVoid()) {view_->FitAll(bounds,0.1,Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();view_->Redraw();}
+        if(!bounds.IsVoid()) {view_->FitAll(bounds,0.1,Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();requestRedraw();}
     });
     auto* remove=menu.addAction(tr("Delete 2D Geometry"));remove->setObjectName("context.delete_sketch");
     connect(remove,&QAction::triggered,this,[this,ids] {QString error;if(!deleteSketchEntities(ids,error)) emit statusMessage(error);});

@@ -3,6 +3,7 @@
 #include "EdgeBlendFeatures.h"
 #include <QWidget>
 #include <QByteArray>
+#include <QPointer>
 #include <QPoint>
 #include <QColor>
 #include <QJsonObject>
@@ -35,6 +36,17 @@ class QContextMenuEvent;
 #include <V3d_Viewer.hxx>
 #include <V3d_View.hxx>
 #include <Aspect_DisplayConnection.hxx>
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+// Native Wayland build: Qt owns the EGL context and the framebuffer OCCT
+// renders into, so the viewport needs the Qt GL widget base plus OCCT's
+// context and framebuffer layer. The default build needs neither.
+#include <QOpenGLWidget>
+#include <QGuiApplication>
+#include <QOpenGLContext>
+#include <OpenGl_Context.hxx>
+#include <OpenGl_FrameBuffer.hxx>
+#include <Aspect_NeutralWindow.hxx>
+#endif
 #include <vector>
 #include <array>
 #include <map>
@@ -53,7 +65,18 @@ class ConstructionPanel;
 #include "ModelingOperation.h"
 #include "ReferenceGeometry.h"
 
-class CadViewport final : public QWidget {
+// The rendering surface is chosen at build time, never at run time: the two
+// OCCT rendering toolkits (TKOpenGl for GLX, TKOpenGles for EGL) cannot be
+// linked into one application. Everything above that surface - modeling,
+// selection, picking, snapping, navigation, command sessions - is identical
+// in both builds.
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+using CadViewportBase = QOpenGLWidget;
+#else
+using CadViewportBase = QWidget;
+#endif
+
+class CadViewport final : public CadViewportBase {
     Q_OBJECT
 public:
     explicit CadViewport(QWidget* parent = nullptr);
@@ -207,9 +230,21 @@ signals:
     void constructionSelectionChanged(const QStringList& ids);
     void viewModesChanged();
 protected:
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // QOpenGLWidget drives the paint cycle itself: initializeGL() adopts Qt's
+    // EGL context, resizeGL()/paintGL() re-wrap Qt's framebuffer before the
+    // OCCT render. paintEvent(), resizeEvent() and paintEngine() are
+    // deliberately not overridden in this build - QOpenGLWidget's own
+    // implementations manage the framebuffer and the compositor, and shadowing
+    // them would leave the widget uncomposited.
+    void initializeGL() override;
+    void resizeGL(int w, int h) override;
+    void paintGL() override;
+#else
     QPaintEngine* paintEngine() const override;
     void paintEvent(QPaintEvent*) override;
     void resizeEvent(QResizeEvent*) override;
+#endif
     void mousePressEvent(QMouseEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
@@ -261,6 +296,31 @@ private:
     // conversion may happen; call sites must never multiply by a ratio themselves.
     static QSize deviceWindowPixelSize(const QSize& logical, qreal ratio);
     void syncViewportWindow();  // declares the OCCT window in device pixels
+    // The single paint body, shared by the GLX paintEvent() and the native
+    // Wayland paintGL(). Modeling, selection and navigation operations schedule
+    // their repaint through requestRedraw()/requestViewerUpdate() instead of
+    // drawing directly: in the native Wayland build the visible image is Qt's
+    // framebuffer, which only the compositor presents during a paint, so an
+    // out-of-paint draw stays invisible unless a repaint is scheduled. In the
+    // default build both entry points are exactly the OCCT calls they replace.
+    void renderFrame();
+    void requestRedraw();
+    void requestViewerUpdate();
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // Native Wayland render target lifecycle. adoptEglContext() runs once from
+    // initializeGL(); syncRenderTarget() re-wraps Qt's currently bound
+    // framebuffer before every OCCT render, because Qt recreates it on resize.
+    void adoptEglContext();
+    void syncRenderTarget();
+    void resetGlStateBeforeOcct();
+    void resetGlStateAfterOcct();
+    Handle(OpenGl_FrameBuffer) renderTarget_;
+    // The virtual OCCT window. Created with the viewer, but installed on the
+    // view only in adoptEglContext(): OpenGl_Window::Create() refuses to run
+    // until the driver already holds an EGL display, context and configuration.
+    Handle(Aspect_NeutralWindow) eglWindow_;
+    bool eglAdopted_ = false;
+#endif
     qreal deviceRatio() const { return devicePixelRatioF(); }
     // Pure ratio-explicit form of every conversion, so fractional scaling can be
     // checked for 1.0/1.25/1.5/1.75/2.0 in one process (Qt 6.11 has no per-window
@@ -733,6 +793,7 @@ private:
     bool consumeMoveNumericPreview();
     void invalidateMoveNumericContext();
     QWidget* commandPanel_ = nullptr;
+    QString commandPanelTitle_;   // last title routed to the command panel
     QVBoxLayout* commandLayout_ = nullptr;
     CommandPanelPositioner* commandPanelPositioner_ = nullptr;
     QDialogButtonBox* commandButtons_ = nullptr;
@@ -840,6 +901,14 @@ private:
     void closeCommandSession(bool confirm);
     void showCommandControls(const QPoint& position);
     void showCommandPanel(QWidget* panel);
+    // The command panel's title, kept here because a native Wayland panel is an
+    // in-viewport overlay: QWidget::setWindowTitle on an overlay renames the
+    // application window, so the title is routed to the positioner's drag handle
+    // and only written to the window when the panel owns one.
+    void setCommandPanelTitle(const QString& title);
+    // Brings the panel to the front: activateWindow() when the panel owns a
+    // window, raise() when it is embedded in the viewport.
+    void raiseCommandPanel();
     void announcePartCreated(const QString& name);
     std::vector<size_t> selectedBooleanParts() const;
     void restoreBooleanChange(const BooleanChange& change, bool after);
@@ -965,6 +1034,17 @@ private:
     std::array<Handle(AIS_Shape), 3> rotationRings_;
     QLineEdit* dragDimension_ = nullptr;
     bool dimensionEditing_ = false;
+    // Set only while CadViewport::eventFilter re-dispatches a key event to
+    // the session's parameter field, so the re-dispatch cannot recurse.
+    bool keyRoutingInProgress_ = false;
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // The panel field that last held keyboard focus. In this build every
+    // parameter field lives in the viewport window, so a setFocus() on the
+    // viewport can otherwise lose the field the user is typing into.
+    QPointer<QLineEdit> panelInput_;
+    // The field the active session takes its value from.
+    QLineEdit* sessionInputField() const;
+#endif
     size_t dragIndex_ = 0;
     int dragAxis_ = 0;
     bool dragMax_ = true;

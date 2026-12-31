@@ -128,7 +128,7 @@ void CadViewport::setSelectionMode(SelectionMode mode) {
         }
         if(mode==SelectionMode::Part) selectedPartIndices_=selectionContext().parts;
         emit partSelectionChanged(selectionContext().parts);
-        view_->Redraw();
+        requestRedraw();
     }
     emit selectionModeChanged(mode);
     emit statusMessage(mode==SelectionMode::Part
@@ -212,7 +212,7 @@ QMenu* CadViewport::createSelectionMenu(const QPoint& anchor) {
                 emit statusMessage(tr("Open CASCADE could not compute the selected face bounds."));return;
             }
             if(bounds.IsVoid() || view_.IsNull()) return;
-            view_->FitAll(bounds,0.1,Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();view_->Redraw();
+            view_->FitAll(bounds,0.1,Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();requestRedraw();
         });
     }
     if(!activeSketchWorkplaneId_.isEmpty()) {
@@ -434,7 +434,7 @@ void CadViewport::resetModelingTools() {
     emit selectionModeChanged(selectionMode_);
     refreshSketchPicking();
     if(!context_.IsNull()) {context_->ClearDetected(Standard_False);refreshActivePart();}
-    if(!view_.IsNull()) view_->Redraw();
+    if(!view_.IsNull()) requestRedraw();
 }
 void CadViewport::startPrimitivePull() {
     endSketchEditing();
@@ -445,7 +445,7 @@ void CadViewport::startPrimitivePull() {
         if(EdgeBlendFeatures::resolve(boxes_[selected.partIndex].shape,state,diagnostic)) {
             if(EdgeBlendFeatures::selected(state,selected.face)>=0) {startEditEdgeBlend(selected.partIndex,selected.face);return;}
             if(BRepAdaptor_Surface(selected.face).GetType()==GeomAbs_Plane) {
-                if(startMoveFace(selected.partIndex,selected.face,false)) commandPanel_->setWindowTitle(tr("Pull / Resize Preview"));
+                if(startMoveFace(selected.partIndex,selected.face,false)) setCommandPanelTitle(tr("Pull / Resize Preview"));
                 return;
             }
         }
@@ -454,7 +454,7 @@ void CadViewport::startPrimitivePull() {
         const auto& selected=selection.faces.front();auto part=boxes_[selected.partIndex];
         if(BRepAdaptor_Surface(selected.face).GetType()==GeomAbs_Plane&&!recognizePullPrimitive(part)
            &&!CylindricalMoveGeometry::bossHeightReference(part.shape,selected.face)) {
-            if(startMoveFace(selected.partIndex,selected.face,false)) commandPanel_->setWindowTitle(tr("Pull / Resize Preview"));
+            if(startMoveFace(selected.partIndex,selected.face,false)) setCommandPanelTitle(tr("Pull / Resize Preview"));
             return;
         }
         auto state=part.blends;QString diagnostic;
@@ -495,7 +495,7 @@ void CadViewport::startPrimitivePull() {
     // All arrows are displayed with deferred viewer updates. Activation must
     // render them even when the cursor does not move after the menu closes.
     view_->Invalidate();
-    view_->Redraw();
+    requestRedraw();
     emit statusMessage(tr("Pull / Resize: drag an orange arrow; OK/Enter confirms, Cancel/Esc restores the original."));
 }
 void CadViewport::beginPullSession() {
@@ -505,7 +505,7 @@ void CadViewport::beginPullSession() {
     auto* session = beginCommandSession(CommandSession::Kind::Pull,indices,gp_Dir(1,0,0));
     for(auto& change:session->changes)
         change.faceChange=std::make_shared<FaceChange>(FaceChange{boxes_[change.partIndex],boxes_[change.partIndex]});
-    commandPanel_->setWindowTitle(tr("Pull / Resize Preview"));
+    setCommandPanelTitle(tr("Pull / Resize Preview"));
 }
 bool CadViewport::previewPrimitivePull(double value) {
     auto* session = activeSession("previewPrimitivePull");

@@ -45,7 +45,7 @@ void CadViewport::endSketchEditing() {
     if(activeSketchWorkplaneId_.isEmpty()) return;
     cancelCommandSession();clearSketchFeedback();clearSketchSelection();activeSketchWorkplaneId_.clear();
     refreshSketchPicking(true);updateConstructionLabels();emit activeSketchWorkplaneChanged({});
-    if(!view_.IsNull()) view_->Redraw();
+    if(!view_.IsNull()) requestRedraw();
 }
 void CadViewport::validateActiveSketchContext() {
     if(activeSketchWorkplaneId_.isEmpty()) return;
@@ -306,7 +306,7 @@ void CadViewport::refreshSketchDrawing() {
         if(d.snap) feedback=d.snap->label;
     }
     if(d.complete && d.tool==Sketch::DrawTool::Arc) if(const auto* arc=std::get_if<Sketch::Arc>(&d.candidate.geometry)) sketchDrawingPanel_->setArcSweep(arc->sweepAngle*180/pi);
-    sketchDrawingPanel_->setStep(int(d.points.size()),d.complete,session.valid,feedback);updateSketchFeedback();updateConstructionLabels();view_->Redraw();
+    sketchDrawingPanel_->setStep(int(d.points.size()),d.complete,session.valid,feedback);updateSketchFeedback();updateConstructionLabels();requestRedraw();
 }
 void CadViewport::refreshSketchSplineDrawing() {
     auto* session = activeSession("refreshSketchSplineDrawing");
@@ -340,7 +340,7 @@ void CadViewport::refreshSketchSplineDrawing() {
     session->state=session->valid?CommandSession::State::Preview:CommandSession::State::Parameters;
     if(d.cursor) sketchDrawingPanel_->setCursor(*d.cursor,0,0);
     sketchDrawingPanel_->setStep(int(d.points.size()),d.complete,session->valid,error);
-    updateSketchFeedback();updateConstructionLabels();view_->Redraw();
+    updateSketchFeedback();updateConstructionLabels();requestRedraw();
 }
 void CadViewport::updateSketchFeedback() {
     if(!commandSession_ || !commandSession_->drawing) return;

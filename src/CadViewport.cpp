@@ -1,7 +1,18 @@
 #include "BRepTiming.h"
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+// Native Wayland build. The EGL entry points and the GL state resets in the
+// render lifecycle are called directly, so the system EGL and GLES3 headers are
+// included before OCCT's own GL headers - the order the accepted W2b probe
+// verified. The default build includes neither.
+#include <EGL/egl.h>
+#include <GLES3/gl3.h>
+#include <iostream>
+#endif
 #include "CadViewport.h"
 #include "PartPresentation.h"
 #include "CommandPanelPositioner.h"
+#include "CommandLineEdit.h"
+#include "CommandPanelOverlay.h"
 #include "ConstructionPanel.h"
 #include "BRepReconstruction.h"
 #include <QMouseEvent>
@@ -29,6 +40,14 @@
 #include <WNT_Window.hxx>
 #endif
 #include <OpenGl_GraphicDriver.hxx>
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+// The OCCT view's own context is reached through OpenGl_View::GlWindow(), and
+// the render target through OpenGl_FrameBuffer::InitWrapper().
+#include <QSurfaceFormat>
+#include <OpenGl_View.hxx>
+#include <OpenGl_Window.hxx>
+#include <OpenGl_Caps.hxx>
+#endif
 #include <AIS_Shape.hxx>
 #include <Prs3d_Drawer.hxx>
 #include <Prs3d_LineAspect.hxx>
@@ -119,7 +138,32 @@ public:
 };
 }
 
-CadViewport::CadViewport(QWidget* parent) : QWidget(parent) {
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+namespace {
+
+// TKOpenGles can only drive an OpenGL ES context, and Qt's default surface
+// format is version and platform dependent: on the pinned Qt 6.4.2 + Mesa stack
+// the Wayland back end hands a QOpenGLWidget a desktop GL 4.5 compatibility
+// context unless ES is requested. Qt resolves the surface format when the
+// window is created, not when it is shown, so the request has to be in place
+// before the first GL widget is constructed - setting it in the viewport
+// constructor is measurably too late (measured: ES 3.2 before construction,
+// 4.5 Compatibility Profile after). A namespace-scope initializer runs at
+// program start, before main() and before any window exists, so it covers
+// the application and every test executable that links this module.
+struct RequestEglSurfaceAtStartup {
+    RequestEglSurfaceAtStartup() {
+        QSurfaceFormat format;
+        format.setVersion(3, 0);
+        format.setRenderableType(QSurfaceFormat::OpenGLES);
+        QSurfaceFormat::setDefaultFormat(format);
+    }
+} eglSurfaceRequest;
+
+}  // namespace
+#endif
+
+CadViewport::CadViewport(QWidget* parent) : CadViewportBase(parent) {
     undoAction_=new QAction(tr("Undo"),this);
     undoAction_->setObjectName(QStringLiteral("context.undo"));
     undoAction_->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Z));
@@ -130,19 +174,42 @@ CadViewport::CadViewport(QWidget* parent) : QWidget(parent) {
     connect(undoAction_,&QAction::triggered,this,&CadViewport::undoPull);
     connect(redoAction_,&QAction::triggered,this,&CadViewport::redoPull);
     updateHistoryActions();
+#ifndef OPENDESIGNER_NATIVE_WAYLAND
+    // Legacy QWidget surface only. WA_PaintOnScreen routes QWidgetWindow::event
+    // through QWidgetPrivate::paintOnScreen, which begins a QPainter on a widget
+    // that has no 2D paint engine: Qt 6.12.1 then emits "QWidget::paintEngine:
+    // Should no longer be called" plus "QPainter::begin: Paint device returned
+    // engine == 0" every frame and the viewport stays black. Measured under GDB
+    // on Fedora KDE/Wayland with QT_FATAL_WARNINGS=1, with the faulting widget
+    // identified as CadViewport's own vtable. A QOpenGLWidget owns its native
+    // window, its FBO and its paint lifecycle, so none of these attributes is
+    // set for it.
     setAttribute(Qt::WA_NativeWindow);
     setAttribute(Qt::WA_PaintOnScreen);
     setAttribute(Qt::WA_NoSystemBackground);
+#endif
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     qApp->installEventFilter(this);
-    dragDimension_ = new QLineEdit(this);
+    dragDimension_ = new CommandLineEdit(this);
     dragDimension_->setFixedWidth(160);
     dragDimension_->setAlignment(Qt::AlignCenter);
     dragDimension_->setValidator(new PullDimensionValidator(dragDimension_));
     dragDimension_->hide();
     // A raster tool window keeps Qt controls off OCCT's paint-on-screen surface.
+    // Under native Wayland there is no raster surface to keep controls off: the
+    // viewport composites its framebuffer into the compositor's window, so the
+    // panel is embedded in the viewport instead. The Wayland compositor owns
+    // window chrome and refuses mouse grabs for non-popup windows, so a Qt::Tool
+    // window can be neither positioned nor dragged there; an embedded panel is
+    // placed and dragged in the viewport's own coordinate space.
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // The embedded panel has no window manager to give it an opaque surface,
+    // so it paints its own background, title strip and frame.
+    commandPanel_ = new CommandPanelOverlayPanel(this);
+#else
     commandPanel_ = new QWidget(this, Qt::Tool | Qt::FramelessWindowHint);
+#endif
     commandPanel_->setAttribute(Qt::WA_ShowWithoutActivating);
     commandPanel_->installEventFilter(this);
     commandPanelPositioner_=new CommandPanelPositioner(this);
@@ -358,7 +425,7 @@ CadViewport::CommandSession* CadViewport::beginCommandSession(CommandSession::Ki
         : kind==CommandSession::Kind::MoveFace ? tr("Move Face Preview")
         : kind==CommandSession::Kind::RotateFace ? tr("Rotate Face Preview")
         : kind==CommandSession::Kind::AlignFace ? tr("Align Face Preview") : tr("Modeling Preview");
-    commandPanel_->setWindowTitle(title);
+    setCommandPanelTitle(title);
     dragDimension_->setParent(commandPanel_);
     commandLayout_->insertWidget(0,dragDimension_);
     dragDimension_->setToolTip(kind==CommandSession::Kind::Rotate || kind==CommandSession::Kind::RotateFace
@@ -384,7 +451,23 @@ void CadViewport::showCommandControls(const QPoint&) {
     dragDimension_->show(); commandButtons_->show();
     showCommandPanel(commandPanel_);
 }
-void CadViewport::showCommandPanel(QWidget* panel) {commandPanelPositioner_->show(panel);}
+void CadViewport::showCommandPanel(QWidget* panel) {
+    // The positioner draws the drag handle label, so it needs the current title
+    // whether or not the panel owns a window.
+    commandPanelPositioner_->setTitle(commandPanel_, commandPanelTitle_);
+    commandPanelPositioner_->show(panel);
+}
+void CadViewport::setCommandPanelTitle(const QString& title) {
+    commandPanelTitle_ = title;
+    // Only a panel that owns a window has a title bar of its own: writing a
+    // title to an embedded overlay would rename the application window.
+    if(commandPanel_->isWindow()) commandPanel_->setWindowTitle(title);
+    commandPanelPositioner_->setTitle(commandPanel_, title);
+}
+void CadViewport::raiseCommandPanel() {
+    if(commandPanel_->isWindow()) commandPanel_->activateWindow();
+    else commandPanel_->raise();
+}
 bool CadViewport::previewCommand(double value) {
     BRepTiming::Scope timingScope("CadViewport.CadViewport::previewCommand");
     auto* session=findSession();
@@ -413,7 +496,7 @@ bool CadViewport::previewCommand(double value) {
         faceArrow_->SetLocalTransformation(session->delta);
         context_->Redisplay(faceArrow_,Standard_False);
     }
-    view_->Redraw();
+    requestRedraw();
     return true;
 }
 bool CadViewport::updateCommandParameter(bool reportError) {
@@ -498,8 +581,12 @@ void CadViewport::confirmCommandSession() {
             ready=updateCommandParameter();
         } else ready=updateCommandParameter();
         if(ready) closeCommandSession(true);
-        else if(!live->geometryError.isEmpty())
-            reportGeometryFailure(commandPanel_->windowTitle().remove(tr(" Preview")),live->geometryError,true);
+        else if(!live->geometryError.isEmpty()) {
+            // The stored title rather than the widget's: an embedded overlay has
+            // no window title of its own. The copy keeps the stored title intact.
+            QString panelTitle = commandPanelTitle_;
+            reportGeometryFailure(panelTitle.remove(tr(" Preview")),live->geometryError,true);
+        }
     }
 }
 void CadViewport::cancelCommandSession() {
@@ -541,7 +628,7 @@ void CadViewport::closeCommandSession(bool confirm) {
         for(const auto& owner:session.owners) context_->AddOrRemoveSelected(owner,Standard_False);
         emit partSelectionChanged(selectedBooleanParts());
         if(confirm && session.booleanChange) commitBooleanChange(session.booleanChange);
-        resetModelingTools(); view_->Redraw(); setFocus(); return;
+        resetModelingTools(); requestRedraw(); setFocus(); return;
     }
     const bool blendCommand=session.kind==CommandSession::Kind::Fillet || session.kind==CommandSession::Kind::Chamfer;
     if(blendCommand) for(auto& part:boxes_) if(part.active && part.visible) {
@@ -620,11 +707,64 @@ void CadViewport::closeCommandSession(bool confirm) {
             context_->AddOrRemoveSelected(owner,Standard_False);
     }
     if(faceCommand) redrawFacePreview();
-    else view_->Redraw();
+    else requestRedraw();
     setFocus();
     emit statusMessage(confirm ? tr("Transformation confirmed.") : tr("Transformation cancelled."));
 }
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+// The field the active session takes its value from: the floating drag editor
+// while it is shown, otherwise the panel field the user last focused, and
+// failing that the first editable field of the command panel. Used only by
+// the key routing in eventFilter, where no field holds the focus and Qt would
+// otherwise drop the keystroke on the viewport.
+QLineEdit* CadViewport::sessionInputField() const {
+    if(dragDimension_ && dragDimension_->isVisible())
+        return dragDimension_;
+    if(panelInput_ && panelInput_->isVisible() && panelInput_->isEnabled())
+        return panelInput_.data();
+    if(!commandPanel_)
+        return nullptr;
+    for(auto* field: commandPanel_->findChildren<QLineEdit*>())
+        if(field->isVisible() && field->isEnabled() && !field->isReadOnly())
+            return field;
+    return nullptr;
+}
+#endif
 bool CadViewport::eventFilter(QObject* watched, QEvent* event) {
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // Remember which command-panel field the user last took focus in, so a
+    // later setFocus() on the viewport cannot lose the typing target.
+    if(event->type()==QEvent::FocusIn) {
+        if(auto* field=qobject_cast<QLineEdit*>(watched); field && field!=dragDimension_
+            && field->window()==window())
+            panelInput_=field;
+    }
+    // Keyboard input for the embedded panel. Every parameter field lives in
+    // the viewport window, and the compositor's key events are delivered to
+    // that window's focus widget, which after CadViewport::setFocus() (or when
+    // the compositor grants no focus at all) is the viewport or the window
+    // root rather than the field. Key events do not bubble, so the keystroke
+    // is simply lost. Re-dispatch the key to the field the session takes its
+    // value from, exactly once, whenever the event landed on some other widget
+    // of this window: fields in other windows keep their own routing, and a
+    // key that already reached its field is left alone. Escape, Return, Enter,
+    // Ctrl+Z and Ctrl+Y then behave exactly as they do when the panel owns a
+    // window, and CommandLineEdit keeps its Wayland input-method guard for the
+    // release.
+    if(!keyRoutingInProgress_ && commandSession_
+        && (event->type()==QEvent::KeyPress || event->type()==QEvent::KeyRelease)) {
+        auto* widget=qobject_cast<QWidget*>(watched);
+        if(widget && widget->window()==window()) {
+            if(auto* field=sessionInputField(); field && field!=widget) {
+                keyRoutingInProgress_=true;
+                field->setFocus();
+                QApplication::sendEvent(field,event);
+                keyRoutingInProgress_=false;
+                return true;
+            }
+        }
+    }
+#endif
     if(!commandSession_ && (pullMode_ || movePartMode_ || directMoveMode_ || rotateMode_ || moveFacePicking_)
         && (event->type()==QEvent::ShortcutOverride || event->type()==QEvent::KeyPress)) {
         const auto* widget=qobject_cast<QWidget*>(watched);
@@ -681,7 +821,11 @@ bool CadViewport::eventFilter(QObject* watched, QEvent* event) {
     }
     return QWidget::eventFilter(watched,event);
 }
+#ifndef OPENDESIGNER_NATIVE_WAYLAND
+// QOpenGLWidget installs its own paint engine; suppressing it is only correct
+// for the plain-QWidget build.
 QPaintEngine* CadViewport::paintEngine() const { return nullptr; }
+#endif
 namespace {
 class HiddenSolidFilter final : public SelectMgr_Filter {
 public:
@@ -709,7 +853,7 @@ void CadViewport::applyViewModes() {
             context_->ClearSelected(Standard_False);selectedPartIndices_.clear();emit partSelectionChanged({});
         }
     }
-    view_->Invalidate();view_->Redraw();
+    view_->Invalidate();requestRedraw();
 }
 void CadViewport::setWireframe(bool wireframe) {
     if(wireframe_==wireframe) return;
@@ -761,7 +905,7 @@ void CadViewport::setShowWorkplanes(bool show) {
             if(const auto* owner=constructionObject(e.workplaneId)) displaySketchPresentation(e,*owner,it->second);
         }
         if(show) {updateConstructionLabels();if(!activeSketchWorkplaneId_.isEmpty()) refreshSketchPicking();}
-        view_->Invalidate();view_->Redraw();
+        view_->Invalidate();requestRedraw();
     }
     emit viewModesChanged();
     emit statusMessage(show?tr("Workplanes shown."):tr("Workplanes and their Sketches hidden (view only); Workplane and Sketch visibility is unchanged."));
@@ -797,6 +941,226 @@ void CadViewport::syncViewportWindow() {
     // Highlight widths are stored in device pixels, so they follow the ratio too.
     configureSelectionHighlights();
     view_->MustBeResized();
+}
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+namespace {
+
+// Qt attaches a plain RGBA8 colour texture (not an sRGB-encoded one) to the
+// widget framebuffer, so GL_FRAMEBUFFER_SRGB has to be off while OCCT renders
+// into it. SetFrameBufferSRGB(true, false) is OCCT's own switch for that
+// (OpenGl_Context.cxx:511); it is applied after the base bind so the base
+// class cannot re-enable it.
+class WaylandFrameBuffer final : public OpenGl_FrameBuffer {
+public:
+    void BindBuffer(const Handle(OpenGl_Context)& ctx) override {
+        ctx->SetFrameBufferSRGB(Standard_True, Standard_False);
+        OpenGl_FrameBuffer::BindBuffer(ctx);
+    }
+    void BindDrawBuffer(const Handle(OpenGl_Context)& ctx) override {
+        ctx->SetFrameBufferSRGB(Standard_True, Standard_False);
+        OpenGl_FrameBuffer::BindDrawBuffer(ctx);
+    }
+    void BindReadBuffer(const Handle(OpenGl_Context)& ctx) override {
+        ctx->SetFrameBufferSRGB(Standard_True, Standard_False);
+        OpenGl_FrameBuffer::BindReadBuffer(ctx);
+    }
+};
+
+// OCCT 7.9.3 has no setter for Aspect_Window::DevicePixelRatio() and the resize
+// path does not consult it, so the application declares the window in device
+// pixels and overrides the ratio for coordinate conversion (the same contract
+// the GLX build already uses through syncViewportWindow()).
+class WaylandWindow final : public Aspect_NeutralWindow {
+public:
+    void setDevicePixelRatio(Standard_Real ratio) { ratio_ = ratio; }
+    Standard_Real DevicePixelRatio() const override { return ratio_; }
+private:
+    Standard_Real ratio_ = 1.0;
+};
+
+// eglChooseConfig() returns zero configurations on this Fedora/NVIDIA host
+// (measured in W2a), so the configuration is selected by scanning eglGetConfigs()
+// for a window-capable surface with at least 24 bits of depth.
+EGLConfig chooseEglConfig(EGLDisplay display) {
+    EGLint count = 0;
+    if (eglGetConfigs(display, nullptr, 0, &count) != EGL_TRUE || count <= 0) return nullptr;
+    std::vector<EGLConfig> configs((size_t)count);
+    if (eglGetConfigs(display, configs.data(), count, &count) != EGL_TRUE) return nullptr;
+    const EGLenum keys[] = {EGL_RED_SIZE, EGL_GREEN_SIZE, EGL_BLUE_SIZE, EGL_ALPHA_SIZE,
+                            EGL_DEPTH_SIZE, EGL_STENCIL_SIZE, EGL_RENDERABLE_TYPE, EGL_SURFACE_TYPE};
+    for (EGLConfig config : configs) {
+        EGLint values[8] = {0};
+        for (int key = 0; key < 8; ++key) eglGetConfigAttrib(display, config, keys[key], &values[key]);
+        if (values[4] >= 24 && (values[7] & EGL_WINDOW_BIT) && (values[6] & EGL_RENDERABLE_TYPE) != 0)
+            return config;
+    }
+    return nullptr;
+}
+
+// The context OCCT actually renders with. It must be taken from the view's own
+// window: a freshly constructed OpenGl_Context is only a temporary wrapper and
+// its framebuffer slot is not the one OpenGl_View binds.
+Handle(OpenGl_Context) occtContextOf(const Handle(V3d_View)& view) {
+    if (view.IsNull()) return Handle(OpenGl_Context)();
+    const Handle(OpenGl_View) glView = opencascade::handle<OpenGl_View>::DownCast(view->View());
+    if (glView.IsNull() || glView->GlWindow().IsNull()) return Handle(OpenGl_Context)();
+    return glView->GlWindow()->GetGlContext();
+}
+
+}  // namespace
+#endif
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+// Startup diagnostics have to reach the terminal the user launched the app from.
+// Qt's console logger writes to the systemd journal instead of stderr when stderr
+// is not a console, so these messages are written to stderr directly.
+static std::ostream& startupDiagnostic() {
+    return std::cerr;
+}
+
+// Adopts the EGL context Qt made current for this widget. Called from
+// initializeGL() and re-tried from renderFrame() so a refused adopt can be
+// reported once the context really exists.
+void CadViewport::adoptEglContext() {
+    if (eglAdopted_) return;
+    QOpenGLContext* qtContext = QOpenGLContext::currentContext();
+    if (!qtContext) {
+        startupDiagnostic() << "OpenDesigner: the EGL render backend needs a live Qt OpenGL context,"
+                       " but none is current. The widget was rendered outside its own"
+                       " rendering lifecycle." << std::endl;
+        return;
+    }
+    // TKOpenGles can only drive an ES context; a desktop GL context would fail
+    // deep inside OCCT's shader compilation instead of here. The requested
+    // renderable type is reported because Qt's default surface format is what
+    // selects the context, and the viewport requests OpenGL ES 3.0.
+    if (!qtContext->isOpenGLES()) {
+        const QSurfaceFormat requested = QSurfaceFormat::defaultFormat();
+        const GLubyte* version = glGetString(GL_VERSION);
+        startupDiagnostic() << "OpenDesigner: this build links the OCCT GLES toolkit (TKOpenGles),"
+                       " but Qt gave the viewport a desktop GL context."
+                       " Only QT_QPA_PLATFORM=wayland provides an EGL/GLES context;"
+                       " under X11 or XWayland run the desktop build"
+                       " (-DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=OFF)."
+                       " Qt default surface: renderable="
+                    << static_cast<int>(requested.renderableType())
+                    << " version=" << requested.majorVersion() << '.' << requested.minorVersion()
+                    << " GL version="
+                    << (version ? reinterpret_cast<const char*>(version) : "(none)")
+                    << std::endl;
+        return;
+    }
+    const Handle(OpenGl_GraphicDriver) driver =
+        Handle(OpenGl_GraphicDriver)::DownCast(viewer_->Driver());
+    if (driver.IsNull()) return;
+    const EGLDisplay display = eglGetCurrentDisplay();
+    const EGLContext context = eglGetCurrentContext();
+    if (display == EGL_NO_DISPLAY || context == EGL_NO_CONTEXT) {
+        startupDiagnostic() << "OpenDesigner: no current EGL display/context for the Qt viewport." << std::endl;
+        return;
+    }
+    const Handle(OpenGl_Context) glContext = new OpenGl_Context();
+    // The ES driver reports contextCompatible=false, so the context is initialised
+    // as a core-profile one; that flag is what selects the ES code path in Init().
+    if (!glContext->Init(!driver->Options().contextCompatible)) {
+        startupDiagnostic() << "OpenDesigner: OpenGl_Context::Init() failed on the Qt EGL context." << std::endl;
+        return;
+    }
+    // The pinned host's eglChooseConfig returns no window-bit config, so the
+    // attribute set is picked by scanning eglGetConfigs (W2a/W2b finding).
+    if (!driver->InitEglContext((Aspect_Display)display, (Aspect_RenderingContext)context,
+                                chooseEglConfig(display))) {
+        startupDiagnostic() << "OpenDesigner: OpenGl_GraphicDriver::InitEglContext() refused the"
+                       " Qt EGL context." << std::endl;
+        return;
+    }
+    const Handle(WaylandWindow) window = Handle(WaylandWindow)::DownCast(eglWindow_);
+    if (window.IsNull()) {
+        startupDiagnostic() << "OpenDesigner: the Wayland viewport window is missing." << std::endl;
+        return;
+    }
+    window->setDevicePixelRatio(devicePixelRatioF());
+    try {
+        // The driver now holds Qt's EGL display, context and configuration, which
+        // is the precondition OpenGl_Window::Create() checks, so the window and
+        // the rendering context Qt made current are installed together here.
+        view_->SetWindow(window, glContext->RenderingContext());
+        eglAdopted_ = true;
+        // Immediate update would draw inside SetWindow(), before Qt's framebuffer
+        // has been wrapped as the render target; paintGL() drives every render.
+        view_->SetImmediateUpdate(Standard_False);
+        // The window-dependent setup deferred by initializeViewer() needs the
+        // live context, so it happens here rather than during viewer construction.
+        syncViewportWindow();
+        view_->MustBeResized();
+        view_->FitAll();
+        stabilizeViewCamera();
+    } catch (const Standard_Failure& error) {
+        startupDiagnostic() << "OpenDesigner: the OCCT view could not be attached to the Qt viewport:"
+                    << error.GetMessageString() << std::endl;
+    }
+}
+// Qt may recreate the widget framebuffer at any point, and the wrapper never
+// owns it, so it is re-wrapped on every render. The unbind/rebind ordering
+// keeps OCCT's own buffer rebuild from observing the wrapper as its default
+// target while the new size is applied.
+void CadViewport::syncRenderTarget() {
+    const Handle(OpenGl_Context) context = occtContextOf(view_);
+    if (context.IsNull()) return;
+    if (renderTarget_.IsNull()) renderTarget_ = new WaylandFrameBuffer();
+    renderTarget_->InitWrapper(context);
+    if (!renderTarget_->IsValid()) {
+        startupDiagnostic() << "OpenDesigner: the Qt viewport framebuffer could not be wrapped." << std::endl;
+        return;
+    }
+    context->SetDefaultFrameBuffer(Handle(OpenGl_FrameBuffer)());
+    const Handle(WaylandWindow) window = Handle(WaylandWindow)::DownCast(view_->Window());
+    if (!window.IsNull()) {
+        int width = 0, height = 0;
+        window->Size(width, height);
+        const int targetWidth = renderTarget_->GetVPSizeX();
+        const int targetHeight = renderTarget_->GetVPSizeY();
+        if (width != targetWidth || height != targetHeight) {
+            window->SetSize(targetWidth, targetHeight);
+            view_->MustBeResized();
+            view_->Invalidate();
+        }
+    }
+    context->SetDefaultFrameBuffer(renderTarget_);
+}
+void CadViewport::resetGlStateBeforeOcct() {
+    // Qt's compositor leaves a shader program and a texture bound; OCCT's
+    // fixed-function path would be shaded by them.
+    glUseProgram(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDisable(GL_BLEND);
+}
+void CadViewport::resetGlStateAfterOcct() {
+    // OCCT leaves pixel packing and the active texture unit changed, and Qt's
+    // own blit of the widget framebuffer relies on the defaults.
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glActiveTexture(GL_TEXTURE0);
+}
+#endif
+// A redraw request outside Qt's paint path cannot draw into the widget: the
+// compositor only publishes what paintGL() left in the framebuffer. OCCT re-activates
+// the adopted context on its own, so an out-of-paint draw is not lost, but the
+// visible frame comes from the repaint scheduled here.
+void CadViewport::requestRedraw() {
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    if (!view_.IsNull()) view_->Invalidate();
+    repaint();
+#else
+    if (!view_.IsNull()) view_->Redraw();
+#endif
+}
+void CadViewport::requestViewerUpdate() {
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    if (!view_.IsNull()) view_->Invalidate();
+    repaint();
+#else
+    if (!context_.IsNull()) context_->UpdateCurrentViewer();
+#endif
 }
 QPoint CadViewport::toDevicePixelAt(const QPoint& point, qreal ratio) {
     return QPoint(qRound(point.x() * ratio), qRound(point.y() * ratio));
@@ -864,10 +1228,57 @@ void CadViewport::rotateViewTo(const QPoint& point) {
     const auto device = toDevicePixel(point);
     view_->Rotation(device.x(), device.y());
 }
+
 void CadViewport::initializeViewer() {
     if (!view_.IsNull()) return;
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // TKOpenGles can only drive an EGL/GLES context, and on this platform only
+    // the Wayland back end provides one. Refusing before the display connection
+    // exists keeps the failure actionable: OCCT otherwise throws
+    // Aspect_GraphicDeviceDefinitionError out of Aspect_DisplayConnection and
+    // the application aborts without naming the cause. No window id is ever
+    // handed to X11 in this build.
+    if (QGuiApplication::platformName() != QLatin1String("wayland")) {
+        startupDiagnostic() << "OpenDesigner: this build links the OCCT GLES toolkit (TKOpenGles),"
+                       " which needs the native Wayland back end, but the active Qt platform"
+                       " is " << QGuiApplication::platformName().toStdString() << "."
+                        " Start it with QT_QPA_PLATFORM=wayland and DISPLAY unset, or build"
+                        " the desktop back end (-DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=OFF)." << std::endl;
+        return;
+    }
+#endif
+    Handle(OpenGl_GraphicDriver) driver;
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // The second constructor argument stops OCCT from creating its own EGL
+    // context: Qt owns it, and it is adopted in adoptEglContext() once
+    // initializeGL() has made it current. buffersNoSwap keeps OCCT from
+    // swapping a compositor it does not own, and useSystemBuffer=false stops
+    // it rendering into the window system buffer instead of the widget's
+    // framebuffer. Verified in W2b.
+    try {
+        display_ = new Aspect_DisplayConnection();
+        driver = new OpenGl_GraphicDriver(display_, Standard_False);
+        driver->ChangeOptions().buffersNoSwap = Standard_True;
+        driver->ChangeOptions().buffersOpaqueAlpha = Standard_True;
+        driver->ChangeOptions().useSystemBuffer = Standard_False;
+    // OCCT's exception root is Standard_Failure, which derives from
+    // Standard_Transient and not from std::exception, so catching std::exception
+    // alone lets an OCCT error escape and abort the process without a cause.
+    } catch (const Standard_Failure& error) {
+        startupDiagnostic() << "OpenDesigner: the EGL render backend could not be created:"
+                    << error.GetMessageString()
+                    << " — this build needs QT_QPA_PLATFORM=wayland with DISPLAY unset." << std::endl;
+        return;
+    } catch (const std::exception& error) {
+        startupDiagnostic() << "OpenDesigner: the EGL render backend could not be created:"
+                    << error.what()
+                    << " — this build needs QT_QPA_PLATFORM=wayland with DISPLAY unset." << std::endl;
+        return;
+    }
+#else
     display_ = new Aspect_DisplayConnection();
-    Handle(OpenGl_GraphicDriver) driver = new OpenGl_GraphicDriver(display_);
+    driver = new OpenGl_GraphicDriver(display_);
+#endif
     viewer_ = new V3d_Viewer(driver);
     viewer_->SetDefaultLights();
     viewer_->SetLightOn();
@@ -886,6 +1297,24 @@ void CadViewport::initializeViewer() {
     }));
     configureSelectionHighlights();
     view_ = viewer_->CreateView();
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // A virtual window: no native handle is ever set, because a Wayland window
+    // id is not an X11 drawable and OCCT must not open a window of its own.
+    // Qt's widget framebuffer becomes the render target in syncRenderTarget().
+    // The window is created here but deliberately not installed on the view:
+    // V3d_View::SetWindow() creates the OpenGl_Window immediately, and
+    // OpenGl_Window::Create() throws Aspect_GraphicDeviceDefinitionError until
+    // the driver already holds an EGL display, context and configuration
+    // (OpenGl_Window.cxx:199). Those only exist once adoptEglContext() has
+    // handed Qt's live context to the driver, so the window is kept in
+    // eglWindow_ and installed there. Map(), MustBeResized(), FitAll() and the
+    // camera stabilisation have the same dependency.
+    Handle(WaylandWindow) window = new WaylandWindow();
+    window->SetVirtual(Standard_True);
+    eglWindow_ = window;
+    view_->SetBackgroundColor(Quantity_NOC_GRAY20);
+    view_->SetProj(V3d_XposYnegZpos);
+#else
 #if defined(Q_OS_WIN)
     Handle(WNT_Window) window = new WNT_Window(reinterpret_cast<Aspect_Handle>(winId()));
 #else
@@ -901,20 +1330,59 @@ void CadViewport::initializeViewer() {
     view_->SetProj(V3d_XposYnegZpos);
     view_->FitAll();
     stabilizeViewCamera();
+#endif
 }
 void CadViewport::stabilizeViewCamera() {if(!view_.IsNull()) stabilizeOrthographicCamera(view_->Camera());}
-void CadViewport::paintEvent(QPaintEvent*) {
+void CadViewport::renderFrame() {
     BRepTiming::Scope timing("Viewport.paintEvent");
     initializeViewer();
     refreshActivePart(false);
+    if (view_.IsNull()) return;
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    if (!eglAdopted_) adoptEglContext();
+    // A refused adopt leaves the widget blank rather than drawing into a context
+    // the linked toolkit cannot drive; adoptEglContext() printed the reason.
+    if (!eglAdopted_) return;
+#endif
+    updateConstructionLabels();
+    // A window moved between screens changes the device pixel ratio without
+    // a resize event; the declared window size has to follow it.
+    syncViewportWindow();
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // Qt may have recreated the widget framebuffer since the last paint and the
+    // wrapper never owns it, so it is re-wrapped every frame. The GL state
+    // handovers are the ones the W2b probe verified: Qt leaves a program bound
+    // and OCCT leaves pack/unpack alignment and the active texture unit changed.
+    syncRenderTarget();
+    resetGlStateBeforeOcct();
+    BRepTiming::Event event("Viewport.paintEvent.Redraw");view_->Redraw();event.finish();
+    resetGlStateAfterOcct();
+#else
+    BRepTiming::Event event("Viewport.paintEvent.Redraw");view_->Redraw();event.finish();
+#endif
+}
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+void CadViewport::paintGL() { renderFrame(); }
+void CadViewport::resizeGL(int, int) {
+    // Qt has already recreated the widget framebuffer here; syncRenderTarget()
+    // re-wraps it before the next render, so this only follows the device-pixel
+    // dependent state. Mirrors the GLX resizeEvent body.
+    configureSelectionHighlights();
     if (!view_.IsNull()) {
-        updateConstructionLabels();
-        // A window moved between screens changes the device pixel ratio without
-        // a resize event; the declared window size has to follow it.
         syncViewportWindow();
-        BRepTiming::Event event("Viewport.paintEvent.Redraw");view_->Redraw();event.finish();
+        updateConstructionLabels();
     }
 }
+void CadViewport::initializeGL() {
+    setUpdateBehavior(QOpenGLWidget::NoPartialUpdate);
+    // The model-side objects are created before the context is adopted, so a
+    // command that runs before the first paint still finds a viewer.
+    initializeViewer();
+    adoptEglContext();
+}
+#else
+void CadViewport::paintEvent(QPaintEvent*) { renderFrame(); }
+#endif
 void CadViewport::configureSelectionHighlights() {
     if(context_.IsNull()) return;
     const Quantity_Color cyan(0.0,1.0,1.0,Quantity_TOC_sRGB);
@@ -936,6 +1404,10 @@ void CadViewport::leaveEvent(QEvent* event) {
     if(!context_.IsNull()) {context_->ClearDetected(Standard_False);refreshActivePart();}
     QWidget::leaveEvent(event);
 }
+#ifndef OPENDESIGNER_NATIVE_WAYLAND
+// The EGL build lets QOpenGLWidget own resizeEvent and forwards through
+// resizeGL() instead; overriding it here would bypass the widget's
+// framebuffer recreation.
 void CadViewport::resizeEvent(QResizeEvent*) {
     configureSelectionHighlights();
     if (!view_.IsNull()) {
@@ -943,6 +1415,7 @@ void CadViewport::resizeEvent(QResizeEvent*) {
         updateConstructionLabels();
     }
 }
+#endif
 void CadViewport::hideFaceArrow() {
     arrowVisible_ = false;
     for (auto& arrow : coneArrows_) {
@@ -1290,7 +1763,7 @@ void CadViewport::pullSelectedFace() {
                        change.afterOrientation);
     batchingPartUpdates_ = false;
     context_->ClearSelected(Standard_False); // Old face owners refer to replaced geometry.
-    view_->Redraw();
+    requestRedraw();
     emit statusMessage(tr("%1 selected face(s) pulled by %2 mm across %3 part(s).")
         .arg(faceCount).arg(distance).arg(changes.size()));
     emit partsChanged();
@@ -1347,7 +1820,7 @@ void CadViewport::rotateSelectedPart() {
     else {
         if (rotateMode_) updateRotationRings();
         if (directMoveMode_) updateMoveAxes();
-        view_->Redraw();
+        requestRedraw();
     }
     emit statusMessage(tr("Part rotated %1 degrees around world %2 axis.")
         .arg(angleBox.value()).arg(axisBox.currentText()));
@@ -1459,7 +1932,7 @@ void CadViewport::applyPartState(size_t index, const std::array<double, 3>& min,
             if (!batchingPartUpdates_) {
                 if (rotateMode_) updateRotationRings();
                 if (directMoveMode_) updateMoveAxes();
-                view_->Redraw();
+                requestRedraw();
             }
         }
         return;
@@ -1491,7 +1964,7 @@ void CadViewport::applyBoxBounds(size_t index, const std::array<double, 3>& min,
         updateFaceArrow();
         if (rotateMode_) updateRotationRings();
         if (directMoveMode_) updateMoveAxes();
-        view_->Redraw();
+        requestRedraw();
     }
 }
 void CadViewport::updateHistoryActions() {
@@ -1515,7 +1988,7 @@ void CadViewport::clearHistorySelection() {
     primitivePullBefore_={};
     emit partSelectionChanged({}); // Clear browser-only/hidden selections too.
     if(!view_.IsNull()) {
-        context_->UpdateCurrentViewer();view_->Invalidate();view_->Redraw();
+        requestViewerUpdate();view_->Invalidate();requestRedraw();
     }
 }
 void CadViewport::undoPull() {
@@ -1584,10 +2057,10 @@ void CadViewport::fitAll() {
             const auto* owner=constructionObject(entity.workplaneId);
             if(owner && constructionShown(*owner) && sketchPresentations_.contains(entity.id)) BRepBndLib::Add(sketchPresentations_.at(entity.id)->Shape(),bounds);
         }
-        if(!bounds.IsVoid()) {view_->FitAll(bounds,0.05,Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();view_->Redraw();}
+        if(!bounds.IsVoid()) {view_->FitAll(bounds,0.05,Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();requestRedraw();}
         return;
     }
-    if (!view_.IsNull()) { view_->FitAll(0.01, Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();view_->Redraw(); }
+    if (!view_.IsNull()) { view_->FitAll(0.01, Standard_False);stabilizeViewCamera();view_->ZFitAll();updateConstructionLabels();requestRedraw(); }
 }
 
 bool CadViewport::exportDocumentSnapshot(NativeDocumentSnapshot& snapshot) const {
@@ -1671,7 +2144,7 @@ void CadViewport::resetDocument() {
     redoStack_.clear();
     clearHistorySelection();
     updateHistoryActions();
-    if (!view_.IsNull()) {view_->FitAll(0.01,Standard_False);stabilizeViewCamera();view_->ZFitAll();view_->Redraw();}
+    if (!view_.IsNull()) {view_->FitAll(0.01,Standard_False);stabilizeViewCamera();view_->ZFitAll();requestRedraw();}
     emit partSelectionChanged({});
     emit documentReplaced();
     emit partsChanged();
@@ -1903,7 +2376,7 @@ bool CadViewport::importDocumentSnapshot(const NativeDocumentSnapshot& snapshot,
         view_->SetCamera(camera);
         view_->ZFitAll();
         updateConstructionLabels();
-        view_->Redraw();
+        requestRedraw();
         emit documentReplaced();
         emit sketchEntitiesChanged();
         emit constructionsChanged();
@@ -1921,7 +2394,7 @@ bool CadViewport::importDocumentSnapshot(const NativeDocumentSnapshot& snapshot,
         for(const auto& [id,presentation]:importedConstructions) context_->Remove(presentation,Standard_False);
         for (const auto& part:imported)
             if (!part.presentation.IsNull()) context_->Remove(part.presentation,Standard_False);
-        if (!view_.IsNull()) view_->Redraw();
+        if (!view_.IsNull()) requestRedraw();
     }
     return false;
 }
@@ -2074,7 +2547,7 @@ bool CadViewport::beginArrowDrag(const QPoint& origin) {
         // The old selection highlight otherwise remains at its original position.
         context_->ClearSelected(Standard_False);
         updateMultiFaceHighlight();
-        view_->Redraw();
+        requestRedraw();
     }
     draggingFace_ = true;
     if (dragMovesPart_)
@@ -2203,7 +2676,7 @@ bool CadViewport::applyMultiFaceDrag(double distance) {
     // temporary cyan edge overlay reconstructed from the current geometry.
     updateMultiFaceHighlight();
     updateFaceArrow();
-    view_->Redraw();
+    requestRedraw();
     return true;
 }
 
@@ -2352,7 +2825,7 @@ void CadViewport::fitSelection(const std::vector<size_t>& indices) {
     stabilizeViewCamera();
     view_->ZFitAll();
     updateConstructionLabels();
-    view_->Redraw();
+    requestRedraw();
 }
 void CadViewport::selectParts(const std::vector<size_t>& indices) {
     BRepTiming::Scope timingScope("CadViewport.CadViewport::selectParts");
@@ -2394,7 +2867,7 @@ void CadViewport::refreshPartSelection() {
         if (directMoveMode_) updateMoveAxes();
         if (rotateMode_) updateRotationRings();
     }
-    view_->Redraw();
+    requestRedraw();
 }
 bool CadViewport::applyPrimitivePull(double distance) {
     if (dragIndex_ >= boxes_.size() || context_.IsNull()) return false;
@@ -2502,7 +2975,7 @@ bool CadViewport::applyPrimitivePull(double distance) {
     context_->Deactivate(part.presentation);
     context_->Activate(part.presentation,AIS_Shape::SelectionMode(TopAbs_FACE),Standard_False);
     updateFaceArrow();
-    view_->Redraw();
+    requestRedraw();
     return true;
 }
 bool CadViewport::applyCylindricalFacePull(double distance) {
@@ -2541,7 +3014,7 @@ bool CadViewport::applyCylindricalFacePull(double distance) {
         context_->Deactivate(part.presentation);
         context_->Activate(part.presentation,AIS_Shape::SelectionMode(TopAbs_FACE),Standard_False);
         updateFaceArrow();
-        view_->Redraw();
+        requestRedraw();
         return true;
     } catch (const Standard_Failure&) {
         if (commandSession_) commandSession_->geometryError = tr("Open CASCADE could not safely resize the cylindrical face.");
@@ -2576,7 +3049,7 @@ void CadViewport::restorePullChange(const PullChange& change, bool after) {
         if (rotateMode_) updateRotationRings();
         if (directMoveMode_) updateMoveAxes();
     }
-    view_->Redraw();
+    requestRedraw();
 }
 void CadViewport::updateMoveAxes() {
     hideMoveAxes();
@@ -2601,7 +3074,7 @@ void CadViewport::updateMoveAxes() {
         context_->SetDisplayMode(moveAxes_[axis],AIS_Shaded,Standard_False);
         context_->Deactivate(moveAxes_[axis]);
     }
-    view_->Redraw();
+    requestRedraw();
 }
 void CadViewport::setTransformSelectionMode() {
     if (context_.IsNull()) return;
@@ -2616,7 +3089,7 @@ void CadViewport::setTransformSelectionMode() {
     // Preserve face selections when changing tools. Rebuild the OCCT
     // selection only when there is an explicit whole-part selection.
     if (!selectedPartIndices_.empty()) refreshPartSelection();
-    else view_->Redraw();
+    else requestRedraw();
 }
 void CadViewport::setDirectMoveMode(bool enabled) {
     if(enabled) endSketchEditing();
@@ -2728,7 +3201,7 @@ void CadViewport::updateRotationRings() {
         context_->SetZLayer(rotationRings_[axis], Graphic3d_ZLayerId_Topmost);
         context_->Deactivate(rotationRings_[axis]);
     }
-    view_->Redraw();
+    requestRedraw();
 }
 bool CadViewport::beginRotationDrag(const QPoint& point) {
     if (!rotateMode_ || !isPartVisible(rotationIndex_) || view_.IsNull() || rotationRings_[0].IsNull()) return false;
@@ -2772,7 +3245,7 @@ bool CadViewport::beginRotationDrag(const QPoint& point) {
     // before changing the part's local transformation.
     if (!context_.IsNull()) {
         clearHoverPick();
-        view_->Redraw();
+        requestRedraw();
     }
     beginCommandSession(CommandSession::Kind::Rotate,
         selectedPartIndices_.size()>1 ? selectedPartIndices_ : std::vector<size_t>{rotationIndex_},
@@ -2994,7 +3467,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
                 ? tr("%1 parts selected. Drag an axis to move the group.").arg(count)
                 : count == 1 ? tr("Part selected. Drag a transform arrow.")
                              : tr("Selection cleared."));
-            view_->Redraw();
+            requestRedraw();
             return;
         }
         // Use OCCT's additive selection scheme for Ctrl+click on faces.
@@ -3033,7 +3506,7 @@ void CadViewport::mousePressEvent(QMouseEvent* e) {
                 .arg(picked.IsNull() ? -1 : static_cast<int>(picked.ShapeType()))
                 .arg(Handle(StdSelect_BRepOwner)::DownCast(context_->SelectedOwner()).IsNull() ? tr("no") : tr("yes")));
         }
-        view_->Redraw();
+        requestRedraw();
     }
 }
 void CadViewport::updateSelectedFaceArrow(const QPoint& point) {
@@ -3306,7 +3779,7 @@ void CadViewport::mouseMoveEvent(QMouseEvent* e) {
         pickAtF(e->position(),true);
         if(before!=context_->DetectedOwner()) refreshActivePart();
     }
-    if(rotating_ || panning_) {refreshActivePart();updateConstructionLabels();view_->Redraw();}
+    if(rotating_ || panning_) {refreshActivePart();updateConstructionLabels();requestRedraw();}
     previous_ = p;
 }
 void CadViewport::mouseReleaseEvent(QMouseEvent* e) {
@@ -3320,7 +3793,7 @@ void CadViewport::mouseReleaseEvent(QMouseEvent* e) {
         draggingFace_=false;
         showCommandControls(e->pos());
         if(commandSession_->faceBefore) {
-            commandPanel_->activateWindow();dragDimension_->setFocus();dragDimension_->selectAll();
+            raiseCommandPanel();dragDimension_->setFocus();dragDimension_->selectAll();
         }
         return;
     }
@@ -3329,7 +3802,7 @@ void CadViewport::mouseReleaseEvent(QMouseEvent* e) {
         groupRotationDragging_ = false;
         showCommandControls(e->pos());
         dragDimension_->setText(commandSession_->kind==CommandSession::Kind::Pull && primitivePullDragging_ ? primitivePullDimensionText() : QLocale().toString(commandSession_->value,'f',2));
-        commandPanel_->activateWindow();
+        raiseCommandPanel();
         dragDimension_->setFocus(); dragDimension_->selectAll();
         emit statusMessage(tr("Preview: enter an exact value; OK/Enter confirms, Cancel/Esc discards."));
         return;
@@ -3341,7 +3814,7 @@ void CadViewport::wheelEvent(QWheelEvent* e) {
     const double scale = e->angleDelta().y() > 0 ? 0.8 : 1.25;
     view_->SetScale(view_->Scale() * scale);
     updateConstructionLabels();
-    view_->Redraw();
+    requestRedraw();
 }
 
 QString CadViewport::partId(size_t index) const {
@@ -3441,7 +3914,7 @@ void CadViewport::refreshActivePart(bool redraw) {
             part.presentation->SynchronizeAspects();
         }
     }
-    if(redraw && !view_.IsNull())view_->Redraw();
+    if(redraw && !view_.IsNull())requestRedraw();
 }
 std::optional<size_t> CadViewport::detectedPart(const QPoint& position) {
     if(context_.IsNull())return {};
@@ -3466,7 +3939,7 @@ void CadViewport::cancelTargetPicking() {
     if(!targetPicking())return;
     targetAccepted_={};targetEligibility_={};refreshSketchPicking(true);
     context_->ClearDetected(Standard_False);
-    if(!view_.IsNull())view_->Redraw();
+    if(!view_.IsNull())requestRedraw();
     emit statusMessage(tr("Target picking ended. Use Pick target part to resume."));
 }
 

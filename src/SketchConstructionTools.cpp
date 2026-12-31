@@ -140,7 +140,7 @@ void CadViewport::refreshSketchConstruction(bool recompute) {
         message=tr("Cannot preview the construction line: %1").arg(QString::fromUtf8(failure.GetMessageString()));
     }
     session.state=session.valid?CommandSession::State::Preview:CommandSession::State::Selection;
-    panel->setStatus(message,session.valid);emit statusMessage(message);updateConstructionLabels();view_->Redraw();
+    panel->setStatus(message,session.valid);emit statusMessage(message);updateConstructionLabels();requestRedraw();
 }
 bool CadViewport::sketchConstructionMove(const QPoint& pixel) {
     if(!commandSession_ || !commandSession_->lineConstruction) return false;
@@ -157,7 +157,7 @@ bool CadViewport::sketchConstructionMove(const QPoint& pixel) {
         for(const auto& e:commandSession_->sketch->before) if(eligible(e,owner->id,d.tool)) if(const auto p=nearby(e.geometry)) {d.referenceHits<<e.id;target=p;}
         if(d.referenceHits.size()==1) {showSketchMarker(sketchSnapMarker_,*target,Quantity_Color(Quantity_NOC_ORANGE));panel->setStatus(tr("Click to use this reference for role %1.").arg(d.pickRole+1),false);}
         else {clearSketchFeedback();panel->setStatus(d.referenceHits.size()>1?tr("References overlap on screen; choose the named reference explicitly in the list."):tr("Point at reference %1; acquisition radius is %2 px.").arg(d.pickRole+1).arg(sketchSnapPixels_),false);}
-        view_->Redraw();
+        requestRedraw();
     } else if(d.tool==Sketch::ConstructionTool::OffsetLine && panel->mouseSide->isChecked()) {
         for(const auto& e:commandSession_->sketch->before) if(e.id==panel->references[0]->currentData().toString()) {
             Sketch::Point origin,direction;

@@ -1,4 +1,5 @@
 #include "CadViewport.h"
+#include "CommandLineEdit.h"
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -50,7 +51,7 @@ void CadViewport::editSketchCurve(bool createSpline,Sketch::Role role) {
         connect(remove,&QPushButton::clicked,&dialog,[&]{if(points->currentRow()>=0) points->removeRow(points->currentRow());});
         closed=new QCheckBox(tr("Closed (periodic; omit repeated first point)"),&dialog);closed->setChecked(s->closed);layout->addWidget(closed);
         const auto tangentText=[](const std::optional<Sketch::Point>& p){return p?QString::number(p->x,'g',17)+", "+QString::number(p->y,'g',17):QString();};
-        startTangent=new QLineEdit(tangentText(s->startTangent),&dialog);endTangent=new QLineEdit(tangentText(s->endTangent),&dialog);
+        startTangent=new CommandLineEdit(tangentText(s->startTangent),&dialog);endTangent=new CommandLineEdit(tangentText(s->endTangent),&dialog);
         form->addRow(tr("Start tangent X, Y (blank = automatic)"),startTangent);form->addRow(tr("End tangent X, Y (blank = automatic)"),endTangent);
     } else {
         const auto e=std::holds_alternative<Sketch::Ellipse>(candidate.geometry)?std::get<Sketch::Ellipse>(candidate.geometry):std::get<Sketch::EllipticalArc>(candidate.geometry).ellipse;

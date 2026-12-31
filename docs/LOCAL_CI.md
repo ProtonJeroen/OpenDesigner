@@ -59,6 +59,76 @@ Overrides (all optional): `OPENDESIGNER_CI_IMAGE`, `OPENDESIGNER_CI_STAGE`,
 `OPENDESIGNER_CI_BUILD`, `OPENDESIGNER_CI_CONTEXT`, `OPENDESIGNER_OCCT_ARCHIVE`,
 `OPENDESIGNER_CI_JOBS` (default 4), `OPENDESIGNER_CI_CTEST_JOBS` (default 2).
 
+## Native Wayland route (egl-gles kernel)
+
+The reference image above is the X11/GLX kernel (`USE_XLIB=ON`, `TKOpenGl`).
+The native Wayland configuration is a second, deliberately separate kernel
+profile, because OCCT 7.9.3 builds `TKOpenGl` and `TKOpenGles` from the same
+`OpenGl` package and an application must link exactly one of them.
+
+```bash
+# build the native Wayland image (same base layer, egl-gles kernel layer)
+ci/local-ci.sh wayland-image
+
+# build, then report the compositor, kernel and linked-toolkit evidence
+ci/local-ci.sh wayland-versions
+
+# configure + build + the viewport/picking/selection/session legs under weston
+ci/local-ci.sh wayland-test
+
+# interactive shell in that environment
+ci/local-ci.sh wayland-shell
+```
+
+Overrides: `OPENDESIGNER_CI_WAYLAND_IMAGE`, `OPENDESIGNER_CI_WAYLAND_BUILD`,
+`OPENDESIGNER_CI_WAYLAND_CONTAINERFILE`, `OPENDESIGNER_CI_WAYLAND_TEST_FILTER`.
+
+- `ci/occt-dependency.sh` takes `OCCT_RENDER_PROFILE=glx|egl-gles`. `glx` is
+  the default and emits byte-identical flags to before, so the reference image
+  and the GitHub Actions kernel cache key are unaffected in content. `egl-gles`
+  configures `USE_XLIB=OFF USE_OPENGL=OFF USE_GLES2=ON`, installs to a
+  profile-suffixed prefix, refuses a prefix whose recorded
+  `OpenCASCADE_WITH_GLES2` disagrees with the profile, and after installation
+  requires `libTKOpenGles.so` to exist and `libTKOpenGl.so` not to.
+- `ci/Containerfile.wayland` shares the base apt layer with `ci/Containerfile`
+  and adds the kernel plus `weston` and `qt6-wayland`. It deliberately does not
+  bake `QT_QPA_PLATFORM`: a compositor must be proven, not assumed.
+- `ci/wayland-harness.sh` starts a private headless weston
+  (`-B headless --renderer=pixman`) in its own `XDG_RUNTIME_DIR`, compiles a
+  Qt/QOpenGLWidget probe that prints the EGL and GL identity the client actually
+  receives, then runs the given command with `DISPLAY` unset and
+  `QT_QPA_PLATFORM=wayland`. It refuses to run when weston, `qmake6` or the
+  Qt Wayland client plugin is missing: substituting Xvfb as the application's
+  display, `QT_QPA_PLATFORM=offscreen` or XWayland would stop testing native Wayland
+  while still looking like a pass.
+- `--seat-focus` switches the compositor to weston's `x11` backend on a private
+  Xvfb (display `:90`-`:99`, a display whose lock file already exists is skipped)
+  and requires a second probe to pass before the command runs: that probe opens a
+  1400x1000 window holding an editable field and waits for the compositor to make
+  it the focused window. Measured on 2026-12-30 in the same image: with `-B headless`
+  `QGuiApplication::focusWindow()` stays null and `isActiveWindow()` stays false for
+  the whole 4 s, so weston never assigns seat keyboard focus and Qt reaches
+  `QWaylandInputDevice::textInput()` with no input device, which is what segfaults
+  the two keyboard legs; with `-B x11` the same probe reports a non-null focus
+  window sized `1400x1000`, `active_window=1` and a focused widget. The application
+  still runs with `DISPLAY` unset against a weston Wayland socket, so only the
+  compositor's own output device changes and XWayland stays refused. Set
+  `OPENDESIGNER_CI_WAYLAND_SEAT_FOCUS=1` to select this route from
+  `ci/local-ci.sh wayland-test`.
+- Measured on 2026-12-28 in the image built from `ci/Containerfile.wayland`:
+  weston `13.0.0` (headless/pixman), Qt `6.4.2`, EGL `1.5 libglvnd` with a
+  non-null current context, display and draw surface, GL `Mesa / llvmpipe
+  (LLVM 20.1.2, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.2.8`,
+  `QT_QPA_PLATFORM=wayland`, `DISPLAY` unset, and
+  `fbo_status=0x8cd5` (`GL_FRAMEBUFFER_COMPLETE`) on the widget's default
+  framebuffer object. The weston desktop is 3840x2160 so the
+  `QT_SCALE_FACTOR=2` legs can be handed a 2x drawable.
+- weston headless reports device pixel ratio 1.0, so the HiDPI legs in this
+  environment exercise the ratio code path without a real 2x compositor surface;
+  true HiDPI compositor behaviour stays a maintainer check on the Fedora
+  KDE/Wayland desktop.
+
+
 ## What the runner guarantees
 
 - The repository is **copied** to `/tmp/opendesigner-ci-src` first, excluding

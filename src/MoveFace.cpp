@@ -293,7 +293,7 @@ bool CadViewport::startMoveFace(size_t index, const TopoDS_Face& face,bool allow
     if(feature==MoveFaceFeature::Planar&&!session->blendSupport&&allowEllipticalCapMove)
         session->moveSourceSnapshot=movePartSnapshot(part);
     moveFacePicking_=false;moveDirectionPicking_=false;updateMoveDirectionControls();
-    commandPanel_->setWindowTitle(tr("Move Face Preview"));
+    setCommandPanelTitle(tr("Move Face Preview"));
     dragDimension_->setToolTip(tr("Signed face offset in mm; positive is outward"));
     if(feature==MoveFaceFeature::Planar) {
         commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(true);
@@ -319,8 +319,8 @@ bool CadViewport::startMoveFace(size_t index, const TopoDS_Face& face,bool allow
         showCommandPanel(commandPanel_);
     }
     clearHoverPick();
-    view_->Redraw();
-    commandPanel_->activateWindow();
+    requestRedraw();
+    raiseCommandPanel();
     if(feature==MoveFaceFeature::Planar) {dragDimension_->setFocus();dragDimension_->selectAll();}
     else cylinderMoveDirection_->setFocus();
     emit statusMessage(feature==MoveFaceFeature::Planar
@@ -353,9 +353,9 @@ void CadViewport::redrawFacePreview() {
     // buffer, not just the immediate (manipulator/highlight) layer.
     const auto candidate=commandSession_?commandSession_->candidate:TopoDS_Shape{};
     const auto meshes=timedMeshes(candidate);
-    {BRepTiming::Event event("Preview.UpdateCurrentViewer");context_->UpdateCurrentViewer();event.finish();}
+    {BRepTiming::Event event("Preview.UpdateCurrentViewer");requestViewerUpdate();event.finish();}
     {BRepTiming::Event event("Preview.Invalidate");view_->Invalidate();event.finish();}
-    {BRepTiming::Event event("Preview.Redraw");view_->Redraw();event.finish();}
+    {BRepTiming::Event event("Preview.Redraw");requestRedraw();event.finish();}
     reportMeshChange("Preview.MeshChangedDuringRedraw",candidate,meshes);
 }
 Handle(AIS_Shape) CadViewport::createFacePreview(const CadPart& before,const TopoDS_Shape& candidate,QString& error) {

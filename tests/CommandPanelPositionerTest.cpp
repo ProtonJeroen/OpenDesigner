@@ -1,4 +1,5 @@
 #include "CommandPanelPositioner.h"
+#include "CommandPanelOverlay.h"
 #include "CommandPanelTestHelpers.h"
 #include <QApplication>
 #include <QDialog>
@@ -16,6 +17,8 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QVBoxLayout>
+#include <QImage>
+#include <QPainter>
 #include <iostream>
 #include <stdexcept>
 
@@ -36,8 +39,8 @@ void noScroll(QWidget& panel) {
     for(auto* control:scroll->widget()->findChildren<QWidget*>()) if(control->isVisibleTo(&panel))
         check(scroll->viewport()->rect().contains(QRect(control->mapTo(scroll->viewport(),QPoint()),control->size())),"command content clipped despite available viewport space");
 }
-void mouse(QWidget& widget,QEvent::Type type,QPoint global,Qt::MouseButton button,Qt::MouseButtons buttons) {
-    QMouseEvent event(type,QPointF(widget.mapFromGlobal(global)),QPointF(global),button,buttons,Qt::NoModifier);QApplication::sendEvent(&widget,&event);
+bool mouse(QWidget& widget,QEvent::Type type,QPoint global,Qt::MouseButton button,Qt::MouseButtons buttons) {
+    QMouseEvent event(type,QPointF(widget.mapFromGlobal(global)),QPointF(global),button,buttons,Qt::NoModifier);return QApplication::sendEvent(&widget,&event);
 }
 void run() {
     QMainWindow main;auto* viewport=new QWidget;main.setCentralWidget(viewport);main.resize(1100,800);main.move(60,50);
@@ -107,9 +110,132 @@ void run() {
     auto* transient=new QDialog(viewport,Qt::Tool);transient->setLayout(new QVBoxLayout);helper.show(transient);settle();delete transient;helper.update();settle();
     panel.hide();large.hide();main.hide();small.hide();
 }
+// The embedded panel has no window manager to fill it, so a plain QWidget
+// left model geometry visible behind the labels and the numeric fields. The
+// overlay panel must paint an opaque surface whose colours all come from the
+// active theme palette, including the title area and the border treatment the
+// tool window used to get from the window manager.
+void runSurface() {
+    QWidget host;
+    CommandPanelOverlayPanel panel(&host);
+    auto* layout=new QVBoxLayout(&panel);
+    auto* handle=new QLabel(QStringLiteral("Move Face Preview"),&panel);
+    handle->setObjectName(QStringLiteral("commandPanelDragHandle"));
+    layout->addWidget(handle);
+    auto* edit=new QLineEdit;edit->setText(QStringLiteral("12.5"));layout->addWidget(edit);
+    panel.resize(240,160);settle();
+    const auto handleRect=handle->rect();
+    check(handleRect.top()>=0 && handleRect.bottom()<panel.height()/2 && handleRect.height()>0,"overlay title row is not the panel's top row");
+    const QColor sentinel(255,0,255);
+    const auto light=QApplication::palette();
+    const auto windowLight=light.color(QPalette::Window).rgba();
+    const auto render=[&]{
+        QImage surface(panel.size(),QImage::Format_ARGB32);surface.fill(sentinel);
+        QPainter painter(&surface);
+        CommandPanelOverlay::paintSurface(&panel,painter);
+        painter.end();
+        return surface;
+    };
+    const auto centre=QPoint(panel.width()/2,panel.height()-8);
+    const auto surface=render();
+    check(surface.pixel(centre)==windowLight,"overlay background is not the theme window colour");
+    // Nothing may stay transparent inside the panel: model geometry behind it
+    // must never reach the labels or the controls.
+    for(int y=1;y<panel.height();y+=4)for(int x=1;x<panel.width();x+=4)
+        check(surface.pixel(x,y)!=sentinel.rgba(),"overlay background left a transparent hole");
+    const auto title=handle->rect();
+    check(surface.pixel(title.center())!=windowLight,"title area kept the plain surface colour");
+    check(surface.pixel(2,title.y())!=windowLight && surface.pixel(panel.width()-3,title.y())!=windowLight,"title band does not span the panel width");
+    for(int x=0;x<panel.width();x+=5) {
+        check(surface.pixel(x,0)!=sentinel.rgba(),"top border missing");
+        check(surface.pixel(x,panel.height()-1)!=sentinel.rgba(),"bottom border missing");
+    }
+    for(int y=0;y<panel.height();y+=5) {
+        check(surface.pixel(0,y)!=sentinel.rgba(),"left border missing");
+        check(surface.pixel(panel.width()-1,y)!=sentinel.rgba(),"right border missing");
+    }
+    // A dark theme must recolour the surface: every colour is a palette role,
+    // so light and dark themes are both supported without hard-coded values.
+    QPalette dark=light;
+    dark.setColor(QPalette::Window,QColor(28,28,32));
+    dark.setColor(QPalette::WindowText,QColor(232,232,232));
+    dark.setColor(QPalette::Highlight,QColor(64,120,200));
+    QApplication::setPalette(dark);
+    const auto darkSurface=render();
+    check(darkSurface.pixel(centre)==QColor(28,28,32).rgba(),"overlay background ignored the dark theme");
+    check(darkSurface.pixel(centre)!=surface.pixel(centre),"overlay surface does not follow the theme");
+    QApplication::setPalette(light);
+    panel.hide();
+}
+
+// The native Wayland command panel is not a tool window: it is embedded in the
+// viewport, so the compositor neither places nor decorates it and cannot drag
+// it. The positioner must anchor, clamp and drag it in the viewport's own
+// coordinate space, from ordinary mouse events and without grabbing the mouse.
+void anchoredOverlay(QWidget& viewport,QWidget& panel) {
+    CommandPanelTest::waitForInitialAnchor(panel,viewport,"embedded panel initial anchor");
+    const auto b=bounds(viewport),p=CommandPanelTest::globalFrame(panel);
+    check(b.contains(p),"embedded panel frame escaped viewport");
+    check(std::abs((b.right()-p.right())-12)<=1 && std::abs((p.top()-b.top())-12)<=1,
+        "embedded panel initial position is not viewport upper-right +12 logical pixels");
+}
+void runOverlay() {
+    QMainWindow main;auto* viewport=new QWidget;main.setCentralWidget(viewport);main.resize(900,700);main.move(80,60);
+    main.show();settle();CommandPanelPositioner helper(viewport);
+    QWidget panel(viewport);
+    check(!panel.isWindow() && panel.parentWidget()==viewport,"embedded panel is not a child of the viewport");
+    auto* layout=new QVBoxLayout(&panel);auto* edit=new QLineEdit;edit->setText("12.5");layout->addWidget(edit);
+    auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);layout->addWidget(buttons);
+    helper.manage(&panel,true);helper.setTitle(&panel,"Move Face Preview");helper.show(&panel);settle();
+    anchoredOverlay(*viewport,panel);noScroll(panel);
+    check(panel.findChild<QScrollArea*>() && panel.isAncestorOf(edit),"wrapper lost original controls");
+    auto* handle=panel.findChild<QLabel*>("commandPanelDragHandle");check(handle,"embedded panel has no drag handle");
+    check(handle->text()==QString("Move Face Preview"),"embedded panel handle does not carry the command name");
+    // Xvfb has no window manager to activate the host window, so a programmatic
+    // setFocus() is dropped until the window is made active. The standalone
+    // section above does the same before its focus contract.
+    main.activateWindow();
+    edit->setFocus();
+    for(int i=0;i<50 && QApplication::focusWidget()!=edit;++i) {QEventLoop loop;QTimer::singleShot(10,&loop,&QEventLoop::quit);loop.exec();}
+    check(QApplication::focusWidget()==edit,"embedded panel numeric input did not acquire focus");
+    const auto start=handle->mapToGlobal(handle->rect().center());
+    mouse(*handle,QEvent::MouseButtonPress,start,Qt::LeftButton,Qt::LeftButton);
+    check(!QWidget::mouseGrabber(),"embedded panel drag grabbed the mouse");
+    // The frame clamps at the viewport edge, so the pointer leaves the panel
+    // and travels over the viewport. The same gesture must keep following it
+    // there, and must not reach the viewport as selection or navigation.
+    const bool swallowed=mouse(*viewport,QEvent::MouseMove,start+QPoint(-1000,-1000),Qt::NoButton,Qt::LeftButton);
+    check(swallowed,"drag gesture over the viewport reached the viewport");
+    mouse(*handle,QEvent::MouseButtonRelease,start+QPoint(-1000,-1000),Qt::LeftButton,Qt::NoButton);settle();
+    check(!QWidget::mouseGrabber(),"embedded panel drag left the mouse grabbed");
+    check(CommandPanelTest::globalFrame(panel).topLeft()==bounds(*viewport).topLeft(),
+        "clamped embedded panel did not follow the pointer beyond the viewport corner");
+    const auto clamped=CommandPanelTest::globalFrame(panel).topLeft();
+    const auto centre=handle->mapToGlobal(handle->rect().center());
+    mouse(*handle,QEvent::MouseButtonPress,centre,Qt::LeftButton,Qt::LeftButton);
+    mouse(*handle,QEvent::MouseMove,centre+QPoint(120,60),Qt::NoButton,Qt::LeftButton);
+    mouse(*handle,QEvent::MouseButtonRelease,centre+QPoint(120,60),Qt::LeftButton,Qt::NoButton);settle();
+    check(CommandPanelTest::globalFrame(panel).topLeft()==clamped+QPoint(120,60),"drag handle did not move embedded panel by pointer delta");
+    check(QApplication::focusWidget()==edit,"dragging the embedded panel stole numeric focus");
+    // A shown panel keeps the user's position; only a hidden one re-anchors.
+    helper.show(&panel);settle();
+    check(CommandPanelTest::globalFrame(panel).topLeft()==clamped+QPoint(120,60),"show reset dragged embedded panel");
+    noScroll(panel);
+    main.resize(520,420);settle();
+    check(bounds(*viewport).contains(CommandPanelTest::globalFrame(panel)),"resized viewport left embedded panel outside");
+    auto* dynamic=new QLabel("Expanded parameters");dynamic->setMinimumHeight(160);layout->addWidget(dynamic);settle();
+    check(bounds(*viewport).contains(CommandPanelTest::globalFrame(panel)),"parameter growth pushed embedded panel outside viewport");
+    noScroll(panel);
+    panel.hide();helper.show(&panel);settle();anchoredOverlay(*viewport,panel);
+    panel.hide();main.hide();
+}
 }
 int main(int argc,char** argv) {
     QApplication app(argc,argv);
-    try {run();std::cout<<"Viewport-relative placement, drag, resize, scrolling, exclusions and HiDPI passed.\n";return 0;}
+    // The overlay section runs first: a live Wayland compositor never grants
+    // programmatic keyboard focus, so the window-mode focus check below aborts
+    // the run. Running the embedded contract first keeps its positioning
+    // evidence reachable in that environment.
+    try {runSurface();runOverlay();run();std::cout<<"Viewport-relative placement, drag, resize, scrolling, exclusions, embedded overlay and HiDPI passed.\n";return 0;}
     catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }
