@@ -12,6 +12,20 @@
 #include <stdexcept>
 
 namespace CommandPanelTest {
+// A tool window's frameGeometry() is already global. An in-viewport overlay is
+// not a window: its frameGeometry() is parent-local, so it must be mapped to
+// reach the viewport's global rectangle.
+inline QRect globalFrame(const QWidget& widget) {
+    if(auto* native=widget.isWindow()?widget.windowHandle():nullptr) return native->frameGeometry();
+    return QRect(widget.mapToGlobal(QPoint()),widget.size());
+}
+// move() takes screen coordinates for a window but parent-local coordinates for
+// an overlay, so a requested global position needs the matching conversion.
+inline void movePanelTo(QWidget& widget,QPoint globalTopLeft) {
+    if(!widget.isWindow()&&widget.parentWidget())
+        widget.move(globalTopLeft-widget.parentWidget()->mapToGlobal(QPoint()));
+    else widget.move(globalTopLeft);
+}
 inline void waitForInitialAnchor(QWidget& panel,QWidget& viewport,const char* failureMessage) {
     // Mapping, exposure and the positioner's queued fit involve native events.
     // A fixed settle interval can expire before the WM has placed the frame.
@@ -19,7 +33,7 @@ inline void waitForInitialAnchor(QWidget& panel,QWidget& viewport,const char* fa
     constexpr int timeoutMs=2000;
     for(;;) {
         const QRect bounds(viewport.mapToGlobal(QPoint()),viewport.size());
-        const auto frame=panel.frameGeometry();
+        const auto frame=globalFrame(panel);
         if(bounds.contains(frame) && std::abs(bounds.right()-frame.right()-12)<=1
            && std::abs(frame.top()-bounds.top()-12)<=1) return;
         const auto elapsed=timer.elapsed();

@@ -602,7 +602,7 @@ void CadViewport::updateFaceRotationManipulator() {
     context_->Display(faceRotationManipulator_,Standard_False);
     context_->Deactivate(faceRotationManipulator_);
     context_->SetZLayer(faceRotationManipulator_,Graphic3d_ZLayerId_Topmost);
-    view_->Redraw();
+    requestRedraw();
 }
 
 double CadViewport::faceRotationCursorAngle(const QPoint& point) const {

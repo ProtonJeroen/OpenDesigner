@@ -47,7 +47,7 @@ void CadViewport::startEdgeBlend(bool chamfer) {
     endSketchEditing();resetModelingTools();
     auto* session = beginCommandSession(chamfer?CommandSession::Kind::Chamfer:CommandSession::Kind::Fillet,{},gp_Dir(1,0,0));
     session->valid=false;
-    commandPanel_->setWindowTitle(chamfer?tr("Chamfer Preview"):tr("Fillet Preview"));
+    setCommandPanelTitle(chamfer?tr("Chamfer Preview"):tr("Fillet Preview"));
     dragDimension_->setToolTip(chamfer?tr("Equal distance in mm"):tr("Radius in mm"));
     dragDimension_->setText(QLocale().toString(1.0));
     commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
@@ -200,11 +200,11 @@ bool CadViewport::startEditEdgeBlend(size_t index,const TopoDS_Face& face) {
     session->direction=gp_Dir(normal.Transformed(part.orientation));
     session->value=feature.size*std::abs(part.orientation.ScaleFactor());
     session->pivot=center.Transformed(part.orientation).Translated(gp_Vec(session->direction)*(-session->value));
-    commandPanel_->setWindowTitle(feature.kind==EdgeBlendFeatures::Kind::Fillet?tr("Edit Fillet Preview"):tr("Edit Chamfer Preview"));
+    setCommandPanelTitle(feature.kind==EdgeBlendFeatures::Kind::Fillet?tr("Edit Fillet Preview"):tr("Edit Chamfer Preview"));
     dragDimension_->setToolTip(feature.kind==EdgeBlendFeatures::Kind::Fillet?tr("Absolute radius in mm"):tr("Absolute equal distance in mm"));
     dragDimension_->setText(QLocale().toString(session->value,'g',17));
     updateCommandParameter(false);showCommandControls(previous_);
-    commandPanel_->activateWindow();dragDimension_->setFocus();dragDimension_->selectAll();
+    raiseCommandPanel();dragDimension_->setFocus();dragDimension_->selectAll();
     return true;
 }
 void CadViewport::updateEdgeBlendArrow() {

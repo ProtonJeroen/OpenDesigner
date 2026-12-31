@@ -177,6 +177,56 @@ struct MoveFaceTest {
         start();rapid();v.addBox();v.selectParts({1});pump(350);require(!v.commandSession_&&calls()==0,"source Part change retained timer");
         BRepTiming::enabled=false;require(brep(original.shape)==stamp,"source modified");std::cout<<"Numeric scheduling, invalidation, Enter/OK, Cancel, selection/source, explicit input and Undo/Redo passed\n";
     }
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+    // The platform layer delivers key events to the window and Qt routes them
+    // to that window's focus widget. The numeric legs above inject events
+    // straight into dragDimension_, so they prove the field edits but never
+    // that the keystroke reaches it. These legs send the events at the
+    // viewport level, which is what a compositor does. This route is exercised
+    // only in the native Wayland build: on X11 the compositor owns the focus
+    // and an offscreen test process cannot claim it.
+    static void typeAtWindow(CadViewport& v,int code,const QString& text={},Qt::KeyboardModifiers modifiers=Qt::NoModifier) {
+        QKeyEvent press(QEvent::KeyPress,code,modifiers,text);QApplication::sendEvent(&v,&press);
+        QKeyEvent release(QEvent::KeyRelease,code,modifiers,text);QApplication::sendEvent(&v,&release);
+    }
+    static void keyboardInput() {
+        MainWindow window;window.show();QApplication::processEvents();
+        auto& v=*window.findChild<CadViewport*>();v.addBox();auto state=v.boxes_[0];
+        state.shape=BRepPrimAPI_MakeBox(100,80,20).Shape();state.geometryKind=CadViewport::CadPart::GeometryKind::GeneralBRep;
+        state.min={0,0,0};state.max={100,80,20};state.baseMin=state.min;state.baseMax=state.max;
+        v.applyFaceState(0,state);const auto original=v.boxes_[0];
+        const auto top=cap(original.shape,true);const auto stamp=brep(original.shape);
+        BRepTiming::reset();BRepTiming::enabled=true;
+        const auto calls=[] {return BRepTiming::stats["MoveFaceGeometry.MoveFaceGeometry::move"].calls;};
+        const auto start=[&]{v.cancelCommandSession();v.applyFaceState(0,original);selectFace(v,0,top);require(v.startMoveFace(0,top),"keyboard start");v.dragDimension_->selectAll();v.setFocus();require(QApplication::focusWidget()!=v.dragDimension_,"keyboard leg lost its unfocused precondition");};
+        start();
+        typeAtWindow(v,Qt::Key_1,"1");typeAtWindow(v,Qt::Key_5,"5");
+        require(v.dragDimension_->text()==QString("15"),"viewport keystrokes did not reach the parameter field");
+        awaitNumeric(v);
+        require(calls()==1&&v.commandSession_->value==15,"preview did not follow keyboard input");
+        typeAtWindow(v,Qt::Key_A,QString(),Qt::ControlModifier);
+        require(v.dragDimension_->selectionStart()==0&&v.dragDimension_->selectionEnd()==2,"Ctrl+A did not select the value");
+        typeAtWindow(v,Qt::Key_Backspace);
+        require(v.dragDimension_->text().isEmpty(),"Backspace did not clear the selected value");
+        typeAtWindow(v,Qt::Key_2,"2");
+        require(v.dragDimension_->text()==QString("2"),"replacement digit did not reach the field");
+        awaitNumeric(v);
+        require(calls()==2&&v.commandSession_->value==2,"edited value did not drive the preview");
+        const auto candidate=v.commandSession_->candidate;const auto history=v.undoStack_.size();
+        typeAtWindow(v,Qt::Key_Return);
+        require(!v.commandSession_&&calls()==2&&v.undoStack_.size()==history+1,"Enter did not commit the keyboard edit");
+        near(volume(v.boxes_[0].shape),176000,"confirmation did not use the keyboard-edited value");
+        require(v.boxes_[0].persistentId==original.persistentId,"keyboard edit lost Part identity");
+        v.undoPull();require(v.boxes_[0].shape.IsSame(original.shape),"keyboard edit Undo");
+        v.redoPull();require(v.boxes_[0].shape.IsSame(candidate),"keyboard edit Redo");
+        start();typeAtWindow(v,Qt::Key_1,"1");typeAtWindow(v,Qt::Key_5,"5");typeAtWindow(v,Qt::Key_Escape);
+        require(!v.commandSession_&&calls()==2,"Escape committed a keyboard edit");
+        BRepTiming::enabled=false;
+        require(brep(original.shape)==stamp,"keyboard leg modified the source");
+        std::cout<<"Keyboard routing, Ctrl+A selection, Backspace correction, Enter confirmation and Undo/Redo passed\n";
+    }
+#endif
+
     // Optional read-only acceptance/benchmark. No private document/geometry is
     // embedded in the suite or required by CI. Caller supplies path and Part.
     static void splineDocument(const QString& path,int partNumber,int trials=3,bool lifecycle=false,double expectedHeight=std::numeric_limits<double>::quiet_NaN()) {
@@ -3303,6 +3353,9 @@ int main(int argc,char** argv) {
         else if(splineDocument>=0) MoveFaceTest::splineDocument(app.arguments().value(splineDocument+1),app.arguments().value(splineDocument+2).toInt(),app.arguments().value(splineDocument+3,"3").toInt());
         else if(app.arguments().contains("--preview-certification-timings")) MoveFaceTest::startupTimings(true);
         else if(app.arguments().contains("--numeric-input")) MoveFaceTest::numericInput();
+        #ifdef OPENDESIGNER_NATIVE_WAYLAND
+        else if(app.arguments().contains("--keyboard-input")) MoveFaceTest::keyboardInput();
+        #endif
         #ifdef OPENDESIGNER_ENABLE_BOX_SHADOW
         else if(app.arguments().contains("--box-shadow-observation")) MoveFaceTest::boxShadowObservation();
 #endif

@@ -213,7 +213,7 @@ struct SelectionContextTest {
                 } else if(route==1) shared->trigger(); // Exact action owned by Edit.
                 else {
                     QWidget* receiver=&v;
-                    if(route==3) {v.commandPanel_->activateWindow();v.dragDimension_->setFocus();receiver=v.dragDimension_;}
+                    if(route==3) {v.raiseCommandPanel();v.dragDimension_->setFocus();receiver=v.dragDimension_;}
                     else {window.activateWindow();v.setFocus();}
                     QApplication::processEvents();
                     QKeyEvent press(QEvent::KeyPress,redo?Qt::Key_Y:Qt::Key_Z,Qt::ControlModifier);
@@ -494,6 +494,9 @@ void runSketchPointSessions();
 void runCommandPanelSessions();
 void runSketchProjectionSessions();
 void runProfileExtrusionSessions();
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+void runProfileExtrusionKeyboardSessions();
+#endif
 void runProfileRevolutionSessions();
 void runActivePartSessions();
 void runDeletePartSessions();
@@ -523,6 +526,7 @@ void runViewportPixelScalingProjection();
 void runViewportPixelScalingPicking();
 void runViewportPixelScalingResize();
 void runViewportPixelScalingFramebuffer();
+void runWindowCloseLifecycle();
 void runRotateFaceReferences();
 void runRotateFaceRefusals();
 void runRotateFacePartEdges();
@@ -560,6 +564,7 @@ int main(int argc,char** argv) {
         else if(app.arguments().contains("--pixel-scaling-picking")) runViewportPixelScalingPicking();
         else if(app.arguments().contains("--pixel-scaling-resize")) runViewportPixelScalingResize();
         else if(app.arguments().contains("--pixel-scaling-framebuffer")) runViewportPixelScalingFramebuffer();
+        else if(app.arguments().contains("--window-close-lifecycle")) runWindowCloseLifecycle();
         else if(app.arguments().contains("--automatic-selection")) SelectionContextTest::automatic();
         else if(app.arguments().contains("--edge-blend-features")) runEdgeBlendFeatureSessions();
         else if(app.arguments().contains("--direct-modeling-recovery")) runDirectModelingRecovery();
@@ -569,6 +574,9 @@ int main(int argc,char** argv) {
         else if(app.arguments().contains("--active-part")) runActivePartSessions();
         else if(app.arguments().contains("--revolution")) runProfileRevolutionSessions();
         else if(app.arguments().contains("--extrusion")) runProfileExtrusionSessions();
+        #ifdef OPENDESIGNER_NATIVE_WAYLAND
+        else if(app.arguments().contains("--extrusion-keyboard")) runProfileExtrusionKeyboardSessions();
+        #endif
         else if(app.arguments().contains("--workplane-rendering")) runWorkplaneRendering();
         else if(app.arguments().contains("--orthogonal-lines")) runSketchOrthogonalLines();
         else if(app.arguments().contains("--display-bounds")) runSketchDisplayBoundsSessions();

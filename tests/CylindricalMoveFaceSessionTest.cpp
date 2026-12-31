@@ -1,4 +1,5 @@
 #include "CadViewport.h"
+#include "CommandPanelTestHelpers.h"
 #include "MainWindow.h"
 #include "CylindricalMoveGeometry.h"
 #include "BRepReconstruction.h"
@@ -978,8 +979,13 @@ struct CylindricalMoveFaceSessionTest {
     static void panelBounds(CadViewport& v) {
         events();v.commandPanelPositioner_->update();events();
         const QRect viewport(v.mapToGlobal(QPoint()),v.size());
-        check(viewport.contains(v.commandPanel_->frameGeometry()),"Cylindrical panel escapes viewport bounds");
+        check(viewport.contains(CommandPanelTest::globalFrame(*v.commandPanel_)),"Cylindrical panel escapes viewport bounds");
+#ifdef OPENDESIGNER_NATIVE_WAYLAND
+        // The native Wayland panel is an overlay inside the viewport, not a tool window.
+        check(v.commandPanel_->windowType()==Qt::Widget&&v.commandPanel_->parentWidget()==&v,"Cylindrical controls are not embedded in the viewport");
+#else
         check(v.commandPanel_->windowType()==Qt::Tool,"Cylindrical controls replaced the native tool panel");
+#endif
     }
     static void preview(CadViewport& v,double expectedVolume) {
         const auto& session=*v.commandSession_;

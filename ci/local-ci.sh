@@ -11,10 +11,23 @@
 #   ci/local-ci.sh sanitizer configure, build and run the Clang sanitizer suite
 #   ci/local-ci.sh cleanup   remove containers owned by this task (B0-F002)
 #
+# The wayland-* actions run the same repository against the second kernel
+# configuration (ci/Containerfile.wayland: OCCT 7.9.3 built with the egl-gles
+# profile, plus a headless weston compositor) and the native Wayland rendering
+# backend:
+#
+#   ci/local-ci.sh wayland-image    build the native Wayland image
+#   ci/local-ci.sh wayland-test     configure, build and run the relevant
+#                                     regression legs under native Wayland
+#   ci/local-ci.sh wayland-versions build, then report the Wayland environment
+#                                     and which rendering toolkit is linked
+#   ci/local-ci.sh wayland-shell    interactive shell in that environment
+#
 # The host Qt and Open CASCADE installations are never touched: the container
-# carries its own kernel under /opt/occt-7.9.3. The repository is copied to a
-# staging tree first, so private *.odc documents, the native build directory and
-# Git metadata stay out of the container. See docs/LOCAL_CI.md.
+# carries its own kernel under /opt/occt-7.9.3 (GLX) or /opt/occt-7.9.3-egl
+# (EGL/GLES). The repository is copied to a staging tree first, so private *.odc
+# documents, the native build directory and Git metadata stay out of the
+# container. See docs/LOCAL_CI.md.
 set -euo pipefail
 
 image="${OPENDESIGNER_CI_IMAGE:-opendesigner-ci-occt793:latest}"
@@ -50,6 +63,26 @@ san_scale="${OPENDESIGNER_CI_TIMEOUT_SCALE:-5}"
 # toolchain without the defect (the Fedora host clang builds this project).
 san_cc="${OPENDESIGNER_CI_SANITIZER_CC:-g++}"
 
+# Native Wayland route (v0.5.8 W2c.2). Everything is separate from the GLX
+# reference route by default: its own image tag, its own CMake artifact tree,
+# its own Containerfile. The staged source tree and the OCCT source archive are
+# shared deliberately: the archive is the same pinned, checksum-verified file
+# for both kernels, and the staged tree is rebuilt from the repository on every
+# action. Override any of these with the matching OPENDESIGNER_CI_WAYLAND_*
+# variable.
+wayland_image="${OPENDESIGNER_CI_WAYLAND_IMAGE:-opendesigner-ci-occt793-wayland:latest}"
+wayland_build_dir="${OPENDESIGNER_CI_WAYLAND_BUILD:-/tmp/opendesigner-ci-wayland-build}"
+wayland_containerfile="${OPENDESIGNER_CI_WAYLAND_CONTAINERFILE:-${ci_dir}/Containerfile.wayland}"
+containerfile="${OPENDESIGNER_CI_CONTAINERFILE:-${ci_dir}/Containerfile}"
+
+# The regression legs that exercise the viewport, picking, selection, reference
+# geometry and command sessions: the behaviour the native Wayland backend must
+# preserve. The two keyboard-input legs are part of the set as well: they are
+# registered only in this build, because keyboard routing through the window
+# exists only under native Wayland, so nothing else would ever run them.
+# Widen with OPENDESIGNER_CI_WAYLAND_TEST_FILTER to run more.
+wayland_test_filter="${OPENDESIGNER_CI_WAYLAND_TEST_FILTER:-^(viewport-pixel-scaling-(window|conversions|projection|picking|resize|framebuffer)(-hidpi)?|rotate-face-[a-z-]+(-hidpi)?|selection-contours|automatic-selection(-hidpi)?|selection-context|rotation-pivot|reference-geometry|command-sessions|command-session-invariants|window-close-lifecycle|(move-face|profile-extrusion)-keyboard-input)$}"
+
 # Extra bind mounts for one action, spliced into every container() call. Kept
 # as an array so the sanitizer tree and its log directory can be shared with the
 # host without changing the native route's mounts.
@@ -66,6 +99,11 @@ stage_source() {
     # Tracked analyzer C++ fixtures remain part of the complete corpus manifest.
     mkdir -p "${stage_dir}/ci/clang-tidy-backport"
     rsync -a --delete --exclude __pycache__/ --exclude '.odc' --exclude '*.odc' "${ci_dir}/clang-tidy-backport/" "${stage_dir}/ci/clang-tidy-backport/"
+    # The native Wayland harness runs inside the container, so it has to be part
+    # of the staged tree; the rsync above excludes ci/ on purpose.
+    mkdir -p "${stage_dir}/ci"
+    cp "${ci_dir}/wayland-harness.sh" "${stage_dir}/ci/wayland-harness.sh"
+    chmod +x "${stage_dir}/ci/wayland-harness.sh"
     # Corpus manifest for the quality engine. The staged tree has no .git, so
     # `git ls-files` cannot define the corpus inside the container; the host's
     # tracked-file list is written out instead and passed to the engine through
@@ -99,9 +137,13 @@ container() {
 build_image() {
     # The build context is staged outside the repository so the 48 MB kernel
     # archive never enters Git: an already-verified archive is copied in, and
-    # ci/occt-dependency.sh checks its pinned sha256 either way.
+    # ci/occt-dependency.sh checks its pinned sha256 either way. The selected
+    # Containerfile is always copied in under the name Containerfile, so the
+    # GLX and native Wayland images are built from the same context layout and
+    # only the recipe differs.
     mkdir -p "${context_dir}/occt-cache"
-    cp "${ci_dir}/Containerfile" "${ci_dir}/occt-dependency.sh" "${context_dir}/"
+    cp "${containerfile}" "${context_dir}/Containerfile"
+    cp "${ci_dir}/occt-dependency.sh" "${context_dir}/"
     mkdir -p "${context_dir}/clang-tidy-backport"
     rsync -a --delete --exclude __pycache__/ "${ci_dir}/clang-tidy-backport/" "${context_dir}/clang-tidy-backport/"
     if [ -s "${occt_archive}" ]; then
@@ -136,6 +178,89 @@ run_tests() {
     # PID 1.
     container bash -c "xvfb-run -a -s '-screen 0 1280x1024x24 +extension GLX' \
         ctest --test-dir /build -C Release --output-on-failure -j ${ctest_jobs}; \
+        status=\$?; echo 'ctest exit status: '\${status}; exit \${status}"
+}
+
+select_wayland() {
+    # Switches this action onto the second kernel configuration: its own image
+    # tag, Containerfile and CMake artifact tree, so a native Wayland build can
+    # neither overwrite nor be mistaken for the GLX reference build.
+    image="${wayland_image}"
+    containerfile="${wayland_containerfile}"
+    build_dir="${wayland_build_dir}"
+}
+
+configure_wayland() {
+    # -DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=ON is accepted only by a kernel whose
+    # CMake configuration exports OpenCASCADE_WITH_GLES2, i.e. the egl-gles
+    # profile; the gate in CMakeLists.txt then links TKOpenGles and nothing else
+    # that provides EGL entry points. The compile database is generated here as
+    # well so the same source can be measured by the quality engine.
+    container cmake -S /work -B /build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DOPENDESIGNER_BUILD_TESTS=ON \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=ON
+}
+
+compile_wayland() {
+    container cmake --build /build -j "${build_jobs}"
+}
+
+wayland_versions() {
+    # A native Wayland result is only comparable with the same compositor, Qt
+    # client plugin and kernel toolkit, so all of them are stated before the
+    # tests run. The last check is a contract, not decoration: the egl-gles
+    # kernel must not contain TKOpenGl at all.
+    container bash -c '
+        echo "weston:  $(weston --version 2>&1 | head -1)"
+        echo "qt:      $(qmake6 -query QT_VERSION)"
+        ls /usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/libqwayland-egl.so
+        grep -m1 "define OCC_VERSION_COMPLETE" /opt/occt-7.9.3-egl/include/opencascade/Standard_Version.hxx
+        grep -m1 "OpenCASCADE_WITH_GLES2" /opt/occt-7.9.3-egl/lib/cmake/opencascade/OpenCASCADEConfig.cmake
+        ls /opt/occt-7.9.3-egl/lib/libTKOpenGles.so
+        if [ -e /opt/occt-7.9.3-egl/lib/libTKOpenGl.so ]; then
+            echo "FAIL: the egl-gles kernel contains libTKOpenGl.so" >&2
+            exit 1
+        fi
+    '
+}
+
+wayland_linkage() {
+    # The build contract is that exactly one rendering toolkit reaches the
+    # application, so the evidence is the linked binary, not the CMake
+    # configuration. libTKOpenGles.so does not match the libTKOpenGl.so pattern
+    # because of the trailing "es", so the two counts are independent.
+    container bash -c '
+        echo "linked OCCT rendering toolkits in /build/OpenDesigner:"
+        ldd /build/OpenDesigner | grep -E "TKOpenGl" || echo "  (none)"
+        echo "TKOpenGles count: $(ldd /build/OpenDesigner | grep -c "libTKOpenGles\.so")"
+        echo "TKOpenGl count:   $(ldd /build/OpenDesigner | grep -c "libTKOpenGl\.so")"
+        echo "Qt OpenGLWidgets: $(ldd /build/OpenDesigner | grep -c "libQt6OpenGLWidgets\.so")"
+    '
+}
+
+wayland_test_exclude=""
+wayland_keyboard_filter='^(move-face|profile-extrusion)-keyboard-input$'
+
+run_wayland_tests() {
+    # ci/wayland-harness.sh starts the headless weston compositor, prints the
+    # EGL/GL evidence and runs ctest with DISPLAY unset and QT_QPA_PLATFORM=wayland
+    # inside that session. bash stays PID 1 (the trailing commands force a fork,
+    # see run_tests). The filter is the viewport/picking/selection/session set the
+    # native backend must preserve; widen it with OPENDESIGNER_CI_WAYLAND_TEST_FILTER.
+    # No --width/--height here: the harness default desktop (3840x2160) is sized so
+    # the QT_SCALE_FACTOR=2 legs can get their 2x drawable out of the compositor.
+    # OPENDESIGNER_CI_WAYLAND_SEAT_FOCUS=1 asks the harness for its --seat-focus
+    # route (weston's x11 backend on a private Xvfb), the only configuration of
+    # this weston build measured to give a client window keyboard focus. The
+    # keyboard legs need it; the legs that do not type stay on the headless
+    # backend, where the compositor has no focus source at all.
+    harness_flags=""
+    if [ "${OPENDESIGNER_CI_WAYLAND_SEAT_FOCUS:-0}" = "1" ]; then
+        harness_flags="--seat-focus"
+    fi
+    container bash -c "bash /work/ci/wayland-harness.sh ${harness_flags} -- \
+        ctest --test-dir /build -C Release --output-on-failure -j ${ctest_jobs} -R '${wayland_test_filter}' -E '${wayland_test_exclude}'; \
         status=\$?; echo 'ctest exit status: '\${status}; exit \${status}"
 }
 
@@ -263,6 +388,25 @@ case "${action}" in
     sanitizer-tests) sanitizer_workspace; run_sanitizer_tests;
                      extra_mounts=(); classify_sanitizer ;;
     shell) stage_source; container bash ;;
+    # Native Wayland route: the second kernel configuration end to end. wayland-
+    # image is the expensive step (the pinned kernel is compiled from source),
+    # so it is a separate action and the image is cached by Podman afterwards.
+    wayland-image) select_wayland; build_image ;;
+    wayland-versions) select_wayland; stage_source; wayland_versions;
+                      configure_wayland; compile_wayland; wayland_linkage ;;
+    wayland-test-headless)
+        select_wayland
+        OPENDESIGNER_CI_WAYLAND_SEAT_FOCUS=0
+        wayland_test_exclude="$wayland_keyboard_filter"
+        stage_source; configure_wayland; compile_wayland; run_wayland_tests ;;
+    wayland-test-seat-focus)
+        select_wayland
+        OPENDESIGNER_CI_WAYLAND_SEAT_FOCUS=1
+        wayland_test_filter="$wayland_keyboard_filter"
+        stage_source; configure_wayland; compile_wayland; run_wayland_tests ;;
+    wayland-test) select_wayland; stage_source; configure_wayland; compile_wayland;
+                  run_wayland_tests ;;
+    wayland-shell) select_wayland; stage_source; container bash ;;
     all) build_image; stage_source; configure; compile; run_tests ;;
     *) echo "unknown action: ${action}" >&2; exit 2 ;;
 esac

@@ -21,7 +21,7 @@ void CadViewport::startSketchExtend() {
         sketchExtendPrompt_->setWordWrap(true);sketchExtendPrompt_->setMinimumWidth(300);commandLayout_->insertWidget(0,sketchExtendPrompt_);
     }
     const auto prompt=tr("Click near the endpoint to extend, then click one boundary curve. One Extend per OK.");
-    sketchExtendPrompt_->setText(prompt);sketchExtendPrompt_->show();commandPanel_->setWindowTitle(tr("Extend"));
+    sketchExtendPrompt_->setText(prompt);sketchExtendPrompt_->show();setCommandPanelTitle(tr("Extend"));
     commandButtons_->show();commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
     showCommandPanel(commandPanel_);setFocus();emit statusMessage(prompt);
 }
@@ -60,7 +60,7 @@ bool CadViewport::sketchExtendClick(const QPoint& pixel) {
         state.sourceId=picked->id;state.atStart=start;*commandSession_->extend=state;
         showSketchMarker(sketchAnchorMarker_,start?ends.start:ends.end,Quantity_Color(0.1,0.65,1,Quantity_TOC_RGB));
         feedback(tr("%1 endpoint selected on %2. Now click a boundary curve. Cancel/Escape starts over.")
-            .arg(start?tr("Start"):tr("End"),picked->name.isEmpty()?picked->id:picked->name));view_->Redraw();return true;
+            .arg(start?tr("Start"):tr("End"),picked->name.isEmpty()?picked->id:picked->name));requestRedraw();return true;
     }
     if(picked->id==state.sourceId) {feedback(tr("The endpoint is selected. Click a different curve as the boundary, or Cancel/Escape to start over."));return true;}
     const auto source=std::find_if(sketchEntities_.begin(),sketchEntities_.end(),[&](const auto& e){return e.id==state.sourceId;});
@@ -72,7 +72,7 @@ bool CadViewport::sketchExtendClick(const QPoint& pixel) {
     QString error;
     if(!previewSketchEntities(after,error,false)) {feedback(tr("Extend preview failed: %1").arg(error));return true;}
     commandSession_->extend=std::make_shared<SketchExtendState>(state);commandSession_->valid=true;
-    sketchExtendPrompt_->show();commandButtons_->show();commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(true);commandPanel_->setWindowTitle(tr("Extend Preview"));
+    sketchExtendPrompt_->show();commandButtons_->show();commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(true);setCommandPanelTitle(tr("Extend Preview"));
     QString prompt=tr("Blue shows the exact extension. OK/Enter confirms one Extend; Cancel/Escape restores the original. The boundary is unchanged.");
     if(role==Sketch::Role::Profile) {
         const auto profile=SketchProfileValidation::validate(after,workplaneId);

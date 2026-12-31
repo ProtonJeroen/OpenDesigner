@@ -2,6 +2,7 @@
 #include "SketchProfileRevolution.h"
 #include "PartPresentation.h"
 #include "ProfileSweepSelection.h"
+#include "CommandLineEdit.h"
 #include <QComboBox>
 #include <QCheckBox>
 #include <QListWidget>
@@ -60,7 +61,7 @@ void CadViewport::startProfileSweep(bool revolving) {
     connect(target,qOverload<int>(&QComboBox::currentIndexChanged),this,[this,target]{if(target->currentIndex()>0)cancelTargetPicking();refreshProfileSweep();});
     if(revolving)createRevolutionControls(form);
     else {
-        auto* depth=new QLineEdit(QLocale().toString(20.0,'f',2),sweepControls_);depth->setObjectName("extrusionDistance");form->addRow(tr("Distance (mm)"),depth);
+        auto* depth=new CommandLineEdit(QLocale().toString(20.0,'f',2),sweepControls_);depth->setObjectName("extrusionDistance");form->addRow(tr("Distance (mm)"),depth);
         connect(depth,&QLineEdit::textChanged,this,[this]{refreshProfileSweep();});
     }
     auto* regionsLabel=new QLabel(tr("Profiles (select one or more regions)"),sweepControls_);regionsLabel->setObjectName("cutProfilesLabel");layout->addWidget(regionsLabel);
@@ -79,7 +80,7 @@ void CadViewport::startProfileSweep(bool revolving) {
     auto* pick=new QPushButton(tr("Pick target part"),sweepControls_);pick->setObjectName("pickTargetPart");pick->setVisible(false);layout->addWidget(pick);
     connect(pick,&QPushButton::clicked,this,&CadViewport::pickExtrusionTarget);
     auto* status=new QLabel(sweepControls_);status->setObjectName("extrusionStatus");status->setTextFormat(Qt::PlainText);status->setWordWrap(true);status->setMaximumWidth(370);layout->addWidget(status);
-    commandLayout_->insertWidget(0,sweepControls_);dragDimension_->hide();commandPanel_->setWindowTitle(revolving?tr("Revolve"):tr("Extrude"));commandButtons_->show();
+    commandLayout_->insertWidget(0,sweepControls_);dragDimension_->hide();setCommandPanelTitle(revolving?tr("Revolve"):tr("Extrude"));commandButtons_->show();
     connect(regions,&QListWidget::itemSelectionChanged,this,[this]{refreshProfileSweep();});
     if(revolving)beginRevolutionAxisPick();else {refreshSketchPicking();setExtrusionOperation(ModelingOperation::NewSolid);}
     showCommandPanel(commandPanel_);
@@ -160,7 +161,7 @@ void CadViewport::refreshProfileSweep() {
     state.target.reset();
     session.candidate.Nullify();session.valid=false;state.after.reset();commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
     auto* status=sweepControls_->findChild<QLabel*>("extrusionStatus");
-    const auto fail=[&](const QString& error){status->setText(error);view_->Redraw();};
+    const auto fail=[&](const QString& error){status->setText(error);requestRedraw();};
     if(!state.sourceError.isEmpty()) {fail(state.sourceError);return;}
     const auto* current=constructionObject(state.workplane.id);
     if(!current || !Construction::equivalent(*current,state.workplane) || sketchEntities_!=state.sketches){fail(tr("Source changed; cancel and restart the profile sweep."));return;}
@@ -214,7 +215,7 @@ void CadViewport::refreshProfileSweep() {
         context_->SetZLayer(session.preview,Graphic3d_ZLayerId_Topmost);context_->Deactivate(session.preview);
         if(state.operation==ModelingOperation::RemoveMaterial && state.target)context_->Erase(boxes_[*state.target].presentation,Standard_False);
         session.valid=true;session.state=CommandSession::State::Preview;commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(true);
-        status->setText(tr("Blue preview: %1 solid(s), %2 mm³. OK confirms one operation.").arg(result.solidCount).arg(result.volume,0,'g',10));view_->ZFitAll();view_->Redraw();
+        status->setText(tr("Blue preview: %1 solid(s), %2 mm³. OK confirms one operation.").arg(result.solidCount).arg(result.volume,0,'g',10));view_->ZFitAll();requestRedraw();
     } catch(const Standard_Failure& e) {session.candidate.Nullify();if(!session.preview.IsNull()){context_->Remove(session.preview,Standard_False);session.preview.Nullify();}fail(QString::fromUtf8(e.GetMessageString()));}
 }
 void CadViewport::finishProfileSweep(bool confirm) {
@@ -272,5 +273,5 @@ void CadViewport::finishProfileSweep(bool confirm) {
         if(confirm)emit statusMessage(tr("Revolve confirmed. Source profiles and axis were preserved."));
     }
     if(session.kind!=CommandSession::Kind::Revolve)refreshSketchPicking(true);
-    view_->Redraw();setFocus();
+    requestRedraw();setFocus();
 }

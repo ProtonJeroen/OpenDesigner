@@ -72,7 +72,7 @@ void CadViewport::setPartColor(size_t index, const QColor& color) {
     part.presentation->SetColor(Quantity_Color(color.redF(),color.greenF(),color.blueF(),Quantity_TOC_RGB));
     if (!context_.IsNull()) {
         context_->Redisplay(part.presentation,Standard_False);
-        view_->Redraw();
+        requestRedraw();
     }
     emit partsChanged();
 }
@@ -145,7 +145,7 @@ void CadViewport::beginBooleanSession(BooleanOperation operation) {
     auto* preview=new QPushButton(tr("Preview"),booleanControls_); preview->setObjectName("booleanPreview"); layout->addWidget(preview);
     connect(preview,&QPushButton::clicked,this,[this]() { previewBooleanSession(); });
     commandLayout_->insertWidget(0,booleanControls_);
-    commandPanel_->setWindowTitle(operation==BooleanOperation::Unite ? tr("Boolean — Unite") : operation==BooleanOperation::Subtract ? tr("Boolean — Subtract") : tr("Boolean — Intersect"));
+    setCommandPanelTitle(operation==BooleanOperation::Unite ? tr("Boolean — Unite") : operation==BooleanOperation::Subtract ? tr("Boolean — Subtract") : tr("Boolean — Intersect"));
     updateBooleanControls();
     showCommandPanel(commandPanel_);
     emit statusMessage(tr("Boolean: select Target, then click Tool Parts to add/remove; Preview, OK/Enter or Cancel/Esc."));
@@ -182,7 +182,7 @@ void CadViewport::updateBooleanControls() {
         item->setData(Qt::UserRole,QVariant::fromValue<qulonglong>(index));
     }
     commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(session->target && !session->tools.empty());
-    view_->Redraw();
+    requestRedraw();
 }
 bool CadViewport::previewBooleanSession() {
     auto* session = activeSession("previewBooleanSession");
@@ -202,7 +202,7 @@ bool CadViewport::previewBooleanSession() {
     context_->SetZLayer(session->preview,Graphic3d_ZLayerId_Topmost);
     context_->Deactivate(session->preview);
     session->valid=true; session->state=CommandSession::State::Preview;
-    view_->Redraw(); return true;
+    requestRedraw(); return true;
 }
 void CadViewport::commitBooleanChange(const std::shared_ptr<BooleanChange>& command) {
     // The transaction records the Active Part as it stands at the moment the

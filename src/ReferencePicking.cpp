@@ -292,7 +292,7 @@ bool CadViewport::pickMoveDirection(const QPoint& point) {
     else if(s.directionSource==MoveDirectionSource::Reference || references.size()>=2) references.clear();
     references.push_back(*target);
     setMoveFaceDirection(s.directionSource,references,s.directionReverse);
-    view_->Redraw();return true;
+    requestRedraw();return true;
 }
 bool CadViewport::moveFaceDirection(const CommandSession& s,gp_Dir& direction,double& normalFactor,QString& error,double* length) const {
     direction=s.faceNormal;

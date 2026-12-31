@@ -832,12 +832,17 @@ Sketch and projected-geometry references during design and acceptance.
   ellipse/obround/no-hole spline cap Move, P1/P2 and F2.9G.5A stacked-cylinder seam
   unification are on `develop`. v0.5.7 is still unreleased and its acceptance and
   release gates below remain open; a merged foundation is not a completed milestone.
-- **v0.5.8: advanced Hole Editing** on current B-Reps, regardless of whether
+- **v0.5.8: native Wayland rendering** (W1-W3e): Qt6::OpenGLWidgets plus the pinned
+  Open CASCADE egl-gles kernel behind `-DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=ON`, with
+  the GLX desktop path kept as the default build. Delivered in the worktree on
+  `feature/v0.5.8-native-wayland`; not committed or merged yet. See the delivered
+  section below.
+- **v0.6.0: advanced Hole Editing** on current B-Reps, regardless of whether
   the opening originated from Sketch/Remove Material, Boolean or STEP import.
 - Sweep (including 3D spline paths), then Loft, after the interactive curve
   editing and B-Rep reconstruction foundation is sufficiently validated.
 - Broader cylindrical-face movement (holes and bosses) beyond the certified
-  v0.4.9 scope, coordinated with v0.5.7–v0.5.8.
+  v0.4.9 scope, coordinated with v0.5.7–v0.6.0.
 - Assemblies, exact geometry-based alignment and 3D copilot.
 - STEP, IGES, STL; subsequently GLB/glTF and FBX import/export.
 - Cross-platform desktop packaging; initial iPadOS/Android mouse-and-keyboard
@@ -879,6 +884,19 @@ target is reassigned by this status update.
   Linux/Windows/macOS packaging and validation, initial iPadOS/Android technical
   builds, and optional cross-platform touch/stylus mode retain their existing
   scopes below; desktop controls remain available.
+
+### Scheduling decision (2026-12-30)
+
+- **v0.5.8 is assigned to native Wayland rendering** (W1-W3e). It is a platform
+  and rendering-backend milestone rather than a modeling capability, and it unblocks
+  Wayland-first desktops (Fedora KDE) that the GLX-only path cannot serve.
+- **Advanced Hole Editing moves from v0.5.8 to v0.6.0.** Its checklist below is
+  unchanged and remains fully open; only the release number is reassigned. This
+  supersedes the 2026-11-15 note that Hole Editing "keeps its established v0.5.8
+  assignment"; the distinction that cap translation preserving a hole is v0.5.7 work
+  while independent hole recognition and editing is not still holds.
+- Sweep-before-Loft ordering, assemblies/alignment and the packaging/tablet scopes
+  keep their existing assignments.
 
 ## v0.5.6 — Interactive Trim, Extend and Exact Overdraw
 
@@ -2749,7 +2767,70 @@ The 3 arms already asserted (`rimSupportEvidence` both, and the composed
 neighbourhood-certification message in `reconstructPlanarRimHole`) stay asserted; B4's
 tests must not be weakened while B9 closes the other 23.
 
-## Planned — v0.5.8 Advanced Hole Editing
+## Delivered — v0.5.8 Native Wayland rendering (W1-W3e, unreleased)
+
+**Goal:** render OpenDesigner on a Wayland compositor without an X11/GLX
+dependency, using Qt6::OpenGLWidgets and the pinned Open CASCADE egl-gles kernel,
+while keeping the existing GLX desktop path as the default build. Source Independence,
+the 1e-6 reconstruction/topology tolerance ceiling and the certification gates are
+unchanged by this work.
+
+- [x] `CadViewportBase` is `QOpenGLWidget` under `-DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=ON`
+  and `QWidget` otherwise; one paint body (`renderFrame()`) serves `paintEvent()` in the
+  GLX build and `paintGL()` in the EGL build, so the two backends cannot drift apart.
+- [x] `paintEvent()`, `resizeEvent()` and `paintEngine()` and the
+  `WA_PaintOnScreen`/`WA_NativeWindow`/`WA_NoSystemBackground` attributes exist only in
+  the GLX build; the EGL build overrides `initializeGL()`/`resizeGL()`/`paintGL()` and
+  lets `QOpenGLWidget` own the widget, its FBO and its paint lifecycle.
+- [x] The kernel choice is a build contract, not a preference: the option is accepted
+  only by a kernel exporting `OpenCASCADE_WITH_GLES2`, links `TKOpenGles` and otherwise
+  refuses with an actionable error. Measured in the pinned Wayland container:
+  `TKOpenGles count: 1`, `TKOpenGl count: 0`, `Qt OpenGLWidgets: 1`.
+- [x] `WaylandFrameBuffer` (forces `SetFrameBufferSRGB(true,false)`), `WaylandWindow`
+  (`Aspect_NeutralWindow` with `setDevicePixelRatio`), `chooseEglConfig()` over
+  `eglGetConfigs`, `adoptEglContext()` and the `resetGlStateBeforeOcct()`/
+  `resetGlStateAfterOcct()` bracket; the ES 3.0 default `QSurfaceFormat` is set at
+  namespace scope before any window exists, and `initializeViewer()` refuses a non-wayland
+  Qt platform with an actionable message.
+- [x] `src/main.cpp` prefers `QT_QPA_PLATFORM=wayland` when `WAYLAND_DISPLAY` is set in
+  the EGL build, and `xcb` in the GLX build when both `WAYLAND_DISPLAY` and `DISPLAY`
+  exist, so the default build keeps its X11 behaviour on a mixed desktop.
+- [x] Command panel surface repainted from theme colours only
+  (`src/CommandPanelOverlay.cpp`): `QPalette::Window` fill, a title strip of
+  `QPalette::Highlight` at alpha 96 down to the drag-handle label, and a 1 px
+  `QPalette::WindowText` frame at alpha 160. No hard-coded colour; GLX-versus-Wayland
+  colour differences are deferred to the future UI redesign.
+- [x] Keyboard routing to the command-panel line edit is Wayland-gated in
+  `eventFilter` with a `keyRoutingInProgress_` reentrancy guard and a
+  `QPointer<QLineEdit> panelInput_` fed by a `FocusIn` branch; `src/CommandLineEdit.h`
+  forwards `keyReleaseEvent` only when the window is active, which is the Qt 6.4.2
+  Wayland input-method guard.
+- [x] Reference environment: `ci/Containerfile.wayland` (OCCT 7.9.3 built with the
+  egl-gles profile plus headless weston) and `ci/wayland-harness.sh`, which starts
+  weston, prints the EGL/GL evidence and refuses to run tests without a verified EGL
+  context. `ci/local-ci.sh` gained `wayland-image`, `wayland-versions`, `wayland-test`
+  and `wayland-shell`.
+- [x] Pinned-container Wayland suite at `-j1`: **31/31 PASS** (measured 2026-12-30)
+  across viewport pixel scaling including HiDPI, rotate-face, selection, reference
+  geometry, command sessions, command-session invariants and
+  `window-close-lifecycle`. Environment evidence: weston 13.0.0 headless/pixman,
+  Qt 6.4.2 `libqwayland-egl`, EGL 1.5 glvnd, OpenGL ES 3.2 Mesa/llvmpipe,
+  FBO status `0x8cd5` (complete).
+- [x] Maintainer physical acceptance on Fedora KDE/Wayland: opaque command panel
+  background and border, Extrude numeric input with Ctrl+A and live preview, Enter
+  confirming and Undo restoring the previous state, Move Face numeric input, Escape
+  cancelling without geometry change, command panel dragging and resize, native Wayland
+  rendering with normal window closure, and screenshots from both Wayland and GLX
+  builds when Strata is not running.
+
+### Validation and remaining items
+
+- Wayland: 33/33 PASS, with 31 headless and 2 with verified seat focus.
+- GLX: 190/190 PASS. Quality gate: PASS.
+- D3 (mixed-DPI multi-monitor) stays open, and GLX-versus-Wayland colour differences
+  remain deferred to the UI redesign.
+
+## Planned — v0.6.0 Advanced Hole Editing
 
 **Goal:** recognize and independently edit holes from current solid
 geometry regardless of creation method. Begin with true circular cylindrical

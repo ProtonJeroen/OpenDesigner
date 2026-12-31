@@ -25,6 +25,16 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets)
 # Define those imported VTK targets before loading the OCCT config.
 # Other OCCT distributions (e.g. Ubuntu) do not require VTK.
 find_package(VTK QUIET COMPONENTS CommonCore IOImage)
+# Rendering backend selection (v0.5.8 W2c.1). Open CASCADE builds two mutually
+# exclusive visualization toolkits from the same OpenGl package: TKOpenGl (desktop
+# GL, X11/GLX windows) and TKOpenGles (OpenGL ES + EGL). A native Wayland QWindow
+# has no X11 handle, so only the EGL-capable toolkit can render into it, and Qt
+# 6.4+ always creates an OpenGL ES context on Wayland. The two toolkits export
+# the same C++ symbols with different GL header lineages, so exactly one is
+# linked and the choice is made at build time, never switched at runtime.
+option(OPENDESIGNER_ENABLE_NATIVE_WAYLAND
+       "Render through Qt's OpenGL ES/EGL stack and link TKOpenGles instead of TKOpenGl" OFF)
+
 find_package(OpenCASCADE REQUIRED)
 find_package(LibArchive REQUIRED)
 
@@ -101,7 +111,61 @@ message(STATUS
     "(minimum ${OPENDESIGNER_OCCT_MINIMUM_VERSION}, reference "
     "${OPENDESIGNER_OCCT_REFERENCE_VERSION}) from ${OpenCASCADE_DIR}")
 
-add_library(OpenDesignerCommandPanels STATIC src/CommandPanelPositioner.cpp src/CommandPanelPositioner.h)
+# Validate the kernel against the selected rendering backend before any target
+# exists, so a mismatched OpenCASCADE_DIR fails with an actionable error instead
+# of producing link or runtime failures. The kernel's own CMake package exports
+# OpenCASCADE_WITH_GLES2 and an importable TKOpenGles target only when it was
+# configured with USE_GLES2=ON.
+if(OPENDESIGNER_ENABLE_NATIVE_WAYLAND)
+    if(NOT OpenCASCADE_WITH_GLES2)
+        message(FATAL_ERROR
+            "OPENDESIGNER_ENABLE_NATIVE_WAYLAND requires an Open CASCADE kernel "
+            "configured with USE_GLES2=ON: the kernel found in ${OpenCASCADE_DIR} "
+            "reports OpenCASCADE_WITH_GLES2='${OpenCASCADE_WITH_GLES2}'. Point "
+            "OpenCASCADE_DIR at the cmake directory of an EGL/GLES build of the "
+            "pinned 7.9.3 kernel, for example "
+            "-DOpenCASCADE_DIR=<egl-gles-prefix>/lib/cmake/opencascade.")
+    endif()
+    if(NOT TARGET TKOpenGles)
+        message(FATAL_ERROR
+            "OPENDESIGNER_ENABLE_NATIVE_WAYLAND links TKOpenGles, but the kernel "
+            "found in ${OpenCASCADE_DIR} exports no importable TKOpenGles target. "
+            "Rebuild the kernel with USE_GLES2=ON USE_XLIB=OFF USE_OPENGL=OFF, the "
+            "egl-gles profile of ci/occt-dependency.sh.")
+    endif()
+    set(OPENDESIGNER_RENDER_TOOLKIT TKOpenGles)
+else()
+    set(OPENDESIGNER_RENDER_TOOLKIT TKOpenGl)
+endif()
+message(STATUS
+    "Rendering toolkit: ${OPENDESIGNER_RENDER_TOOLKIT} "
+    "(native Wayland EGL/GLES backend: ${OPENDESIGNER_ENABLE_NATIVE_WAYLAND})")
+
+if(OPENDESIGNER_ENABLE_NATIVE_WAYLAND)
+    # Qt's OpenGLWidgets module hosts QOpenGLWidget, the only Qt surface that
+    # owns a GL context and a multisample FBO for a child widget. EGL and GLESv2
+    # are linked directly because the viewport calls EGL native entry points and
+    # performs the raw gl* state restore itself.
+    find_package(Qt6 REQUIRED COMPONENTS OpenGLWidgets)
+    find_library(OPENDESIGNER_EGL_LIBRARY EGL)
+    find_library(OPENDESIGNER_GLES2_LIBRARY GLESv2)
+    if(NOT OPENDESIGNER_EGL_LIBRARY OR NOT OPENDESIGNER_GLES2_LIBRARY)
+        message(FATAL_ERROR
+            "OPENDESIGNER_ENABLE_NATIVE_WAYLAND needs the EGL and GLESv2 runtime "
+            "libraries, but ${OPENDESIGNER_EGL_LIBRARY} / "
+            "${OPENDESIGNER_GLES2_LIBRARY} were not found. Install the Qt6 "
+            "OpenGL development packages for this platform.")
+    endif()
+    # HAVE_GLES2 selects the OpenGL ES header lineage in OpenGl_GlNative.hxx and
+    # derives HAVE_EGL in OpenGl_GlFunctions.hxx; the application must compile
+    # against the same lineage as the toolkit it links. HAVE_GLES2_EXT matches
+    # the flag the kernel exported. OPENDESIGNER_NATIVE_WAYLAND is the single
+    # source-level switch shared by the application and its tests.
+    add_compile_definitions(
+        OPENDESIGNER_NATIVE_WAYLAND=1 HAVE_GLES2 HAVE_GLES2_EXT)
+endif()
+
+add_library(OpenDesignerCommandPanels STATIC src/CommandPanelPositioner.cpp src/CommandPanelPositioner.h src/CommandPanelOverlay.cpp src/CommandPanelOverlay.h)
 target_include_directories(OpenDesignerCommandPanels PUBLIC src)
 target_link_libraries(OpenDesignerCommandPanels PUBLIC Qt6::Widgets)
 
@@ -111,7 +175,7 @@ add_executable(OpenDesigner
     src/CadViewport.h src/CadViewport.cpp src/BooleanOperations.cpp
         src/BRepReconstruction.cpp src/MoveFaceGeometry.cpp src/MoveFaceGeometry.h src/MoveFace.cpp
         src/FaceOperations.cpp src/FaceTransformGeometry.cpp src/FaceTransformGeometry.h
-        src/SelectionContext.cpp src/NativeDocument.h
+        src/SelectionContext.cpp src/NativeDocument.h src/CommandLineEdit.h
 )
 target_include_directories(OpenDesigner PRIVATE ${OpenCASCADE_INCLUDE_DIR})
 
@@ -127,7 +191,7 @@ set(OPENDESIGNER_LIBRARIES
     OpenDesignerBRepTopology
     Qt6::Widgets
     TKHLR
-    TKOpenGl
+    ${OPENDESIGNER_RENDER_TOOLKIT}
     TKV3d
     TKService
     TKBRep
@@ -149,6 +213,15 @@ set(OPENDESIGNER_LIBRARIES
     TKMath
     TKernel
 )
+if(OPENDESIGNER_ENABLE_NATIVE_WAYLAND)
+    # The Qt widget base class and the EGL/GLES C entry points the adopt
+    # sequence calls directly. Both are resolved from the system, so no
+    # library path is baked in.
+    list(APPEND OPENDESIGNER_LIBRARIES
+        Qt6::OpenGLWidgets
+        "${OPENDESIGNER_EGL_LIBRARY}"
+        "${OPENDESIGNER_GLES2_LIBRARY}")
+endif()
 add_library(OpenDesignerConstruction STATIC src/ReferenceGeometry.cpp src/ReferenceGeometry.h src/SketchDisplayBounds.cpp src/SketchDisplayBounds.h src/ConstructionGeometry.cpp src/ConstructionGeometry.h src/SketchGeometry.cpp src/SketchGeometry.h src/SketchSpline.cpp src/SketchSnapping.cpp src/SketchSnapping.h src/SketchOverdraw.cpp src/SketchOverdraw.h src/SketchConstruction.cpp src/SketchConstruction.h src/SketchProjection.cpp src/SketchProjection.h)
 target_sources(OpenDesignerConstruction PRIVATE src/SketchCurveOperations.cpp src/SketchCurveOperations.h
     src/SketchProfileValidation.cpp src/SketchProfileValidation.h
@@ -401,6 +474,15 @@ if(OPENDESIGNER_BUILD_TESTS)
     add_test(NAME move-face COMMAND OpenDesignerMoveFaceTests)
     add_test(NAME move-face-numeric-input COMMAND OpenDesignerMoveFaceTests --numeric-input)
     set_tests_properties(move-face-numeric-input PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+    # The keyboard leg sends QKeyEvent at the viewport, which is what a compositor
+    # does, and relies on the native Wayland key routing in CadViewport::eventFilter.
+    # That route is compiled out of the X11 build, where the compositor owns the focus
+    # and a test process cannot claim it, so the leg is registered only in the
+    # native Wayland build.
+    if(OPENDESIGNER_ENABLE_NATIVE_WAYLAND)
+        add_test(NAME move-face-keyboard-input COMMAND OpenDesignerMoveFaceTests --keyboard-input)
+        set_tests_properties(move-face-keyboard-input PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+    endif()
     add_test(NAME move-face-preview-reuse COMMAND OpenDesignerMoveFaceTests --preview-reuse)
     set_tests_properties(move-face-preview-reuse PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     add_test(NAME move-face-startup-validation COMMAND OpenDesignerMoveFaceTests --startup-validation)
@@ -459,6 +541,13 @@ if(OPENDESIGNER_BUILD_TESTS)
     add_test(NAME profile-extrusion-sessions COMMAND OpenDesignerSelectionContextTests --extrusion)
     add_test(NAME profile-extrusion-sessions-hidpi COMMAND OpenDesignerSelectionContextTests --extrusion)
     set_tests_properties(profile-extrusion-sessions-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2")
+    # W3d: the compositor-level keystroke route for the Extrude distance field.
+    # CadViewport::eventFilter forwards keys sent at the window only in the
+    # native Wayland build, so the leg is registered only there.
+    if(OPENDESIGNER_ENABLE_NATIVE_WAYLAND)
+        add_test(NAME profile-extrusion-keyboard-input COMMAND OpenDesignerSelectionContextTests --extrusion-keyboard)
+        set_tests_properties(profile-extrusion-keyboard-input PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+    endif()
     add_test(NAME selection-contours COMMAND OpenDesignerSelectionContextTests --contours)
     add_test(NAME automatic-selection COMMAND OpenDesignerSelectionContextTests --automatic-selection)
     add_test(NAME automatic-selection-hidpi COMMAND OpenDesignerSelectionContextTests --automatic-selection)
@@ -700,7 +789,15 @@ if(OPENDESIGNER_BUILD_TESTS)
     set_tests_properties(viewport-pixel-scaling-window viewport-pixel-scaling-window-hidpi viewport-pixel-scaling-conversions PROPERTIES TIMEOUT 60)
     set_tests_properties(viewport-pixel-scaling-projection viewport-pixel-scaling-projection-hidpi viewport-pixel-scaling-picking viewport-pixel-scaling-picking-hidpi viewport-pixel-scaling-resize viewport-pixel-scaling-resize-hidpi PROPERTIES TIMEOUT 90)
     set_tests_properties(viewport-pixel-scaling-window-hidpi viewport-pixel-scaling-projection-hidpi viewport-pixel-scaling-picking-hidpi viewport-pixel-scaling-resize-hidpi PROPERTIES ENVIRONMENT "QT_SCALE_FACTOR=2" RUN_SERIAL TRUE)
-    if(OPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST)
+    # Normal window-close lifecycle: three full create/render/pick/hide/show/destroy
+    # cycles. The native Wayland teardown is otherwise only source-verified, because
+    # stopping a GUI probe with SIGTERM never runs the destructors.
+    add_test(NAME window-close-lifecycle COMMAND OpenDesignerSelectionContextTests --window-close-lifecycle)
+    set_tests_properties(window-close-lifecycle PROPERTIES TIMEOUT 90)
+    # The opt-in gate exists because the X11 grabWindow route needs a real desktop
+    # session. The native Wayland build reads Qt's own widget framebuffer instead,
+    # which works under a headless compositor, so it is always registered there.
+    if(OPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST OR OPENDESIGNER_ENABLE_NATIVE_WAYLAND)
         add_test(NAME viewport-pixel-scaling-framebuffer COMMAND OpenDesignerSelectionContextTests --pixel-scaling-framebuffer)
         set_tests_properties(viewport-pixel-scaling-framebuffer PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
     endif()

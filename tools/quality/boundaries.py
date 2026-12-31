@@ -44,6 +44,7 @@ LAYERS = {
         "src/MainWindow.h", "src/MainWindow.cpp",
         "src/CadViewport.h", "src/CadViewport.cpp",
         "src/CommandPanelPositioner.h", "src/CommandPanelPositioner.cpp",
+        "src/CommandPanelOverlay.h", "src/CommandPanelOverlay.cpp",
         "src/ConstructionPanel.h", "src/ConstructionPanel.cpp",
         "src/SketchDrawingPanel.h", "src/SketchDrawingPanel.cpp",
         "src/SketchConstructionPanel.h", "src/SketchConstructionPanel.cpp",
@@ -51,6 +52,7 @@ LAYERS = {
         "src/SketchProjectionPanel.h", "src/SketchProjectionPanel.cpp",
     ),
     "L4": (
+        "src/CommandLineEdit.h",
         "src/BooleanOperations.cpp", "src/ConstructionTools.cpp", "src/DebugExport.cpp",
         "src/DeleteFace.cpp", "src/EdgeBlendOperations.cpp", "src/FaceOperations.cpp",
         "src/ModelingErrors.cpp", "src/MoveFace.cpp", "src/ReferencePicking.cpp",

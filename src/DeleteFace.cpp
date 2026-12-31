@@ -52,7 +52,7 @@ void CadViewport::deleteFace() {
     auto* session = beginCommandSession(CommandSession::Kind::DeleteFace,selection.parts,gp_Dir(1,0,0));
     session->changes=std::move(changes);session->deletedFaces=selection.faces;
     session->changed=true;session->valid=false;
-    commandPanel_->setWindowTitle(tr("Delete Face Preview"));
+    setCommandPanelTitle(tr("Delete Face Preview"));
     dragDimension_->hide();
     faceAlignTargetLabel_->setText(tr("Delete %1 face(s) on %2 Part(s)").arg(selection.faces.size()).arg(selection.parts.size()));
     faceAlignTargetLabel_->show();
@@ -67,7 +67,7 @@ void CadViewport::deleteFace() {
     for(const auto& change:session->changes) context_->Erase(change.faceChange->before.presentation,Standard_False);
     session->valid=true;session->state=CommandSession::State::Preview;
     commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(true);
-    commandPanel_->adjustSize();commandPanel_->activateWindow();
+    commandPanel_->adjustSize();raiseCommandPanel();
     commandButtons_->button(QDialogButtonBox::Ok)->setFocus();
     redrawFacePreview();
     emit statusMessage(tr("Delete Face: inspect the blue solid. OK/Enter applies; Cancel/Esc discards."));

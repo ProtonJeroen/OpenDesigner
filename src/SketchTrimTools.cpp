@@ -20,7 +20,7 @@ void CadViewport::startSketchTrim() {
         sketchTrimPrompt_->setWordWrap(true);sketchTrimPrompt_->setMinimumWidth(300);commandLayout_->insertWidget(0,sketchTrimPrompt_);
     }
     const auto prompt=tr("Click the unwanted curve portion. Crossing curves on this Workplane bound the removal. One Trim per OK.");
-    sketchTrimPrompt_->setText(prompt);sketchTrimPrompt_->show();commandPanel_->setWindowTitle(tr("Trim"));
+    sketchTrimPrompt_->setText(prompt);sketchTrimPrompt_->show();setCommandPanelTitle(tr("Trim"));
     commandButtons_->show();commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(false);
     showCommandPanel(commandPanel_);setFocus();emit statusMessage(prompt);
 }
@@ -63,7 +63,7 @@ bool CadViewport::sketchTrimClick(const QPoint& pixel) {
     if(!previewSketchEntities(after,error,false)) {feedback(tr("Trim preview failed: %1").arg(error));return true;}
     commandSession_->trim=true;commandSession_->valid=true;
     sketchTrimPrompt_->show();commandButtons_->show();commandButtons_->button(QDialogButtonBox::Ok)->setEnabled(true);
-    commandPanel_->setWindowTitle(tr("Trim Preview"));
+    setCommandPanelTitle(tr("Trim Preview"));
     QString prompt=tr("Blue shows the remaining geometry. OK/Enter confirms one Trim; Cancel/Escape restores the original.");
     if(std::any_of(replacements.begin(),replacements.end(),[](const auto& e){return std::holds_alternative<Sketch::BSpline>(e.geometry);}))
         prompt+=tr(" Spline fragments retain exact coefficients. Profile certification supports nonrational degree ≤3 fragments only; through-point editing does not apply to fragments.");
