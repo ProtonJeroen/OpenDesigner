@@ -180,7 +180,7 @@ void CommandPanelPositioner::show(QWidget* widget) {
     manage(widget);
     if(!widget) return;
     if(!widget->isVisible()) for(const auto& p:panels_) if(p->widget==widget) {
-        p->anchor=true;p->opening=true;
+        p->anchor=true;p->opening=true;p->placed=false;
     }
     // Mapping a native tool window is asynchronous. Wait for its first expose
     // before placing it, so the WM's initial placement cannot overwrite ours.
@@ -380,7 +380,7 @@ bool CommandPanelPositioner::eventFilter(QObject* watched,QEvent* event) {
                 const bool marginsChanged=own && own->frameMargins()!=p.frameMargins;
                 const bool configuring=event->spontaneous() && ((reconcileTimer_.isActive() && screenTransition_) || marginsChanged)
                     && !p.systemDragging && !(QGuiApplication::mouseButtons() & Qt::LeftButton);
-                if(!p.opening && !acknowledgement && !configuring && origin==p.lastViewportOrigin && moved) {
+                if(p.placed && !p.opening && !acknowledgement && !configuring && origin==p.lastViewportOrigin && moved) {
                     p.anchor=false;p.localPosition=panelFrame(p.widget).topLeft()-origin;
                     p.nativePositions.clear();
                 }
