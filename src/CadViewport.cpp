@@ -527,8 +527,15 @@ bool CadViewport::updateCommandParameter(bool reportError) {
         if (reportError || faceCommand) emit statusMessage(tr("Enter a valid finite angle or distance before confirming."));
         return false;
     }
-    if(auto* session=findSession(); session&&session->kind==CommandSession::Kind::Pull&&primitivePullDragging_)
+    if(auto* session=findSession(); session&&session->kind==CommandSession::Kind::Pull&&primitivePullDragging_) {
+        if(holeResizePull_&&primitivePullIsDiameter()) {
+            // The typed diameter is the caller's intent: keep it exact rather
+            // than rebuilding it from the round-tripped drag delta.
+            holePullExactInput_=true;
+            holePullRequestedRadius_=value/2.0;
+        }
         value=(value-primitivePullStartDimension())/(primitivePullIsDiameter()?2.0:1.0);
+    }
     const bool result=previewCommand(value);
     // Re-acquired: preview paths may replace the session, so no handle is kept across them.
     if(auto* session=findSession(); result&&session&&session->kind==CommandSession::Kind::MoveFace&&session->valid)
@@ -2502,6 +2509,7 @@ bool CadViewport::beginArrowDrag(const QPoint& origin) {
         primitivePullBefore_ = {arrowPartIndex_,part.min,part.max,part.min,part.max,
             part.orientation,part.orientation};
         primitivePullBefore_.beforeShape = part.shape;
+        holePullEvaluation_ = HolePullEvaluation{};
         primitivePullBefore_.beforeCone = part.cone;
         primitivePullBefore_.beforeRadius = cylindricalFacePull_ ? cylindricalPullRadius_
             : part.spherePrimitive ? part.sphereRadius : part.cylinderRadius;
@@ -2978,25 +2986,78 @@ bool CadViewport::applyPrimitivePull(double distance) {
     requestRedraw();
     return true;
 }
+// Classification happens once when the Pull arrow is created, never per input
+// event: this probe is resizeHoleDiameter at the wall's own current diameter,
+// so eligibility and the refusal diagnostic come from the same evaluation the
+// operation would perform. A wall without a certified through-hole resize path
+// keeps the pre-existing radial route and its own diagnostics.
+void CadViewport::resetHolePullRoute() {
+    holeResizePull_ = false;
+    holePullWall_.Nullify();
+    holePullExactInput_ = false;
+    holePullRequestedRadius_ = 0.0;
+    holePullEvaluation_ = HolePullEvaluation{};
+}
+// Evaluation-local reuse: an unchanged request inside the current Pull session
+// re-applies the last certified candidate instead of re-running the geometry
+// evaluation, which is what keeps OK/Enter and repeated identical inputs from
+// paying the oblique void analysis again. The cache is keyed on the immutable
+// pre-drag B-Rep, the wall and the requested radius, so it can never be applied
+// to a different source.
+bool CadViewport::evaluateHolePull(double radius) {
+    if (dragIndex_ >= boxes_.size() || holePullWall_.IsNull()
+        || primitivePullBefore_.beforeShape.IsNull() || !std::isfinite(radius)) return false;
+    const auto& source = primitivePullBefore_.beforeShape;
+    if (holePullEvaluation_.valid
+        && holePullEvaluation_.source.IsSame(source)
+        && holePullEvaluation_.wall.IsSame(holePullWall_)
+        && holePullEvaluation_.radius == radius)
+        return true;
+    const auto resized = CylindricalMoveGeometry::resizeHoleDiameter(source, holePullWall_, 2.0*radius);
+    if (!resized) {
+        if (auto* session = findSession()) session->geometryError = QString::fromStdString(resized.message);
+        return false;
+    }
+    holePullEvaluation_ = HolePullEvaluation{true, source, holePullWall_, radius,
+        resized.shape, QString::fromStdString(resized.message)};
+    return true;
+}
 bool CadViewport::applyCylindricalFacePull(double distance) {
     if (dragIndex_ >= boxes_.size() || cylindricalPullFace_.IsNull()
         || primitivePullBefore_.beforeShape.IsNull() || !std::isfinite(distance)) return false;
-    const double dimension = (bossHeightPull_?primitivePullBefore_.beforeHeight:primitivePullBefore_.beforeRadius) + distance;
+    // An exact typed diameter is consumed by this evaluation only: a drag that
+    // follows derives its radius from the drag delta instead.
+    const bool exactInput = holePullExactInput_;
+    const double exactRadius = holePullRequestedRadius_;
+    holePullExactInput_ = false;
+    holePullRequestedRadius_ = 0.0;
+    const double dragged = (bossHeightPull_?primitivePullBefore_.beforeHeight:primitivePullBefore_.beforeRadius) + distance;
+    // On the hole route an exact typed diameter is authoritative for the whole
+    // evaluation, so the displayed radius, arrow anchor and geometry all take
+    // the typed value instead of the round-tripped drag delta.
+    const double dimension = (holeResizePull_&&exactInput)?exactRadius:dragged;
     if (dimension <= 0.01) {
-        if (commandSession_) commandSession_->geometryError = (bossHeightPull_?tr("Boss height must be greater than 0.01 mm."):tr("Cylinder radius must be greater than 0.01 mm."));
+        if (auto* session = findSession()) session->geometryError = (bossHeightPull_?tr("Boss height must be greater than 0.01 mm.")
+            :holeResizePull_?tr("Hole diameter must be greater than 0.02 mm."):tr("Cylinder radius must be greater than 0.01 mm."));
         return false;
     }
     try {
         // Reconstruct a current cylindrical wall or boss cap from the immutable
         // pre-drag B-Rep; neither route falls back to global offset.
-        const auto resized=bossHeightPull_
-            ? CylindricalMoveGeometry::resizeBossHeight(primitivePullBefore_.beforeShape,cylindricalPullFace_,dimension)
-            : CylindricalMoveGeometry::resizeRadius(primitivePullBefore_.beforeShape,cylindricalPullFace_,dimension);
-        if(!resized) {
-            if(commandSession_) commandSession_->geometryError=QString::fromStdString(resized.message);
-            return false;
+        TopoDS_Shape candidate;
+        if (holeResizePull_) {
+            if (!evaluateHolePull(dimension)) return false;
+            candidate = holePullEvaluation_.shape;
+        } else {
+            const auto resized=bossHeightPull_
+                ? CylindricalMoveGeometry::resizeBossHeight(primitivePullBefore_.beforeShape,cylindricalPullFace_,dimension)
+                : CylindricalMoveGeometry::resizeRadius(primitivePullBefore_.beforeShape,cylindricalPullFace_,dimension);
+            if(!resized) {
+                if (auto* session = findSession()) session->geometryError=QString::fromStdString(resized.message);
+                return false;
+            }
+            candidate=resized.shape;
         }
-        const auto candidate=resized.shape;
         auto& part=boxes_[dragIndex_];
         part.shape=candidate;
         part.geometryKind=CadPart::GeometryKind::GeneralBRep;
@@ -3516,6 +3577,7 @@ void CadViewport::updateSelectedFaceArrow(const QPoint& point) {
     cylindricalFacePull_=false;bossHeightPull_=false;bossPullHeight_=0;
     cylindricalPullFace_.Nullify();
     cylindricalPullRadius_=0.0;
+    resetHolePullRoute();
     if (context_->NbSelected() >= 1) {
         context_->InitSelected();
         Handle(StdSelect_BRepOwner) arrowOwner =
@@ -3567,12 +3629,20 @@ void CadViewport::updateSelectedFaceArrow(const QPoint& point) {
                     cylindricalFacePull_=true;
                     cylindricalPullFace_=TopoDS::Face(arrowOwner->Shape());
                     cylindricalPullRadius_=cylinder.Radius();
+                    // Phase 6B.2: a wall certified as a cylindrical through-hole
+                    // takes the exact-diameter route of this same radial Pull.
                     primitiveArrowDirection_=gp_Dir(radial);
                     primitiveArrowOrigin_=axialCenter.Translated(radial.Multiplied(cylindricalPullRadius_));
                     arrowPartIndex_=i;
                     arrowVisible_=true;
                     updateFaceArrow();
-                    emit statusMessage(tr("Cylindrical face: drag the arrow or enter the final diameter in mm."));
+                    holeResizePull_ = static_cast<bool>(
+                        CylindricalMoveGeometry::resizeHoleDiameter(
+                            boxes_[i].shape, cylindricalPullFace_, 2.0*cylindricalPullRadius_));
+                    if (holeResizePull_) holePullWall_ = cylindricalPullFace_;
+                    emit statusMessage(holeResizePull_
+                        ?tr("Cylindrical through-hole: drag the arrow or enter the final diameter in mm. OK/Enter confirms; Cancel/Esc restores the original.")
+                        :tr("Cylindrical face: drag the arrow or enter the final diameter in mm."));
                     break;
                 }
                 if (boxes_[i].conePrimitive && !movePartMode_) {

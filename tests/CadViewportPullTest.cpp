@@ -473,6 +473,167 @@ struct CadViewportPullTest {
         v.cancelCommandSession();
     }
 
+    static void runHoleResizePull() {
+        CadViewport v;
+        v.resize(1000,800); v.show(); QApplication::processEvents();
+        v.addBox();
+        const auto tool=BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(50,40,0),gp_Dir(0,0,1)),20,60).Shape();
+        v.boxes_[0].shape=BRepAlgoAPI_Cut(v.boxes_[0].shape,tool).Shape();
+        const auto originalShape=v.boxes_[0].shape;
+        v.boxes_[0].geometryKind=CadViewport::CadPart::GeometryKind::GeneralBRep;
+        v.boxes_[0].baseMin=v.boxes_[0].min; v.boxes_[0].baseMax=v.boxes_[0].max;
+        v.boxes_[0].presentation->SetShape(v.boxes_[0].shape);
+        v.context_->Redisplay(v.boxes_[0].presentation,Standard_False);
+        v.fitAll();
+        const auto wallOf=[](const TopoDS_Shape& shape,double radius) {
+            for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
+                const auto face=TopoDS::Face(it.Current());
+                const BRepAdaptor_Surface s(face);
+                if(s.GetType()==GeomAbs_Cylinder&&std::abs(s.Cylinder().Radius()-radius)<1.e-6) return face;
+            }
+            return TopoDS_Face();
+        };
+        const auto cylinderFace=wallOf(v.boxes_[0].shape,20.0);
+        require(!cylinderFace.IsNull(),"cylindrical hole wall missing");
+        BRepAdaptor_Surface wall(cylinderFace);
+        const double throughHeight=wall.LastVParameter()-wall.FirstVParameter();
+        require(throughHeight>1.0,"cylindrical wall has no axial extent to size the hole");
+        GProp_GProps props;
+        BRepGProp::VolumeProperties(originalShape,props);
+        const double originalVolume=props.Mass();
+        const auto partId=v.boxes_[0].persistentId;
+        const auto partName=v.boxes_[0].name;
+        const auto partColor=v.boxes_[0].color;
+        const auto partOrientation=v.boxes_[0].orientation;
+        const gp_Pnt placementProbe(1.0,2.0,3.0);
+        const gp_Pnt placementBefore=placementProbe.Transformed(partOrientation);
+        const bool partVisible=v.boxes_[0].visible, partActive=v.boxes_[0].active;
+
+        const auto startPull=[&](const TopoDS_Face& face) {
+            v.context_->ClearSelected(Standard_False);
+            v.context_->AddOrRemoveSelected(new StdSelect_BRepOwner(face,v.boxes_[0].presentation,5,Standard_True),Standard_False);
+            std::unique_ptr<QMenu> menu(v.createSelectionMenu(QPoint(400,300)));
+            auto* resize=menu->findChild<QAction*>("context.resize");
+            require(resize,"cylindrical wall omitted Pull / Resize");
+            resize->trigger();
+        };
+        const auto typedInput=[&](double diameter) {
+            const QString number=QLocale().toString(diameter,'f',2);
+            v.dragDimension_->setText(number);
+            QMetaObject::invokeMethod(v.dragDimension_,"textEdited",Qt::DirectConnection,Q_ARG(QString,number));
+        };
+
+        startPull(cylinderFace);
+        require(v.pullMode_&&v.cylindricalFacePull_&&v.arrowVisible_,"hole Pull did not start");
+        require(v.holeResizePull_,"certified through-hole did not take the exact-diameter route");
+        require(!v.holePullWall_.IsNull()&&v.holePullWall_.IsSame(cylinderFace),"hole route lost the selected wall");
+        const QPoint start=project(v,v.primitiveArrowOrigin_.Translated(gp_Vec(v.primitiveArrowDirection_)*15.0));
+        require(v.beginArrowDrag(start),"hole Pull arrow could not be grabbed");
+        checkDimension(v,40.0,true);
+        dragBy(v,start,5.0);
+        checkDimension(v,50.0,true);
+        // The typed diameter is authoritative: 33.30 mm must land on exactly
+        // half of the typed value rather than on the round-tripped drag delta.
+        typedInput(33.30);
+        require(v.commandSession_&&v.commandSession_->valid,"exact hole preview was refused");
+        require(v.dragDimension_->text()==QLocale().toString(33.30,'f',2),
+                "typed diameter was not shown as entered");
+        require(v.dragDimension_->toolTip().contains("diameter")
+                &&v.dragDimension_->toolTip().contains("mm"),
+                "hole Pull editor does not advertise the diameter in mm");
+        const auto previewWall=wallOf(v.boxes_[0].shape,33.30/2.0);
+        require(!previewWall.IsNull(),"typed diameter did not produce its exact radius");
+        require(std::abs(BRepAdaptor_Surface(previewWall).Cylinder().Radius()-33.30/2.0)<1.0e-12,
+                "typed diameter was not taken exactly");
+        BRepGProp::VolumeProperties(v.boxes_[0].shape,props);
+        const double expected=originalVolume+std::acos(-1.0)*(20.0*20.0-16.65*16.65)*throughHeight;
+        require(std::abs(props.Mass()-expected)<1.0e-6,"hole resize volume differs from the analytic annulus");
+        require(BRepCheck_Analyzer(v.boxes_[0].shape).IsValid(),"hole resize produced invalid B-Rep");
+        const auto previewed=v.boxes_[0].shape;
+        // Evaluation-local reuse: the identical request inside the same Pull
+        // session re-applies the certified candidate, so the previewed B-Rep
+        // handle is unchanged instead of a fresh Boolean result.
+        typedInput(33.30);
+        require(v.commandSession_&&v.commandSession_->valid,"repeated exact request was refused");
+        require(v.boxes_[0].shape.IsSame(previewed),"repeated exact request re-ran the geometry evaluation");
+        // The cache is keyed on the requested radius: 30.00 mm is a different
+        // request and must not reuse the 33.30 mm candidate.
+        typedInput(30.00);
+        require(v.commandSession_&&v.commandSession_->valid,"changed exact request was refused");
+        require(!v.boxes_[0].shape.IsSame(previewed),"changed exact request reused the cached candidate");
+        const auto changedWall=wallOf(v.boxes_[0].shape,15.0);
+        require(!changedWall.IsNull(),"changed exact request produced no 15 mm wall");
+        require(std::abs(BRepAdaptor_Surface(changedWall).Cylinder().Radius()-15.0)<1.0e-12,
+                "changed exact request radius differs from 15 mm");
+        const auto changed=v.boxes_[0].shape;
+        // Returning to 33.30 mm re-evaluates rather than resurrecting the
+        // superseded candidate, so the shape is a fresh handle.
+        typedInput(33.30);
+        require(v.commandSession_&&v.commandSession_->valid,"returning exact request was refused");
+        require(!v.boxes_[0].shape.IsSame(changed),"returning exact request reused the superseded candidate");
+        const auto committed=v.boxes_[0].shape;
+        // OK/Enter commits the current preview without a further evaluation.
+        exact(v,33.30,true);
+        require(!v.commandSession_,"hole Pull confirm left the session open");
+        require(v.boxes_[0].shape.IsSame(committed),"confirm committed a different B-Rep than the preview");
+        require(v.undoStack_.size()==1,"hole Pull did not commit exactly one Undo step");
+        const gp_Pnt placementAfter=placementProbe.Transformed(v.boxes_[0].orientation);
+        require(v.boxes_[0].persistentId==partId&&v.boxes_[0].name==partName&&v.boxes_[0].color==partColor
+            &&v.boxes_[0].visible==partVisible&&v.boxes_[0].active==partActive
+            &&placementAfter.Distance(placementBefore)<1.0e-12,
+            "hole resize changed Part identity, placement or appearance");
+        require(!v.holeResizePull_&&!v.holePullEvaluation_.valid,"hole route state persisted after confirm");
+        v.undoPull();
+        require(v.boxes_[0].shape.IsSame(originalShape),"hole Undo did not restore the pre-drag B-Rep");
+        v.redoPull();
+        require(v.boxes_[0].shape.IsSame(committed),"hole Redo did not restore the committed B-Rep");
+
+        // A planar rim is not a hole wall: the route is re-classified per
+        // selection instead of carrying over from the previous session.
+        TopoDS_Face planarFace;
+        for(TopExp_Explorer it(v.boxes_[0].shape,TopAbs_FACE);it.More();it.Next()) {
+            const auto face=TopoDS::Face(it.Current());
+            if(BRepAdaptor_Surface(face).GetType()==GeomAbs_Plane) {planarFace=face;break;}
+        }
+        require(!planarFace.IsNull(),"planar rim missing for the selection-change check");
+        startPull(planarFace);
+        require(!v.holeResizePull_,"hole route was applied to a planar rim");
+        v.cancelCommandSession();
+        require(v.boxes_[0].shape.IsSame(committed),"planar selection change plus Cancel changed the model");
+
+        // An outward boss wall is not a through-hole: the exact-diameter route
+        // refuses it at activation, and the hole wall stays certified after the
+        // unrelated Boolean, which is the source-independence requirement.
+        const auto boss=BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(85,50,45),gp_Dir(0,0,1)),12,20).Shape();
+        v.boxes_[0].shape=BRepAlgoAPI_Fuse(v.boxes_[0].shape,boss).Shape();
+        v.boxes_[0].presentation->SetShape(v.boxes_[0].shape);
+        v.context_->Redisplay(v.boxes_[0].presentation,Standard_False);
+        v.fitAll();QApplication::processEvents();
+        const auto bossFace=wallOf(v.boxes_[0].shape,12.0);
+        require(!bossFace.IsNull(),"boss wall missing after the fuse");
+        startPull(bossFace);
+        require(!v.holeResizePull_,"boss wall took the exact-diameter hole route");
+        if(v.commandSession_) v.cancelCommandSession();
+        const auto holeWall=wallOf(v.boxes_[0].shape,33.30/2.0);
+        require(!holeWall.IsNull(),"hole wall lost after an unrelated fuse");
+        startPull(holeWall);
+        require(v.holeResizePull_,"hole route lost after a Boolean fuse");
+        const QPoint invalidStart=project(v,v.primitiveArrowOrigin_.Translated(gp_Vec(v.primitiveArrowDirection_)*15.0));
+        require(v.beginArrowDrag(invalidStart),"hole Pull session did not start on the fused model");
+        const auto lastValid=v.boxes_[0].shape;
+        require(!v.previewCommand(-39.99),"hole diameter below the 0.02 mm minimum was accepted");
+        require(!v.commandSession_->geometryError.isEmpty()
+                &&v.commandSession_->geometryError.contains("0.02 mm"),
+                "hole diameter below the minimum had no specific diagnostic");
+        require(v.boxes_[0].shape.IsSame(lastValid),"degenerate hole preview changed the model");
+        const auto history=v.undoStack_.size();
+        v.cancelCommandSession();
+        require(v.boxes_[0].shape.IsSame(lastValid),"hole Cancel changed the model");
+        require(v.undoStack_.size()==history,"hole Cancel added a history entry");
+        require(!v.holeResizePull_&&!v.holePullEvaluation_.valid,"hole evaluation state persisted after Cancel");
+        require(!v.arrowVisible_,"hole Cancel left the Pull arrow visible");
+    }
+
     static void runTrimmedBossPull(CadViewport& v,const QString& path) {
         QString error;NativeDocumentSnapshot snapshot;QByteArray bytes;
         const auto stock=BRepPrimAPI_MakeBox(163,80,60).Shape();
@@ -1396,6 +1557,8 @@ int main(int argc, char** argv) {
             CadViewportPullTest::runSessions(viewport);
         else if (app.arguments().contains(QStringLiteral("--cylindrical-face")))
             CadViewportPullTest::runCylindricalFace();
+        else if (app.arguments().contains(QStringLiteral("--hole-resize-pull")))
+            CadViewportPullTest::runHoleResizePull();
         else if (app.arguments().contains(QStringLiteral("--rotation")))
             CadViewportPullTest::runRotation(viewport);
         else if (app.arguments().contains(QStringLiteral("--gizmo")))

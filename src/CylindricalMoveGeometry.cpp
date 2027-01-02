@@ -1,4 +1,7 @@
 #include "BRepCertification.h"
+#include "BRepCertificationPrivate.h"
+#include "CylindricalHoleRecognition.h"
+#include <BRepTools.hxx>
 #include "CylindricalMoveGeometry.h"
 #include "BooleanGeometry.h"
 #include "MoveFaceGeometry.h"
@@ -31,6 +34,7 @@
 #include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <TopoDS.hxx>
+#include <TopoDS_Builder.hxx>
 #include <gp_Cylinder.hxx>
 #include <gp_Circ.hxx>
 #include <gp_Lin.hxx>
@@ -873,6 +877,7 @@ struct PlanarRimEdit {
 // certificate must account for, or the specific reason the patch cannot carry
 // a cylindrical hole.
 struct WallNormalEvidence {
+    bool outward = false;
     double area = 0;
     std::optional<Result> refusal;
 };
@@ -887,7 +892,7 @@ WallNormalEvidence wallNormalEvidence(const BRepReconstruction::Neighborhood& lo
         BRepLProp_SLProps p(s,u,v,1,tolerance);if(!p.IsNormalDefined()) {evidence.refusal=unsupported("Cylindrical wall material normal is undefined.");return evidence;}
         auto normal=p.Normal();if(face.Orientation()==TopAbs_REVERSED) normal.Reverse();
         auto radial=gp_Vec(cylinder.Location(),s.Value(u,v));radial-=gp_Vec(axis)*radial.Dot(gp_Vec(axis));
-        const double sign=normal.Dot(gp_Dir(radial));if(sign>.99) {evidence.refusal=refused;return evidence;} // Keep the boss certificate's diagnostic.
+        const double sign=normal.Dot(gp_Dir(radial));if(sign>.99) {evidence.outward=true;evidence.refusal=refused;return evidence;} // Keep the boss certificate's diagnostic.
         if(sign>-.99) {evidence.refusal=unsupported("The current cylindrical patch has an ambiguous material normal.");return evidence;}
         evidence.area+=faceArea(face);
     }
@@ -898,6 +903,7 @@ WallNormalEvidence wallNormalEvidence(const BRepReconstruction::Neighborhood& lo
 // bound the cylindrical void in both axial directions.
 struct RimSupportEvidence {
     std::vector<gp_Pln> planes;
+    std::vector<std::vector<TopoDS_Face>> supports; // Incident faces per oriented plane.
     std::optional<Result> refusal;
 };
 
@@ -905,10 +911,20 @@ RimSupportEvidence rimSupportEvidence(const BRepReconstruction::Neighborhood& lo
                                       const gp_Dir& axis,double tolerance) {
     RimSupportEvidence evidence;
     for(const auto& face:local.neighbors) {
-        const BRepAdaptor_Surface s(face);if(s.GetType()!=GeomAbs_Plane) {evidence.refusal=unsupported("Cylindrical hole reconstruction needs planar rim supports; a curved intersection needs another material certificate.");return evidence;}
+        const BRepAdaptor_Surface s(face);
+        if (s.GetType() != GeomAbs_Plane)
+            return {{}, {}, unsupported("Cylindrical hole reconstruction needs planar rim supports; a curved intersection needs another material certificate.")};
         auto n=s.Plane().Axis().Direction();if(face.Orientation()==TopAbs_REVERSED) n.Reverse();
         const gp_Pln plane(s.Plane().Location(),n);
-        if(std::none_of(evidence.planes.begin(),evidence.planes.end(),[&](const auto& p){return p.Axis().Direction().IsEqual(n,angular)&&p.Distance(plane.Location())<=tolerance;})) evidence.planes.push_back(plane);
+        const auto found = std::find_if(evidence.planes.begin(), evidence.planes.end(), [&](const auto& p) {
+            return p.Axis().Direction().IsEqual(n, angular) && p.Distance(plane.Location()) <= tolerance;
+        });
+        const auto index = found - evidence.planes.begin();
+        if (found == evidence.planes.end()) {
+            evidence.planes.push_back(plane);
+            evidence.supports.emplace_back();
+        }
+        evidence.supports[index].push_back(face);
     }
     if(!std::any_of(evidence.planes.begin(),evidence.planes.end(),[&](const auto& p){return p.Axis().Direction().Dot(axis)>angular;})||
        !std::any_of(evidence.planes.begin(),evidence.planes.end(),[&](const auto& p){return p.Axis().Direction().Dot(axis)<-angular;}))
@@ -1014,64 +1030,164 @@ std::optional<Result> applyPlanarRimEdit(const BRepReconstruction::Neighborhood&
     return std::nullopt;
 }
 
-// Planar rim supports can intersect a cylinder in circles, ellipses or trimmed
-// curves. Infer the missing material from those actual planes, not edge types
-// or a stock pattern. The same certificate serves lateral Move and radial Pull.
-Result reconstructPlanarRimHole(const TopoDS_Shape& source,const TopoDS_Face& selected,
-                               const HoleRequest& request,const Result& refused,
-                               BRepReconstruction::Result* removal=nullptr,
-                               const PlanarRimEdit* edit=nullptr) {
-    if(refused.status!=Status::Unsupported) return refused;
+// Shared source certificate. No destination cutter or edit is required.
+using ReferenceComparison = bool (*)(const TopoDS_Shape&, const TopoDS_Shape&, double);
+std::optional<Result> certifyRimFill(const BRepReconstruction::Neighborhood& local,
+                                     const gp_Cylinder& cylinder,const std::vector<gp_Pln>& planes,
+                                     const WallNormalEvidence& normals, double tolerance,
+                                     TopoDS_Shape& missing, TopoDS_Shape& healed,
+                                     ReferenceComparison compare = nullptr) {
+    QString error;
+    const auto axis=cylinder.Axis().Direction();
+    const double radius=cylinder.Radius();
+    double oldLow=0,oldHigh=0;double mass=0;
+    missing=rimBoundedVoid(planes,cylinder.Location(),radius,axis,tolerance,oldLow,oldHigh);
+    if(!BRepReconstruction::validSolid(missing,mass)) return unsupported("The rim planes do not bound one finite cylindrical void.");
+    GProp_GProps occupied;BRepGProp::VolumeProperties(BooleanGeometry::combine<BRepAlgoAPI_Common>(local.solid,missing),occupied);
+    if(std::abs(occupied.Mass())>1.e-8*std::max(1.,mass)) return unsupported("The inferred cylindrical void crosses existing material.");
+    double coveredWall=0;for(TopExp_Explorer it(missing,TopAbs_FACE);it.More();it.Next()) {
+        const auto face=TopoDS::Face(it.Current());if(BRepAdaptor_Surface(face).GetType()!=GeomAbs_Cylinder) continue;
+        coveredWall+=faceArea(face);
+        double covered=0;for(const auto& patch:local.patch) covered+=faceArea(BooleanGeometry::combine<BRepAlgoAPI_Common>(face,patch));
+        if(std::abs(covered-faceArea(face))>1.e-8*std::max(1.,faceArea(face))) return unsupported("Current hole wall does not cover the cylinder bounded by its actual rim planes.");
+    }
+    const double wall = normals.area;
+    if(std::abs(wall-coveredWall)>1.e-8*std::max(1.,wall)) return unsupported("The hole has additional cylindrical trims outside its rim supports.");
+    // Both references are private to this evaluation. The neighborhood owns
+    // a deep copy and the void was built here. All intervening Booleans are
+    // non-destructive, normalization cleans its own copy, and neither input
+    // is relocated, reversed or edited. Both singleSolid calls measured the
+    // exact references under the same automatic volume policy as equivalent.
+    // Always integrate the two cuts and their Commons independently.
+    const auto matches = [&](const TopoDS_Shape& cut, const TopoDS_Shape& reference, double volume) {
+        return compare ? compare(cut, reference, volume) : BRepReconstruction::equivalent(cut, reference);
+    };
+    if(!BRepReconstruction::normalize(BooleanGeometry::combine<BRepAlgoAPI_Fuse>(local.solid,missing),healed,error,true)||
+       !matches(BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,local.solid),missing,mass)||
+       !matches(BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,missing),local.solid,local.certifiedVolume))
+        return unsupported("Filling the planar-rim cylindrical void failed independent material reconstruction.");
+    if(!endsOnExteriorRims(missing,planes,healed,tolerance)) return unsupported("The current cylindrical void does not terminate on exterior rim surfaces; blind/interacting material is preserved.");
+    return std::nullopt;
+}
+
+// One evaluation's through-hole evidence: the isolated neighborhood of the
+// selected wall, its analytic wall-normal and planar rim certificates, and the
+// rim-bounded void plus healed support solid the material proof produced. Owned
+// by the calling evaluation's stack frame; never stored, shared or re-derived
+// from a shape handle, so no candidate outlives the source it came from.
+struct HoleEvidence {
+    BRepReconstruction::Neighborhood local;
+    gp_Cylinder cylinder;
+    WallNormalEvidence normals;
+    RimSupportEvidence rim;
+    TopoDS_Shape missing, healed;
+    double radius = 0, tolerance = 0;
+    bool lateral = false;
+};
+
+// A coaxial cylindrical face adjoining a rim support is the wall of another
+// cylindrical segment of the same feature: a counterbore shoulder, a stacked
+// bore, or the outer wall of a tube. Resizing inside the certified segment is
+// proven by the material certificates; a request that crosses that wall would
+// merge two segments or destroy the carrier, so it is refused before a candidate
+// is built. Cylindrical faces at the selected radius are the mantle itself and
+// are ignored, which keeps split mantles and independent holes unaffected.
+bool resizeCrossesSegmentWall(const HoleEvidence& evidence,double requested) {
+    if(requested==evidence.radius) return false;
+    TopTools_IndexedDataMapOfShapeListOfShape adjacency;
+    TopExp::MapShapesAndAncestors(evidence.local.solid,TopAbs_EDGE,TopAbs_FACE,adjacency);
+    const gp_Lin axis(evidence.cylinder.Axis());
+    const auto crosses=[&](const TopoDS_Face& support,const TopoDS_Face& neighbour) {
+        if(neighbour.IsSame(support)) return false;
+        const BRepAdaptor_Surface surface(neighbour);
+        if(surface.GetType()!=GeomAbs_Cylinder) return false;
+        const auto other=surface.Cylinder();
+        if(!other.Axis().Direction().IsParallel(evidence.cylinder.Axis().Direction(),angular)) return false;
+        if(axis.Distance(other.Location())>evidence.tolerance) return false;
+        const auto wall=other.Radius();
+        if(std::abs(wall-evidence.radius)<=evidence.tolerance) return false;
+        return (evidence.radius<wall&&wall<requested)||(requested<wall&&wall<evidence.radius);
+    };
+    for(const auto& plane:evidence.rim.supports)
+        for(const auto& support:plane)
+            for(TopExp_Explorer edge(support,TopAbs_EDGE);edge.More();edge.Next()) {
+                if(!adjacency.Contains(edge.Current())) continue;
+                for(TopTools_ListIteratorOfListOfShape it(adjacency.FindFromKey(edge.Current()));it.More();it.Next())
+                    if(crosses(support,TopoDS::Face(it.Value()))) return true;
+            }
+    return false;
+}
+
+// Adjacency, analytic wall and planar rim evidence for one selected wall, in
+// the order the certificates depend on them. A null return means the caller
+// may certify the rim-bounded void; a returned Result is the specific refusal
+// and no candidate geometry was built.
+std::optional<Result> gatherHoleEvidence(const TopoDS_Shape& source,const TopoDS_Face& selected,
+                                         const HoleRequest& request,const Result& refused,
+                                         HoleEvidence& evidence) {
+    QString error;
+    if(!BRepReconstruction::neighborhood(source,selected,evidence.local,error)) {
+        auto failure=unsupported("Cylinder recognized, but its current neighborhood cannot be certified: ");failure.message+=error.toStdString();return failure;
+    }
+    const BRepAdaptor_Surface surface(evidence.local.target);
+    if(surface.GetType()!=GeomAbs_Cylinder||!manifold(evidence.local.solid)) return refused;
+    evidence.cylinder=surface.Cylinder();
+    evidence.radius=evidence.cylinder.Radius();
+    evidence.tolerance=10*Precision::Confusion();
+    const auto axis=evidence.cylinder.Axis().Direction();
+    const gp_Vec delta=request.delta;
+    if(!std::isfinite(delta.X())||!std::isfinite(delta.Y())||!std::isfinite(delta.Z())||std::abs(delta.Dot(gp_Vec(axis)))>evidence.tolerance)
+        return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Hole movement must be finite and perpendicular to its cylinder axis.");
+    if(!std::isfinite(request.newRadius)||request.newRadius<=100*evidence.tolerance||request.newRadius>1.e7||evidence.radius<=100*evidence.tolerance||evidence.radius>1.e7) return refused;
+    evidence.normals=wallNormalEvidence(evidence.local,evidence.cylinder,evidence.tolerance,refused);
+    if(evidence.normals.refusal) return evidence.normals.refusal;
+    evidence.rim=rimSupportEvidence(evidence.local,axis,evidence.tolerance);
+    evidence.lateral=std::any_of(evidence.rim.planes.begin(),evidence.rim.planes.end(),[&](const auto& p){return std::abs(p.Axis().Direction().Dot(axis))<=angular;});
+    if(evidence.rim.refusal) return evidence.rim.refusal;
+    return std::nullopt;
+}
+
+// The shared source certificate for one gathered wall: the rim-bounded void,
+// its material equivalence and its exterior termination. Certification is
+// deliberately separate from gathering so a caller can classify the feature
+// before paying for the material proof.
+std::optional<Result> certifyHoleEvidence(HoleEvidence& evidence,ReferenceComparison compare=nullptr) {
+    return certifyRimFill(evidence.local,evidence.cylinder,evidence.rim.planes,evidence.normals,
+                          evidence.tolerance,evidence.missing,evidence.healed,compare);
+}
+
+// Apply one certified hole edit to gathered evidence: the destination cutter
+// against the actual rim planes, the unaffected-material proof and the analytic
+// boundary census. Lateral Move, radial Pull and exact-diameter resize share
+// this path, so a resize pays one recognition and one material certificate.
+Result applyRimHoleEdit(HoleEvidence& evidence,const HoleRequest& request,
+                        BRepReconstruction::Result* removal,const PlanarRimEdit* edit) {
+    const auto& local=evidence.local;const auto& cylinder=evidence.cylinder;
+    const auto axis=cylinder.Axis().Direction();
+    const double radius=evidence.radius,tolerance=evidence.tolerance;
     const gp_Vec delta=request.delta;const double newRadius=request.newRadius;
     const bool planeEdit=edit!=nullptr;
-    try {
-        BRepReconstruction::Neighborhood local;QString error;
-        if(!BRepReconstruction::neighborhood(source,selected,local,error)) {
-            auto failure=unsupported("Cylinder recognized, but its current neighborhood cannot be certified: ");failure.message+=error.toStdString();return failure;
-        }
-        const BRepAdaptor_Surface surface(local.target);if(surface.GetType()!=GeomAbs_Cylinder||!manifold(local.solid)) return refused;
-        const auto cylinder=surface.Cylinder();const auto axis=cylinder.Axis().Direction();const double radius=cylinder.Radius(),tolerance=10*Precision::Confusion();
-        if(!std::isfinite(delta.X())||!std::isfinite(delta.Y())||!std::isfinite(delta.Z())||std::abs(delta.Dot(gp_Vec(axis)))>tolerance)
-            return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Hole movement must be finite and perpendicular to its cylinder axis.");
-        if(!std::isfinite(newRadius)||newRadius<=100*tolerance||newRadius>1.e7||radius<=100*tolerance||radius>1.e7) return refused;
-        const auto normals=wallNormalEvidence(local,cylinder,tolerance,refused);
-        if(normals.refusal) return *normals.refusal;
-        const double wall=normals.area;
-        auto rim=rimSupportEvidence(local,axis,tolerance);
-        if(rim.refusal) return *rim.refusal;
-        double oldLow=0,oldHigh=0;double mass=0;
-        const auto missing=rimBoundedVoid(rim.planes,cylinder.Location(),radius,axis,tolerance,oldLow,oldHigh);
-        if(!BRepReconstruction::validSolid(missing,mass)) return unsupported("The rim planes do not bound one finite cylindrical void.");
-        GProp_GProps occupied;BRepGProp::VolumeProperties(BooleanGeometry::combine<BRepAlgoAPI_Common>(local.solid,missing),occupied);
-        if(std::abs(occupied.Mass())>1.e-8*std::max(1.,mass)) return unsupported("The inferred cylindrical void crosses existing material.");
-        double coveredWall=0;for(TopExp_Explorer it(missing,TopAbs_FACE);it.More();it.Next()) {
-            const auto face=TopoDS::Face(it.Current());if(BRepAdaptor_Surface(face).GetType()!=GeomAbs_Cylinder) continue;
-            coveredWall+=faceArea(face);
-            double covered=0;for(const auto& patch:local.patch) covered+=faceArea(BooleanGeometry::combine<BRepAlgoAPI_Common>(face,patch));
-            if(std::abs(covered-faceArea(face))>1.e-8*std::max(1.,faceArea(face))) return unsupported("Current hole wall does not cover the cylinder bounded by its actual rim planes.");
-        }
-        if(std::abs(wall-coveredWall)>1.e-8*std::max(1.,wall)) return unsupported("The hole has additional cylindrical trims outside its rim supports.");
-        TopoDS_Shape healed;
-        if(!BRepReconstruction::normalize(BooleanGeometry::combine<BRepAlgoAPI_Fuse>(local.solid,missing),healed,error,true)||
-           !BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,local.solid),missing)||
-           !BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,missing),local.solid))
-            return unsupported("Filling the planar-rim cylindrical void failed independent material reconstruction.");
-        if(!endsOnExteriorRims(missing,rim.planes,healed,tolerance)) return unsupported("The current cylindrical void does not terminate on exterior rim surfaces; blind/interacting material is preserved.");
+    auto& planes=evidence.rim.planes;
+    auto& missing=evidence.missing;
+    TopoDS_Shape healed=evidence.healed;
+    QString error;
+
+        double mass=0;
         // Delete consumes the same independently certified fill as Move/Pull,
         // before a destination cutter is constructed. No new closure is inferred.
         if(removal) return finishCylindricalRemoval(local,healed,missing,*removal);
         auto affected=local.patch;affected.insert(affected.end(),local.neighbors.begin(),local.neighbors.end());
         RimEditOutcome outcome;
         if(planeEdit) {
-            const auto refusal=applyPlanarRimEdit(local,healed,missing,edit->plane,edit->offset,rim.planes,affected,tolerance,outcome);
+            const auto refusal=applyPlanarRimEdit(local,healed,missing,edit->plane,edit->offset,planes,affected,tolerance,outcome);
             if(refusal) return *refusal;
         }
-        double low=0,high=0;const auto destination=rimBoundedVoid(rim.planes,cylinder.Location().Translated(delta),newRadius,axis,tolerance,low,high);
+        double low=0,high=0;const auto destination=rimBoundedVoid(planes,cylinder.Location().Translated(delta),newRadius,axis,tolerance,low,high);
         if(!BRepReconstruction::validSolid(destination,mass)) return unsupported("Requested cylinder and rim planes have no reliable finite intersection.");
         const auto removed=BooleanGeometry::combine<BRepAlgoAPI_Common>(healed,destination);
         if(planeEdit&&!BRepReconstruction::equivalent(removed,destination))
             return unsupported("The moved rim span intersects an unrelated void or leaves its certified surrounding material.");
-        if(!endsOnExteriorRims(removed,rim.planes,healed,tolerance)) return unsupported("Requested hole would end inside material beyond its current rim supports.");
+        if(!endsOnExteriorRims(removed,planes,healed,tolerance)) return unsupported("Requested hole would end inside material beyond its current rim supports.");
         const auto candidate=BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,destination);
         for(TopExp_Explorer it(local.solid,TopAbs_FACE);it.More();it.Next()) {
             const auto face=TopoDS::Face(it.Current());
@@ -1102,6 +1218,21 @@ Result reconstructPlanarRimHole(const TopoDS_Shape& source,const TopoDS_Face& se
         Result result;result.status=Status::Success;result.code=planeEdit?Code::Moved:delta.Magnitude()<=tolerance&&std::abs(newRadius-radius)<=tolerance?Code::Unchanged:remains?Code::Moved:Code::HoleExited;
         result.shape=finished.solid;result.radius=newRadius;result.height=high-low;result.axis=gp_Ax1(cylinder.Location().Translated(delta+gp_Vec(axis)*low),axis);
         result.message=planeEdit?"Planar support moved with stationary cylindrical rims re-intersected.":"Cylindrical hole reconstructed against its current planar rim supports.";return result;
+}
+
+// Planar rim supports can intersect a cylinder in circles, ellipses or trimmed
+// curves. Infer the missing material from those actual planes, not edge types
+// or a stock pattern. The same certificate serves lateral Move and radial Pull.
+Result reconstructPlanarRimHole(const TopoDS_Shape& source,const TopoDS_Face& selected,
+                               const HoleRequest& request,const Result& refused,
+                               BRepReconstruction::Result* removal=nullptr,
+                               const PlanarRimEdit* edit=nullptr) {
+    if(refused.status!=Status::Unsupported) return refused;
+    try {
+        HoleEvidence evidence;
+        if(auto failure=gatherHoleEvidence(source,selected,request,refused,evidence)) return *failure;
+        if(auto failure=certifyHoleEvidence(evidence)) return *failure;
+        return applyRimHoleEdit(evidence,request,removal,edit);
     } catch(const Standard_Failure& exception) {auto failure=unsupported("OCCT could not certify the requested cylinder/plane intersection: ");failure.message+=exception.GetMessageString();return failure;}
       catch(const std::exception& exception) {auto failure=unsupported("Current rim planes could not certify the cylindrical material reconstruction: ");failure.message+=exception.what();return failure;}
 }
@@ -1807,6 +1938,43 @@ CylindricalMoveGeometry::Result CylindricalMoveGeometry::resizeRadius(
     return boss?boss:reconstructPlanarRimHole(source,selected,HoleRequest{gp_Vec(),radius},boss);
 }
 
+// Phase 6B: resize a certified cylindrical through-hole to an exact diameter.
+// The diameter is the caller's intent and the radius is half of it exactly; no
+// primitive metadata, feature tree or construction history is consulted, so a
+// hole arriving from STEP import, a Boolean or a previous edit behaves the same
+// as one from a primitive. One recognition and one material certificate are
+// paid per call: the wall-normal, rim-support and rim-bounded-void evidence is
+// gathered once, classified, certified once and then applied. An outward wall
+// (boss), a lateral opening (notch), a blind floor, a counterbore shoulder and
+// a void crossing existing material are refused by the same certificates with
+// their own diagnostics, and the source is never mutated.
+CylindricalMoveGeometry::Result CylindricalMoveGeometry::resizeHoleDiameter(
+        const TopoDS_Shape& source,const TopoDS_Face& wall,double diameter) {
+    if(!std::isfinite(diameter)||diameter<=.02||diameter>2.e7)
+        return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Hole diameter must be finite and greater than 0.02 mm, within the geometry limit.");
+    if(source.IsNull()||wall.IsNull())
+        return refuse(Status::InvalidInput,Code::InvalidSource,"Select a face on a solid.");
+    const double radius=diameter/2;
+    const auto refused=refuse(Status::Unsupported,Code::UnsupportedFeature,"Selected cylindrical wall has no certified through-hole resize path.");
+    try {
+        HoleEvidence evidence;
+        const HoleRequest request{gp_Vec(),radius};
+        const auto gathered=gatherHoleEvidence(source,wall,request,refused,evidence);
+        if(evidence.normals.outward) return refuse(Status::Unsupported,Code::UnsupportedFeature,"The selected wall faces outward: it is a boss, not a through-hole.");
+        if(evidence.lateral) return refuse(Status::Unsupported,Code::UnsupportedFeature,"The cylindrical void opens through a lateral surface: it is a notch, not a through-hole.");
+        if(gathered) return *gathered;
+        if(auto failure=certifyHoleEvidence(evidence)) return *failure;
+        if(resizeCrossesSegmentWall(evidence,radius))
+            return refuse(Status::Unsupported,Code::UnsupportedFeature,
+                          "The requested diameter crosses a coaxial cylindrical wall of the same feature: a counterbore or stacked segment is resized one certified segment at a time.");
+        auto result=applyRimHoleEdit(evidence,request,nullptr,nullptr);
+        if(!result) return result;
+        result.message="Cylindrical through-hole resized to its exact requested diameter against its current planar rim supports.";
+        return result;
+    } catch(const Standard_Failure& exception) {auto failure=unsupported("OCCT could not certify the requested cylinder/plane intersection: ");failure.message+=exception.GetMessageString();return failure;}
+      catch(const std::exception& exception) {auto failure=unsupported("Current rim planes could not certify the cylindrical material reconstruction: ");failure.message+=exception.what();return failure;}
+}
+
 CylindricalMoveGeometry::Result CylindricalMoveGeometry::bossHeightReference(
         const TopoDS_Shape& source,const TopoDS_Face& cap) {
     const auto unsupported=[](const char* message){return refuse(Status::Unsupported,Code::UnsupportedFeature,message);};
@@ -1873,4 +2041,173 @@ CylindricalMoveGeometry::Result CylindricalMoveGeometry::movePlanarPreservingExt
         if(moved) return moved;
     }
     return holes.code==Code::UnsupportedStock?refused:holes;
+}
+
+namespace CylindricalHoleRecognition {
+namespace {
+using Boundary = TopTools_IndexedMapOfShape;
+
+// Plane origins can be far from the opening. Bound deviation over each
+// complete cylinder/plane ellipse using its center and major radius.
+bool coplanarAcrossRim(const std::vector<TopoDS_Face>& supports, const gp_Pln& reference,
+                       const gp_Cylinder& cylinder, double tolerance) {
+    const gp_Vec axis(cylinder.Axis().Direction());
+    const gp_Vec normal(reference.Axis().Direction());
+    for (const auto& face : supports) {
+        const auto plane = BRepAdaptor_Surface(face).Plane();
+        const gp_Vec n(plane.Axis().Direction());
+        const double dot = n.Dot(axis);
+        if (std::abs(dot) <= angular) return false;
+        const double offset = gp_Vec(cylinder.Location(), plane.Location()).Dot(n) / dot;
+        const auto center = cylinder.Location().Translated(axis * offset);
+        const double deviation = reference.Distance(center) +
+                                 cylinder.Radius() * normal.CrossMagnitude(n) / std::abs(dot);
+        if (!std::isfinite(deviation) || deviation > tolerance) return false;
+    }
+    return true;
+}
+
+// Use only oriented edge occurrences on the supporting faces. One outgoing
+// edge per vertex and one traversal consuming every edge rule out branches,
+// gaps and multiple cycles. Never sew spatially close vertices.
+TopoDS_Wire splitLoop(const std::vector<TopoDS_Face>& supports, const Boundary& boundary) {
+    TopTools_IndexedMapOfShape starts;
+    std::vector<TopoDS_Edge> edges;
+    std::vector<TopoDS_Vertex> ends;
+    for (const auto& face : supports) {
+        const auto count = edges.size();
+        for (TopExp_Explorer it(face, TopAbs_EDGE); it.More(); it.Next()) {
+            const auto edge = TopoDS::Edge(it.Current());
+            if (!boundary.Contains(edge)) continue;
+            TopoDS_Vertex start, end;
+            TopExp::Vertices(edge, start, end, true);
+            if (start.IsNull() || end.IsNull() || starts.Contains(start)) return {};
+            starts.Add(start);
+            edges.push_back(edge);
+            ends.push_back(end);
+        }
+        if (count == edges.size()) return {};
+    }
+    TopoDS_Builder builder;
+    TopoDS_Wire loop;
+    builder.MakeWire(loop);
+    int next = 1;
+    for (size_t i = 0; i < edges.size(); ++i) {
+        if (!next || edges[next - 1].IsNull()) return {};
+        builder.Add(loop, edges[next - 1]);
+        edges[next - 1].Nullify();
+        next = starts.FindIndex(ends[next - 1]);
+    }
+    if (next != 1 || !BRep_Tool::IsClosed(loop)) return {};
+    loop.Closed(true);
+    return loop;
+}
+
+// On an unsplit support the rim must already be a whole wire. Only a
+// single-wire disk can be a floor. A shoulder with another wire is ambiguous.
+bool singleLoop(Opening& opening, const Boundary& boundary, bool& floor) {
+    const auto outer = BRepTools::OuterWire(opening.support);
+    int wires = 0;
+    for (TopExp_Explorer w(opening.support, TopAbs_WIRE); w.More(); w.Next()) {
+        ++wires;
+        bool shared = false, other = false;
+        for (TopExp_Explorer e(w.Current(), TopAbs_EDGE); e.More(); e.Next()) {
+            if (boundary.Contains(e.Current())) shared = true;
+            else other = true;
+        }
+        if (!shared) continue;
+        if (other || !opening.loop.IsNull()) return false;
+        opening.loop = TopoDS::Wire(w.Current());
+    }
+    if (opening.loop.IsNull() || outer.IsNull() || !BRep_Tool::IsClosed(opening.loop)) return false;
+    floor = opening.loop.IsSame(outer);
+    return !floor || wires == 1;
+}
+}
+
+Result recognize(const TopoDS_Shape& source, const TopoDS_Face& selected) {
+    try {
+        BRepReconstruction::Neighborhood local;
+        QString error;
+        if (source.IsNull() || selected.IsNull())
+            return {Kind::InvalidInput, "Select a face on a solid."};
+        if (!BRepReconstruction::neighborhood(source, selected, local, error))
+            return {Kind::InvalidInput, error.toStdString()};
+        const BRepAdaptor_Surface surface(local.target);
+        if (surface.GetType() != GeomAbs_Cylinder)
+            return {Kind::NonCylinder, "The selected wall is not an analytic cylinder."};
+        const auto cylinder = surface.Cylinder();
+        const auto axis = cylinder.Axis().Direction();
+        const double radius = cylinder.Radius(), tolerance = 10 * Precision::Confusion();
+        if (!manifold(local.solid) || !std::isfinite(radius) || radius <= 100*tolerance || radius > 1.e7)
+            return {Kind::InvalidInput, "Unreliable cylinder radius or non-manifold solid."};
+        const auto normals = wallNormalEvidence(local, cylinder, tolerance, unsupported("Outward wall."));
+        if (normals.outward)
+            return {Kind::Boss, "The cylindrical wall faces outward."};
+        if (normals.refusal)
+            return {Kind::Ambiguous, normals.refusal->message};
+
+        const auto rim = rimSupportEvidence(local, axis, tolerance);
+        // A curved support leaves the plane list incomplete. Do not infer a
+        // blind floor from the planar subset of an intersecting wall.
+        if (rim.refusal && rim.planes.empty())
+            return {Kind::Ambiguous, rim.refusal->message};
+        const bool lateral = std::any_of(rim.planes.begin(), rim.planes.end(), [&](const auto& plane) {
+            return std::abs(plane.Axis().Direction().Dot(axis)) <= angular;
+        });
+        std::array<Opening, 2> ends;
+        std::array<double, 2> centers{};
+        int floors = 0;
+        if (!lateral) {
+            // A blind disk and its entrance can face the same direction.
+            // Diagnose that case before enforcing the two-sided fill policy.
+            if (rim.planes.size() != 2)
+                return {Kind::Ambiguous, "Expected two distinct planar rim supports."};
+            Boundary boundary;
+            for (const auto& edge : local.boundary) boundary.Add(edge);
+            for (size_t i = 0; i < rim.planes.size(); ++i) {
+                const auto& plane = rim.planes[i];
+                const auto normal = plane.Axis().Direction();
+                Opening opening{rim.supports[i].front(), {}, rim.supports[i]};
+                bool floor = false;
+                if (opening.supports.size() == 1) {
+                    if (!singleLoop(opening, boundary, floor))
+                        return {Kind::Ambiguous, "Incomplete rim or stepped shoulder."};
+                } else {
+                    if (!coplanarAcrossRim(opening.supports, plane, cylinder, tolerance))
+                        return {Kind::Ambiguous, "Split supports deviate across the cylindrical rim."};
+                    opening.loop = splitLoop(opening.supports, boundary);
+                    if (opening.loop.IsNull())
+                        return {Kind::Ambiguous, "Split supports do not form one closed rim."};
+                }
+                if (floor) ++floors;
+                const double dot = normal.Dot(axis);
+                const int index = (dot > 0) != floor ? 1 : 0;
+                if (!ends[index].loop.IsNull())
+                    return {Kind::Ambiguous, "Conflicting rim directions."};
+                ends[index] = std::move(opening);
+                centers[index] = gp_Vec(cylinder.Location(), plane.Location()).Dot(gp_Vec(normal)) / dot;
+            }
+        }
+        const double depth = centers[1] - centers[0];
+        if (floors == 1 && depth > tolerance)
+            return {Kind::BlindHole, "One end is a closed planar floor."};
+        if (rim.refusal) return {Kind::Ambiguous, rim.refusal->message};
+        TopoDS_Shape missing, healed;
+        if (auto failure = certifyRimFill(local, cylinder, rim.planes, normals, tolerance, missing, healed,
+                                          &BRepCertification::detail::RimVolume::equivalent))
+            return {Kind::Ambiguous, failure->message};
+        if (lateral)
+            return {Kind::Notch, "The wall opens onto a lateral support."};
+        if (floors || !std::isfinite(depth) || depth <= tolerance)
+            return {Kind::Ambiguous, "Expected two independent planar openings."};
+        const auto start = cylinder.Location().Translated(gp_Vec(axis) * centers[0]);
+        return {Kind::ThroughHole, "Certified cylindrical through-hole.",
+                ThroughHole{gp_Ax1(start, axis), radius, depth, local.patch, ends}};
+    } catch (const Standard_Failure&) {
+        return {Kind::Ambiguous, "OCCT could not certify the cylindrical neighborhood."};
+    } catch (const std::exception& exception) {
+        return {Kind::Ambiguous, exception.what()};
+    }
+}
 }

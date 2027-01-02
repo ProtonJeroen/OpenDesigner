@@ -1,8 +1,13 @@
+#include "CylindricalHoleRecognition.h"
+#include "BRepTiming.h"
+#include "BRepMeasurement.h"
 #include "CylindricalMoveGeometry.h"
 #include "BRepReconstruction.h"
 #include "MoveFaceGeometry.h"
 #include "BooleanGeometry.h"
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepAdaptor_Curve2d.hxx>
+#include <Geom2d_BSplineCurve.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
@@ -10,11 +15,16 @@
 #include <BRepClass3d_SolidClassifier.hxx>
 #include <BRepFeat_SplitShape.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_MakeWire.hxx>
+#include <BRepPrimAPI_MakePrism.hxx>
 #include <BRepGProp.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Tool.hxx>
+#include <BRep_Builder.hxx>
+#include <TopoDS_Solid.hxx>
 #include <GProp_GProps.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
@@ -25,6 +35,7 @@
 #include <gp_Trsf.hxx>
 #include <cmath>
 #include <array>
+#include <tuple>
 #include <iostream>
 #include <limits>
 #include <numbers>
@@ -91,7 +102,7 @@ void moveCase(double dx,double dy,double expected,Code code=Code::Moved,const gp
     require(code==Code::HoleExited?cylinders==0:cylinders>0,"Incorrect cylindrical target survival");
     require(serialized(source)==before,"Source B-Rep mutated");
 }
-void splitMantleCase(bool axial) {
+TopoDS_Shape splitMantle(bool axial) {
     const auto source=fixture();
     const auto face=mantle(source);
     // Split with a circular section or a generator opposite the existing seam.
@@ -101,7 +112,10 @@ void splitMantleCase(bool axial) {
     if(axial) split.Add(BRepBuilderAPI_MakeEdge(gp_Circ(gp_Ax2(gp_Pnt(30,40,15),gp_Dir(0,0,1)),10)).Edge(),face);
     else split.Add(BRepBuilderAPI_MakeEdge(gp_Pnt(20,40,0),gp_Pnt(20,40,30)).Edge(),face);
     split.Build();require(split.IsDone(),"Could not create split mantle fixture");
-    const auto shape=split.Shape();const auto before=serialized(shape);
+    return split.Shape();
+}
+void splitMantleCase(bool axial) {
+    const auto shape=splitMantle(axial);const auto before=serialized(shape);
     int cylinders=0;
     for(TopExp_Explorer f(shape,TopAbs_FACE);f.More();f.Next())
         if(BRepAdaptor_Surface(TopoDS::Face(f.Current())).GetType()==GeomAbs_Cylinder) ++cylinders;
@@ -1005,14 +1019,532 @@ void planarRimContractTests() {
     // any public entry reaches them was not measured in this round; B9 owns that
     // per-arm work under exception B4-EX1 (docs/ROADMAP.md).
 }
+
+CylindricalHoleRecognition::Result measuredRecognition(const TopoDS_Shape& shape, const TopoDS_Face& wall) {
+    BRepTiming::Scope timing("Hole.recognize");
+    return CylindricalHoleRecognition::recognize(shape, wall);
+}
+
+// A Measure.Volume event names the caller's input. Integrate.Volume.GK
+// can instead name a temporary solids compound. Correlate by the full
+// measurement frame path, never by matching values or copy provenance.
+void reportVolumes(const char* label) {
+    if (!BRepTiming::enabled) return;
+    if (BRepTiming::detailed) {
+        for (const auto& event : BRepTiming::details) {
+            if (event.kind != "Measure.Volume" || !event.a) continue;
+            const auto& input = BRepTiming::shapes.at(event.a - 1);
+            TopTools_IndexedMapOfShape faces, edges;
+            TopExp::MapShapes(input, TopAbs_FACE, faces);
+            TopExp::MapShapes(input, TopAbs_EDGE, edges);
+            int planes = 0, cylinders = 0, splines = 0, knots = 0;
+            for (int i = 1; i <= faces.Extent(); ++i) {
+                const auto face = TopoDS::Face(faces(i));
+                const auto type = BRepAdaptor_Surface(face).GetType();
+                planes += type == GeomAbs_Plane;
+                cylinders += type == GeomAbs_Cylinder;
+                for (TopExp_Explorer it(face, TopAbs_EDGE); it.More(); it.Next()) {
+                    const BRepAdaptor_Curve2d curve(TopoDS::Edge(it.Current()), face);
+                    if (curve.GetType() == GeomAbs_BSplineCurve) {
+                        ++splines;
+                        knots += curve.BSpline()->NbKnots();
+                    }
+                }
+            }
+            std::cout << "INPUT|" << label << "|" << event.a << "|" << planes << "|" << cylinders
+                      << "|" << edges.Extent() << "|" << splines << "|" << knots << "|" << event.path << '\n';
+        }
+    }
+    BRepTiming::report(std::cout, label);
+}
+
+// Phase 6B: exact-diameter resize of a certified cylindrical through-hole.
+// Every expectation is independent of the implementation: the same material
+// rebuilt with a plain Boolean, BRepClass3d membership on a fixed grid, and
+// the analytic volume of that expected solid.
+// The hole whose occupancy is expected: its plan centre and its radius. Named
+// fields, so the three plan numbers cannot be transposed at a call site.
+struct ResizedHole {
+    double cx;
+    double cy;
+    double radius;
+};
+void resizeOccupancy(const TopoDS_Shape& shape,const ResizedHole& hole,const gp_Trsf& transform=gp_Trsf()) {
+    const double cx=hole.cx;
+    const double cy=hole.cy;
+    const double radius=hole.radius;
+    for(int i=-1;i<=21;++i) for(int j=-1;j<=17;++j) for(double z:{-1.,7.,23.,31.}) {
+        const double x=i*5.+.37,y=j*5.+.61;
+        const double r2=(x-cx)*(x-cx)+(y-cy)*(y-cy);
+        if(std::abs(r2-radius*radius)<1.e-5) continue;
+        const bool in=x>0&&x<100&&y>0&&y<80&&z>0&&z<30&&r2>radius*radius;
+        BRepClass3d_SolidClassifier c(shape,gp_Pnt(x,y,z).Transformed(transform),1.e-7);
+        require(c.State()==(in?TopAbs_IN:TopAbs_OUT),"Resize analytic occupancy mismatch");
+    }
+}
+TopoDS_Face wallAt(const TopoDS_Shape& shape,double radius) {
+    for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
+        const auto face=TopoDS::Face(it.Current());const BRepAdaptor_Surface s(face);
+        if(s.GetType()==GeomAbs_Cylinder&&std::abs(s.Cylinder().Radius()-radius)<1.e-7) return face;
+    }
+    return {};
+}
+int cylindersAt(const TopoDS_Shape& shape,double radius) {
+    int found=0;
+    for(TopExp_Explorer it(shape,TopAbs_FACE);it.More();it.Next()) {
+        const auto face=TopoDS::Face(it.Current());const BRepAdaptor_Surface s(face);
+        if(s.GetType()==GeomAbs_Cylinder&&std::abs(s.Cylinder().Radius()-radius)<1.e-6) ++found;
+    }
+    return found;
+}
+
+void holeResizeTests() {
+    const auto stock=block();
+    const auto drill=[](const TopoDS_Shape& part,double cx,double cy,double radius) {
+        return BooleanGeometry::combine<BRepAlgoAPI_Cut>(part,
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(cx,cy,-5),gp_Dir(0,0,1)),radius,40).Shape());
+    };
+    const auto source=fixture();const auto wall=mantle(source);const auto stamp=serialized(source);
+    // The diameter is the caller's intent: the reported radius must be half of
+    // it exactly, and the reconstructed mantle must carry that radius.
+    for(const double diameter:{24.,16.,10.5}) {
+        const double radius=diameter/2;
+        const auto expected=drill(stock,30,40,radius);
+        const auto result=resizeHoleDiameter(source,wall,diameter);
+        require(bool(result),"Resize refused: "+result.message);
+        require(result.code==Code::Moved,"Wrong resize code: "+result.message);
+        near(result.radius,radius,"Resize radius is not half the requested diameter");
+        near(result.height,30,"Resize changed the axial span");
+        require(result.axis.IsCoaxial(gp_Ax1(gp_Pnt(30,40,0),gp_Dir(0,0,1)),1.e-8,1.e-6),"Resize moved the hole axis");
+        certified(result.shape,240000-30*pi*radius*radius);
+        resizeOccupancy(result.shape,{.cx = 30,.cy = 40,.radius = radius});
+        require(BRepReconstruction::equivalent(result.shape,expected),"Resize changed unrelated material");
+        require(cylindersAt(result.shape,radius)>0,"Resized mantle vanished from the result");
+        require(serialized(source)==stamp,"Resize mutated the source B-Rep");
+        // A reconstructed mantle stays editable: no history is remembered.
+        const auto again=resizeHoleDiameter(result.shape,mantle(result.shape),18.);
+        require(bool(again)&&BRepReconstruction::equivalent(again.shape,drill(stock,30,40,9.)),"Repeated resize failed: "+again.message);
+    }
+    // Requesting the current diameter is an explicit no-op, not a rebuild.
+    const auto same=resizeHoleDiameter(source,wall,20.);
+    require(bool(same)&&same.code==Code::Unchanged,"Same-diameter resize was not reported unchanged");
+    require(BRepReconstruction::equivalent(same.shape,source),"Same-diameter resize changed material");
+    // A transformed solid carries the same hole: both a placement-only location
+    // and a baked transform must behave like the untransformed fixture.
+    gp_Trsf transform;transform.SetRotation(gp_Ax1(gp_Pnt(),gp_Dir(1,2,3)),.71);
+    transform.SetTranslationPart(gp_Vec(210,-130,73));
+    for(const bool located:{false,true}) {
+        auto placed=fixture();
+        if(located) placed.Location(TopLoc_Location(transform));
+        else placed=BRepBuilderAPI_Transform(placed,transform,true).Shape();
+        const auto before=serialized(placed);
+        const auto result=resizeHoleDiameter(placed,wallAt(placed,10.),24.);
+        require(bool(result),"Transformed resize refused: "+result.message);
+        auto expected=drill(stock,30,40,12.);
+        if(located) expected.Location(TopLoc_Location(transform));
+        else expected=BRepBuilderAPI_Transform(expected,transform,true).Shape();
+        require(BRepReconstruction::equivalent(result.shape,expected),"Transformed resize changed material");
+        certified(result.shape,240000-4320*pi);
+        resizeOccupancy(result.shape,{.cx = 30,.cy = 40,.radius = 12.},transform);
+        require(result.axis.IsCoaxial(gp_Ax1(gp_Pnt(30,40,0).Transformed(transform),gp_Dir(0,0,1).Transformed(transform)),1.e-8,1.e-6),"Transformed resize changed the axis");
+        require(serialized(placed)==before,"Transformed resize mutated the source");
+    }
+    // A mantle split around its circumference or along a generator is one
+    // wall: the certificate assembles the patch and both exterior rims.
+    for(const bool axial:{true,false}) {
+        const auto shape=splitMantle(axial);const auto before=serialized(shape);
+        const auto result=resizeHoleDiameter(shape,mantle(shape),24.);
+        require(bool(result),"Split mantle resize refused: "+result.message);
+        require(BRepReconstruction::equivalent(result.shape,drill(stock,30,40,12.)),"Split mantle resize changed material");
+        certified(result.shape,240000-4320*pi);
+        resizeOccupancy(result.shape,{.cx = 30,.cy = 40,.radius = 12.});
+        require(serialized(shape)==before,"Split mantle resize mutated the source");
+    }
+    // Two touching boxes drilled across the joint: both rim supports are split
+    // into coplanar faces, which the rim certificate merges into one plane.
+    const auto joined=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(
+        BRepPrimAPI_MakeBox(30,80,30).Shape(),BRepPrimAPI_MakeBox(gp_Pnt(30,0,0),70,80,30).Shape());
+    const auto divided=drill(joined,30,40,10.);
+    require(BRepReconstruction::equivalent(divided,source),"Split rim fixture changed material");
+    const auto dividedStamp=serialized(divided);
+    const auto splitRim=resizeHoleDiameter(divided,wallAt(divided,10.),24.);
+    require(bool(splitRim),"Split coplanar rim resize refused: "+splitRim.message);
+    require(BRepReconstruction::equivalent(splitRim.shape,drill(joined,30,40,12.)),"Split coplanar rim resize changed material");
+    certified(splitRim.shape,240000-4320*pi);
+    require(serialized(divided)==dividedStamp,"Split rim resize mutated the source");
+    // An unrelated second opening is preserved exactly, not re-cut.
+    const auto pair=drill(source,70,40,5.);const auto pairStamp=serialized(pair);
+    const auto pairResize=resizeHoleDiameter(pair,wallAt(pair,10.),24.);
+    require(bool(pairResize),"Independent-hole resize refused: "+pairResize.message);
+    require(BRepReconstruction::equivalent(pairResize.shape,drill(drill(stock,30,40,12.),70,40,5.)),"Resize changed the independent second hole");
+    certified(pairResize.shape,240000-4320*pi-750*pi);
+    require(cylindersAt(pairResize.shape,5.)>0,"Independent second opening lost its wall");
+    require(serialized(pair)==pairStamp,"Independent-hole resize mutated the source");
+    // Performance contract. One resize pays exactly one neighborhood isolation
+    // and one local-edit commit, and no adaptive volume integration at all:
+    // every volume here is measured analytically. The oblique recognition
+    // baseline pays six adaptive integrations, so a resize must not repeat it.
+    const bool profiling=BRepTiming::enabled;
+    BRepTiming::enabled=true; BRepTiming::detailed=true; BRepTiming::reset();
+    { const auto timed=resizeHoleDiameter(source,wall,24.); require(bool(timed),"Timed resize refused: "+timed.message); }
+    require(BRepTiming::stats.count("BRepReconstruction.BRepReconstruction::neighborhood")==1
+            &&BRepTiming::stats.at("BRepReconstruction.BRepReconstruction::neighborhood").calls==1,
+            "Resize repeated the neighborhood isolation");
+    require(BRepTiming::stats.count("BRepReconstruction.BRepReconstruction::finishLocal")==1
+            &&BRepTiming::stats.at("BRepReconstruction.BRepReconstruction::finishLocal").calls==1,
+            "Resize committed more than one local edit");
+    require(!BRepTiming::stats.count("Measurement.adaptive"),"Resize paid an adaptive volume integration");
+    require(BRepTiming::stats.count("Measurement.analytic")==1,"Resize measured no analytic volume");
+    BRepTiming::enabled=profiling; BRepTiming::detailed=false;
+    // Named refusals outside the certified through-hole scope. Each returns a
+    // null shape, its own diagnostic and an untouched source.
+    const auto boss=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(stock,
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,30),gp_Dir(0,0,1)),10.,20.).Shape());
+    rimRefused(resizeHoleDiameter(boss,wallAt(boss,10.),24.),Status::Unsupported,Code::UnsupportedFeature,
+        "The selected wall faces outward: it is a boss, not a through-hole.","outward boss");
+    const auto notch=BooleanGeometry::combine<BRepAlgoAPI_Cut>(stock,
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0,40,-5),gp_Dir(0,0,1)),10.,40.).Shape());
+    rimRefused(resizeHoleDiameter(notch,mantle(notch),24.),Status::Unsupported,Code::UnsupportedFeature,
+        "The cylindrical void opens through a lateral surface: it is a notch, not a through-hole.","lateral notch");
+    for(const auto& fixtureLeg:std::array<std::tuple<std::string,TopoDS_Shape,double,std::string>,3>{
+        std::make_tuple("blind floor",BooleanGeometry::combine<BRepAlgoAPI_Cut>(stock,
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,10),gp_Dir(0,0,1)),10.,25.).Shape()),24.,
+            "Current rim supports do not bound the cylindrical void in both axial directions."),
+        std::make_tuple("counterbore",BooleanGeometry::combine<BRepAlgoAPI_Cut>(source,
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,15),gp_Dir(0,0,1)),14.,20.).Shape()),32.,
+            "The requested diameter crosses a coaxial cylindrical wall of the same feature: a counterbore or stacked segment is resized one certified segment at a time."),
+        std::make_tuple("crossing void",drill(drill(stock,30,40,10.),42,40,8.),24.,
+            "Cylindrical hole reconstruction needs planar rim supports; a curved intersection needs another material certificate.")}) {
+        const auto& shape=std::get<1>(fixtureLeg);const auto before=serialized(shape);
+        rimRefused(resizeHoleDiameter(shape,wallAt(shape,10.),std::get<2>(fixtureLeg)),
+            Status::Unsupported,Code::UnsupportedFeature,std::get<3>(fixtureLeg),
+            std::get<0>(fixtureLeg).c_str());
+        require(serialized(shape)==before,"Refusal mutated the source: "+std::get<0>(fixtureLeg));
+    }
+    // A counterbore is a stack of certified cylindrical segments: the approved
+    // recognition milestone certifies the narrow lower wall, so that segment
+    // resizes on its own and the shoulder is preserved exactly. Occupancy is
+    // checked pointwise because the two segments have different radii.
+    const auto stacked=BooleanGeometry::combine<BRepAlgoAPI_Cut>(source,
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,15),gp_Dir(0,0,1)),14.,20.).Shape());
+    const auto stackedStamp=serialized(stacked);
+    const auto segment=resizeHoleDiameter(stacked,wallAt(stacked,10.),24.);
+    require(bool(segment),"Counterbore segment resize refused: "+segment.message);
+    require(segment.radius==12.,"Counterbore segment resize reported the wrong radius");
+    require(BRepReconstruction::equivalent(segment.shape,
+        BooleanGeometry::combine<BRepAlgoAPI_Cut>(
+            BooleanGeometry::combine<BRepAlgoAPI_Cut>(stock,
+                BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,-5),gp_Dir(0,0,1)),12.,40.).Shape()),
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,15),gp_Dir(0,0,1)),14.,20.).Shape())),
+        "Counterbore segment resize changed material");
+    certified(segment.shape,240000-5100*pi);
+    require(cylindersAt(segment.shape,14.)>0,"Counterbore shoulder lost its wall");
+    for(const auto& probe:std::array<std::tuple<double,double,double,bool>,6>{
+        std::make_tuple(41.,40.,7.,false),std::make_tuple(43.,40.,7.,true),
+        std::make_tuple(41.,40.,23.,false),std::make_tuple(43.,40.,23.,false),
+        std::make_tuple(45.,40.,23.,true),std::make_tuple(45.,40.,7.,true)}) {
+        BRepClass3d_SolidClassifier c(segment.shape,gp_Pnt(std::get<0>(probe),std::get<1>(probe),std::get<2>(probe)),1.e-7);
+        require(c.State()==(std::get<3>(probe)?TopAbs_IN:TopAbs_OUT),"Counterbore occupancy mismatch");
+    }
+    require(serialized(stacked)==stackedStamp,"Counterbore segment resize mutated the source");
+    // Invalid diameter input is refused before any geometry is analyzed.
+    for(const double bad:{0.,.01,-20.,std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::infinity(),4.e7}) {
+        const auto rejected=resizeHoleDiameter(source,wall,bad);
+        require(!rejected&&rejected.shape.IsNull(),"Invalid diameter was accepted");
+        require(rejected.status==Status::InvalidInput&&rejected.code==Code::InvalidDisplacement,"Wrong invalid-input category");
+        require(!rejected.message.empty(),"Empty invalid-input diagnostic");
+    }
+    require(serialized(source)==stamp,"Invalid input mutated the source");
+    const auto nothing=resizeHoleDiameter(source,{},24.);
+    rimRefused(nothing,Status::InvalidInput,Code::InvalidSource,"Select a face on a solid.","null selection");
+    const auto plane=planeAt(source,30);
+    require(!resizeHoleDiameter(source,plane,24.),"A planar face was accepted as a hole wall");
+    std::cout<<"Exact-diameter hole resize geometry passed\n";
+}
+
+void splitSupportTests() {
+    using CylindricalHoleRecognition::Kind;
+    using CylindricalHoleRecognition::recognize;
+    // Keep the joint between two touching boxes. Drilling across it splits
+    // both support faces and the rim edges, without any artificial gap.
+    const auto stock = BooleanGeometry::combine<BRepAlgoAPI_Fuse>(
+        BRepPrimAPI_MakeBox(30,80,30).Shape(), BRepPrimAPI_MakeBox(gp_Pnt(30,0,0),70,80,30).Shape());
+    auto drill = [](const TopoDS_Shape& part, double x, double radius) {
+        return BooleanGeometry::combine<BRepAlgoAPI_Cut>(part,
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x,40,-5),gp_Dir(0,0,1)),radius,40).Shape());
+    };
+    const auto divided = drill(stock,30,10);
+    require(BRepReconstruction::equivalent(divided,fixture()), "Split fixture changed material");
+    const auto two = drill(divided,75,7);
+    gp_Trsf transform;
+    transform.SetRotation(gp_Ax1(gp_Pnt(),gp_Dir(1,2,3)),.71);
+    transform.SetTranslationPart(gp_Vec(75,-25,19));
+    auto verify = [](const TopoDS_Shape& shape, const gp_Trsf& placement, int expected) {
+        const auto before = serialized(shape);
+        int checked = 0;
+        for (TopExp_Explorer it(shape,TopAbs_FACE); it.More(); it.Next()) {
+            const auto face = TopoDS::Face(it.Current());
+            const BRepAdaptor_Surface surface(face);
+            if (surface.GetType() != GeomAbs_Cylinder) continue;
+            if (BRepTiming::enabled) BRepTiming::reset();
+            const auto result = measuredRecognition(shape,face);
+            reportVolumes(expected == 1 ? "split supports" : "placed pair");
+            require(result.kind == Kind::ThroughHole && result.hole, "Split rim refused: " + result.message);
+            const auto& hole = *result.hole;
+            const bool split = surface.Cylinder().Radius() > 8;
+            near(hole.radius, split ? 10 : 7, "Wrong selected radius");
+            near(hole.depth, 30, "Split rim changed depth");
+            near(hole.axis.Location().Distance(gp_Pnt(split ? 30 : 75,40,0).Transformed(placement)),
+                 0, "Wrong selected center");
+            for (const auto& opening : hole.openings) {
+                require(opening.supports.size() == (split ? 2U : 1U), "Wrong supporting face count");
+                require(BRep_Tool::IsClosed(opening.loop), "Rim loop is open");
+                TopTools_IndexedMapOfShape rim, walls;
+                TopExp::MapShapes(opening.loop,TopAbs_EDGE,rim);
+                for (const auto& wall : hole.walls) TopExp::MapShapes(wall,TopAbs_EDGE,walls);
+                require(rim.Extent() >= (split ? 2 : 1), "Incomplete rim");
+                for (int i = 1; i <= rim.Extent(); ++i)
+                    require(walls.Contains(rim(i)), "Rim contains a seam or unrelated edge");
+            }
+            ++checked;
+        }
+        require(checked == expected && before == serialized(shape), "Missing wall or source mutation");
+    };
+    verify(divided, gp_Trsf(), 1);
+    verify(two.Moved(TopLoc_Location(transform)), transform, 2);
+    // Only the upper rim is split. Keep the lower support's original wire.
+    const auto plain = fixture();
+    const auto top = planeAt(plain,30);
+    BRepFeat_SplitShape split(plain);
+    split.Add(BRepBuilderAPI_MakeEdge(gp_Pnt(30,0,30),gp_Pnt(30,30,30)).Edge(),top);
+    split.Add(BRepBuilderAPI_MakeEdge(gp_Pnt(30,50,30),gp_Pnt(30,80,30)).Edge(),top);
+    split.Build();
+    require(split.IsDone(), "Could not split just the upper support");
+    const auto upper = split.Shape();
+    const auto stamp = serialized(upper);
+    const auto one = recognize(upper,mantle(upper));
+    require(one.kind == Kind::ThroughHole && one.hole &&
+            one.hole->openings[0].supports.size() == 1 && one.hole->openings[1].supports.size() == 2,
+            "One-sided rim split failed: " + one.message);
+    require(stamp == serialized(upper), "One-sided split recognition mutated input");
+
+    const auto stepped = drill(BooleanGeometry::combine<BRepAlgoAPI_Fuse>(
+        BRepPrimAPI_MakeBox(30,80,30).Shape(), BRepPrimAPI_MakeBox(gp_Pnt(30,0,0),70,80,29).Shape()),30,10);
+    const auto steppedBefore = serialized(stepped);
+    const auto step = recognize(stepped,mantle(stepped));
+    require(step.kind == Kind::Ambiguous && !step.hole && steppedBefore == serialized(stepped),
+            "Noncoplanar rim was merged or modified");
+
+    const auto crossing = drill(divided,42,8);
+    const auto before = serialized(crossing);
+    int refused = 0;
+    for (TopExp_Explorer it(crossing,TopAbs_FACE); it.More(); it.Next()) {
+        const auto face = TopoDS::Face(it.Current());
+        if (BRepAdaptor_Surface(face).GetType() != GeomAbs_Cylinder) continue;
+        const auto result = recognize(crossing,face);
+        require(result.kind == Kind::Ambiguous && !result.hole, "Interacting split rims accepted");
+        ++refused;
+    }
+    require(refused >= 2 && before == serialized(crossing), "Intersection fixture or refusal mutation");
+}
+
+// Each recognition must admit its own source and void. Only those two
+// automatic measurements may supply the right operands of the two proofs.
+void checkVolumeTrace() {
+    std::vector<std::pair<int, double>> references, reused;
+    int cutsAndCommons = 0;
+    for (const auto& event : BRepTiming::details) {
+        if (!event.path.starts_with("Hole.recognize#") || event.path.find("::normalize#") != std::string::npos) continue;
+        if (event.kind == "Measure.Volume") {
+            require(event.mode == 0 || event.mode == 1, "Unexpected volume integration policy");
+            if (event.path.find("BRepCertification.singleSolid#") != std::string::npos)
+                references.emplace_back(event.a, event.value);
+            if (event.path.find("BRepCertification.equivalent#") != std::string::npos) ++cutsAndCommons;
+        }
+        if (event.kind == "Reuse.Volume") reused.emplace_back(event.a, event.value);
+    }
+    require(references.size() == 2 && references[0].first != references[1].first,
+            "Expected fresh source and void measurements");
+    require(reused.size() == 2 && reused[0] == references[1] && reused[1] == references[0],
+            "Reused a different volume or shape");
+    require(cutsAndCommons == 4 && BRepTiming::stats.at("OCCT.materialCommon.Build").calls >= 2,
+            "Cut or material Common measurement was skipped");
+}
+
+void volumeScopeTests() {
+    using CylindricalHoleRecognition::recognize;
+    BRepTiming::enabled = BRepTiming::detailed = true;
+    const auto check = [](const TopoDS_Shape& part, double radius, const gp_Pnt& start) {
+        const auto before = serialized(part);
+        BRepTiming::reset();
+        const auto result = measuredRecognition(part, mantle(part));
+        require(result.hole.has_value(), "Expected an independently certified hole: " + result.message);
+        checkVolumeTrace();
+        near(result.hole->radius, radius, "Stale radius");
+        near(result.hole->axis.Location().Distance(start), 0, "Stale location");
+        require(before == serialized(part), "Volume verification mutated source");
+        return result.hole->walls.front();
+    };
+    const auto original = fixture();
+    const auto shell = TopExp_Explorer(original, TopAbs_SHELL).Current();
+    BRep_Builder builder;
+    TopoDS_Solid body;
+    builder.MakeSolid(body);
+    builder.Add(body, shell);
+    const gp_Pnt center(30,40,0);
+    const auto wall = check(body, 10, center);
+    require(!wall.IsPartner(check(body, 10, center)), "Independent evaluations shared a wall");
+    gp_Trsf transform;
+    transform.SetRotation(gp_Ax1(gp_Pnt(), gp_Dir(1,2,3)), .71);
+    transform.SetTranslationPart(gp_Vec(75,-25,19));
+    const auto placed = body.Moved(TopLoc_Location(transform));
+    require(placed.IsPartner(body) && !placed.IsSame(body), "Expected changed location only");
+    check(placed, 10, center.Transformed(transform));
+
+    const auto reversed = body.Reversed();
+    require(reversed.IsSame(body) && !reversed.IsEqual(body), "Expected changed orientation only");
+    BRepTiming::reset();
+    const auto refused = recognize(reversed, mantle(reversed));
+    require(!refused.hole && !BRepTiming::stats.contains("BRepCertification.rimVolumeReused"),
+            "Reversed material inherited a positive certificate");
+
+    // Deliberately replace geometry beneath an identical root handle.
+    const auto alias = body;
+    const auto larger = BooleanGeometry::combine<BRepAlgoAPI_Cut>(block(),
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,-5),gp_Dir(0,0,1)),12,40).Shape());
+    builder.Remove(body, shell);
+    builder.Add(body, TopExp_Explorer(larger, TopAbs_SHELL).Current());
+    require(alias.IsEqual(body), "Expected unchanged TShape, orientation and location");
+    check(alias, 12, center);
+    check(original, 10, center);
+
+    // Public properties and material comparisons always measure afresh.
+    // Even an equal-volume relocation cannot satisfy the Common proof.
+    BRepTiming::reset();
+    const auto cap = planeAt(original, 30);
+    BRepMeasurement::Result automatic, adaptive;
+    QString error;
+    require(BRepMeasurement::area(cap, automatic, error) && !automatic.adaptive &&
+            BRepMeasurement::area(cap, adaptive, error, BRepMeasurement::Integration::Adaptive) &&
+            adaptive.adaptive && adaptive.relativeError <= 1.e-12, "Area policy was not honored");
+    near(automatic.properties.Mass(), adaptive.properties.Mass(), "Area policies disagree");
+    require(!BRepReconstruction::equivalent(original, placed) &&
+            BRepReconstruction::equivalent(body, larger) &&
+            !BRepTiming::stats.contains("BRepCertification.rimVolumeReused"),
+            "Recognition volume escaped to public material comparisons");
+    const auto moved = moveThroughHole(original, mantle(original), gp_Vec(5,0,0));
+    require(bool(moved) && !BRepTiming::stats.contains("BRepCertification.rimVolumeReused"),
+            "Move Face entered the recognition-only handoff");
+    check(moved.shape, 10, gp_Pnt(35,40,0));
+}
+
+void recognitionTests() {
+    using CylindricalHoleRecognition::Kind;
+    using CylindricalHoleRecognition::recognize;
+    auto check = [](const char* name, Kind expected, auto build) {
+        if (BRepTiming::enabled) BRepTiming::reset();
+        const auto shape = [&] {
+            BRepTiming::Scope timing("Hole.fixture");
+            return build();
+        }();
+        const auto before = serialized(shape);
+        auto result = measuredRecognition(shape, mantle(shape));
+        require(result.kind == expected, std::string(name) + " unexpected classification: " + result.message);
+        require(result.hole.has_value() == (expected == Kind::ThroughHole), "Incorrect certificate presence");
+        require(before == serialized(shape), "Recognition changed source geometry");
+        if (BRepTiming::detailed && result.hole) checkVolumeTrace();
+        reportVolumes(name);
+        return result;
+    };
+    TopoDS_Shape source;
+    gp_Trsf transform;
+    transform.SetRotation(gp_Ax1(gp_Pnt(), gp_Dir(1,2,3)), .71);
+    transform.SetTranslationPart(gp_Vec(75,-25,19));
+    const auto result = check("placed hole", Kind::ThroughHole, [&] {
+        source = fixture();
+        return source.Moved(TopLoc_Location(transform));
+    });
+    if (!result.hole) throw std::runtime_error(result.message);
+    const auto& hole = *result.hole;
+    near(hole.radius, 10, "Wrong hole radius");
+    near(hole.depth, 30, "Wrong hole depth");
+    near(hole.axis.Location().Distance(gp_Pnt(30,40,0).Transformed(transform)), 0, "Wrong start");
+    require(hole.axis.Direction().IsEqual(gp_Dir(0,0,1).Transformed(transform), 1.e-8), "Wrong axis");
+    require(!hole.openings[0].support.IsSame(hole.openings[1].support) &&
+            !hole.openings[0].loop.IsNull() && !hole.openings[1].loop.IsNull(), "Missing opening topology");
+    for (bool axial : {true,false}) {
+        const auto split = check(axial ? "axial" : "angular", Kind::ThroughHole,
+                                 [&] { return splitMantle(axial); });
+        require(split.hole && split.hole->walls.size() == 2, "Incomplete wall patch");
+    }
+    // Equivalent perforated profile extruded downwards, with no Boolean cut.
+    const auto extruded = check("extruded profile", Kind::ThroughHole, [&] {
+        const gp_Circ circle(gp_Ax2(gp_Pnt(30,40,30), gp_Dir(0,0,1)), 10);
+        auto inner = BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(circle).Edge()).Wire();
+        inner.Reverse();
+        const auto profile = BRepBuilderAPI_MakeFace(planeAt(block(),30), inner).Face();
+        const auto prism = BRepPrimAPI_MakePrism(profile, gp_Vec(0,0,-30)).Shape();
+        require(BRepReconstruction::equivalent(prism, source), "Profile fixture differs from drilled stock");
+        return prism;
+    });
+    if (!extruded.hole) throw std::runtime_error(extruded.message);
+    near(extruded.hole->depth, hole.depth, "Extrusion changed depth");
+    near(extruded.hole->radius, hole.radius, "Extrusion changed radius");
+
+    const gp_Dir tilted(1,0,4);
+    const bool profiling = BRepTiming::enabled;
+    BRepTiming::enabled = true;
+    const auto oblique = check("elliptical rims", Kind::ThroughHole, [&] {
+        return BooleanGeometry::combine<BRepAlgoAPI_Cut>(block(),
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,-10), tilted), 7, 60).Shape());
+    });
+    require(BRepTiming::stats.at("Measurement.adaptive").calls == 6 &&
+            BRepTiming::stats.at("BRepCertification.rimVolumeReused").calls == 2,
+            "Unexpected oblique integration or reuse count");
+    BRepTiming::enabled = profiling;
+    if (!oblique.hole) throw std::runtime_error(oblique.message);
+    near(oblique.hole->depth,
+         30 / tilted.Z(), "Oblique depth must measure along the centerline");
+    auto drill = [](const TopoDS_Shape& stock, double x, double z, double radius) {
+        return BooleanGeometry::combine<BRepAlgoAPI_Cut>(stock,
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x,40,z),gp_Dir(0,0,1)),radius,45).Shape());
+    };
+    check("independent holes", Kind::ThroughHole, [&] { return drill(source,75,-5,7); });
+    check("boss", Kind::Boss, [&] { return bossFixture(); });
+    check("notch", Kind::Notch, [&] { return drill(block(),0,-5,10); });
+    check("blind", Kind::BlindHole, [&] { return drill(block(),30,10,10); });
+    check("intersecting holes", Kind::Ambiguous, [&] { return drill(source,42,-5,10); });
+    check("counterbore", Kind::Ambiguous, [&] { return drill(source,30,15,14); });
+    require(recognize(source,mantle(fixture())).kind == Kind::InvalidInput, "Accepted foreign wall");
+    const auto box = block();
+    require(recognize(box,TopoDS::Face(TopExp_Explorer(box,TopAbs_FACE).Current())).kind == Kind::NonCylinder,
+            "Accepted planar wall");
+}
 }
 int main(int argc,char** argv) {
     try {
+        if (argc > 1 && std::string(argv[1]) == "--volume-scope") {
+            volumeScopeTests();
+            return 0;
+        }
+        if (argc > 2 && (std::string(argv[1]) == "--recognition" || std::string(argv[1]) == "--split-supports")) {
+            BRepTiming::detailed = std::string(argv[2]) == "--trace";
+            BRepTiming::enabled = BRepTiming::detailed || std::string(argv[2]) == "--profile";
+        }
+        if (argc > 1 && std::string(argv[1]) == "--split-supports") {
+            splitSupportTests();
+            return 0;
+        }
+        if (argc > 1 && std::string(argv[1]) == "--recognition") {
+            recognitionTests();
+            return 0;
+        }
         if(argc>1&&std::string(argv[1])=="--pull-gaps") {boundaryPullGapTests();std::cout<<"Boundary Pull gap geometry passed\n";return 0;}
         if(argc>1&&std::string(argv[1])=="--repeated-boss-detail") {repeatedBossDetailTests();std::cout<<"Imported/split boundary boss geometry passed\n";return 0;}
         if(argc>1&&std::string(argv[1])=="--repeated-boss") {repeatedBossTests();std::cout<<"Repeated boundary boss geometry passed\n";return 0;}
         if(argc>1&&std::string(argv[1])=="--notch") {openNotchTests();std::cout<<"Repeated open-notch geometry passed\n";return 0;}
         if(argc>1&&std::string(argv[1])=="--radius") {radialPullTests();std::cout<<"Certified radial Pull geometry passed\n";return 0;}
+        if(argc>1&&std::string(argv[1])=="--hole-resize") {holeResizeTests();return 0;}
         if(argc>1&&std::string(argv[1])=="--rim-contract") {
             planarRimContractTests();std::cout<<"Planar rim refusal contract geometry passed\n";return 0;
         }

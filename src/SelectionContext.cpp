@@ -410,6 +410,7 @@ void CadViewport::resetModelingTools() {
     cylindricalFacePull_=false;bossHeightPull_=false;bossPullHeight_=0;
     cylindricalPullFace_.Nullify();
     cylindricalPullRadius_=0.0;
+    resetHolePullRoute();
     hideFaceArrow(); hideMoveAxes(); hideRotationRings(); clearMultiFaceHighlight();
     if(!moveFaceArrow_.IsNull() && !context_.IsNull()) { context_->Remove(moveFaceArrow_,Standard_False); moveFaceArrow_.Nullify(); }
     if(!faceRotationManipulator_.IsNull() && !context_.IsNull()) { context_->Remove(faceRotationManipulator_,Standard_False); faceRotationManipulator_.Nullify(); }
@@ -479,7 +480,15 @@ void CadViewport::startPrimitivePull() {
     if(!selection.faces.empty()&&BRepAdaptor_Surface(selection.faces.front().face).GetType()==GeomAbs_Cylinder) {
         const auto& selected=selection.faces.front();auto probe=boxes_[selected.partIndex];
         if(!recognizePullPrimitive(probe)) {
-            const auto capability=CylindricalMoveGeometry::resizeRadius(probe.shape,selected.face,BRepAdaptor_Surface(selected.face).Cylinder().Radius());
+            const double currentRadius=BRepAdaptor_Surface(selected.face).Cylinder().Radius();
+            auto capability=CylindricalMoveGeometry::resizeRadius(probe.shape,selected.face,currentRadius);
+            if(!capability) {
+                // Phase 6B.2: a wall with no radial resize path can still be a
+                // certified cylindrical through-hole, in which case the exact-diameter
+                // hole route owns the command. The gate accepts it and
+                // updateSelectedFaceArrow classifies the same wall once.
+                capability=CylindricalMoveGeometry::resizeHoleDiameter(probe.shape,selected.face,2.0*currentRadius);
+            }
             if(!capability) {emit statusMessage(QString::fromStdString(capability.message));return;}
         }
     }

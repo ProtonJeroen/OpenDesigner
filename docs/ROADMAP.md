@@ -2838,13 +2838,86 @@ holes and broaden to certified noncircular openings only in explicitly
 separate increments; a visible elliptical rim may be a projection of a
 circular hole, not necessarily an elliptic hole.
 
+**Phase 6A — Cylindrical Hole Recognition (in progress).**
+`CylindricalHoleRecognition::recognize` accepts a solid and one wall Face.
+The initial scope requires two complete inner loops on planar supports,
+including oblique rims and split cylindrical walls. It shares the planar
+rim fill and exterior material checks with Move, Pull and Delete. Only a
+certified through-hole returns wall and opening topology, axis, radius and
+centerline depth.
+
+**Phase 6A.2** also handles one or both openings split across coplanar
+support Faces. Each group must agree across the rim within the existing
+linear and angular limits. Its oriented boundary edges must form exactly
+one cycle by shared vertices, followed by the same wall coverage, fill,
+material equivalence and exterior checks. The result lists every incident
+support Face on the isolated copy. Noncoplanar steps and intersecting cuts
+remain outside this through-hole certificate.
+
+**Phase 6A.3 — adaptive volume investigation (local implementation).**
+The recognizer passes the isolated source and bounded void volumes from
+their single-solid checks into the two material proofs within one evaluation.
+Both Cuts and both Common results are measured independently. The oblique
+fixture now needs six adaptive volume integrations, down from eight. The
+remaining cost still precludes interactive use on this case. Protected-path
+review, editing and UI integration remain open.
+
+**Phase 6B — exact-diameter hole resize (local implementation, unmerged).**
+`CylindricalMoveGeometry::resizeHoleDiameter(source, wall, diameter)` reuses
+the Phase 6A recognition and the shared rim material certificate rather than
+adding a second engine: `reconstructPlanarRimHole` is split into
+`gatherHoleEvidence`, `certifyHoleEvidence` and `applyRimHoleEdit` over one
+call-scoped `HoleEvidence`, and lateral Move, radial Pull and exact-diameter
+resize all share it. A resize therefore pays one neighborhood isolation and
+one material certificate. On the axis-aligned fixtures it pays **no** adaptive
+volume integration at all (37 analytic measurements, 1 `neighborhood`, 1
+`finishLocal`), asserted by the `cylindrical-hole-resize` leg; the oblique
+recognition baseline still pays six. Input is an exact diameter, with
+`radius = diameter/2` exact. Transformed (`TopLoc_Location`) and baked
+(`BRepBuilderAPI_Transform`) solids, split cylindrical mantles and split
+coplanar rim supports are supported. Outward bosses, lateral notches, blind
+floors and crossing voids are refused with their existing named diagnostics.
+A counterbore is a stack of certified cylindrical segments: the approved 6A
+recognizer certifies the narrow lower wall, so that segment resizes on its own
+and the shoulder is preserved exactly, while a request whose diameter crosses a
+coaxial cylindrical wall adjoining a rim support is refused before any candidate
+is built. Physical Fedora KDE/Wayland acceptance remains open.
+
+Delivered on top of that geometry as **Phase 6B.2 — Resize Hole UI** (same
+branch, still unmerged): the exact-diameter resize is an additive branch of the
+existing cylindrical radial Pull, not a second command. Selecting a certified
+hole wall in the Pull interaction takes the hole route at arrow creation
+(`updateSelectedFaceArrow` probes `resizeHoleDiameter` at the wall's own current
+diameter, so eligibility and the refusal diagnostic come from the evaluation the
+operation would perform); boss, notch and uncertified walls keep the pre-existing
+radial route and their own diagnostics. The command panel shows the final
+diameter in mm (`Ø … mm` readout, "Final diameter in mm" tooltip), a typed value
+is authoritative for the whole evaluation (`radius = diameter/2` exact, never
+rebuilt from the round-tripped drag delta), and drag input keeps the existing
+`2*(beforeRadius+delta)` canonical form. Live preview, OK/Enter commits exactly
+one Undo step, Cancel/Esc commits none, and Part UUID, name, colour, visibility,
+placement and browser position are preserved. Evaluation-local reuse is
+session-scoped: the last certified candidate is keyed on the immutable pre-drag
+B-Rep, the wall and the requested radius, so a repeated identical request re-applies
+that candidate instead of paying the oblique void analysis again, while a
+changed radius, a changed selection or a new session misses. No construction
+history or persistent feature is introduced. Verified by the executed
+`cylindrical-hole-resize-pull` leg (activation, drag, exact typed input,
+cache hit/miss, confirm, Undo/Redo, selection change, atomic refusal below the
+0.02 mm minimum, Cancel) plus 31/31 executed Pull, command-session and
+cylindrical regression legs.
+
 - [ ] Identify complete or trimmed cylindrical inner walls, entrance/exit
   loops, axis, radius, depth and attachment topology directly from current
   B-Rep and adjacency; distinguish through-holes, blind holes, bores,
   notches and bosses and refuse ambiguous classifications.
-- [ ] **Resize hole** with exact diameter/radius, preserving valid neighboring
+- [x] **Resize hole** with exact diameter/radius, preserving valid neighboring
   material and unrelated openings. Support both original and transformed
   solids; no dependency on primitive metadata or stored Sketch history.
+  Verified in source and behavior by the executed `cylindrical-hole-resize`
+  geometry legs and the executed `cylindrical-hole-resize-pull` UI/session leg;
+  merge into `develop` and physical Fedora KDE/Wayland acceptance at 100% and
+  200% remain open, so this stays unreleased.
 - [ ] **Move hole** laterally by a world/reference/Sketch Point-to-Point
   displacement or explicit dimensions where the certified reconstruction
   remains valid. Integrate shared v0.5.3/0.5.4 picking and reference handling.

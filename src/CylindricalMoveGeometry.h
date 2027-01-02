@@ -58,6 +58,16 @@ bool removeBoundaryFeature(const TopoDS_Shape& source,const TopoDS_Face& mantle,
 // No offset-kernel fallback; unsupported neighborhoods return diagnostics.
 Result resizeRadius(const TopoDS_Shape& source, const TopoDS_Face& mantle,
                     double radius);
+// Phase 6B: exact-diameter resize of a certified cylindrical through-hole, taken
+// from the current B-Rep only. The diameter is the caller's intent and the radius
+// is half of it exactly; transformed solids, split mantles and split coplanar rim
+// faces are handled by the same certificates as a plain primitive hole. One
+// recognition and one material certificate per call, so the expensive oblique
+// void analysis is not repeated. Outward bosses, lateral notches, blind floors,
+// counterbore shoulders and voids crossing existing material are refused with
+// their own diagnostics and no mutation.
+Result resizeHoleDiameter(const TopoDS_Shape& source, const TopoDS_Face& wall,
+                          double diameter);
 // Planar boss-cap height handles derived from current wall, attachment and cap.
 // Height reconstruction reuses the certified local planar sweep, without offset.
 Result bossHeightReference(const TopoDS_Shape& source,const TopoDS_Face& cap);

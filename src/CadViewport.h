@@ -921,6 +921,10 @@ private:
     void beginPullSession();
     bool previewPrimitivePull(double value);
     bool applyCylindricalFacePull(double distance);
+    // Hole route of the radial Pull: classify once at Pull activation, evaluate
+    // a certified resize at most once per distinct requested radius.
+    void resetHolePullRoute();
+    bool evaluateHolePull(double radius);
     bool pullMode_ = false;
     bool calculateBoolean(BooleanOperation operation, const std::vector<size_t>& parts,
                           std::optional<size_t> target, bool keepTools, bool previewOnly);
@@ -996,6 +1000,24 @@ private:
     double bossPullHeight_ = 0.0;
     TopoDS_Face cylindricalPullFace_;
     double cylindricalPullRadius_ = 0.0;
+    // Phase 6B.2: the hole route of the same radial Pull. A wall certified as a
+    // cylindrical through-hole resizes by exact diameter. The evaluation cache
+    // holds only the last request of the current Pull session and is pinned to
+    // the pre-drag B-Rep and wall it was built from, so a selection change, a
+    // new drag or a committed edit invalidates it. Nothing persists across
+    // sessions and no modeling feature or construction history is recorded.
+    bool holeResizePull_ = false;
+    TopoDS_Face holePullWall_;
+    bool holePullExactInput_ = false;
+    double holePullRequestedRadius_ = 0.0;
+    struct HolePullEvaluation {
+        bool valid = false;
+        TopoDS_Shape source;
+        TopoDS_Face wall;
+        double radius = 0.0;
+        TopoDS_Shape shape;
+        QString message;
+    } holePullEvaluation_;
     PullChange primitivePullBefore_;
 
     std::vector<CadPart> boxes_;

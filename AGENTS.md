@@ -129,7 +129,7 @@ architecture decisions when plans or architecture change.
   developer's `DISPLAY`: the command-panel legs assert native window placement and keyboard
   focus, which a live desktop compositor does not provide. Sanitizers use Clang because the
   Fedora GCC `-fsanitize=address` runtime does not link on this host. See `docs/LOCAL_CI.md`.
-- `CMakeLists.txt` has 195 `add_test(` calls but 196 test names (the Fillet/Chamfer loop registers
+- `CMakeLists.txt` has 200 `add_test(` calls but 201 test names (the Fillet/Chamfer loop registers
   two; the source-independence matrix adds 16 scenario legs, 8 standard + 8 HiDPI; the D2 pixel-scaling
   group adds 9 always-registered legs plus the opt-in `viewport-pixel-scaling-framebuffer`; the B5
   Rotate Face reference-axis group adds 12 legs, 6 standard + 6 HiDPI; the P3B correspondence-reuse
@@ -137,18 +137,24 @@ architecture decisions when plans or architecture change.
   the P3B.2.4 source-independence corrective group adds 3 legs, `move-face-revolve-tube-source-independence`,
   `move-face-planar-frame-handedness` and `move-face-stacked-cylindrical-carrier`; the B2
   command-session invariant group adds 1 leg, `command-session-invariants`; the B4 planar rim contract
-  adds 1 leg, `cylindrical-planar-rim-contract`; the W2c.2 native Wayland lifecycle group adds 1 leg,
+  adds 1 leg, `cylindrical-planar-rim-contract`; the v0.6.0 hole recognition and resize geometry group
+  adds 4 legs, `cylindrical-hole-recognition`, `cylindrical-hole-split-supports`,
+  `cylindrical-hole-volume-scope` and `cylindrical-hole-resize`, with `cylindrical-planar-rim-contract`
+  replacing the earlier rim leg at the same count; the v0.6.0 hole-resize Pull UI adds 1 leg,
+  `cylindrical-hole-resize-pull`; the W2c.2 native Wayland lifecycle group adds 1 leg,
   `window-close-lifecycle`; the W3d keyboard-routing group adds 2 legs, `move-face-keyboard-input`
   and `profile-extrusion-keyboard-input`, registered only under
   `-DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=ON`).
-  Locally 191 names register (measured `ctest --test-dir <build> -N` on this host with Qt 6.11.2
+  Locally 196 names register (measured `ctest --test-dir <build> -N` on this host with Qt 6.11.2
   and Boost.Multiprecision present): `box-shadow-observer-failures` and
   `move-face-box-shadow-observation` need `-DOPENDESIGNER_ENABLE_BOX_SHADOW=ON` (default `OFF`)
   and `viewport-pixel-scaling-framebuffer` needs
-  `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON` or `-DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=ON`. CI runs 189 because
+  `-DOPENDESIGNER_ENABLE_HIDPI_FRAMEBUFFER_TEST=ON` or `-DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=ON`. CI runs 194 because
   `command-panel-cross-screen` (Qt >= 6.11), `experimental-whole-section-lines`
   (Boost.Multiprecision headers), both `OPENDESIGNER_ENABLE_BOX_SHADOW` legs (default `OFF`) and
   the opt-in `viewport-pixel-scaling-framebuffer` leg are gated out of the pinned container image.
+  The 194 figure is the locally measured registration minus the two legs the pinned image gates out;
+  re-measure it with `ci/local-ci.sh test` before quoting it as an executed count.
 
 ## Permanent quality controls (package B1)
 

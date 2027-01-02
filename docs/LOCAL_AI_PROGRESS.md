@@ -1,6 +1,1006 @@
 # OpenDesigner — AI progress handover
 
-Current snapshot in §76 (v0.5.8 W2c.1 production viewport integration: the W2b sequence is live in `CadViewport` behind
+## v0.6.0 Phase 6B.2 — Resize Hole UI — 2027-01-02
+
+Snapshot date 2027-01-02, worktree `/home/jeroen/OpenDesigner-develop`, branch
+`feature/v0.6.0-hole-recognition`, baseline HEAD `99d8eef` (equal to local `origin/develop`, PR #120).
+Working tree at the time of writing: 15 modified/added tracked paths from the whole v0.6.0 hole line of
+work (`CMakeLists.txt`, `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv`, `docs/ROADMAP.md`,
+`docs/quality-baseline/metrics.json`, `src/BRepCertification.cpp`, `src/BRepCertificationPrivate.h` (intent-to-add),
+`src/CadViewport.cpp`, `src/CadViewport.h`, `src/CylindricalHoleRecognition.h` (intent-to-add),
+`src/CylindricalMoveGeometry.cpp`, `src/CylindricalMoveGeometry.h`, `src/SelectionContext.cpp`,
+`tests/CadViewportPullTest.cpp`, `tests/CylindricalMoveGeometryTest.cpp`). No commit, push or merge; the
+two existing stashes are untouched. Everything below was executed in this session unless marked otherwise.
+
+### Task objective and completion status
+
+Integrate the already-delivered `CylindricalMoveGeometry::resizeHoleDiameter` geometry API into the existing
+cylindrical radial Pull UI: certified hole-wall selection, exact diameter in mm, live preview with OK/Cancel,
+exactly one Undo step on confirm, Cancel leaving the model unchanged, Part identity/placement/appearance
+preserved, specific atomic refusals, native Wayland and GLX behavior preserved, no persistent features or
+construction history, and evaluation-local reuse instead of re-certifying on every input event.
+**Complete in code and automated tests**: the new `cylindrical-hole-resize-pull` leg passes and 31/31 executed
+Pull / command-session / cylindrical regression legs pass. Not merged, and the Fedora KDE/Wayland and GLX
+physical acceptance round has not been performed, so the phase stays unreleased.
+
+### Technical decisions
+
+1. **Additive branch of the existing Pull, not a new command.** The hole route reuses the radial Pull
+   session, arrow, dimension editor, OK/Cancel buttons and Undo machinery. Only the geometry step and the
+   input semantics change, so the command-session access contract (B2) and the `finishLocal` request
+   interface (B3) keep working unchanged.
+2. **Classification once at arrow creation.** `updateSelectedFaceArrow` (two call sites:
+   `src/SelectionContext.cpp:494`, `src/CadViewport.cpp:3699`) probes
+   `resizeHoleDiameter(beforeShape, wall, 2*currentRadius)` — a no-op resize at the wall's own diameter —
+   and sets `holeResizePull_`/`holePullWall_` from `Code::Unchanged` success. `updateFaceArrow()` is display-only,
+   so no probe runs per hover or per preview. `CylindricalHoleRecognition::recognize` was deliberately not
+   used for activation: it is the expensive path, and the probe yields eligibility plus the same refusal
+   diagnostic the operation itself would give.
+3. **Diameter is the canonical quantity on this route.** Drags produce `2*(beforeRadius+delta)`; a typed
+   value is recorded as `holePullRequestedRadius_ = value/2.0` and consumed one-shot by
+   `applyCylindricalFacePull`, so the readout, the arrow anchor and the geometry all take the typed value
+   and `2*(d/2)==d` exactly (asserted to 1e-12 in the test).
+4. **Evaluation-local reuse is a session-scoped memo**, `CadViewport::HolePullEvaluation`
+   (`valid, source, wall, radius, shape, message`), keyed on `beforeShape.IsSame` + `wall.IsSame` + exact
+   radius. On a hit only the geometry evaluation is skipped: the cached candidate is re-applied through the
+   identical success path, so preview/commit bookkeeping is unchanged. Cleared by `resetHolePullRoute()`
+   (called from the `updateSelectedFaceArrow` reset and from `resetModelingTools`, which `closeCommandSession`
+   always runs) and by `beginArrowDrag`.
+5. **`CadViewport.h` stores `TopoDS_Shape`/`QString`, not `CylindricalMoveGeometry::Result`**, to avoid a
+   kernel→UI header include edge the architecture boundary check counts.
+6. **`findSession()` (not `activeSession`) for the optional-absence geometryError writes** in
+   `evaluateHolePull` and the guard message, per the B2 contract: absence is legal there and the caller
+   simply refuses.
+7. `startPrimitivePull`'s capability probe falls back to the hole resize when `resizeRadius` fails, so a
+   hole-only wall still offers Pull / Resize; walls failing both keep the existing refusal text.
+
+### Files changed in this round
+
+- `src/CadViewport.h` — route state (`holeResizePull_`, `holePullWall_`, `holePullExactInput_`,
+  `holePullRequestedRadius_`, nested `struct HolePullEvaluation holePullEvaluation_`) after
+  `cylindricalPullRadius_`; declarations `resetHolePullRoute()` and `evaluateHolePull(double radius)`.
+- `src/CadViewport.cpp` — the two new members just before `applyCylindricalFacePull`; `applyCylindricalFacePull`
+  restructured (one-shot exact-input consumption, `dragged` vs `dimension`, three-way guard message including
+  "Hole diameter must be greater than 0.02 mm.", `TopoDS_Shape candidate` with the hole branch, shared
+  bookkeeping unchanged); `updateSelectedFaceArrow` clears the route and sets it from the probe, emitting
+  "Cylindrical through-hole: drag the arrow or enter the final diameter in mm. OK/Enter confirms; Cancel/Esc
+  restores the original."; `beginArrowDrag` clears the memo; `updateCommandParameter` records the typed
+  diameter before the existing delta conversion.
+- `src/SelectionContext.cpp` — `startPrimitivePull` resize-hole fallback probe; `resetModelingTools` calls
+  `resetHolePullRoute()`.
+- `tests/CadViewportPullTest.cpp` — new `runHoleResizePull()` plus the `--hole-resize-pull` dispatch branch.
+- `CMakeLists.txt` — `add_test(NAME cylindrical-hole-resize-pull COMMAND OpenDesignerPullTests --hole-resize-pull)`
+  with `TIMEOUT 120`.
+- `docs/ROADMAP.md`, `docs/LOCAL_AI_PROGRESS.md`, `docs/LOCAL_AI_TASK_TIMES.csv`, `AGENTS.md`, `CLAUDE.md`
+  (the last two carry the identical updated test-count paragraph: 200 `add_test(` calls, 201 names, 196
+  registered locally, 194 in the pinned container configuration — the last figure derived from the measured
+  local registration, not re-executed in the container test leg).
+
+### Build and test commands (executed, all PASS)
+
+- `cmake --build build-v057 -j4` — exit 0. Incremental legs measured in this session: 3.9 s (first pass after
+  the `src/` edits, before the test existed), 6.9 s (after adding the test), 6.9 s and 7.0 s for the two
+  follow-up fixes.
+- `ctest --test-dir build-v057 -j2 -R 'cylindrical-hole-resize-pull'` — **1/1 PASS**, 2.53 s.
+- `ctest --test-dir build-v057 -j2 -R 'pull|command-session|cylindrical'` — **31/31 PASS**, 237.45 s wall clock.
+  This set covers `primitive-pull`, `cylindrical-face-pull`, `boundary-pull-gaps`, `trimmed-boss-pull`,
+  `native-document-pull`, `cone-pull`, `command-sessions`, `command-session-invariants`, the five v0.6.0
+  hole geometry legs, the cylindrical Move Face groups and the delete-boundary cylindrical legs.
+- `python3 tools/quality/quality.py warnings --only src/CadViewport.cpp src/SelectionContext.cpp
+  tests/CadViewportPullTest.cpp --compile-db build-v057/compile_commands.json` — exit 0,
+  `correctness_class=0`, `style_class=12`, all 12 identities pre-existing (`-Wmissing-field-initializers` on
+  `PullChange` aggregate initialisation, `-Wmisleading-indentation` in `src/BooleanGeometry.h:56`,
+  `-Wrange-loop-construct` at `tests/CadViewportPullTest.cpp:1266`).
+- `python3 tools/quality/quality.py check --changed-from origin/develop --compile-db build-v057/compile_commands.json`
+  — exit **2** (measurement failure, not a finding): the native host has no `clang-tidy`, no `clang-format`
+  and no Python `clang` bindings, so 224 files fall back to serial measurement and fail. The clang-independent
+  sections did run: `architecture.cycles = 0`, `boundaries.upward_edges = 52` with the approved layer sizes
+  unchanged, so the new UI members introduced no include cycle and no new kernel→UI header edge.
+- `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest OPENDESIGNER_CI_RUN_ID=hole-ui-6b2 ci/local-ci.sh quality`
+  — **exit 0** ("quality exit status: 0"), started in the background in this session and read back in full.
+  Inside the pinned OCCT 7.9.3 / Qt 6.4.2 / clang 18.1.3 container: engine self-tests **64 passed, 0 failed**;
+  main gate **0 mandatory, 2 informational findings** (`new_test_tolerance` added=5 removed=14, and
+  `new_complexity_breach` on `applyCylindricalFacePull`: cyclomatic 17, nesting 4, 60 physical lines — created
+  by this round's additive hole branch); architecture `cycles=0`, `boundaries.upward_edges=52` with approved
+  layer sizes unchanged (L2=17, L3=3, L4=25, L5=19); compiler-warnings leg `correctness_class=0`,
+  `style_class=41`, **0 mandatory, 0 new findings** against `warnings.json`; clang-tidy leg
+  `findings=25576`, `unique_signatures=935`, `by_tier I=24493 M=1083`, **0 mandatory, 16 new informational
+  findings** against `tidy.json` (all tier I: cognitive-complexity, const-correctness, enum-size,
+  named-parameter and similar); format leg advisory only (`deviating_files=223` of 224 whole-repo baseline
+  deviation, `errors=0`). One pre-existing analysis failure in both C++ legs:
+  `tests/CommandPanelCrossScreenTest.cpp: no compile-database entry` — that leg is gated out of the pinned
+  image by design (Qt >= 6.11), so it is expected, not a regression.
+
+### Known limitations and remaining work
+
+- Physical acceptance on Fedora KDE/Wayland and on the GLX desktop path has not been performed; the
+  `cylindrical-hole-resize-pull` leg runs headless and asserts state, not pixels.
+- The activation probe pays one full `resizeHoleDiameter` evaluation per Pull activation on a cylindrical wall.
+  On the axis-aligned fixtures that evaluation costs no adaptive volume integration; on oblique fixtures it still
+  pays six, which is the same cost the operation itself would pay and is the known v0.6.0 performance item.
+- The container quality chain is green by execution (exit 0, 0 mandatory findings). The 2 main-gate findings and
+  the 16 clang-tidy findings are all tier I informational; they are recorded when `docs/quality-baseline/` is
+  regenerated with the commands in its README, which is a merge-time step and was not performed here. The one
+  worth a maintainer's judgement is `new_complexity_breach` on `applyCylindricalFacePull` (cyclomatic 17): the
+  hole branch added two decision points to a function already near the `ccn > 15` threshold. It was left intact
+  rather than split, because extracting the branch would move the complexity into a helper without removing it.
+- Next recommended step: run the manual acceptance checklist below on Fedora KDE/Wayland at 100% and 200% DPI
+  and on the GLX default build, then open the PR against `develop`.
+
+### Manual acceptance checklist for a maintainer (not yet run)
+
+1. Open a box with a centred through-hole; hover the hole wall → Pull / Resize appears with the
+   "Final diameter in mm" tooltip and the `Ø … mm` readout.
+2. Drag the arrow: readout tracks `2*(radius+delta)`; the hole wall stays selectable.
+3. Type `33.30` and press Enter: preview shows the exact diameter, OK commits one Undo step, Ctrl+Z restores
+   the original, Ctrl+Y re-applies.
+4. Select a planar rim, an outward boss wall and a lateral notch: each keeps its existing route and its own
+   refusal text; Cancel leaves the model and history untouched and hides the arrow.
+5. Type a diameter below 0.02 mm: the panel refuses with "Hole diameter must be greater than 0.02 mm." and
+   the model is unchanged.
+6. Repeat the same typed diameter twice inside one session (no perceptible re-computation lag on an oblique
+   fixture), then change it: the changed value must be re-evaluated.
+7. Confirm Part name, colour, visibility, placement and browser position are unchanged after OK, and that
+   Save writes only the confirmed geometry.
+8. Repeat 1-7 under `-DOPENDESIGNER_ENABLE_NATIVE_WAYLAND=ON` on Fedora KDE/Wayland and on the GLX default
+   build, at 100% and 200% DPI.
+
+## v0.6.0 Phase 6B — clang-tidy tier-M fixes — 2027-01-01
+
+Snapshot date 2027-01-01, last round of the day, worktree `/home/jeroen/OpenDesigner-develop`, branch
+`feature/v0.6.0-hole-recognition`, baseline HEAD `99d8eef` (equal to local `origin/develop`, PR #120).
+`git status --short` is unchanged from the previous section: 9 modified tracked files plus the two
+intent-to-add headers. This session changed `src/CylindricalMoveGeometry.cpp` (2 lines),
+`tests/CylindricalMoveGeometryTest.cpp` (helper redesign plus 3 call sites) and the two handover files.
+No commit, push or merge; no stash touched and none created. Everything below was executed in this
+session unless marked otherwise.
+
+### Task objective and completion status
+
+Resolve the two tier-M clang-tidy findings the protected-path review round reported, without suppressing
+warnings or regenerating `tidy.json` to hide them, then re-run the full container quality chain and
+review whatever inventory change remains. **Complete**: both findings fixed, `ci/local-ci.sh quality` in the
+pinned q34d image exits 0 with 0 mandatory findings in every gate, and no protected-path inventory change
+remains — so no baseline migration was needed or performed.
+
+### The two fixes
+
+1. `bugprone-optional-value-conversion` — `src/CylindricalMoveGeometry.cpp:1143` and `:1146`.
+   `return *evidence.normals.refusal;` became `return evidence.normals.refusal;`, and the same for
+   `evidence.rim.refusal`. `WallNormalEvidence::refusal` (line 882) and `RimSupportEvidence::refusal`
+   (line 907) are `std::optional<Result>` and `gatherHoleEvidence` returns `std::optional<Result>`, so
+   the old form copied `Result` out of the optional and re-wrapped it; the new form moves the optional
+   directly. Semantics identical, one fewer dereference, no refusal message or order changed. Neither line
+   is a protected-path row: the rows bracketing the edit are `geometric_tolerance` at 1136 (hash
+   `6846cbb87d0f`) and `certification_gate` at 1151 (hash `78a23ce7e95b`), both untouched.
+2. `bugprone-easily-swappable-parameters` — `tests/CylindricalMoveGeometryTest.cpp`. The three adjacent
+   `double`s of the 6B helper `resizeOccupancy` were replaced by one named-field parameter, so the plan
+   centre and radius cannot be transposed at a call site:
+
+   ```cpp
+   struct ResizedHole { double cx; double cy; double radius; };
+   void resizeOccupancy(const TopoDS_Shape& shape, const ResizedHole& hole, const gp_Trsf& transform = gp_Trsf())
+   ```
+
+   with `const double cx=hole.cx;` style locals inside, keeping the function body byte-identical — which
+   is why the two protected `test_tolerance` rows inside it keep their baseline hashes (line 1069
+   `6213bd425ead`, line 1071 `8d1b6876287e`). Three call sites now use designated initializers
+   (`{.cx = 30, .cy = 40, .radius = radius}` at 1120, `{...12.}, transform)` at 1148, `{...12.})` at 1160).
+   Precedent for both idioms is in-repo: `BRepReconstruction::LocalEdit{.candidate = candidate,` in
+   `src/`, `Entity{.geometry = line}` in tests, and file-scope test structs such as
+   `tests/DeleteFaceTest.cpp:170 struct BoundaryFixture` and this file's own `struct Feature` at 268.
+   The pre-existing `moveCase` easily-swappable finding (baseline line 73) was deliberately left alone:
+   it is baselined historical debt, not new code.
+
+### Build and test commands (executed, all PASS)
+
+- `cmake --build build-v057 -j4 --target OpenDesignerCylindricalMoveTests OpenDesignerBRepCertificationTests
+  OpenDesignerSplineMeasurementTests` — exit 0, 12.6 s, recompiled the two changed translation units
+  (`build-v057/6b-quality-build.log`).
+- `cmake --build build-v057 -j4` — exit 0, 140.6 s, all targets
+  (`build-v057/6b-quality-build-all.log`); zero real compiler warnings (the 4 grep hits were the filename
+  `ModelingErrors.cpp`).
+- CTest set A `-R '^(cylindrical-hole-resize|cylindrical-planar-rim-contract|cylindrical-move-geometry|cylindrical-open-notch-geometry|cylindrical-radius-geometry|cylindrical-independent-features|brep-certification-correspondence|spline-geometric-certification|cylindrical-hole-volume-scope)$'` — **9/9 PASS**, 38.92 s.
+- CTest set B `-R '^(source-independence-.*|cylindrical-rotated-rim|cylindrical-move-face-sessions|cylindrical-move-face-sessions-hidpi|cylindrical-move-face-recognition|cylindrical-move-face-boundary|move-face-spline-correspondence-reuse|move-face-correspondence-scope|move-face-revolve-tube-source-independence|move-face-planar-frame-handedness|move-face-stacked-cylindrical-carrier)$'` — **26/26 PASS**, 165.94 s.
+  Logs `build-v057/6b-quality-tests-a.log` and `build-v057/6b-quality-tests-b.log`.
+
+### Container quality chain (executed, exit 0)
+
+`OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest OPENDESIGNER_CI_RUN_ID=6b-quality-1
+OPENDESIGNER_CI_SANITIZER_LOGS=/tmp/od-6b-quality-logs ci/local-ci.sh quality` — started 20:57:50Z,
+exit 0, log `/tmp/od-6b-quality3.log`. Container `opendesigner-ci-6b-quality-1` was reused from the
+previous round (an earlier 30 s `bash` timeout attempt killed the client but left that container running).
+
+- self-tests **64 passed / 0 failed**; tools clang++ / clang-format / clang-tidy 18.1.3
+  (`/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy`), cmake 3.28.3, g++ 13.3.0,
+  libclang cursor-kinds 209, Python 3.12.3.
+- `check` (protected paths): `quality gate: 0 mandatory, 0 informational findings`.
+- `warnings --gate`: 0 mandatory, 0 new against `warnings.json`, 1 pre-existing analysis failure carried
+  (`tests/CommandPanelCrossScreenTest.cpp`: no compile-database entry).
+- `tidy --gate`: `files_analysed=151, findings=25568, unique_signatures=935, by_tier {'I': 24487, 'M': 1081}`
+  then `quality gate: 0 mandatory, 13 new findings against tidy.json` — all 13 tier I.
+- `format` advisory: `clean=1, corpus_lines=57272, deviating_files=223, deviating_lines=38640, errors=0`.
+- Final line `quality exit status: 0`, so the whole chain (`selftest && check && warnings --gate && tidy
+  --gate && format`) completed. The `1 mandatory ... against tidy.json/warnings.json` lines near log line 29
+  are the self-test synthetic fixtures (`src/Bad.cpp`, `src/Widget.cpp`, `src/Shared.h`), not real findings.
+
+### Inventory position: no protected-path change, no migration
+
+- `build-v057/6b-quality-inventory.py` (git-ignored scratch, run
+  `PYTHONPATH=tools/quality python3 -B build-v057/6b-quality-inventory.py` from the repo root; it rsyncs
+  the tree to `/tmp/od-6b-inventory`, writes the
+  `git ls-files` manifest, sets `OPENDESIGNER_QUALITY_CORPUS_MANIFEST`, runs `corpus.build_corpus` +
+  `include_graph.measure` + `boundaries.measure`, diffs rows against the committed `metrics.json` and calls
+  `gate._protected_path_findings`): protected-path rows **1473 baseline / 1473 worktree, multisets EQUAL**,
+  detector revision 2 on both sides, gate `mandatory []` and `informational []`. The two fixes touched no
+  protected row, as expected from the hashes above.
+- Fresh `metrics.json` vs committed: only 5 ungated leaf counters move —
+  `metrics.classes.total` 295→296 (the new `ResizedHole` struct), test code lines 28367→28375, test physical
+  30577→30587, totals code 52647→52655, physical 57262→57272 (+8/+10 lines). No gate reacts: the engine's
+  own self-test asserts "complexity increase is informational: gate=0". **No baseline migration performed**
+  (nothing is blocked), and `tidy.json` deliberately not regenerated.
+- Tidy attribution, identity-level diff of the fresh report against `tidy.json` and against the pre-fix
+  report (`/tmp/od-6b-review-logs2/tidy.json`): identities 930 baseline → 936 pre-fix → 935 fresh. The fixes
+  introduced **0** new identities and removed exactly one message digest
+  (`tests/CylindricalMoveGeometryTest.cpp:bugprone-easily-swappable-parameters` count 2 → 1, the surviving
+  `moveCase` instance shifted 73 → 84 and still matched the baseline digest set, so the line-shift-insensitive
+  rule absorbed it). All 13 informational rows were already present before the fixes: 6 historical drift
+  (`src/CommandPanelOverlay.cpp:readability-named-parameter`, `src/CommandPanelPositioner.cpp` ×2,
+  `src/CommandPanelPositioner.h` ×1, `tests/CommandPanelTestHelpers.h:modernize-return-braced-init-list`,
+  `tests/ProfileExtrusionSessionTest.cpp:readability-function-cognitive-complexity`) and 7 6B-side
+  (`src/CylindricalHoleRecognition.h:performance-enum-size` 0→2, `src/CylindricalMoveGeometry.cpp`
+  `misc-const-correctness` 20→21 / cognitive-complexity 12→14 / `readability-use-anyofallof` 0→1,
+  `tests/CylindricalMoveGeometryTest.cpp` `misc-const-correctness` 45→51 / cognitive-complexity 9→12 /
+  `readability-container-contains` 0→1).
+
+### New finding: a gate blind spot on repeated M-tier messages
+
+Targeted probe (pure-Python identity diff, executed): M-tier instance totals are 1079 baseline → 1084
+pre-fix → 1081 fresh. The fixes removed exactly 3 instances (2 optional-value-conversion + 1 easily-swappable).
+The 2 instances still above baseline are one identity: `tests/CommandPanelTestHelpers.h:bugprone-easily-swappable-parameters`
+count **5 → 7 with 0 new message digests**. `gate.py:_new_messages` compares digest *sets*, so extra instances
+of an already-recorded message are invisible to the gate and cannot be reported as mandatory. This is
+historical drift (that header is untouched by 6B; `55848ce` changed the command-panel code after the
+baselines were last regenerated in `6845cbc`), not a 6B regression, but it is a real gap in regression
+detection: an M-tier signature can grow silently. Worth a follow-up decision (count-aware pairing for
+tidy/warnings identities) rather than a hand-edit of `tidy.json`.
+
+### Remaining problems and next recommended step
+
+Manual checks still owed by 6B and not run here: the Fedora KDE/Wayland physical acceptance round for
+`resizeHoleDiameter`, the GUI interaction round, the HiDPI framebuffer leg, both `box-shadow` legs, the
+sanitizer suite and the full CTest suite. The 6A.3 handover's claim of a full-gate re-run with 0 informational
+still does not reconcile with these 6 drift rows; treat it as open. Next step: Phase 6B.2 UI integration
+only on explicit authorization; separately, a `tidy.json` migration for the 6 drift rows (and the 2 hidden
+M-tier instances) is a baseline decision for the maintainer, not for this session.
+
+## v0.6.0 Phase 6B — protected-path review and controlled metrics.json regeneration — 2027-01-01
+
+Snapshot date 2027-01-01, later round of the same day, worktree `/home/jeroen/OpenDesigner-develop`,
+branch `feature/v0.6.0-hole-recognition`, baseline HEAD `99d8eef` (equal to local `origin/develop`,
+PR #120). `git status --short`: 9 modified tracked files plus the two intent-to-add headers
+`src/BRepCertificationPrivate.h` and `src/CylindricalHoleRecognition.h` staged as added. This session
+changed exactly one file: `docs/quality-baseline/metrics.json`. No source, test, `CMakeLists.txt` or
+other baseline file was touched; no commit, push or merge. Everything below was executed in this
+session unless marked otherwise.
+
+### Task objective and completion status
+
+Review the three mandatory protected-path findings the 6B session reported, verify the tolerance value
+and semantics are unchanged and that the shared evidence pipeline preserves every existing geometric
+certificate and Move Face behaviour, then — the changes being justified — regenerate
+`docs/quality-baseline/metrics.json` from the pinned q34d container, re-run the full quality gate
+against it, and prove regression detection still works with targeted probes. The protected-path programme
+is complete; one open item surfaced in the clang-tidy stage (recorded below).
+
+### Verified review conclusions (no defect found, no source change made)
+
+- Tolerance value unchanged. `Precision::Confusion()` is `1.e-7` in the installed OCCT 7.9.3
+  (`/usr/include/opencascade/Precision.hxx:165`, version read from `Standard_Version.hxx`), so
+  `10*Precision::Confusion()` is 1e-6, the reconstruction/topology ceiling. The relocated row
+  `src/CylindricalMoveGeometry.cpp:1136` (hash `6846cbb87d0f`) carries the same expression as the
+  removed one-liner at HEAD line 1089 (hash `1771d7076f11`): a relocation, not a relaxation. The gate's
+  own accounting shows `added=29, removed=29, line_shift_only=1` for that category; 28 of the 29 pairs
+  are pure line shifts absorbed by the multiset pairing, leaving one substantive addition and one
+  substantive removal. Line 2141's `10 * Precision::Confusion()` is inside `recognize()` (6A.3, already
+  baselined).
+- Shared evidence pipeline preserved. Worktree `reconstructPlanarRimHole` (line 1226) is
+  `gatherHoleEvidence` (1125) → `certifyHoleEvidence` (1154, `compare=nullptr`, which calls
+  `BRepReconstruction::equivalent` exactly as HEAD does) → `applyRimHoleEdit` (1163), with the same
+  refusal order and messages as HEAD's single function. `moveLocalNotch` and the notch certificate are
+  unchanged; the boss/notch `outward` and `lateral` refusals at lines 1963/1964 exist only inside the
+  new public `resizeHoleDiameter`, so Move / Pull / Delete behaviour is untouched.
+- `src/BRepCertification.cpp`: `equivalent` now delegates to `equivalentImpl(a,b,checkedVolume)` and the
+  public overload passes `nullptr` (identical behaviour). The new `detail::RimVolume::equivalent` reuses a
+  precomputed reference volume but keeps `validBRep(b)` (`!IsNull` plus `BRepCheck_Analyzer.IsValid`, the
+  same test `BRepMeasurement::measure` applies), `closedShells(b)` (at least as strict as `measure()`'s
+  per-solid shell check), finiteness and `>1.e-12`.
+- Tests: incremental build of the three relevant targets was a no-op, 3.054 s
+  (`build-v057/6b-review-build.log`). CTest set A
+  `-R '^(cylindrical-hole-resize|cylindrical-planar-rim-contract|cylindrical-move-geometry|cylindrical-open-notch-geometry|cylindrical-radius-geometry|cylindrical-independent-features|brep-certification-correspondence|spline-geometric-certification|cylindrical-hole-volume-scope)$'`
+  = 9/9 PASS in 39.90 s. CTest set B (source-independence incl. HiDPI, move-face sessions/recognition/boundary,
+  correspondence-reuse and P3B.2.4 legs) = 24/24 PASS in 131.84 s. Logs
+  `build-v057/6b-review-tests-a.log` and `build-v057/6b-review-tests-b.log`.
+
+### Baseline migration (executed, metrics.json only)
+
+- Run 1: `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest OPENDESIGNER_CI_RUN_ID=6b-review-1
+  OPENDESIGNER_CI_SANITIZER_LOGS=/tmp/od-6b-review-logs ci/local-ci.sh quality` — 19:45:05→19:47:43Z,
+  exit 1 at the `check` stage with exactly 3 mandatory + 2 informational protected-path findings,
+  self-tests 64 passed / 0 failed. The CI chain is `selftest && check && warnings --gate && tidy --gate
+  && format`, so the protected-path failure stopped it: warnings, tidy and format never ran in run 1.
+- Multiset diff of the fresh report against the committed baseline (rows are `{file, line, hash}`):
+  1465 → 1473 rows. The only deltas are `src/CylindricalMoveGeometry.cpp` (+1 `certification_gate`,
+  +1 `geometric_tolerance`, −1 `geometric_tolerance`; net `geometric_tolerance` 410→410,
+  `certification_gate` 93→94) and `tests/CylindricalMoveGeometryTest.cpp` (+7 `test_tolerance`,
+  informational). No historical drift remains: the 6A.3 migration had already absorbed it.
+- Both intent-to-add headers are in the corpus: the manifest is `git ls-files` (388 files, production
+  115 / test 109 / tooling 4), `measurement_failures` `[]`, `worker_failures` `[]`, `unmeasured_files`
+  0, detector revision 2 on both sides; `src/BRepCertificationPrivate.h` carries 1 `certification_gate`
+  row (hash `5489dfc2c950`, line 10).
+- `docs/quality-baseline/metrics.json` was replaced by a byte-identical copy of the container report
+  (sha256 `58ecb2fdfb56c9194ba79c9a83a05d35d7acaf24dfca72a594521fd155ac7fe9` for both
+  `/tmp/od-6b-review-logs/metrics.json` and the repo file), never hand-edited: 734 insertions, 418
+  deletions. `quality.py check` writes `--out` before gating (`tools/quality/quality.py:356-366`), which
+  is why a failing run still yields a usable report.
+- Run 2 (same command, `OPENDESIGNER_CI_RUN_ID=6b-review-2`,
+  `OPENDESIGNER_CI_SANITIZER_LOGS=/tmp/od-6b-review-logs2`): 19:52:06→20:12:07Z, exit 1. Against the
+  regenerated baseline the protected-path gate is clean (0 mandatory, 0 informational) and the warnings
+  gate is clean (0 mandatory, 0 new, 1 pre-existing failure carried: `tests/CommandPanelCrossScreenTest.cpp:
+  no compile-database entry`). The clang-tidy gate then reported 2 mandatory + 13 new informational
+  findings, which is the only reason run 2 exits 1; `format` did not run.
+
+### Regression detection preserved (targeted probes, exit 0)
+
+`build-v057/6b-regression-probes.py` (git-ignored scratch; run
+`PYTHONPATH=tools/quality python3 -B build-v057/6b-regression-probes.py` from the repo root) rsyncs the
+tree to `/tmp/od-6b-probe-<name>`, writes the `git ls-files` corpus manifest, re-measures the protected-path
+inventory with the pure-Python detector (no libclang needed) and gates it against the regenerated baseline.
+5/5 expectations PASS, and the detector revision matched the baseline in every probe:
+
+- P1 relax `10*` → `20*Precision::Confusion()`: 2 mandatory (`protected_path_change` +
+  `protected_path_removal`, `geometric_tolerance`).
+- P2 delete the tolerance row outright: 1 mandatory `protected_path_removal` — the 28 shifted rows pair
+  off on `(file, hash)`, one substantive removal remains.
+- P3 replace the expression with `toleranceCeiling()`: 1 mandatory removal, 0 additions — the B3-F001
+  hole (protected code replaced by something the detector no longer matches) stays closed.
+- P4 comment-only edit on the certification sentence at line 1151: 2 mandatory (`certification_gate`) —
+  certification prose is protected by design, so editing it cannot pass silently.
+- P5 edit to tolerance prose in `src/BRepMeasurement.cpp:103`: 0 mandatory, 1 informational
+  `tolerance_prose` — prose edits never block, so a comment change cannot be mistaken for a relaxation.
+
+### Open item: clang-tidy gate (not resolved by this session)
+
+Run 2's tidy stage: `quality gate: 2 mandatory, 13 new findings against tidy.json`.
+
+- `bugprone-optional-value-conversion src/CylindricalMoveGeometry.cpp:1143,1146` — new identity. 6B's
+  `gatherHoleEvidence` returns `std::optional<Result>`, so `return *evidence.normals.refusal;` converts
+  `optional` → `Result` → `optional`. At HEAD the same textual pattern sits in `reconstructPlanarRimHole`,
+  which returns `Result`, so no conversion is possible there and the baseline has no such row. Phase 6B
+  delta in new code; the minimal fix is `return evidence.normals.refusal;` at both sites (identical
+  semantics, one fewer dereference). Neither line is a protected-path row, so the fix does not re-open the
+  protected-path gate.
+- `bugprone-easily-swappable-parameters tests/CylindricalMoveGeometryTest.cpp:84,1065` — identity known,
+  count 1 → 2: the pre-existing `moveCase` (baseline line 73, shifted to 84, same message digest) plus the
+  new 6B helper `resizeOccupancy` at 1065. Phase 6B delta in new test code.
+- The 13 informational rows split 7 / 6. Six are historical drift, in files 6B never touched
+  (`src/CommandPanelOverlay.cpp:readability-named-parameter`, `src/CommandPanelPositioner.cpp` ×2,
+  `src/CommandPanelPositioner.h` ×1, `tests/CommandPanelTestHelpers.h:modernize-return-braced-init-list`,
+  `tests/ProfileExtrusionSessionTest.cpp:readability-function-cognitive-complexity`): the `CMakeLists.txt`
+  diff is `add_test`/`set_tests_properties` only, so no flag or target change reaches those files; the
+  analyzer binary is the one recorded in `tidy.json` (`/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/
+  clang-tidy`) and no version-mismatch downgrade fired; the three baseline JSONs were last regenerated in
+  `6845cbc` while `55848ce` changed `CommandPanelPositioner.cpp` afterwards, and `CommandPanelOverlay.cpp`
+  has no rows in the tidy baseline at all. Seven are 6B-side: `src/CylindricalHoleRecognition.h:performance-enum-size`,
+  `src/CylindricalMoveGeometry.cpp:readability-use-anyofallof`, `misc-const-correctness` 20→21 and
+  cognitive-complexity 12→14 in the same file, and `misc-const-correctness` 45→51, cognitive-complexity
+  9→12, `readability-container-contains` in the test file.
+- Policy position: tier M findings in new code block, they are not absorbed. `tidy.json` was deliberately
+  not regenerated; the two mandatory rows are analyzer findings in new code, not geometry or tolerance
+  changes, and no demonstrated functional defect was found. A HEAD-only attribution run in the container
+  would confirm the drift attribution end to end; it was not run in this session. The 6A.3 handover records
+  a full-gate re-run with 0 informational, which does not reconcile with these 6 drift rows — treat that as
+  an open question for the next session rather than a settled fact.
+
+### Facts a fresh session needs
+
+- The CI quality chain stops at the first failing stage: a protected-path failure hides the warnings,
+  tidy and format results. Run the tidy leg separately when the protected-path gate is expected to fail.
+- The tidy and warnings gate identity is `(file, check)` plus a set of message digests, so it is line-shift
+  insensitive (`tools/quality/tidy.py:199-216`, `gate.py:check_list`/`_new_messages`); the protected-path
+  gate identity is `(file, line, hash)` with multiset pairing on `(file, hash)`
+  (`tools/quality/gate.py:219-301`).
+- Native `quality.py selftest` fails 16/64 on this host, all `No module named 'clang'` plus one
+  multiprocessing-entry flake: there is no libclang natively, so the container's 64/0 is the authority.
+- `ci/local-ci.sh quality` reuses `/tmp/opendesigner-ci-build`, so `configure` and `compile` are no-ops
+  unless sources changed; `OPENDESIGNER_CI_BOX_SHADOW=ON` and `OPENDESIGNER_CI_QUALITY_CONTEXTS=ON` are
+  set by that stage, which is why `files_analysed` is 151 in the runs against a baseline that recorded 150.
+
+### Remaining problems and next recommended step
+
+Manual checks still owed by 6B: the Fedora KDE/Wayland physical acceptance round for `resizeHoleDiameter`
+and the GUI round; neither was run here. Next step: fix the two tier-M tidy findings in 6B source
+(`return evidence.normals.refusal;` at 1143/1146; give `resizeOccupancy`'s adjacent `double` parameters
+distinct types or split the helper), then re-run `ci/local-ci.sh quality` in the q34d image expecting the
+protected-path, warnings and tidy legs to reach 0 mandatory. A `tidy.json` regeneration for the 6 drift
+rows is a separate baseline migration that needs explicit maintainer authorization.
+
+## v0.6.0 Phase 6B — exact-diameter hole resize geometry API — 2027-01-01
+
+Snapshot date 2027-01-01, worktree `/home/jeroen/OpenDesigner-develop`, branch
+`feature/v0.6.0-hole-recognition`, baseline HEAD `99d8eef29a703ad57f082f3849bc2fbd85014a47`
+(equal to local `origin/develop`, PR #120). `git status --short`: 9 modified tracked files
+plus the two intent-to-add headers `src/BRepCertificationPrivate.h` and
+`src/CylindricalHoleRecognition.h` staged as added; diff vs HEAD is 11 files, 2195 insertions,
+460 deletions. `stash@{0}` and `stash@{1}` untouched. No commit, push or merge.
+Everything below was executed in this session unless marked otherwise.
+
+**Objective and status.** Implement direct geometric resizing of certified cylindrical
+through-holes on the current B-Rep, reusing the 6A recognition and the shared
+reconstruction/certification layer. Geometry API: **complete and validated**. UI
+integration: deliberately not started (separate step).
+
+**API.** `CylindricalMoveGeometry::resizeHoleDiameter(const TopoDS_Shape& source, const
+TopoDS_Face& wall, double diameter)` — declared in `src/CylindricalMoveGeometry.h` after
+`resizeRadius`. Diameter is the caller's intent; radius is exactly half of it. No primitive
+metadata, feature tree or construction history is read.
+
+**Architecture decision (single-certificate path).** `reconstructPlanarRimHole` was split
+into four anonymous-namespace pieces so Move Face, radial Pull and resize share one evidence
+pipeline: `struct HoleEvidence` (the evaluation's `BRepReconstruction::Neighborhood`,
+`gp_Cylinder`, wall-normal/rim certificates, the rim-bounded void and healed solid, radius,
+tolerance, lateral flag), `gatherHoleEvidence`, `certifyHoleEvidence` and
+`applyRimHoleEdit`. `reconstructPlanarRimHole` is now a thin wrapper whose two catch blocks
+are byte-identical to before. `recognize()` and `BRepCertificationPrivate.h` were left
+untouched: the recognition trace-count assertions are fragile and friendship would add
+mandatory `certification_gate` rows.
+
+**Counterbore policy (settled by an executed probe, not assumed).** Recognition of the
+narrow lower wall of a counterbore returns kind 0 `ThroughHole` ("Certified cylindrical
+through-hole."), i.e. the approved 6A milestone certifies that segment; radial Pull refuses
+it only because it rebuilds the full wall span. A blind floor is kind 3. Decision: do not
+invent a certificate that contradicts 6A. A counterbore is treated as a stack of certified
+cylindrical segments, each resizable on its own, and `resizeCrossesSegmentWall` refuses a
+request whose radius sweep crosses a coaxial cylindrical wall of the same feature
+("The requested diameter crosses a coaxial cylindrical wall of the same feature: a counterbore
+or stacked segment is resized one certified segment at a time."). The guard takes the
+`HoleEvidence` struct, reuses the file's existing `angular = 1.e-8` for axis parallelism and
+`evidence.tolerance` (`10*Precision::Confusion()`) for coaxiality and radius comparison, and
+ignores cylindrical faces at the selected radius so split mantles and independent holes are
+unaffected. No new tolerance literal was introduced.
+
+**Refusals, each with its own diagnostic and no mutation of the source:** boss
+("The selected wall faces outward: it is a boss, not a through-hole."), notch
+("The cylindrical void opens through a lateral surface: it is a notch, not a through-hole."),
+blind floor ("Current rim supports do not bound the cylindrical void in both axial
+directions."), curved intersection ("Cylindrical hole reconstruction needs planar rim
+supports; a curved intersection needs another material certificate."), segment crossing,
+invalid diameter ("Hole diameter must be finite and greater than 0.02 mm, within the
+geometry limit."), null source ("Select a face on a solid."), planar face selection.
+
+**Performance contract (asserted in the test, not just measured once).** With
+`BRepTiming` enabled, one `resizeHoleDiameter` call performs exactly one
+`BRepReconstruction::neighborhood` and one `BRepReconstruction::finishLocal`, zero
+`Measurement.adaptive` integrations and one `Measurement.analytic` measurement. Measured
+per resize: neighborhood 1, finishLocal 1, analytic 37, adaptive absent,
+`BRepCertification.rimVolumeReused` absent. Contrast: the oblique recognition baseline pays
+6 adaptive integrations and 2 `rimVolumeReused` hits in 23.750 s. No global cache was added.
+
+**Verification executed (all PASS).**
+- `cmake --build build-v057 --target OpenDesignerCylindricalMoveTests -j4` → exit 0.
+- `./build-v057/OpenDesignerCylindricalMoveTests --hole-resize` → "Exact-diameter hole resize
+  geometry passed", 2.49 s.
+- `ctest --test-dir build-v057 -j2 -R '^(cylindrical-hole-resize|cylindrical-planar-rim-contract|cylindrical-move-geometry|cylindrical-open-notch-geometry|cylindrical-radius-geometry|cylindrical-independent-features|brep-certification-correspondence|spline-geometric-certification|cylindrical-hole-volume-scope)$'` → 9/9 passed, 40.70 s.
+- `ctest --test-dir build-v057 -j2 -R '^(source-independence-.*|cylindrical-rotated-rim|cylindrical-move-face-sessions|cylindrical-move-face-sessions-hidpi|cylindrical-move-face-recognition|cylindrical-move-face-boundary)$'` → 21/21 passed, 147.29 s.
+- `python3 tools/quality/quality.py warnings --compile-db build-v057/quality-6a3/compile_commands.json --only src/CylindricalMoveGeometry.cpp src/CylindricalMoveGeometry.h tests/CylindricalMoveGeometryTest.cpp --workers 2 --gate --out build-v057/6b-warnings.json` → exit 0, "0 mandatory, 115 new findings against warnings.json" (style class, analyzer-version-sensitive), `correctness_class 0`, `failed_files 0`, `files_analysed 151`.
+- `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest OPENDESIGNER_CI_RUN_ID=6b-resize ci/local-ci.sh quality` → **exit 1**: "quality gate: 3 mandatory, 2 informational findings". `OPENDESIGNER_CI_RUN_ID=6b-resize ci/local-ci.sh cleanup` → exit 0.
+- `git diff --check` → exit 0.
+
+**The three mandatory gate findings, reproduced row-for-row locally.** The gate's protected-path
+identity is `(file, line, sha1-of-collapsed-code[:12])`; reproducing it with the repository's
+own `tools/quality/boundaries.py` gives, for `src/CylindricalMoveGeometry.cpp`, one substantive
+`geometric_tolerance` addition at line 1136 (`evidence.tolerance=10*Precision::Confusion();`,
+hash `6846cbb87d0f`) and one substantive removal of the row the baseline recorded at line 1089
+(hash `1771d7076f11`), which is the pre-6B one-liner
+`const auto cylinder=surface.Cylinder();const auto axis=cylinder.Axis().Direction();const double
+radius=cylinder.Radius(),tolerance=10*Precision::Confusion();` (text recovered from `stash@{0}`
+and hash-matched). The refactor split that line so the same values live in the evidence struct;
+the file's tolerance-row count is unchanged (53 → 53) and no tolerance value or certificate
+call was altered. The `certification_gate` finding is comment line 1151 (hash `78a23ce7e95b`),
+which matches the detector's `\bCertif(ication)\b` alternative because that category scans
+production lines raw; the gate calls themselves pair off as line shifts. Informational:
+`applyRimHoleEdit` cyclomatic 22 (the pre-existing `reconstructPlanarRimHole` body under a new
+qualified name) and 7 new test tolerances. The earlier `1.e-6` literal and the guard's
+complexity breach disappeared after switching to `angular` and to the struct parameter.
+
+**Not run / not runnable.** `quality.py tidy` and `check` natively (no clang-tidy, clang-format,
+clang++ or libclang on this Fedora host: g++ 16.2.1 only, 224 measurement failures), the full
+CTest suite, and any GUI, Fedora KDE/Wayland physical or HiDPI acceptance. `docs/quality-baseline/`
+was **not** regenerated: `metrics.json` still carries the 6A.3-adopted state (sha256
+`f41849691d2bbcac59865225bcf619a8d43d08a1d08bf172458aae9b94d8860c`) and `warnings.json`,
+`tidy.json` and `formatting.json` still carry `6845cbc`-era drift.
+
+**Next recommended step.** Maintainer review of the three protected-path findings, then
+regenerate `docs/quality-baseline/metrics.json` with the commands in
+`docs/quality-baseline/README.md` (never hand-edit) and re-run the container gate to confirm
+0 mandatory. After that, Phase 6B.2: command-panel and selection wiring for
+`resizeHoleDiameter`, with its own physical acceptance round.
+
+## v0.6.0 Phase 6A.3 protected-path review — 2027-01-01
+
+Worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.6.0-hole-recognition`.
+HEAD and local `origin/develop` both resolve to `99d8eef29a703ad57f082f3849bc2fbd85014a47`.
+Seven tracked files are modified and the two existing headers are untracked.
+This review changed only this handover and the append-only timing log. Local
+knowledge manifest and database agree at `55848cecb82223a546930ead303852f7412d4d8a`,
+one commit behind. Checked-out source governs. No commit, push or merge.
+
+**Decision.** Accept each finding on its technical merits. Repository acceptance
+remains blocked by the two mandatory quality-gate categories. The gate detects
+changed protected paths, even when review finds them sound. Its baseline and
+detector are unchanged. No production or test correction was warranted.
+
+| Finding | Purpose and numerical consequence | Technical decision |
+|---|---|---|
+| `src/BRepCertification.cpp:3` | Includes the internal comparison declaration. No numerical effect. | Accept |
+| `src/BRepCertification.cpp:210` | Records when the reference mass is reused. No numerical effect. | Accept |
+| `src/BRepCertificationPrivate.h:10` | Declares the comparison in the internal certification namespace. Friendship limits access to recognition. No numerical effect. | Accept |
+| `src/CylindricalMoveGeometry.cpp:2` | Makes the private declaration visible to the recognizer. No numerical effect. | Accept |
+| `src/CylindricalMoveGeometry.cpp:2070` | Supplies the reuse callback only on recognition. Replaces two repeated automatic integrations. Both Cut results and both Common results are still measured independently. The three pairwise mass comparisons and their relative `1e-8` threshold are identical. | Accept |
+| `src/BRepCertification.cpp:207` | Rechecks reference validity and closure and requires a finite mass greater than `1e-12` in model units cubed. Same positive-mass floor as `singleSolid`. Adaptive relative integration error still has its separate `1e-12` limit. | Accept |
+| `src/CylindricalMoveGeometry.cpp:2013` | Defines the recognizer's linear tolerance using OCCT 7.9.3 `10 * Precision::Confusion() = 1e-6` in model length units. Used for the radius floor and rim geometry. The separate source shape tolerance audit still enforces the `1e-6` ceiling. | Accept |
+
+Compared the complete uncommitted code against local `origin/develop`, including
+both untracked headers. The protected-path inventory reproduced seven
+mandatory additions and zero substantive removals. The two informational
+test additions are the adaptive area policy check at `tests/CylindricalMoveGeometryTest.cpp:1224`
+and transformed axis check at line 1267. They assert the existing `1e-12` precision
+and a `1e-8` direction expectation. Five additional informational rows in
+`ProfileExtrusionSessionTest.cpp` are already present at `origin/develop`.
+
+**Ownership and certificates.** The source is measured after a deep topology
+and geometry copy. The bounded void is built and measured inside the same
+invocation. Both measurements use the automatic volume policy and the same
+`measure()` implementation and integration settings as the previous repeats.
+The validated-input path uses the matching analyzer check from `singleSolid`.
+Location and orientation are retained on the same local operands. There is
+no lookup by TShape, mass or other properties. Non-destructive Booleans can
+share untouched topology and normalization deep-copies before modifying it.
+The split rim wire builder attaches existing edge occurrences to a new wire.
+OCCT's Add freezes the attached edge and writes relative occurrence
+orientation and location into the new wire. It performs no edit to the
+reference's curves, pcurves or topology. The mass handoff expires with the
+invocation and neither reference is replaced or relocated. Recheck this
+argument if any intervening operation starts mutating either reference.
+
+Source closed-shell, positive-volume, owned-topology, self-interference,
+manifold and tolerance checks still run. The void and recovered stock still
+receive their single-solid and normalization checks. The two inverse
+difference proofs retain their independent Common measurements, and the
+wall coverage and exterior-rim checks still run. The shared editing callers
+do not select the callback and keep their original comparison and result
+certificates. No cache or persistent feature state was introduced.
+
+**Validation.** Release, OCCT 7.9.3. Commands and results from this review:
+
+```bash
+git diff --check
+git diff --exit-code origin/develop -- docs/quality-baseline src/BRepMeasurement.cpp src/BRepReconstruction.cpp
+cmake --build build-v057 --target OpenDesignerCylindricalMoveTests OpenDesignerBRepCertificationTests -j4
+ctest --test-dir build-v057 -j2 -R '^(cylindrical-(hole-(recognition|split-supports|volume-scope)|planar-rim-contract)|brep-certification-correspondence)$' --output-on-failure
+python3 tools/quality/quality.py warnings --compile-db build-v057/quality-6a3/compile_commands.json --only src/BRepCertification.cpp src/CylindricalMoveGeometry.cpp tests/CylindricalMoveGeometryTest.cpp --workers 2 --gate --out build-v057/6a3-review-warnings.json
+OPENDESIGNER_QUALITY_CORPUS_MANIFEST=build-v057/6a3-review-corpus.txt PYTHONPATH=tools/quality python3 -B build-v057/6a3-protected-review.py
+```
+
+Diff checks passed. Incremental build passed in 0.598 s. CTest passed
+5/5 in 24.399 s, including the oblique integration count, stale-volume
+regression after TShape-preserving edits, placement, orientation reversal,
+and both certificate paths. Warnings gate passed 3/3 files in 3.234 s
+with zero mandatory and three informational signatures. The targeted
+reproduction with the repository detector found no new cycles, upward
+edges or UI boundary violations. It exited 1 for the two mandatory
+protected-path categories. Per-line output is in
+`build-v057/6a3-protected-review.log`. Full AST metrics, tidy, remaining
+CTest legs including the earlier source-independence matrix, sanitizers,
+Windows and physical Fedora KDE/Wayland/HiDPI were not rerun.
+
+**Next step toward 6B.** Resolve repository acceptance through the project's
+quality process using the explicit decisions above. Confirm the oblique
+recognition cost is compatible with the intended 6B interaction before
+connecting it to preview. The previous oblique recognition took 23.750 s.
+Curved or intersecting rims and noncoplanar stepped supports stay outside
+the certified through-hole scope.
+
+### Phase 6A.3 implementation and prior validation
+
+Worktree `/home/jeroen/OpenDesigner-develop`, branch `feature/v0.6.0-hole-recognition`,
+HEAD `99d8eef29a703ad57f082f3849bc2fbd85014a47`. Reviewed the seven pending 6A/6A.2
+files. Now seven modified and two untracked headers. No commit, push or merge.
+Local manifest and database agreed at `55848cecb82223a546930ead303852f7412d4d8a`,
+one commit behind. No index changes. Investigation and optimization implemented.
+Two mandatory protected-path categories still require review before acceptance.
+
+**Implementation.** Phase 6A/6A.2 finds inward walls, split wall patches and
+complete planar openings including split coplanar supports. Use all incident
+`Opening::supports` from the isolated copy. Never use copied faces as source
+selections. `src/CylindricalHoleRecognition.h` remains untracked from 6A.
+Only ThroughHole returns geometry. Intersecting cylinders, noncoplanar steps
+and ambiguous loops are refused. Outward walls and planar blind floors have
+separate diagnostics.
+
+In `src/CylindricalMoveGeometry.cpp` recognition uses the automatic volume from
+each successful singleSolid check on the exact isolated neighborhood and
+freshly bounded void. `src/BRepCertificationPrivate.h` (new) restricts the
+comparison entry to recognize. `src/BRepCertification.cpp` retains reference
+validity and closure checks, fresh Cut and Common measurements and the same
+three pairwise material comparisons. Public equivalent and editing still
+remeasure both operands. No persistent evidence or general cache.
+
+**Proof boundary.** Only this synchronous call holds the two private inputs.
+The neighborhood deep-copies geometry and topology. BooleanGeometry uses
+SetNonDestructive(true), normalization cleans a deep copy, and equivalence
+builds its Common on independent copies. No relocation, reversal or geometric
+mutation intervenes. Both measurement paths use automatic volume with
+identical options. An IsEqual match (TShape, location and orientation) helps
+trace the references but cannot prove immutability. If the sequence changes
+to permit mutation, inconsistent settings or escaping references, remove
+the handoff or re-establish that proof. Equal volumes, matching dimensions,
+seams or copy provenance never authorize reuse.
+
+**Profile.** Release, OCCT 7.9.3. Single traced runs before and after with
+the same synthetic shapes. `tests/CylindricalMoveGeometryTest.cpp` correlates
+Measure.Volume and Integrate.Volume.GK by measurement frame since the latter
+can operate on a temporary solids compound. INPUT fields are label, input ID,
+planar faces, cylindrical faces, distinct edges, B-spline pcurve occurrences,
+sum of their knot counts and frame path. IDs are local to a case. The oblique
+source group has 6 planar faces, 1 cylinder and 15 edges. The void group has
+2 planar faces, 1 cylinder and 3 edges. Both groups have two B-spline pcurves
+with ten knots in total. These trims trigger automatic adaptive integration
+despite analytic carriers. Ordinary and split cases had no adaptive calls.
+
+All eight original leaf events below were BRepMeasurement::measure calling
+BRepGProp::VolumePropertiesGK with Eps 1e-12, OnlyClosed false, IsUseSpan true,
+CGFlag true, IFlag false, SkipShared false. Highest observed error estimate
+4.008e-15. Times exclude parent scopes and are in milliseconds.
+
+| Certificate and operand | Before ID | Before | Final |
+|---|---:|---:|---:|
+| neighborhood / singleSolid source | 4 | 4621.30 | 4452.76 |
+| certifyRimFill / singleSolid void | 48 | 3483.50 | 3432.51 |
+| equivalent, healed minus source | 171 | 3510.46 | 3462.03 |
+| equivalent, void reference | 48 | 3353.28 | reused |
+| equivalent, void Common | 183 | 3492.71 | 3451.02 |
+| equivalent, healed minus void | 214 | 4534.08 | 4539.02 |
+| equivalent, source reference | 4 | 4316.65 | reused |
+| equivalent, source Common | 234 | 4455.93 | 4357.87 |
+| GK total | | 31767.91 | 23695.22 |
+
+Whole recognition test 32.140 → 24.061 s. Eleven named cases spent 30.25 →
+29.99 ms preparing fixtures and 32.084 → 24.005 s recognizing, inclusive of
+certification. Oblique recognition 31.825 → 23.750 s, oblique fixture 3.70 →
+3.63 ms, three Common builds together 13.44 → 13.36 ms. Never add nested
+scopes to their parents. The final harness times recognition in the test
+instead of adding a production timing dependency. The old outer Hole.fill
+scope is gone, so outer self times are not comparable. Placed circular,
+axial split, angular split, profile extrusion, independent and split support
+recognition took 44.16 → 44.09, 33.06 → 32.82, 39.59 → 38.36, 31.84 → 31.61,
+38.45 → 37.35 and 51.98 → 50.27 ms respectively. No claim of ordinary speedup.
+
+**Validation.** `CMakeLists.txt` adds the volume-scope leg. It checks freshly
+admitted inputs on repeated evaluations, replacement of the shell under
+the same TShape, rotation and translation, orientation reversal, area policy,
+equal-volume relocation, public comparison, Move Face and a prior direct edit.
+The oblique regression counts six adaptive calls and two handoffs.
+`docs/ROADMAP.md` records the verified implementation change. This file and
+`docs/LOCAL_AI_TASK_TIMES.csv` record evidence.
+
+```bash
+cmake --build build-v057 --target OpenDesignerCylindricalMoveTests -j4
+cmake --build build-v057 --target OpenDesignerSelectionContextTests OpenDesignerMoveFaceTests OpenDesignerBRepCertificationTests OpenDesignerSplineMeasurementTests -j4
+cmake --build build-v057 --target OpenDesignerCylindricalMoveTests OpenDesignerSelectionContextTests OpenDesignerMoveFaceTests OpenDesignerBRepCertificationTests OpenDesignerSplineMeasurementTests -j4
+build-v057/OpenDesignerCylindricalMoveTests --recognition --trace
+build-v057/OpenDesignerCylindricalMoveTests --split-supports --trace
+ctest --test-dir build-v057 -j2 -R '^cylindrical-hole-volume-scope$' --output-on-failure
+ctest --test-dir build-v057 -j2 -R '^(cylindrical-(planar-rim-contract|move-geometry|open-notch-geometry|radius-geometry|independent-features)|brep-certification-correspondence|spline-geometric-certification)$' --output-on-failure
+ctest --test-dir build-v057 -j2 -R '^(cylindrical-(hole-volume-scope|planar-rim-contract|move-geometry|open-notch-geometry|radius-geometry|independent-features)|brep-certification-correspondence|spline-geometric-certification)$' --output-on-failure
+ctest --test-dir build-v057 -j2 -R '^(source-independence-.*|cylindrical-(rotated-rim|move-face-sessions(-hidpi)?|move-face-recognition|move-face-boundary))$' --output-on-failure
+```
+
+All five application/test builds passed (first command three times, 5.540,
+8.964 and 6.143 s, then 44.229 and 16.521 s). All four recognition and three
+split traces passed, redirected into build-v057/6a3-{before,probe,after,final}.log
+and 6a3-split-{before,after,final}.log. First CTest rounds passed 1/1, 7/7
+and 21/21. Final timing and argument cleanup changed the shared library, so
+the affected targets were relinked and checked again. Final 21/21 GUI legs
+passed (16 source-independence including HiDPI and 5 Move Face) in 157.613 s,
+8/8 geometry and certification legs in 37.020 s, and both traced recognition
+legs passed. Total 31 distinct cases, 0 failures. CSV build and test seconds
+sum shell real times including iterations, coverage target and profiling.
+Configuration and static analysis are separate. Overall acceptance is
+blocked only by the two protected-path findings below.
+
+GUI tests used an isolated free display, cached Xvfb 1280x1024x24,
+xcb and software GLX. A read-only host driver mapping in Bubblewrap supplied
+the Ubuntu Xvfb driver path. No host Xvfb was installed.
+
+**Quality.** The Release database had stale coverage and disabled Box Shadow.
+Stopped its warning scan when it fell back to the full corpus. A separate
+quality configure first required enabling tests, then succeeded. No clean
+rebuild or baseline changes. Reproduction with all configuration flags shown:
+
+```bash
+cmake -S . -B build-v057/quality-6a3 -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DOPENDESIGNER_ENABLE_BOX_SHADOW=ON -DOPENDESIGNER_REQUIRE_QUALITY_CONTEXTS=ON -DOPENDESIGNER_BUILD_TESTS=ON
+cmake --build build-v057/quality-6a3 --target OpenDesignerQualityCoverage -j4
+python3 tools/quality/quality.py warnings --compile-db build-v057/quality-6a3/compile_commands.json --only src/BRepCertification.cpp src/CylindricalMoveGeometry.cpp tests/CylindricalMoveGeometryTest.cpp --workers 2 --gate --out build-v057/6a3-warnings.json
+python3 tools/quality/quality.py tidy --compile-db build-v057/quality-6a3/compile_commands.json --only src/BRepCertification.cpp src/CylindricalMoveGeometry.cpp tests/CylindricalMoveGeometryTest.cpp --workers 2 --gate --out build-v057/6a3-tidy.json
+git diff --check
+```
+
+Coverage target passed in 0.095 s. Final scoped GCC 16 warnings and clang-tidy
+18 gates passed 3/3 files each, zero mandatory findings, 3 and 6 informational
+signatures respectively. Host lacked clang-tidy. Used cached LLVM 18 and
+GCC 13 headers from the local reference images for tidy, because Clang 18
+could not parse GCC 16 system headers. Tool versions differ from baseline.
+Removed unchecked optional accesses and adjacent same-type arguments found
+in the first scan. No new tier M signatures remained. Diff check passed.
+
+**Open quality gate.** Used tools/quality corpus.build_corpus, include_graph.measure,
+boundaries.measure and gate._protected_path_findings against the committed
+metrics.json with a manifest of tracked paths plus both untracked headers.
+No new cycles, upward edges or UI boundary violations. Two mandatory review
+categories remain across the pending changes. Five certification additions
+are the private header includes, namespace, use and trace label. Two tolerance
+rows are the existing 6A radius check using 10 * Precision::Confusion() and
+the reference mass guard matching singleSolid's 1e-12 cutoff. No substantive
+removals. This was a targeted check, not a full AST metrics gate. The
+committed baseline has not been refreshed.
+
+**Quality gate disposition (executed 2027-01-01, continuation session).**
+Same worktree, branch `feature/v0.6.0-hole-recognition`, HEAD `99d8eef29a703ad57f082f3849bc2fbd85014a47`
+(= local `origin/develop`). No baseline file, geometry source or tolerance value
+was changed in this session; the seven uncommitted files are untouched.
+
+*Approved migration procedure* (`docs/quality-baseline/README.md` "To reproduce
+the container numbers as a like-for-like baseline, run `ci/local-ci.sh quality`
+and commit the resulting JSON from that environment; do not mix the two
+environments in one baseline", plus the B1.1 baseline-authority route and the
+B3-Q1.5 precedent): run `ci/local-ci.sh quality` in the pinned reference image,
+which chains selftest → `check` → `warnings --gate` → `tidy --gate` → format and
+writes the four JSONs to the `/logs` bind mount (it never writes
+`docs/quality-baseline`), copy them into `docs/quality-baseline/`, then re-run
+the gate against the regenerated baseline and expect byte-equality apart from
+`generated_utc`. JSONs are never hand-edited; `sanitizer.json` is the Fedora-host
+exception and stays untouched.
+
+*Full container gate, executed* (`opendesigner-ci-occt793-q34d:latest`, warm
+`/build` from the earlier configure, `OPENDESIGNER_QUALITY_CORPUS_MANIFEST=/work/quality-corpus-manifest.txt`):
+`quality.py check --compile-db /build/compile_commands.json --out /build/6a3-full-check.json`
+→ **exit 1, 2 mandatory / 4 informational**. Mandatory: `certification_gate`
+added=4 and `geometric_tolerance` added=2, every added row in a reviewed file at
+a reviewed line. Informational: `new_test_tolerance` added=7 (the 2 new rows plus
+the 5 stale `ProfileExtrusionSessionTest.cpp` rows that `6845cbc` left behind),
+2 new complexity breaches (`certifyRimFill` ccn=11, `recognize` ccn=26) and
+`corpus_file_count_change` production 110→113. Architecture reported 0 new cycles,
+0 new upward include edges and 0 new Qt-boundary findings, so **protected paths
+are the only blocking category** and only reviewed changes cause it.
+The container saw 4 certification additions, not 5: the corpus manifest is
+`git ls-files`-derived, so `src/BRepCertificationPrivate.h:10` is absent until
+the new headers are tracked.
+
+*Leg results, executed in the same container:* `tidy --gate` scoped to the three
+tracked changed files → **exit 0, 0 mandatory / 6 informational** (new
+`readability-use-anyofallof` at `src/CylindricalMoveGeometry.cpp:1928` and
+`performance-enum-size` at `src/CylindricalHoleRecognition.h:12`, both tier I per
+the `.clang-tidy` tier map; 7 new message digests on four already-known
+tier I signatures, which `gate._new_messages` reports but does not block).
+`warnings --gate` same scope → **exit 0, 0 mandatory / 0 new** (container
+`/usr/bin/clang++` reports 0 project warnings; the prior-session host g++ run
+reported 6/3, a toolchain difference, not a regression). `format` is advisory
+and exits 0 regardless: deviating lines moved +4 / +47 / +99 on the three tracked
+files against a baseline that already records 218 of 219 files deviating; the
+two new headers are unmeasured for the same manifest reason.
+
+*Baseline files to update.* `metrics.json` — mandatory, it carries
+`detail.protected_paths` and `boundaries.protected_occurrences`; expected
+post-migration values `certification_gate` 88→93, `geometric_tolerance` 408→410,
+`test_tolerance` 855→862 (the +7 absorbs the 5 stale rows), the other four
+categories unchanged, plus the AST-side deltas (production files 110→115 once
+the headers are tracked, 2 new complexity breaches, class/complexity counters).
+`tidy.json` — regenerate to carry the 6 informational rows; not required for the
+gate to pass, since tier I never blocks. `formatting.json` — regenerate for
+record currency only. `warnings.json` — no change needed for these files.
+`sanitizer.json` — untouched.
+
+*Detection is preserved after migration, executed.* Seven synthetic probes through
+`gate._protected_path_findings` with the baseline set to the current working-tree
+inventory (the post-migration state): a tolerance hash change → mandatory change
++ mandatory removal; a protected line deleted → mandatory removal; a pure line
+shift → no finding; a new `test_tolerance` row → informational; a `test_tolerance`
+removal → mandatory; a `tolerance_prose` edit → informational both directions;
+an unknown future category → mandatory. End-to-end on a throwaway copy at
+`/tmp/od-detection-copy` (working-tree sources via `tar`, never the repo): lowering
+`src/BRepCertification.cpp:207` from `1.e-12` to `1.e-15` and deleting
+`src/CylindricalMoveGeometry.cpp:2013` → 2 mandatory findings, gate exit 1.
+`quality.py selftest` in the same container: 64 passed / 0 failed, exit 0; on the
+Fedora host: 48 passed / 16 failed, exit 1, all 16 failures missing host analyzers
+(clang-tidy, clang-format, the `clang` python module, one forkserver leg) — the
+12 protected-path legs pass on the host.
+
+*Blockers to clear before regenerating.* (1) `opendesigner-ci-occt793:latest` is
+stale against `ci/Containerfile`: `ci/local-ci.sh configure` with
+`OPENDESIGNER_CI_QUALITY_CONTEXTS=ON` exits 1 at `cmake/QualityCoverage.cmake:17`
+"Quality contexts require Boost.Multiprecision headers". Use
+`opendesigner-ci-occt793-q34d:latest` or rebuild with `ci/local-ci.sh image`.
+(2) Analyzer provenance: the q34d image resolves clang-tidy to
+`/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy`, sha256
+`d4a4a76ecc8d666c389a120a077f78e1490e302719b91e733a1009a201527f51`, matching
+`docs/B3_Q3_4D1_ANALYZER_PROVENANCE.json`; the default image carries stock
+`/usr/bin/clang-tidy` (sha `7e27c75038e2061c9586c53b0f242954b61222b2435acf4de95b810ea9c148f0`),
+so a baseline regenerated there would be version-mismatched against the committed
+one. (3) The two untracked headers must be tracked (`git add`, or at minimum
+`git add -N`) before any regeneration, or their protected rows are silently
+absent from the new baseline. Environment fact: inside `container-action` the
+`/work` copy is not a git repository, so `OPENDESIGNER_QUALITY_CORPUS_MANIFEST`
+must be exported explicitly — `ci/local-ci.sh` exports it only for its own
+quality/test actions (line 362).
+
+**Controlled baseline migration (executed 2027-01-01, user-authorized
+continuation session).** Same worktree, branch
+`feature/v0.6.0-hole-recognition`, HEAD `99d8eef29a703ad57f082f3849bc2fbd85014a47`.
+No geometry source, tolerance value, certificate or baseline JSON was hand-edited.
+One generated baseline file was replaced by container output; the pre-existing
+uncommitted 6A.3 work is intact.
+
+*Corpus inclusion, least intrusive repository-supported route.* `git add -N
+src/BRepCertificationPrivate.h src/CylindricalHoleRecognition.h` — intent-to-add
+only: file contents unchanged (sha256 `988f6c7a28d01a033ff7bfce40ce4643acec72403648fc71582961f03848dbf3`
+and `8b7766d0fb999ce1dbeed0dc105115ed7c14298a8cc930f0113547977bac0931`), `git ls-files`
+386→388, `git diff --cached --numstat` empty for both, so the content still shows as
+an unstaged addition. This is a deliberate, reversible index side effect
+(`git reset -- <paths>` undoes it) and is the only way the manifest-based corpus
+sees the headers.
+
+*Analyzer provenance verified.* Image `opendesigner-ci-occt793-q34d:latest`
+(id `4d711e1527b5`). Container clang-tidy resolves to
+`/opt/opendesigner-clang-tidy-18.1.3-nullguard1/bin/clang-tidy`, sha256
+`d4a4a76ecc8d666c389a120a077f78e1490e302719b91e733a1009a201527f51`, equal to
+`binary_sha256` in `docs/B3_Q3_4D1_ANALYZER_PROVENANCE.json`. The container
+`tool_versions` block is byte-equal to the committed baseline's, so no finding
+was downgraded to `version_sensitive`. The stale default tag still refuses
+quality contexts (Boost.Multiprecision gate at `cmake/QualityCoverage.cmake:17`).
+
+*Regeneration, executed.* `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest
+OPENDESIGNER_CI_RUN_ID=6a3-migrate ci/local-ci.sh quality` → **exit 1**, the chained
+`&&` stopping at `check` with 2 mandatory findings; `metrics.json` (379167 B) and
+`selftest.json` were still written to `/tmp/opendesigner-ci-san-logs/`. The three
+remaining legs were run separately through `ci/local-ci.sh container-action`
+writing to `/build`, with `OPENDESIGNER_QUALITY_CORPUS_MANIFEST=/work/quality-corpus-manifest.txt`
+exported inside the container: `warnings --gate` → **exit 0, 0 mandatory, 0 new**
+(`files_analysed` 150→151 only); `tidy --gate` → **exit 0, 0 mandatory, 12
+informational**, findings 25526→25563, tier I 24447→24482, tier M 1079→1081,
+rows 930→934 with exactly four new `(file, check)` rows — two reviewed
+(`src/CylindricalHoleRecognition.h::performance-enum-size`,
+`src/CylindricalMoveGeometry.cpp::readability-use-anyofallof`) and two drift
+(`src/CommandPanelOverlay.cpp::readability-named-parameter`,
+`tests/CommandPanelTestHelpers.h::modernize-return-braced-init-list`);
+`format` → **exit 0**, advisory, files 219→224, deviating lines 37998→38441.
+
+*Attribution proof, executed.* `git archive HEAD | tar -x -C /tmp/od-head-src`
+plus a HEAD-derived manifest (`git ls-tree -r --name-only HEAD`, 386 lines), then
+`container-action` running `quality.py check --compile-db /build/compile_commands.json
+--workers 4 --out /build/6a3-head-metrics.json` → **exit 0, 0 mandatory, 2
+informational** (`new_test_tolerance` added=5, `corpus_file_count_change`
+production 110→113). At pure HEAD the protected occurrences are
+`certification_gate` 88 and `geometric_tolerance` 408, identical to the committed
+baseline, `test_tolerance` 860. Therefore the two mandatory blocking findings
+come solely from the reviewed 6A.3 worktree changes. Operational note: the stage
+directory must exist before `container-action` mounts it, otherwise the launch
+fails with podman exit 125 `statfs ...: no such file or directory`.
+
+*Reviewed changes separated from drift.* Pairing protected rows by
+`(file, hash)` multisets exactly as `gate._protected_path_findings` does gives
+14 substantive added rows and **zero substantive removals** in either bucket:
+9 from the reviewed 6A.3 work (`certification_gate` ×5 at
+`src/BRepCertification.cpp:3` `17d49fe8a840` and `:210` `a5fd215eafaf`,
+`src/BRepCertificationPrivate.h:10` `5489dfc2c950`,
+`src/CylindricalMoveGeometry.cpp:2` `17d49fe8a840` and `:2070` `65b40617b703`;
+`geometric_tolerance` ×2 at `src/BRepCertification.cpp:207` `bc5692cd2918` and
+`src/CylindricalMoveGeometry.cpp:2013` `b803d9a65bf9`; `test_tolerance` ×2 at
+`tests/CylindricalMoveGeometryTest.cpp:1224` `575e930b685f` and `:1267`
+`8856a0a63092`) and 5 historical-drift `test_tolerance` rows in
+`tests/ProfileExtrusionSessionTest.cpp` lines 150/154/156/160/166
+(`aa0a7aaffd33`, `3f1dd95c2033`, `3c845d235636`, `a684127035fe`,
+`1fd166870470`). Occurrence deltas: `certification_gate` 88→93,
+`geometric_tolerance` 408→410, `test_tolerance` 855→862. Non-protected
+informational drift: production files 110→115 (three tracked files added by
+`6845cbc` — `src/CommandLineEdit.h`, `src/CommandPanelOverlay.h`,
+`src/CommandPanelOverlay.cpp` — plus the two 6A.3 headers), architecture nodes
+219→224 and edges 523→539, `header_footprint` headers 50→54 and
+`estimated_tokens_total` 49785→51296, duplicate files 219→224, complexity
+counters up with two new `functions_over_threshold` identities
+(`src/CylindricalMoveGeometry.cpp:certifyRimFill:73e67d6c339a` ccn=11 lines=37
+params=8 and `:recognize:fa06814d1d05` ccn=26 lines=85 params=2 nesting=5).
+Unchanged: cycles 0, upward edges 52, boundary findings 17, declaration-only
+files 9, parse diagnostics 1.
+
+*Pre-existing baseline staleness, reported not absorbed.* The committed baseline
+was last regenerated at `6845cbc` (2026-12-31, "feat(wayland): add native EGL
+rendering…", which touched `formatting`/`metrics`/`tidy`/`warnings.json`) yet
+contains zero references to `CommandLineEdit`. That refresh was measured from a
+tree predating the files the same commit added, so the drift above is a
+staleness at HEAD independent of 6A.3.
+
+*Adopted: `docs/quality-baseline/metrics.json` only.* Promoted with `cp` from the
+container output (documented README route: run `ci/local-ci.sh quality` and commit
+the resulting JSON from that environment; the same promotion shape is used for
+`sanitizer.json` at `ci/local-ci.sh:349`). sha256 `46256a8a79e230715f5979907fdc3cc7d7eddd8cd51b0e9840b4c35eab9ad51d`
+→ `f41849691d2bbcac59865225bcf619a8d43d08a1d08bf172458aae9b94d8860c`; 658
+insertions / 406 deletions. Verified before copying: both new headers present in
+the corpus, production files 115, `measurement_failures` / `worker_failures` /
+`unmeasured` all empty, detector revision 2, no `generated_utc` churn beyond the
+run. `warnings.json` left unchanged (0 new findings, only `files_analysed`
+150→151 from the `6845cbc` translation unit); `tidy.json` left unchanged (0
+mandatory, 12 informational, and two of its four new rows are drift);
+`formatting.json` left unchanged (advisory, never gates); `sanitizer.json`
+untouched (no sanitizer run in this session). Adopting the tidy and formatting
+JSONs would have absorbed the `6845cbc` drift into the baseline without review,
+which the task forbids.
+
+*Full gate against the new baseline, executed.* `OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest
+OPENDESIGNER_CI_RUN_ID=6a3-verify-gate ci/local-ci.sh quality` → **exit 0**
+("quality exit status: 0"): self-tests 64 passed / 0 failed; `check` **0 mandatory,
+0 informational**; `warnings --gate` **0 mandatory, 0 new**; `tidy --gate` **0
+mandatory, 12 informational**; `format` advisory `clean=1`. The `check` leg
+measuring zero informational findings against the adopted file confirms the
+working tree and the new baseline agree exactly.
+
+*Protected-path detection re-verified against the new baseline, executed.*
+Host-side with `PYTHONPATH=tools/quality`: the working-tree inventory reproduces
+the committed baseline byte-for-equal (`True`, detector revision 2 on both sides,
+so the host detector matches the container's inventory). Eight synthetic probes
+through `gate._protected_path_findings`: relaxed tolerance hash → 2 mandatory;
+protected line deleted → 1 mandatory; certification line deleted → 1 mandatory;
+pure line shift → 0 findings; new `test_tolerance` row → informational only;
+`test_tolerance` removal → 1 mandatory; `tolerance_prose` edit → informational;
+unknown future category → 1 mandatory. Source-level probe on a throwaway copy at
+`/tmp/od-detection-copy-4` (working-tree sources via `tar`, repository untouched):
+`1.e-12`→`1.e-15` at `src/BRepCertification.cpp:207` and deletion of
+`src/CylindricalMoveGeometry.cpp:2013` → **2 mandatory**
+(`protected_path_change/geometric_tolerance` with new hash `688be094b47c`, and
+`protected_path_removal/geometric_tolerance` listing both `bc5692cd2918` and
+`b803d9a65bf9`), detector mismatch `None`, gate exit code **1**. `gate.check()`
+entry point fed the same class of regression → **3 mandatory, exit 1**. Two
+defects in the first detection-script revision were found and fixed before this
+result stands: the probe-2 baseline argument was a bare inventory rather than a
+report dict (so every row read as added and a bogus exit 2 appeared), and the
+deleted `CylindricalMoveGeometry.cpp` line was computed but never written back to
+the copy, so only one of the two regressions was actually measured.
+
+*Remaining after migration.* `warnings.json`, `tidy.json` and `formatting.json`
+still carry the `6845cbc`-era drift; refreshing them is a separate reviewed
+decision, not part of 6A.3. Nothing committed, pushed or merged.
+
+**Next step toward 6B.** The migration is complete: both headers are tracked
+(intent-to-add), `docs/quality-baseline/metrics.json` carries the reviewed
+protected rows, and the full container gate exits 0 against it. Start the 6B
+integration profiling. Profile the six remaining independent integrations at
+face/trim level on disposable copies of the oblique stock and void. Check any
+alternate strategy against the existing 1e-12 volume and centroid evidence before
+considering it for interactive use. No UI, document or construction-history
+changes here.
+Profile the six remaining independent integrations at face/trim level on
+disposable copies of the oblique stock and void. Check any alternate strategy
+against the existing 1e-12 volume and centroid evidence before considering it
+for interactive use. No UI, document or construction-history changes here.
+
+**Manual evidence.** The user reported on Fedora Wayland that Move Face moved
+a cylindrical hole after Rotate Face rotated its top face. This is a manual
+Move Face regression observation only. The paths in `src/MoveFace.cpp` at
+198 and 554 call moveThroughHole. No recognizer invocation was established.
+No physical desktop, mixed-DPI, Windows, sanitizer, full container or full
+CTest run in this session.
+
+Historical snapshot in §76 (v0.5.8 W2c.1 production viewport integration: the W2b sequence is live in `CadViewport` behind
 `-DOPENDESIGNER_ENABLE_WAYLAND_EGL=ON`, which selects `TKOpenGles` exclusively at **configure** time — the toolkit cannot
 be chosen at runtime because `TKOpenGl` and `TKOpenGles` contexts are mutually incompatible — and makes `CadViewportBase`
 a `QOpenGLWidget`; the default GLX build is unchanged and still green in the pinned reference container at 23/23, and the

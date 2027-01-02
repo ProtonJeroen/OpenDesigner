@@ -1,5 +1,6 @@
 #include "BRepTiming.h"
 #include "BRepCertification.h"
+#include "BRepCertificationPrivate.h"
 #include "BRepMeasurement.h"
 #include "BRepMeasurementPrivate.h"
 #include <BRepAlgoAPI_Common.hxx>
@@ -182,7 +183,8 @@ bool manifold(const TopoDS_Shape& shape) {
     }
     return true;
 }
-bool equivalent(const TopoDS_Shape& a,const TopoDS_Shape& b) {
+namespace {
+bool equivalentImpl(const TopoDS_Shape& a, const TopoDS_Shape& b, const double* checkedVolume) {
     BRepTiming::Scope timingScope("BRepCertification.equivalent");
     if(a.IsNull()||b.IsNull()) return false;
     BRepTiming::Event copyA("Copy",a);BRepBuilderAPI_Copy ac(a,true,false);
@@ -197,12 +199,35 @@ bool equivalent(const TopoDS_Shape& a,const TopoDS_Shape& b) {
      BRepTiming::Event booleanEvent("Boolean.MaterialCommon",ac.Shape(),bc.Shape());common.Build();booleanEvent.finish(common.IsDone()&&!common.HasErrors()?common.Shape():TopoDS_Shape{});}
     if(!common.IsDone()||common.HasErrors()) return false;
     BRepMeasurement::Result am,bm,cm;QString error;
-    if(!BRepMeasurement::volume(a,am,error)||!BRepMeasurement::volume(b,bm,error)
-       ||!BRepMeasurement::volume(common.Shape(),cm,error)) return false;
-    const double av=am.properties.Mass(),bv=bm.properties.Mass(),cv=cm.properties.Mass();
+    if (!BRepMeasurement::volume(a, am, error)) return false;
+    double bv = 0;
+    if (checkedVolume) {
+        // Keep the independent validity and closure checks. Only the exact
+        // reference's automatic volume integral has already been evaluated.
+        if (!validBRep(b) || !closedShells(b) || !std::isfinite(*checkedVolume) || *checkedVolume <= 1.e-12)
+            return false;
+        bv = *checkedVolume;
+        BRepTiming::Scope reused("BRepCertification.rimVolumeReused");
+        if (BRepTiming::detailed) BRepTiming::Event("Reuse.Volume", b).finish({}, bv);
+    } else {
+        if (!BRepMeasurement::volume(b, bm, error)) return false;
+        bv = bm.properties.Mass();
+    }
+    if (!BRepMeasurement::volume(common.Shape(), cm, error)) return false;
+    const double av=am.properties.Mass(),cv=cm.properties.Mass();
     const double tolerance=1.e-8*std::max({1.0,std::abs(av),std::abs(bv)});
     return std::isfinite(cv)&&std::abs(av-bv)<=tolerance
         &&std::abs(av-cv)<=tolerance&&std::abs(bv-cv)<=tolerance;
+}
+} // namespace
+
+bool equivalent(const TopoDS_Shape& a, const TopoDS_Shape& b) {
+    return equivalentImpl(a, b, nullptr);
+}
+
+bool detail::RimVolume::equivalent(const TopoDS_Shape& candidate, const TopoDS_Shape& reference,
+                                   double checkedVolume) {
+    return equivalentImpl(candidate, reference, &checkedVolume);
 }
 
 bool difference(const TopoDS_Shape& before,const TopoDS_Shape& after,
