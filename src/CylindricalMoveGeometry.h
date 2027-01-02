@@ -68,6 +68,20 @@ Result resizeRadius(const TopoDS_Shape& source, const TopoDS_Face& mantle,
 // their own diagnostics and no mutation.
 Result resizeHoleDiameter(const TopoDS_Shape& source, const TopoDS_Face& wall,
                           double diameter);
+// Phase 6C: Move Hole. Translates a certified cylindrical through-hole by a
+// complete world-space 3D vector, as produced by a geometric direction reference
+// or by B - A in Point-to-Point. The vector is honoured as requested: an axial
+// component is allowed and never projected away, while the radius, axis direction
+// and orientation are preserved so only the axis line moves. The destination
+// cutter is re-intersected with the stock's actual current planar rim supports,
+// so oblique openings follow their real intersection curves and no historical
+// end cap is invented. A displacement along the hole's own axis leaves the
+// infinite cylinder invariant and is reported as Code::Unchanged so the caller
+// can skip an Undo entry. Bosses, lateral notches, blind floors, counterbore
+// shoulders and voids crossing existing material are refused with their own
+// diagnostics and no mutation.
+Result moveHole(const TopoDS_Shape& source, const TopoDS_Face& wall,
+                const gp_Vec& displacement);
 // Planar boss-cap height handles derived from current wall, attachment and cap.
 // Height reconstruction reuses the certified local planar sweep, without offset.
 Result bossHeightReference(const TopoDS_Shape& source,const TopoDS_Face& cap);

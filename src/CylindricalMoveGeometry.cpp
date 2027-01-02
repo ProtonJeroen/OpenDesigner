@@ -862,10 +862,13 @@ Result unsupported(const char* message) {
 
 // Lateral Move and radial Pull of one cylindrical void are always requested
 // together, so they travel as one request; the optional planar rim edit stays
-// separate because only the planar engine supplies it.
+// separate because only the planar engine supplies it. Move Hole (Phase 6C)
+// opts into an axial component: its displacement is honoured as requested
+// rather than projected onto the plane perpendicular to the cylinder axis.
 struct HoleRequest {
     gp_Vec delta;
     double newRadius = 0;
+    bool allowAxial = false;
 };
 
 struct PlanarRimEdit {
@@ -1136,7 +1139,9 @@ std::optional<Result> gatherHoleEvidence(const TopoDS_Shape& source,const TopoDS
     evidence.tolerance=10*Precision::Confusion();
     const auto axis=evidence.cylinder.Axis().Direction();
     const gp_Vec delta=request.delta;
-    if(!std::isfinite(delta.X())||!std::isfinite(delta.Y())||!std::isfinite(delta.Z())||std::abs(delta.Dot(gp_Vec(axis)))>evidence.tolerance)
+    if(!std::isfinite(delta.X())||!std::isfinite(delta.Y())||!std::isfinite(delta.Z()))
+        return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Hole movement must be finite.");
+    if(!request.allowAxial&&std::abs(delta.Dot(gp_Vec(axis)))>evidence.tolerance)
         return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Hole movement must be finite and perpendicular to its cylinder axis.");
     if(!std::isfinite(request.newRadius)||request.newRadius<=100*evidence.tolerance||request.newRadius>1.e7||evidence.radius<=100*evidence.tolerance||evidence.radius>1.e7) return refused;
     evidence.normals=wallNormalEvidence(evidence.local,evidence.cylinder,evidence.tolerance,refused);
@@ -1203,7 +1208,13 @@ Result applyRimHoleEdit(HoleEvidence& evidence,const HoleRequest& request,
             auto failure=unsupported("Cylindrical reconstruction cannot preserve unrelated material or trimmed faces: ");failure.message+=error.toStdString();return failure;
         }
         if(!BRepReconstruction::equivalent(BooleanGeometry::combine<BRepAlgoAPI_Cut>(healed,finished.solid),removed)) return unsupported("Reconstructed hole failed independent removed-material verification.");
-        auto translated=cylinder;translated.Translate(delta);translated.SetRadius(newRadius);bool remains=false,targetPresent=false;
+        auto translated=cylinder;translated.Translate(delta);translated.SetRadius(newRadius);
+        // A displacement along the hole's own axis leaves the infinite cylinder
+        // invariant, so the rim-bounded void, the removed material and the
+        // reconstructed solid are identical to the source. Reported unchanged
+        // so the caller can skip an Undo entry instead of committing a copy.
+        const bool sameVoid=sameCylinder(translated,cylinder,tolerance);
+        bool remains=false,targetPresent=false;
         for(TopExp_Explorer it(finished.solid,TopAbs_FACE);it.More();it.Next()) {
             const auto face=TopoDS::Face(it.Current());const BRepAdaptor_Surface s(face);
             bool allowed=s.GetType()==GeomAbs_Cylinder&&sameCylinder(s.Cylinder(),translated,tolerance);remains=remains||allowed;
@@ -1215,7 +1226,7 @@ Result applyRimHoleEdit(HoleEvidence& evidence,const HoleRequest& request,
             if(!allowed) return unsupported("Requested hole introduced an unintended analytic boundary surface.");
         }
         if(planeEdit&&(!targetPresent||!remains)) return unsupported("The moved planar support or stationary cylindrical opening disappeared.");
-        Result result;result.status=Status::Success;result.code=planeEdit?Code::Moved:delta.Magnitude()<=tolerance&&std::abs(newRadius-radius)<=tolerance?Code::Unchanged:remains?Code::Moved:Code::HoleExited;
+        Result result;result.status=Status::Success;result.code=planeEdit?Code::Moved:(delta.Magnitude()<=tolerance&&std::abs(newRadius-radius)<=tolerance)||sameVoid?Code::Unchanged:remains?Code::Moved:Code::HoleExited;
         result.shape=finished.solid;result.radius=newRadius;result.height=high-low;result.axis=gp_Ax1(cylinder.Location().Translated(delta+gp_Vec(axis)*low),axis);
         result.message=planeEdit?"Planar support moved with stationary cylindrical rims re-intersected.":"Cylindrical hole reconstructed against its current planar rim supports.";return result;
 }
@@ -1970,6 +1981,45 @@ CylindricalMoveGeometry::Result CylindricalMoveGeometry::resizeHoleDiameter(
         auto result=applyRimHoleEdit(evidence,request,nullptr,nullptr);
         if(!result) return result;
         result.message="Cylindrical through-hole resized to its exact requested diameter against its current planar rim supports.";
+        return result;
+    } catch(const Standard_Failure& exception) {auto failure=unsupported("OCCT could not certify the requested cylinder/plane intersection: ");failure.message+=exception.GetMessageString();return failure;}
+      catch(const std::exception& exception) {auto failure=unsupported("Current rim planes could not certify the cylindrical material reconstruction: ");failure.message+=exception.what();return failure;}
+}
+
+// Phase 6C: Move Hole. The displacement is a complete world-space 3D vector,
+// as produced by a geometric direction reference or by B - A in Point-to-Point.
+// It is honoured as requested and never projected onto the plane perpendicular
+// to the axis: an axial component is allowed. The radius, the axis direction
+// and its orientation are preserved, so only the axis line moves. The
+// destination cutter is re-intersected with the stock's actual current planar
+// rim supports, which is what reconstructs an oblique opening along its real
+// elliptical intersection instead of inventing a historical end cap. A
+// component along the hole's own axis leaves the infinite cylinder invariant,
+// and the shared certificate reports that as Code::Unchanged so the caller
+// can skip an Undo entry. Bosses, lateral notches, blind floors, counterbore
+// shoulders and voids crossing existing material are refused by the same
+// certificates with their own diagnostics, atomically and without mutating
+// the source.
+CylindricalMoveGeometry::Result CylindricalMoveGeometry::moveHole(
+        const TopoDS_Shape& source,const TopoDS_Face& wall,const gp_Vec& displacement) {
+    if(!std::isfinite(displacement.X())||!std::isfinite(displacement.Y())||!std::isfinite(displacement.Z()))
+        return refuse(Status::InvalidInput,Code::InvalidDisplacement,"Hole displacement must be finite.");
+    if(source.IsNull()||wall.IsNull())
+        return refuse(Status::InvalidInput,Code::InvalidSource,"Select a face on a solid.");
+    const auto refused=refuse(Status::Unsupported,Code::UnsupportedFeature,"Selected cylindrical wall has no certified through-hole move path.");
+    try {
+        HoleEvidence evidence;
+        const BRepAdaptor_Surface surface(wall);
+        const double radius=surface.GetType()==GeomAbs_Cylinder?surface.Cylinder().Radius():0.;
+        const HoleRequest request{displacement,radius,true};
+        const auto gathered=gatherHoleEvidence(source,wall,request,refused,evidence);
+        if(evidence.normals.outward) return refuse(Status::Unsupported,Code::UnsupportedFeature,"The selected wall faces outward: it is a boss, not a through-hole.");
+        if(evidence.lateral) return refuse(Status::Unsupported,Code::UnsupportedFeature,"The cylindrical void opens through a lateral surface: it is a notch, not a through-hole.");
+        if(gathered) return *gathered;
+        if(auto failure=certifyHoleEvidence(evidence)) return *failure;
+        auto result=applyRimHoleEdit(evidence,request,nullptr,nullptr);
+        if(!result) return result;
+        result.message=result.code==Code::Unchanged?"The requested displacement leaves the cylindrical void unchanged.":"Cylindrical hole moved and re-intersected against its current planar rim supports.";
         return result;
     } catch(const Standard_Failure& exception) {auto failure=unsupported("OCCT could not certify the requested cylinder/plane intersection: ");failure.message+=exception.GetMessageString();return failure;}
       catch(const std::exception& exception) {auto failure=unsupported("Current rim planes could not certify the cylindrical material reconstruction: ");failure.message+=exception.what();return failure;}

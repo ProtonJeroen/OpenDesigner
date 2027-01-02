@@ -1262,6 +1262,193 @@ void holeResizeTests() {
     std::cout<<"Exact-diameter hole resize geometry passed\n";
 }
 
+// Phase 6C: Move Hole. The displacement is a complete world-space 3D vector,
+// exactly as a geometric direction reference or a Point-to-Point B - A supplies
+// it. Expectations stay independent of the implementation: the same material
+// rebuilt with a plain Boolean cut at the shifted plan centre, BRepClass3d
+// membership on a fixed grid, and the analytic volume of that expected solid.
+void holeMoveTests() {
+    const auto stock=block();
+    const auto drill=[](const TopoDS_Shape& part,double cx,double cy,double radius) {
+        return BooleanGeometry::combine<BRepAlgoAPI_Cut>(part,
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(cx,cy,-5),gp_Dir(0,0,1)),radius,40).Shape());
+    };
+    const auto source=fixture();const auto wall=mantle(source);const auto stamp=serialized(source);
+    struct Leg { double dx, dy, dz; Code code; };
+    // Mixed lateral and axial components move the axis line only; a pure axial
+    // component leaves the infinite cylinder invariant and is reported unchanged
+    // so the caller can skip an Undo entry.
+    for(const auto& leg:std::array<Leg,6>{
+        Leg{12.5,-7.25,4.5,Code::Moved},
+        Leg{-9.5,3.25,-11.75,Code::Moved},
+        Leg{6.5,0.,0.,Code::Moved},
+        Leg{0.,0.,17.3,Code::Unchanged},
+        Leg{0.,0.,-4.25,Code::Unchanged},
+        Leg{0.,0.,0.,Code::Unchanged}}) {
+        const auto before=serialized(source);
+        const auto result=moveHole(source,wall,gp_Vec(leg.dx,leg.dy,leg.dz));
+        require(bool(result),"Move Hole refused: "+result.message);
+        require(result.code==leg.code,"Wrong Move Hole code: "+result.message);
+        near(result.radius,10,"Move Hole changed the hole diameter");
+        near(result.height,30,"Move Hole changed the axial span");
+        const auto expected=drill(stock,30+leg.dx,40+leg.dy,10.);
+        require(BRepReconstruction::equivalent(result.shape,expected),"Move Hole changed material");
+        certified(result.shape,240000-3000*pi);
+        resizeOccupancy(result.shape,{.cx = 30+leg.dx,.cy = 40+leg.dy,.radius = 10.});
+        require(result.axis.IsCoaxial(gp_Ax1(gp_Pnt(30+leg.dx,40+leg.dy,0),gp_Dir(0,0,1)),1.e-8,1.e-6),"Move Hole changed the axis line");
+        require(result.axis.Direction().IsEqual(gp_Dir(0,0,1),1.e-8),"Move Hole reversed the axis orientation");
+        require(cylindersAt(result.shape,10.)>0,"Moved mantle vanished from the result");
+        require(serialized(source)==before,"Move Hole mutated the source B-Rep");
+    }
+    // The axial component is inert for a through-hole, and the lateral path
+    // still agrees with Move Face exactly: no behaviour was forked.
+    const auto mixed=moveHole(source,wall,gp_Vec(12.5,-7.25,4.5));
+    const auto withoutAxial=moveHole(source,wall,gp_Vec(12.5,-7.25,0.));
+    const auto moveFace=moveThroughHole(source,wall,gp_Vec(12.5,-7.25,0.));
+    require(bool(mixed)&&bool(withoutAxial)&&bool(moveFace),"Axial invariance leg refused");
+    require(mixed.code==Code::Moved&&withoutAxial.code==Code::Moved&&moveFace.code==Code::Moved,"Axial invariance legs reported the wrong code");
+    require(BRepReconstruction::equivalent(mixed.shape,withoutAxial.shape),"An axial component changed the material");
+    require(BRepReconstruction::equivalent(mixed.shape,moveFace.shape),"Move Hole diverged from Move Face for a lateral vector");
+    require(serialized(source)==stamp,"Move Hole mutated the source B-Rep");
+    gp_Trsf transform;transform.SetRotation(gp_Ax1(gp_Pnt(),gp_Dir(1,2,3)),.71);
+    transform.SetTranslationPart(gp_Vec(210,-130,73));
+    // A transformed solid carries the same hole: the displacement is given in
+    // the caller's world frame for both a placement-only location and a baked
+    // transform, and the result must match the transformed plain Boolean.
+    for(const bool located:{false,true}) {
+        auto placed=fixture();
+        if(located) placed.Location(TopLoc_Location(transform));
+        else placed=BRepBuilderAPI_Transform(placed,transform,true).Shape();
+        const auto before=serialized(placed);
+        const auto result=moveHole(placed,wallAt(placed,10.),gp_Vec(12.5,-7.25,4.5).Transformed(transform));
+        require(bool(result),"Transformed Move Hole refused: "+result.message);
+        require(result.code==Code::Moved,"Transformed Move Hole reported the wrong code");
+        auto expected=drill(stock,42.5,32.75,10.);
+        if(located) expected.Location(TopLoc_Location(transform));
+        else expected=BRepBuilderAPI_Transform(expected,transform,true).Shape();
+        require(BRepReconstruction::equivalent(result.shape,expected),"Transformed Move Hole changed material");
+        certified(result.shape,240000-3000*pi);
+        resizeOccupancy(result.shape,{.cx = 42.5,.cy = 32.75,.radius = 10.},transform);
+        require(result.axis.IsCoaxial(gp_Ax1(gp_Pnt(42.5,32.75,0).Transformed(transform),gp_Dir(0,0,1).Transformed(transform)),1.e-8,1.e-6),"Transformed Move Hole changed the axis line");
+        require(serialized(placed)==before,"Transformed Move Hole mutated the source");
+    }
+    // A mantle split along a generator or around its circumference is still one
+    // wall, and coplanar rim supports split across a fused joint are one plane.
+    for(const bool axial:{true,false}) {
+        const auto shape=splitMantle(axial);const auto before=serialized(shape);
+        const auto result=moveHole(shape,mantle(shape),gp_Vec(12.5,-7.25,4.5));
+        require(bool(result),"Split mantle Move Hole refused: "+result.message);
+        require(BRepReconstruction::equivalent(result.shape,drill(stock,42.5,32.75,10.)),"Split mantle Move Hole changed material");
+        certified(result.shape,240000-3000*pi);
+        resizeOccupancy(result.shape,{.cx = 42.5,.cy = 32.75,.radius = 10.});
+        require(serialized(shape)==before,"Split mantle Move Hole mutated the source");
+    }
+    const auto joined=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(
+        BRepPrimAPI_MakeBox(30,80,30).Shape(),BRepPrimAPI_MakeBox(gp_Pnt(30,0,0),70,80,30).Shape());
+    const auto divided=drill(joined,30,40,10.);
+    require(BRepReconstruction::equivalent(divided,source),"Split rim fixture changed material");
+    const auto dividedStamp=serialized(divided);
+    const auto splitRim=moveHole(divided,wallAt(divided,10.),gp_Vec(12.5,-7.25,4.5));
+    require(bool(splitRim),"Split coplanar rim Move Hole refused: "+splitRim.message);
+    require(BRepReconstruction::equivalent(splitRim.shape,drill(joined,42.5,32.75,10.)),"Split coplanar rim Move Hole changed material");
+    certified(splitRim.shape,240000-3000*pi);
+    require(serialized(divided)==dividedStamp,"Split rim Move Hole mutated the source");
+    // An unrelated second opening is preserved exactly, not re-cut.
+    const auto pair=drill(source,70,40,5.);const auto pairStamp=serialized(pair);
+    const auto pairMove=moveHole(pair,wallAt(pair,10.),gp_Vec(8.,-3.,6.));
+    require(bool(pairMove),"Independent-hole Move Hole refused: "+pairMove.message);
+    require(BRepReconstruction::equivalent(pairMove.shape,drill(drill(stock,38,37,10.),70,40,5.)),"Move Hole changed the independent second hole");
+    certified(pairMove.shape,240000-3750*pi);
+    require(cylindersAt(pairMove.shape,5.)>0,"Independent second opening lost its wall");
+    require(serialized(pair)==pairStamp,"Independent-hole Move Hole mutated the source");
+    // An oblique opening: elliptical rims on both planes. The destination is
+    // re-intersected with those same planes, so the real intersection curves
+    // are reconstructed and no historical end cap is invented.
+    const gp_Dir tilted(1,0,4);
+    const auto oblique=BooleanGeometry::combine<BRepAlgoAPI_Cut>(stock,
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,-10),tilted),7,60).Shape());
+    const auto obliqueStamp=serialized(oblique);
+    const auto obliqueMove=moveHole(oblique,mantle(oblique),gp_Vec(6.,4.,0.)+gp_Vec(tilted)*9.);
+    require(bool(obliqueMove),"Oblique Move Hole refused: "+obliqueMove.message);
+    require(obliqueMove.code==Code::Moved,"Oblique Move Hole reported the wrong code");
+    const auto obliqueExpected=BooleanGeometry::combine<BRepAlgoAPI_Cut>(stock,
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(36,44,-10),tilted),7,60).Shape());
+    require(BRepReconstruction::equivalent(obliqueMove.shape,obliqueExpected),"Oblique Move Hole changed material");
+    certified(obliqueMove.shape,240000-49*pi*30/tilted.Z());
+    near(obliqueMove.radius,7,"Oblique Move Hole changed the radius");
+    // The reported span is the axial extent of the rim-bounded void, so an
+    // oblique opening measures the centreline depth plus the ellipse amplitude
+    // at each rim; for a perpendicular rim that amplitude is zero.
+    const double obliqueDot=tilted.Z();
+    near(obliqueMove.height,30/obliqueDot+2*(7*std::sqrt(1-obliqueDot*obliqueDot)/obliqueDot),"Oblique Move Hole changed the axial span");
+    require(obliqueMove.axis.IsCoaxial(gp_Ax1(gp_Pnt(36,44,-10),tilted),1.e-8,1.e-6),"Oblique Move Hole changed the axis line");
+    require(serialized(oblique)==obliqueStamp,"Oblique Move Hole mutated the source");
+    // Near the boundary: the rim circle stays inside the stock but only 2 mm
+    // clear of a side face, so the reconstruction must not lean on a margin.
+    const auto nearWall=moveHole(source,wall,gp_Vec(58.,0.,3.));
+    require(bool(nearWall),"Near-boundary Move Hole refused: "+nearWall.message);
+    require(nearWall.code==Code::Moved,"Near-boundary Move Hole reported the wrong code");
+    require(BRepReconstruction::equivalent(nearWall.shape,drill(stock,88,40,10.)),"Near-boundary Move Hole changed material");
+    certified(nearWall.shape,240000-3000*pi);
+    resizeOccupancy(nearWall.shape,{.cx = 88,.cy = 40,.radius = 10.});
+    require(serialized(source)==stamp,"Near-boundary Move Hole mutated the source B-Rep");
+    // Performance contract. One move pays exactly one neighborhood isolation
+    // and one local-edit commit, and no adaptive volume integration: the
+    // oblique recognition baseline pays six, so a move must not repeat it.
+    const bool profiling=BRepTiming::enabled;
+    BRepTiming::enabled=true; BRepTiming::detailed=true; BRepTiming::reset();
+    { const auto timed=moveHole(source,wall,gp_Vec(12.5,-7.25,4.5)); require(bool(timed),"Timed Move Hole refused: "+timed.message); }
+    require(BRepTiming::stats.count("BRepReconstruction.BRepReconstruction::neighborhood")==1
+            &&BRepTiming::stats.at("BRepReconstruction.BRepReconstruction::neighborhood").calls==1,
+            "Move Hole repeated the neighborhood isolation");
+    require(BRepTiming::stats.count("BRepReconstruction.BRepReconstruction::finishLocal")==1
+            &&BRepTiming::stats.at("BRepReconstruction.BRepReconstruction::finishLocal").calls==1,
+            "Move Hole committed more than one local edit");
+    require(!BRepTiming::stats.count("Measurement.adaptive"),"Move Hole paid an adaptive volume integration");
+    require(BRepTiming::stats.count("Measurement.analytic")==1,"Move Hole measured no analytic volume");
+    BRepTiming::enabled=profiling; BRepTiming::detailed=false;
+    // Named refusals outside the certified through-hole scope: a null shape,
+    // its own diagnostic and an untouched source.
+    const auto boss=BooleanGeometry::combine<BRepAlgoAPI_Fuse>(stock,
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,30),gp_Dir(0,0,1)),10.,20.).Shape());
+    rimRefused(moveHole(boss,wallAt(boss,10.),gp_Vec(5.,0.,2.)),Status::Unsupported,Code::UnsupportedFeature,
+        "The selected wall faces outward: it is a boss, not a through-hole.","outward boss");
+    const auto notch=BooleanGeometry::combine<BRepAlgoAPI_Cut>(stock,
+        BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0,40,-5),gp_Dir(0,0,1)),10.,40.).Shape());
+    rimRefused(moveHole(notch,mantle(notch),gp_Vec(0.,5.,3.)),Status::Unsupported,Code::UnsupportedFeature,
+        "The cylindrical void opens through a lateral surface: it is a notch, not a through-hole.","lateral notch");
+    for(const auto& leg:std::array<std::tuple<std::string,TopoDS_Shape,gp_Vec,std::string>,3>{
+        std::make_tuple("blind floor",BooleanGeometry::combine<BRepAlgoAPI_Cut>(stock,
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,10),gp_Dir(0,0,1)),10.,25.).Shape()),gp_Vec(5.,0.,4.),
+            "Current rim supports do not bound the cylindrical void in both axial directions."),
+        std::make_tuple("crossing void",drill(drill(stock,30,40,10.),42,40,8.),gp_Vec(5.,0.,0.),
+            "Cylindrical hole reconstruction needs planar rim supports; a curved intersection needs another material certificate."),
+        std::make_tuple("counterbore segment",BooleanGeometry::combine<BRepAlgoAPI_Cut>(source,
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(30,40,15),gp_Dir(0,0,1)),14.,20.).Shape()),gp_Vec(5.,0.,0.),
+            "Requested hole would end inside material beyond its current rim supports.")}) {
+        const auto& shape=std::get<1>(leg);const auto before=serialized(shape);
+        rimRefused(moveHole(shape,wallAt(shape,10.),std::get<2>(leg)),
+            Status::Unsupported,Code::UnsupportedFeature,std::get<3>(leg),
+            std::get<0>(leg).c_str());
+        require(serialized(shape)==before,"Refusal mutated the source: "+std::get<0>(leg));
+    }
+    // Invalid input is refused before any geometry is analyzed.
+    for(const auto& bad:std::array<gp_Vec,3>{
+        gp_Vec(std::numeric_limits<double>::quiet_NaN(),0,0),
+        gp_Vec(0,std::numeric_limits<double>::infinity(),0),
+        gp_Vec(0,0,-std::numeric_limits<double>::infinity())}) {
+        const auto rejected=moveHole(source,wall,bad);
+        require(!rejected&&rejected.shape.IsNull(),"Invalid displacement was accepted");
+        require(rejected.status==Status::InvalidInput&&rejected.code==Code::InvalidDisplacement,"Wrong invalid-input category");
+        require(!rejected.message.empty(),"Empty invalid-input diagnostic");
+    }
+    require(serialized(source)==stamp,"Invalid input mutated the source");
+    rimRefused(moveHole(source,{},gp_Vec(5.,0.,0.)),Status::InvalidInput,Code::InvalidSource,"Select a face on a solid.","null selection");
+    rimRefused(moveHole(source,planeAt(source,30),gp_Vec(5.,0.,0.)),Status::Unsupported,Code::UnsupportedFeature,
+        "Selected cylindrical wall has no certified through-hole move path.","planar selection");
+    std::cout<<"Cylindrical hole move geometry passed\n";
+}
+
 void splitSupportTests() {
     using CylindricalHoleRecognition::Kind;
     using CylindricalHoleRecognition::recognize;
@@ -1545,6 +1732,7 @@ int main(int argc,char** argv) {
         if(argc>1&&std::string(argv[1])=="--notch") {openNotchTests();std::cout<<"Repeated open-notch geometry passed\n";return 0;}
         if(argc>1&&std::string(argv[1])=="--radius") {radialPullTests();std::cout<<"Certified radial Pull geometry passed\n";return 0;}
         if(argc>1&&std::string(argv[1])=="--hole-resize") {holeResizeTests();return 0;}
+        if(argc>1&&std::string(argv[1])=="--hole-move") {holeMoveTests();return 0;}
         if(argc>1&&std::string(argv[1])=="--rim-contract") {
             planarRimContractTests();std::cout<<"Planar rim refusal contract geometry passed\n";return 0;
         }

@@ -2907,6 +2907,28 @@ cache hit/miss, confirm, Undo/Redo, selection change, atomic refusal below the
 0.02 mm minimum, Cancel) plus 31/31 executed Pull, command-session and
 cylindrical regression legs.
 
+Phase 6C.1 adds the Move Hole geometry on the same branch, delivered as
+`CylindricalMoveGeometry::moveHole(source, wall, displacement)`. It honours
+the complete world-space vector: an axial component is never projected away,
+and the destination cutter is re-intersected against the stock's actual
+current planar rim supports, so an oblique move rebuilds the real elliptical
+opening instead of inventing a historical end cap. The radius, the axis
+direction and its orientation are preserved by construction, and the result
+passes through the same through-hole evidence gate as resize. A displacement
+that leaves the void unchanged — a pure axial move of a through-hole, or a
+zero vector — is reported as `Code::Unchanged` with the source shape returned
+untouched, which is what lets the interaction skip an Undo entry. The
+executed `cylindrical-hole-move` leg proves exact translation against an
+independent plain-Boolean expectation for mixed lateral and axial vectors,
+axial inertness against the existing lateral `moveThroughHole`, transformed
+solids in both baked and live-placement forms, split cylindrical walls and
+split coplanar rim supports, an independent second hole, oblique openings,
+near-boundary moves that stay inside the stock, the named refusals for
+bosses, notches, blind floors, crossing voids and counterbore segments,
+invalid input, source immutability and the evaluation-local performance
+contract. Phase 6C.2 — the direction-reference and Point-to-Point
+interaction — is not implemented yet.
+
 - [ ] Identify complete or trimmed cylindrical inner walls, entrance/exit
   loops, axis, radius, depth and attachment topology directly from current
   B-Rep and adjacency; distinguish through-holes, blind holes, bores,
@@ -2918,9 +2940,22 @@ cylindrical regression legs.
   geometry legs and the executed `cylindrical-hole-resize-pull` UI/session leg;
   merge into `develop` and physical Fedora KDE/Wayland acceptance at 100% and
   200% remain open, so this stays unreleased.
-- [ ] **Move hole** laterally by a world/reference/Sketch Point-to-Point
-  displacement or explicit dimensions where the certified reconstruction
-  remains valid. Integrate shared v0.5.3/0.5.4 picking and reference handling.
+- [ ] **Move hole** by a complete world-space 3D displacement: a geometric
+  direction reference (straight solid Edge, straight Sketch line, Construction
+  Axis, planar Face normal or Workplane normal) with an exact signed distance
+  and Reverse Direction, or Point-to-Point `B - A` from picked references.
+  Integrate shared v0.5.3/0.5.4 picking and reference handling.
+  **Phase 6C.1 geometry is delivered and verified** on branch
+  `feature/v0.6.0-hole-recognition` by the executed `cylindrical-hole-move`
+  leg: `CylindricalMoveGeometry::moveHole(source, wall, displacement)` honours
+  an axial component instead of projecting it, preserves the radius, the axis
+  direction and its orientation, re-intersects the destination cutter with the
+  stock's actual current planar rim supports (oblique elliptical openings
+  included, no invented end cap), reports a certified unchanged result as
+  `Code::Unchanged` so no Undo entry is needed, and refuses bosses, notches,
+  blind floors, crossing voids and counterbore segments atomically with their
+  named diagnostics. The 6C.2 interaction, merge into `develop` and physical
+  Fedora KDE/Wayland acceptance remain open, so this stays unreleased.
 - [ ] **Delete hole** by reconstructing certified surrounding supports,
   restoring material accurately without changing unrelated Faces or holes;
   address filleted/chamfered entrances through existing Keep ON/OFF policy

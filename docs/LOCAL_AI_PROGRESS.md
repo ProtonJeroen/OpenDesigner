@@ -1,5 +1,174 @@
 # OpenDesigner — AI progress handover
 
+## v0.6.0 Phase 6C.1 — Move Hole geometry — 2027-01-02
+
+Snapshot date 2027-01-02, worktree `/home/jeroen/OpenDesigner-develop`, branch
+`feature/v0.6.0-hole-recognition`, HEAD `554ec999bd90ed396a296293c3b81aeb592f6c16`
+(`feat(v0.6.0): complete cylindrical hole recognition and resize interaction`).
+Working tree at the time of writing: 7 modified tracked paths, nothing staged —
+`AGENTS.md`, `CLAUDE.md`, `CMakeLists.txt`, `docs/ROADMAP.md`,
+`src/CylindricalMoveGeometry.cpp`, `src/CylindricalMoveGeometry.h`,
+`tests/CylindricalMoveGeometryTest.cpp` (308 insertions, 17 deletions). No commit,
+push or merge; `stash@{0}` (v0.5.8) and `stash@{1}` (rotation-pivot) untouched.
+Everything below was executed in this session unless marked otherwise.
+
+### Task objective and completion status
+
+Implement Move Hole as history-independent direct B-Rep editing: an arbitrary
+finite world-space 3D displacement, axial components honoured rather than
+projected, radius and cylinder axis direction/orientation preserved, the
+destination re-intersected against the stock's actual current rim supports,
+certified unchanged results reported so the UI can skip an Undo entry, and
+unsupported cases refused specifically and atomically.
+**Phase 6C.1 is complete and verified**: the new `cylindrical-hole-move` leg
+passes, and 41/41 executed regression legs across the geometry,
+source-independence, command-session and cylindrical/move-face session groups
+pass. **Phase 6C.2 (the direction-reference and Point-to-Point interaction)
+is not implemented**; no UI file was touched in this round. The branch stays
+unmerged and the Fedora KDE/Wayland acceptance round is not run.
+
+### Root cause and technical decisions
+
+1. **A new entry point, not a changed one.** `moveThroughHole` is the lateral
+   Move Face path and carries a hard perpendicularity guard; changing it would
+   change Move Face. `CylindricalMoveGeometry::moveHole(source, wall,
+   displacement)` was added instead and runs the same evidence-gathering,
+   certification and rim-reconstruction path with the axial allowance enabled.
+2. **`HoleRequest::allowAxial` (default `false`).** Aggregate initialisation
+   `HoleRequest{delta,radius}` stays valid for every existing caller. In
+   `gatherHoleEvidence` the finite check and the perpendicularity check were
+   split: the lateral path keeps its original message verbatim
+   ("Hole movement must be finite and perpendicular to its cylinder axis."),
+   while the move path gets its own finite-only diagnostic
+   ("Hole displacement must be finite.").
+3. **Certified-unchanged detection lives in the geometry layer.**
+   `applyRimHoleEdit` now computes `sameVoid = sameCylinder(translated,
+   cylinder, tolerance)` and reports `Code::Unchanged` when the destination
+   cutter certifies the same void (a pure axial move of a through-hole, or a
+   zero vector). Verified no behaviour change for lateral or zero-delta callers:
+   a zero delta already produced `Unchanged`, and a lateral delta always moves
+   the axis, so `sameVoid` cannot fire there. This is what lets 6C.2 avoid an
+   Undo entry without a second evaluation.
+4. **No invented end caps.** The destination cutter is re-intersected through
+   the existing `rimSupportsAt` machinery at the moved location, so an oblique
+   opening is rebuilt from the planar faces the void actually crosses. Finding:
+   the axial extent of an oblique void is rim-bounded,
+   `30/dot + 2*(radius*sqrt(1-dot*dot))/dot` with `dot = axis·Z`, not `30/dot`;
+   the test asserts that analytic form.
+5. **Refusals stay specific and atomic.** Boss, notch, blind floor, crossing
+   void and counterbore segment keep their named diagnostics (the last one
+   "Requested hole would end inside material beyond its current rim supports."),
+   plus non-finite displacement, null wall and planar wall. The source shape
+   is unchanged in every refusal, asserted per leg.
+6. **Evaluation-local reuse is already in the shared path.** The performance
+   contract asserts exactly 1 `BRepReconstruction::neighborhood`, 1
+   `finishLocal`, 1 `Measurement.analytic` and 0 `Measurement.adaptive` per
+   move. No global cache was introduced.
+
+### Files changed and why
+
+- `src/CylindricalMoveGeometry.cpp` — `HoleRequest::allowAxial`; the split
+  guard in `gatherHoleEvidence`; `sameVoid` in `applyRimHoleEdit`; the new
+  `moveHole` entry point inserted before `bossHeightReference`, mirroring
+  `resizeHoleDiameter`'s structure and catch blocks.
+- `src/CylindricalMoveGeometry.h` — `moveHole` declaration plus its Phase 6C
+  contract comment.
+- `tests/CylindricalMoveGeometryTest.cpp` — `holeMoveTests()` behind
+  `--hole-move`: exact translation for mixed lateral/axial/zero vectors against
+  an independent plain-Boolean expectation, axial inertness against
+  `moveThroughHole`, transformed solids in baked and live-placement forms,
+  split mantle (axial and circumferential), split coplanar rim supports, an
+  independent second hole, oblique openings, near-boundary moves that stay
+  inside the stock, the performance contract, the named refusals, invalid
+  input, source immutability and material equivalence.
+- `CMakeLists.txt` — `add_test(NAME cylindrical-hole-move …)` with `TIMEOUT 180`.
+- `AGENTS.md` / `CLAUDE.md` — identical test-count update: 201 `add_test(`
+  calls, 202 names, "Locally 197 names register", "CI runs 195".
+- `docs/ROADMAP.md` — the v0.6.0 "Move hole" item rewritten to the
+  direction-reference / Point-to-Point semantics and marked as geometry-delivered
+  but still `[ ]`; a prose paragraph records what 6C.1 proved.
+
+### Build and test commands, with results
+
+- `cmake --build build-v057 --target OpenDesignerCylindricalMoveTests -j4` —
+  PASS (12.3 s first build, 47.0 s incremental after the test edit).
+- `./build-v057/OpenDesignerCylindricalMoveTests --hole-move` — PASS,
+  prints `Cylindrical hole move geometry passed`.
+- `ctest --test-dir build-v057 -R <pattern> -j2` in four batches —
+  21/21 PASS (geometry group, including `cylindrical-hole-move` at 46.76 s,
+  `cylindrical-hole-resize`, `cylindrical-planar-rim-contract`,
+  `cylindrical-rotated-rim`, `cylindrical-face-pull`,
+  `cylindrical-hole-resize-pull` and the move-face geometry legs), 2/2 PASS
+  (`command-session-invariants`, `source-independence-booleans`), 8/8 PASS
+  (standard `source-independence-*`), 10/10 PASS (cylindrical and move-face
+  session legs, P3B legs, crash legs). No failures in any batch.
+- `env OPENDESIGNER_CI_IMAGE=opendesigner-ci-occt793-q34d:latest OPENDESIGNER_CI_RUN_ID=v060c1-6c1c ci/local-ci.sh quality` —
+  exit 0, last line `quality exit status: 0`. Gates: `check` 0 mandatory /
+  2 informational, `warnings` 0 mandatory / 0 new, `tidy` 0 mandatory / 16
+  new informational, `format` advisory. `OPENDESIGNER_CI_RUN_ID=v060c1-6c1c
+  ci/local-ci.sh cleanup` — exit 0.
+- Native `python3 tools/quality/quality.py check --changed-from origin/develop
+  --compile-db build-v057/compile_commands.json` — unusable on this host:
+  224 measurement failures, all `ModuleNotFoundError: No module named 'clang'`.
+  The engine reports failure rather than success; this is an environment
+  limitation, not a code finding. The pinned container route above is the
+  authoritative quality result.
+
+### Tests intentionally not run
+
+The 8 HiDPI `source-independence-*` legs, `viewport-pixel-scaling-framebuffer`,
+both `OPENDESIGNER_ENABLE_BOX_SHADOW` legs (default `OFF`), the full CTest
+suite, `ci/local-ci.sh test` and the sanitizer suite. No `xvfb` binary is
+installed on this host, yet the session legs ran headless.
+
+### Quality findings
+
+0 mandatory findings on every gate. The 2 informational `check` findings are
+`new_test_tolerance` (added=9, removed=14 — the new leg's tolerance literals)
+and `new_complexity_breach` on `src/CadViewport.cpp`
+`applyCylindricalFacePull` (cyclomatic 17), which belongs to the earlier 6B.2
+Pull work on this branch, not to 6C.1. The 16 new `tidy` findings are all
+tier I; the ones pointing at the changed files are line-shift artefacts
+(`CylindricalMoveGeometry.cpp:90,138,188,252,284,433,2106` are pre-existing
+Move Face and rim-support regions) plus one genuine new signature at
+`tests/CylindricalMoveGeometryTest.cpp:1407`
+(`readability-container-contains`), which matches the identical pre-existing
+assertion at line 1196 in the resize leg. `docs/quality-baseline/` was not
+touched.
+
+### Remaining problems and limitations
+
+- Blind holes, notches, bosses, crossing voids and counterbore segments are
+  refused, not modelled. Far-exit (`Code::HoleExited`) and exact tangent
+  boundary cases are not asserted.
+- The axial-inertness equivalence is proven against `moveThroughHole` only for
+  the through-hole case both paths support.
+- Part identity, browser position and Undo bookkeeping are properties of the
+  session layer and are not exercised by this geometry leg; they must be
+  proven in 6C.2.
+- The container quality route takes ~30 minutes (clang-tidy over 151 files);
+  the native route needs the `clang` Python module, absent on this host.
+
+### Next recommended step
+
+Phase 6C.2 UI integration on the same branch: reuse the Move Face interaction
+and the shared reference picker for a geometric direction reference (straight
+solid Edge, straight Sketch line, Construction Axis, planar Face normal,
+Workplane normal) with exact signed mm and Reverse Direction, plus Point-to-Point
+`B - A` with no projection and coincident-point refusal; drive
+`moveHole` from it, keep one Undo step per confirmed change and none for
+`Code::Unchanged`, then run the Fedora KDE/Wayland acceptance checklist.
+
+### Verified by execution vs assumed
+
+Verified by execution in this session: the new leg, all 41 regression legs,
+the container quality gates, the refusal messages, the performance counters,
+the oblique void height formula, and the source-immutability assertions.
+Assumed, not yet proven: that the 6C.2 session layer preserves Part identity
+and browser position for a moved hole (the existing Move Face legs cover the
+mechanism, not this operation), and that the reference picker resolves every
+listed reference kind in world coordinates for a moved hole.
+
 ## v0.6.0 Phase 6B.2 — Resize Hole UI — 2027-01-02
 
 Snapshot date 2027-01-02, worktree `/home/jeroen/OpenDesigner-develop`, branch
